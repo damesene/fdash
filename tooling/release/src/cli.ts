@@ -2,8 +2,21 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { renderReleaseNotes } from "./release-notes.ts";
-import { parseReleaseTag, previousTag, releaseTagProblem, VERSION_FILES } from "./release-tag.ts";
-import { listCommits, listTags, readApiVersion, readPackageVersion } from "./repository.ts";
+import {
+  parseReleaseTag,
+  previousTag,
+  releaseTagProblem,
+  unmarkedApiProblem,
+  VERSION_FILES,
+} from "./release-tag.ts";
+import {
+  listCommits,
+  listTags,
+  readApiVersion,
+  readFingerprintRelease,
+  readPackageVersion,
+  readPluginApiVersion,
+} from "./repository.ts";
 import { entryProblems, executableProblems, megabytes, shapeProblems, stagedShape } from "./staged-shape.ts";
 import { stagedTreeProblems } from "./staged-tree.ts";
 
@@ -12,7 +25,7 @@ import { stagedTreeProblems } from "./staged-tree.ts";
  * dependencies, so the workflow runs it without installing the workspace:
  *
  * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json` or
- *   `desktop-v<version>` of `apps/desktop/package.json`;
+ *   `desktop-v<version>` of `apps/desktop/package.json`, and the versions of both APIs are marked as released;
  * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
  *   to stdout; `--to HEAD` previews them before the tag exists;
  * - `check-stage <folder> --core-version <version>`: fails unless a staged runtime tree holds the
@@ -59,10 +72,15 @@ if (command === "check-stage") {
     `${tag} may ship: ${String(shape.files)} files, ${megabytes(shape.bytes)}, every licence text, web bundle built as ${coreVersion}`,
   );
 } else if (command === "check-tag") {
-  const problem = releaseTagProblem(tag, {
-    server: await readPackageVersion(VERSION_FILES.server),
-    desktop: await readPackageVersion(VERSION_FILES.desktop),
-  });
+  const problem =
+    releaseTagProblem(tag, {
+      server: await readPackageVersion(VERSION_FILES.server),
+      desktop: await readPackageVersion(VERSION_FILES.desktop),
+    }) ??
+    unmarkedApiProblem(tag, {
+      "plugin API": await readFingerprintRelease("plugin", await readPluginApiVersion()),
+      "HTTP API": await readFingerprintRelease("http", await readApiVersion()),
+    });
   if (problem !== undefined) {
     console.error(problem);
     process.exit(1);

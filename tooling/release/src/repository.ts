@@ -36,6 +36,31 @@ export async function readApiVersion(root = REPOSITORY_ROOT): Promise<string> {
   return version;
 }
 
+/** Where the version of the plugin API is declared (ADR-0020). */
+const PLUGIN_API_VERSION_FILE = "packages/contracts/src/generated/plugin-runtime-methods.ts";
+
+export async function readPluginApiVersion(root = REPOSITORY_ROOT): Promise<string> {
+  const source = await readFile(join(root, PLUGIN_API_VERSION_FILE), "utf8");
+  const version = /^export const PLUGIN_API_VERSION = "([^"]+)";$/m.exec(source)?.[1];
+  if (version === undefined) throw new Error(`No PLUGIN_API_VERSION in ${PLUGIN_API_VERSION_FILE}`);
+  return version;
+}
+
+/** The release that the committed fingerprint of an API's version names (ADR-0048); `null` while none has it. */
+export async function readFingerprintRelease(
+  api: "plugin" | "http",
+  version: string,
+  root = REPOSITORY_ROOT,
+): Promise<string | null> {
+  const [major, minor] = version.split(".");
+  const line = major === "0" ? `0.${minor ?? ""}` : (major ?? "");
+  const file = `packages/contracts/api/${api}/${line}/${version}.json`;
+  const parsed: unknown = JSON.parse(await readFile(join(root, file), "utf8"));
+  if (typeof parsed !== "object" || parsed === null || !("released" in parsed))
+    throw new Error(`${file} does not say whether it is released`);
+  return typeof parsed.released === "string" ? parsed.released : null;
+}
+
 async function git(args: readonly string[], root: string): Promise<string> {
   const { stdout } = await run("git", [...args], { cwd: root, maxBuffer: 64 * 1024 * 1024 });
   return stdout;

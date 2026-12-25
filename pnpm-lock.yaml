@@ -443,6 +443,21 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
 
+  tooling/api-guard:
+    dependencies:
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@fdash-app/web-core':
+        specifier: workspace:*
+        version: link:../../packages/web-core
+      '@fdash-app/wit-codegen':
+        specifier: workspace:*
+        version: link:../wit-codegen
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   tooling/architecture:
     dependencies:
       '@fdash-app/contracts':

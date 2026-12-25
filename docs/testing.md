@@ -126,6 +126,35 @@ changed only together with a deliberate change of what the plugin does. The comm
 the difference between the old answer and the new one. `builtin.component.ts` compares the handshake of every plugin
 with its manifest.
 
+## Fingerprints of the APIs
+
+`packages/contracts/api/` holds what others depend on in readable files, and `fingerprints.test.ts` of
+`tooling/api-guard` (unit suite) compares them with the sources (ADR-0048):
+
+| Folder                 | What its files say                                                                                                                                                                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api/plugin/<line>/`   | The plugin API (`PLUGIN_API_VERSION`): the WIT and its JavaScript form, the manifest, the messages and calls of pages with their limits, capabilities, the keys of when clauses, the theme names a page gets                               |
+| `api/http/<line>/`     | The HTTP and WebSocket API (`API_VERSION`): routes with their requests and answers, the error body with its codes, the messages of a client, the events with their versions, the values of the user data (`/me/data/:key`)                 |
+
+A line is the versions compatible with each other (`0.6`, `6`) and has one file per version. A change of shape fails
+the test with what changed, whether it is breaking or an addition, the version it needs and the command. Texts
+(comments, descriptions) are no part of the shape, and types may be renamed.
+
+- **After a change on purpose** raise the version if the message asks for it, run `pnpm api:update` and commit the file.
+- **Breaking or not** depends on who sends the value: a new required field breaks those who send it, a new value of
+  a list breaks those who receive it. What the check does not know to be safe is breaking. An event whose own version
+  (`WS_PAYLOAD_VERSIONS`) rises is an addition, as an older client then loads its state again.
+- **Released versions.** `released` in a file names the first release that has the version; the update refuses to
+  change it from then on, and compares with the last released file. `pnpm api:update --release <tag>` sets it before a
+  tag (docs/releasing.md).
+- **To drop a version of the plugin API** delete its folder and its entry in `PLUGIN_API_VERSIONS`, nothing else: a
+  test fails while the two disagree. Whatever else is kept for one version belongs into its folder, later also a
+  test plugin built with that version. The HTTP API serves only its newest line, so its old folder goes when the
+  major version rises.
+
+Not in the fingerprint: the functions of the SDK, its page stylesheet and its test harness. A plugin has its own copy
+of them, so an fdash cannot break them; they count with the version of the SDK package.
+
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over

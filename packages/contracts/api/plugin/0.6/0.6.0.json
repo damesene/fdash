@@ -1,0 +1,2277 @@
+{
+  "version": "0.6.0",
+  "released": null,
+  "shape": {
+    "facts": {
+      "wit events": "a plugin's export",
+      "wit events.host-event": "record { name: string, payload: option<json> }",
+      "wit events.deliver": "async func(event: host-event)",
+      "wit commands": "a plugin's export",
+      "wit commands.command-request": "record { command-id: string, selection: list<vfs-path>, cwd: option<vfs-path>, layout: string, pointer: string, form-values: option<json>, form-context: option<json> }",
+      "wit commands.message-level": "enum { info, warning, error }",
+      "wit commands.message": "record { level: message-level, text: string }",
+      "wit commands.form-request": "record { title: string, schema: json, initial-values: option<json>, submit-command: string, context: option<json> }",
+      "wit commands.task-start": "record { task-id: string, input: json, label: option<string> }",
+      "wit commands.action": "variant { none, show-message(message), open-form(form-request), start-task(task-start), submit-plan(plan), open-path(vfs-path), create-draft(plan-template) }",
+      "wit commands.invoke": "async func(call: call-info, request: command-request) -> result<action, plugin-error>",
+      "wit columns": "a plugin's export",
+      "wit columns.column-entry": "record { path: vfs-path, kind: entry-kind, size: option<u64>, mtime-ms: option<time-ms> }",
+      "wit columns.compute": "async func(call: call-info, column-id: string, entries: list<column-entry>) -> result<list<json>, plugin-error>",
+      "wit settings-validation": "a plugin's export",
+      "wit settings-validation.setting-problem": "record { key: string, message: string }",
+      "wit settings-validation.validate": "async func(call: call-info, settings: json) -> result<list<setting-problem>, plugin-error>",
+      "wit tasks": "a plugin's export",
+      "wit tasks.task-request": "record { task-id: string, input: json }",
+      "wit tasks.task-result": "record { plan: option<plan>, report: option<report> }",
+      "wit tasks.run": "async func(call: call-info, request: task-request) -> result<task-result, plugin-error>",
+      "wit vfs": "a plugin's export",
+      "wit vfs.mount-request": "record { mount: mount-id, provider-id: string, source-name: path-segment, source-size: u64 }",
+      "wit vfs.mount-info": "record { root: option<listing> }",
+      "wit vfs.open": "async func(call: call-info, request: mount-request) -> result<mount-info, plugin-error>",
+      "wit vfs.stat": "async func(call: call-info, mount: mount-id, path: list<path-segment>) -> result<entry, plugin-error>",
+      "wit vfs.list-dir": "async func(call: call-info, mount: mount-id, path: list<path-segment>, cursor: option<string>) -> result<listing, plugin-error>",
+      "wit vfs.read": "async func(call: call-info, mount: mount-id, path: list<path-segment>, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>",
+      "wit vfs.close": "async func(call: call-info, mount: mount-id) -> result<_, plugin-error>",
+      "wit operations": "a plugin's export",
+      "wit operations.output-kind": "enum { file, directory, download }",
+      "wit operations.operation-request": "record { operation-id: string, input: json, inputs: list<vfs-path>, outputs: list<vfs-path>, output-kind: output-kind }",
+      "wit operations.run": "async func(call: call-info, request: operation-request) -> result<_, plugin-error>",
+      "wit renditions": "a plugin's export",
+      "wit renditions.raster-format": "enum { webp, jpeg, png }",
+      "wit renditions.rendition-request": "record { rendition-id: string, source: mount-id, source-name: path-segment, source-size: u64, max-edge: u32, formats: list<raster-format> }",
+      "wit renditions.placeholder": "record { format: string, value: string }",
+      "wit renditions.pixel-size": "record { width: u32, height: u32 }",
+      "wit renditions.rendition": "record { format: raster-format, width: u32, height: u32, source-size: option<pixel-size>, placeholder: option<placeholder>, bytes: stream-id }",
+      "wit renditions.render": "async func(call: call-info, request: rendition-request) -> result<rendition, plugin-error>",
+      "wit log": "a plugin's import",
+      "wit log.log-level": "enum { debug, info, warn, error }",
+      "wit log.write": "func(level: log-level, message: string, fields: option<json>)",
+      "wit kv": "a plugin's import",
+      "wit kv.kv-scope": "enum { global, user }",
+      "wit kv.get": "async func(call: call-id, scope: kv-scope, key: string) -> result<option<json>, plugin-error>",
+      "wit kv.set": "async func(call: call-id, scope: kv-scope, key: string, value: json) -> result<_, plugin-error>",
+      "wit kv.delete": "async func(call: call-id, scope: kv-scope, key: string) -> result<_, plugin-error>",
+      "wit kv.list": "async func(call: call-id, scope: kv-scope, prefix: option<string>) -> result<list<string>, plugin-error>",
+      "wit settings": "a plugin's import",
+      "wit settings.get": "async func(call: call-id) -> result<json, plugin-error>",
+      "wit source": "a plugin's import",
+      "wit source.read": "async func(call: call-id, mount: mount-id, offset: u64, length: u64) -> result<stream-id, plugin-error>",
+      "wit files": "a plugin's import",
+      "wit files.stat": "async func(call: call-id, path: vfs-path) -> result<entry, plugin-error>",
+      "wit files.list-dir": "async func(call: call-id, path: vfs-path, cursor: option<string>) -> result<listing, plugin-error>",
+      "wit files.read": "async func(call: call-id, path: vfs-path, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>",
+      "wit outputs": "a plugin's import",
+      "wit outputs.output-decision": "enum { write, skip }",
+      "wit outputs.mkdir": "async func(call: call-id, path: vfs-path) -> result<_, plugin-error>",
+      "wit outputs.begin": "async func(call: call-id, path: vfs-path, stream: stream-id, mtime-ms: option<time-ms>) -> result<output-decision, plugin-error>",
+      "wit job": "a plugin's import",
+      "wit job.progress-phase": "enum { scanning, working }",
+      "wit job.progress-update": "record { phase: option<progress-phase>, items-done: option<u64>, items-total: option<u64>, bytes-done: option<u64>, bytes-total: option<u64>, current: option<string> }",
+      "wit job.choice": "record { id: string, label: string }",
+      "wit job.question": "record { title: string, message: string, choices: list<choice>, default-choice: option<string>, form: option<json> }",
+      "wit job.answer": "record { choice: string, form-values: option<json> }",
+      "wit job.progress": "func(call: call-id, update: progress-update)",
+      "wit job.ask": "async func(call: call-id, question: question) -> result<answer, plugin-error>",
+      "wit http": "a plugin's import",
+      "wit http.http-header": "record { name: string, value: string }",
+      "wit http.http-body": "variant { text(string), stream(stream-id) }",
+      "wit http.http-request": "record { method: string, url: string, headers: list<http-header>, body: option<http-body>, timeout-ms: option<u32> }",
+      "wit http.http-response": "record { status: u16, headers: list<http-header>, body: stream-id }",
+      "wit http.fetch": "async func(call: call-id, request: http-request) -> result<http-response, plugin-error>",
+      "wit bytes": "a plugin's import",
+      "wit bytes.open": "async func(call: call-id) -> result<stream-id, plugin-error>",
+      "wit bytes.read": "async func(stream: stream-id, max-bytes: u32) -> result<list<u8>, plugin-error>",
+      "wit bytes.cancel": "func(stream: stream-id)",
+      "wit bytes.write": "async func(stream: stream-id, data: list<u8>) -> result<_, plugin-error>",
+      "wit bytes.finish": "async func(stream: stream-id) -> result<_, plugin-error>",
+      "wit bytes.abort": "func(stream: stream-id)",
+      "wit types": "types",
+      "wit types.json": "type string",
+      "wit types.stream-id": "type u32",
+      "wit types.call-id": "type u32",
+      "wit types.mount-id": "type u32",
+      "wit types.time-ms": "type s64",
+      "wit types.error-code": "enum { not-found, already-exists, not-a-directory, permission-denied, invalid-input, unsupported, cancelled, timeout, io-error, plugin-error }",
+      "wit types.plugin-error": "record { code: error-code, message: string, details: option<json> }",
+      "wit types.caller": "record { user-id: string, display-name: string }",
+      "wit types.call-info": "record { id: call-id, caller: caller }",
+      "wit types.path-segment": "variant { text(string), bytes(string) }",
+      "wit types.mount-step": "record { source: list<path-segment>, provider-id: string }",
+      "wit types.vfs-path": "record { root-id: string, mounts: list<mount-step>, segments: list<path-segment> }",
+      "wit types.entry-kind": "enum { file, directory, symlink, other }",
+      "wit types.entry": "record { name: path-segment, kind: entry-kind, size: option<u64>, mtime-ms: option<time-ms>, child-count: option<u32>, writable: option<bool> }",
+      "wit types.listing": "record { entries: list<entry>, cursor: option<string> }",
+      "wit types.conflict-policy": "enum { ask, overwrite, skip, rename, overwrite-if-newer }",
+      "wit types.mkdir-op": "record { path: vfs-path }",
+      "wit types.transfer-op": "record { from: vfs-path, to: vfs-path }",
+      "wit types.rename-op": "record { path: vfs-path, new-name: path-segment }",
+      "wit types.delete-op": "record { path: vfs-path }",
+      "wit types.file-content": "variant { text(string), base64(string) }",
+      "wit types.write-file-op": "record { path: vfs-path, content: file-content }",
+      "wit types.plugin-operation-op": "record { operation-id: string, input: json, inputs: list<vfs-path>, declared-outputs: list<vfs-path> }",
+      "wit types.operation": "variant { mkdir(mkdir-op), copy(transfer-op), move(transfer-op), rename(rename-op), delete(delete-op), write-file(write-file-op), plugin-operation(plugin-operation-op) }",
+      "wit types.target-path": "record { segments: list<path-segment> }",
+      "wit types.template-operation": "record { operation-id: string, input: json, inputs: list<vfs-path>, declared-outputs: list<target-path> }",
+      "wit types.plan-template": "record { title: string, operations: list<template-operation>, conflict-policy: conflict-policy }",
+      "wit types.plan": "record { title: string, operations: list<operation>, conflict-policy: conflict-policy }",
+      "wit types.column-kind": "enum { text, number, date, badge }",
+      "wit types.report-column": "record { id: string, title: string, kind: column-kind }",
+      "wit types.report": "record { title: option<string>, columns: list<report-column>, rows: json }",
+      "js HostLog.write": "write(level: LogLevel, message: string, fields?: JsonValue): void",
+      "js HostKv.get": "get(call: CallId, scope: KvScope, key: string): Promise<JsonValue | null>",
+      "js HostKv.set": "set(call: CallId, scope: KvScope, key: string, value: JsonValue): Promise<void>",
+      "js HostKv.delete": "delete(call: CallId, scope: KvScope, key: string): Promise<void>",
+      "js HostKv.list": "list(call: CallId, scope: KvScope, prefix?: string): Promise<string[]>",
+      "js HostSettings.get": "get(call: CallId): Promise<JsonValue>",
+      "js HostSource.read": "read(call: CallId, mount: MountId, offset: number, length: number): Promise<StreamId>",
+      "js HostFiles.stat": "stat(call: CallId, path: VfsPath): Promise<Entry>",
+      "js HostFiles.listDir": "listDir(call: CallId, path: VfsPath, cursor?: string): Promise<Listing>",
+      "js HostFiles.read": "read(call: CallId, path: VfsPath, offset?: number, length?: number): Promise<StreamId>",
+      "js HostOutputs.mkdir": "mkdir(call: CallId, path: VfsPath): Promise<void>",
+      "js HostOutputs.begin": "begin(call: CallId, path: VfsPath, stream: StreamId, mtimeMs?: TimeMs): Promise<OutputDecision>",
+      "js HostJob.progress": "progress(call: CallId, update: ProgressUpdate): void",
+      "js HostJob.ask": "ask(call: CallId, question: Question): Promise<Answer>",
+      "js HostHttp.fetch": "fetch(call: CallId, request: HttpRequest): Promise<HttpResponse>",
+      "js HostBytes.open": "open(call: CallId): Promise<StreamId>",
+      "js HostBytes.read": "read(stream: StreamId, maxBytes: number): Promise<Uint8Array>",
+      "js HostBytes.cancel": "cancel(stream: StreamId): void",
+      "js HostBytes.write": "write(stream: StreamId, data: Uint8Array): Promise<void>",
+      "js HostBytes.finish": "finish(stream: StreamId): Promise<void>",
+      "js HostBytes.abort": "abort(stream: StreamId): void",
+      "js GuestLifecycle.hello": "hello(hello: HostHello): HelloReply | Promise<HelloReply>",
+      "js GuestLifecycle.activate": "activate(activation: Activation): void | Promise<void>",
+      "js GuestLifecycle.deactivate": "deactivate(): void | Promise<void>",
+      "js GuestEvents.deliver": "deliver(event: HostEvent): void | Promise<void>",
+      "js GuestCommands.invoke": "invoke(call: CallInfo, request: CommandRequest): Action | Promise<Action>",
+      "js GuestColumns.compute": "compute(call: CallInfo, columnId: string, entries: ColumnEntry[]): JsonValue[] | Promise<JsonValue[]>",
+      "js GuestSettingsValidation.validate": "validate(call: CallInfo, settings: JsonValue): SettingProblem[] | Promise<SettingProblem[]>",
+      "js GuestTasks.run": "run(call: CallInfo, request: TaskRequest): TaskResult | Promise<TaskResult>",
+      "js GuestVfs.open": "open(call: CallInfo, request: MountRequest): MountInfo | Promise<MountInfo>",
+      "js GuestVfs.stat": "stat(call: CallInfo, mount: MountId, path: PathSegment[]): Entry | Promise<Entry>",
+      "js GuestVfs.listDir": "listDir(call: CallInfo, mount: MountId, path: PathSegment[], cursor?: string): Listing | Promise<Listing>",
+      "js GuestVfs.read": "read(call: CallInfo, mount: MountId, path: PathSegment[], offset?: number, length?: number): StreamId | Promise<StreamId>",
+      "js GuestVfs.close": "close(call: CallInfo, mount: MountId): void | Promise<void>",
+      "js GuestOperations.run": "run(call: CallInfo, request: OperationRequest): void | Promise<void>",
+      "js GuestRenditions.render": "render(call: CallInfo, request: RenditionRequest): Rendition | Promise<Rendition>",
+      "js PluginHostImports.log": "log: HostLog",
+      "js PluginHostImports.kv": "kv: HostKv",
+      "js PluginHostImports.settings": "settings: HostSettings",
+      "js PluginHostImports.source": "source: HostSource",
+      "js PluginHostImports.files": "files: HostFiles",
+      "js PluginHostImports.outputs": "outputs: HostOutputs",
+      "js PluginHostImports.job": "job: HostJob",
+      "js PluginHostImports.http": "http: HostHttp",
+      "js PluginHostImports.bytes": "bytes: HostBytes",
+      "js PluginGuestExports.lifecycle": "lifecycle: GuestLifecycle",
+      "js PluginGuestExports.events": "events?: GuestEvents",
+      "js PluginGuestExports.commands": "commands?: GuestCommands",
+      "js PluginGuestExports.columns": "columns?: GuestColumns",
+      "js PluginGuestExports.settingsValidation": "settingsValidation?: GuestSettingsValidation",
+      "js PluginGuestExports.tasks": "tasks?: GuestTasks",
+      "js PluginGuestExports.vfs": "vfs?: GuestVfs",
+      "js PluginGuestExports.operations": "operations?: GuestOperations",
+      "js PluginGuestExports.renditions": "renditions?: GuestRenditions",
+      "js JsonValue": "type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue; }",
+      "js StreamId": "type StreamId = number",
+      "js CallId": "type CallId = number",
+      "js MountId": "type MountId = number",
+      "js TimeMs": "type TimeMs = number",
+      "js ErrorCode": "type ErrorCode = \"notFound\" | \"alreadyExists\" | \"notADirectory\" | \"permissionDenied\" | \"invalidInput\" | \"unsupported\" | \"cancelled\" | \"timeout\" | \"ioError\" | \"pluginError\"",
+      "js PluginError": "interface PluginError { code: ErrorCode; message: string; details?: JsonValue | undefined; }",
+      "js Caller": "interface Caller { userId: string; displayName: string; }",
+      "js CallInfo": "interface CallInfo { id: CallId; caller: Caller; }",
+      "js PathSegment": "type PathSegment = { tag: \"text\"; val: string; } | { tag: \"bytes\"; val: string; }",
+      "js MountStep": "interface MountStep { source: PathSegment[]; providerId: string; }",
+      "js VfsPath": "interface VfsPath { rootId: string; mounts: MountStep[]; segments: PathSegment[]; }",
+      "js EntryKind": "type EntryKind = \"file\" | \"directory\" | \"symlink\" | \"other\"",
+      "js Entry": "interface Entry { name: PathSegment; kind: EntryKind; size?: number | undefined; mtimeMs?: TimeMs | undefined; childCount?: number | undefined; writable?: boolean | undefined; }",
+      "js Listing": "interface Listing { entries: Entry[]; cursor?: string | undefined; }",
+      "js ConflictPolicy": "type ConflictPolicy = \"ask\" | \"overwrite\" | \"skip\" | \"rename\" | \"overwriteIfNewer\"",
+      "js MkdirOp": "interface MkdirOp { path: VfsPath; }",
+      "js TransferOp": "interface TransferOp { from: VfsPath; to: VfsPath; }",
+      "js RenameOp": "interface RenameOp { path: VfsPath; newName: PathSegment; }",
+      "js DeleteOp": "interface DeleteOp { path: VfsPath; }",
+      "js FileContent": "type FileContent = { tag: \"text\"; val: string; } | { tag: \"base64\"; val: string; }",
+      "js WriteFileOp": "interface WriteFileOp { path: VfsPath; content: FileContent; }",
+      "js PluginOperationOp": "interface PluginOperationOp { operationId: string; input: JsonValue; inputs: VfsPath[]; declaredOutputs: VfsPath[]; }",
+      "js Operation": "type Operation = { tag: \"mkdir\"; val: MkdirOp; } | { tag: \"copy\"; val: TransferOp; } | { tag: \"move\"; val: TransferOp; } | { tag: \"rename\"; val: RenameOp; } | { tag: \"delete\"; val: DeleteOp; } | { tag: \"writeFile\"; val: WriteFileOp; } | { tag: \"pluginOperation\"; val: PluginOperationOp; }",
+      "js TargetPath": "interface TargetPath { segments: PathSegment[]; }",
+      "js TemplateOperation": "interface TemplateOperation { operationId: string; input: JsonValue; inputs: VfsPath[]; declaredOutputs: TargetPath[]; }",
+      "js PlanTemplate": "interface PlanTemplate { title: string; operations: TemplateOperation[]; conflictPolicy: ConflictPolicy; }",
+      "js Plan": "interface Plan { title: string; operations: Operation[]; conflictPolicy: ConflictPolicy; }",
+      "js ColumnKind": "type ColumnKind = \"text\" | \"number\" | \"date\" | \"badge\"",
+      "js ReportColumn": "interface ReportColumn { id: string; title: string; kind: ColumnKind; }",
+      "js Report": "interface Report { title?: string | undefined; columns: ReportColumn[]; rows: JsonValue; }",
+      "js LogLevel": "type LogLevel = \"debug\" | \"info\" | \"warn\" | \"error\"",
+      "js KvScope": "type KvScope = \"global\" | \"user\"",
+      "js OutputDecision": "type OutputDecision = \"write\" | \"skip\"",
+      "js ProgressPhase": "type ProgressPhase = \"scanning\" | \"working\"",
+      "js ProgressUpdate": "interface ProgressUpdate { phase?: ProgressPhase | undefined; itemsDone?: number | undefined; itemsTotal?: number | undefined; bytesDone?: number | undefined; bytesTotal?: number | undefined; current?: string | undefined; }",
+      "js Choice": "interface Choice { id: string; label: string; }",
+      "js Question": "interface Question { title: string; message: string; choices: Choice[]; defaultChoice?: string | undefined; form?: JsonValue | undefined; }",
+      "js Answer": "interface Answer { choice: string; formValues?: JsonValue | undefined; }",
+      "js HttpHeader": "interface HttpHeader { name: string; value: string; }",
+      "js HttpBody": "type HttpBody = { tag: \"text\"; val: string; } | { tag: \"stream\"; val: StreamId; }",
+      "js HttpRequest": "interface HttpRequest { method: string; url: string; headers: HttpHeader[]; body?: HttpBody | undefined; timeoutMs?: number | undefined; }",
+      "js HttpResponse": "interface HttpResponse { status: number; headers: HttpHeader[]; body: StreamId; }",
+      "js RunContext": "type RunContext = \"host\" | \"task\" | \"sandbox\"",
+      "js HostHello": "interface HostHello { hostVersion: string; apiVersions: string[]; capabilities: string[]; context: RunContext; pluginId: string; }",
+      "js HelloReply": "interface HelloReply { apiVersion: string; requires: string[]; uses: string[]; }",
+      "js Activation": "interface Activation { event: string; }",
+      "js HostEvent": "interface HostEvent { name: string; payload?: JsonValue | undefined; }",
+      "js CommandRequest": "interface CommandRequest { commandId: string; selection: VfsPath[]; cwd?: VfsPath | undefined; layout: string; pointer: string; formValues?: JsonValue | undefined; formContext?: JsonValue | undefined; }",
+      "js MessageLevel": "type MessageLevel = \"info\" | \"warning\" | \"error\"",
+      "js Message": "interface Message { level: MessageLevel; text: string; }",
+      "js FormRequest": "interface FormRequest { title: string; schema: JsonValue; initialValues?: JsonValue | undefined; submitCommand: string; context?: JsonValue | undefined; }",
+      "js TaskStart": "interface TaskStart { taskId: string; input: JsonValue; label?: string | undefined; }",
+      "js Action": "type Action = { tag: \"none\"; } | { tag: \"showMessage\"; val: Message; } | { tag: \"openForm\"; val: FormRequest; } | { tag: \"startTask\"; val: TaskStart; } | { tag: \"submitPlan\"; val: Plan; } | { tag: \"openPath\"; val: VfsPath; } | { tag: \"createDraft\"; val: PlanTemplate; }",
+      "js ColumnEntry": "interface ColumnEntry { path: VfsPath; kind: EntryKind; size?: number | undefined; mtimeMs?: TimeMs | undefined; }",
+      "js SettingProblem": "interface SettingProblem { key: string; message: string; }",
+      "js TaskRequest": "interface TaskRequest { taskId: string; input: JsonValue; }",
+      "js TaskResult": "interface TaskResult { plan?: Plan | undefined; report?: Report | undefined; }",
+      "js MountRequest": "interface MountRequest { mount: MountId; providerId: string; sourceName: PathSegment; sourceSize: number; }",
+      "js MountInfo": "interface MountInfo { root?: Listing | undefined; }",
+      "js OutputKind": "type OutputKind = \"file\" | \"directory\" | \"download\"",
+      "js OperationRequest": "interface OperationRequest { operationId: string; input: JsonValue; inputs: VfsPath[]; outputs: VfsPath[]; outputKind: OutputKind; }",
+      "js RasterFormat": "type RasterFormat = \"webp\" | \"jpeg\" | \"png\"",
+      "js RenditionRequest": "interface RenditionRequest { renditionId: string; source: MountId; sourceName: PathSegment; sourceSize: number; maxEdge: number; formats: RasterFormat[]; }",
+      "js Placeholder": "interface Placeholder { format: string; value: string; }",
+      "js PixelSize": "interface PixelSize { width: number; height: number; }",
+      "js Rendition": "interface Rendition { format: RasterFormat; width: number; height: number; sourceSize?: PixelSize | undefined; placeholder?: Placeholder | undefined; bytes: StreamId; }",
+      "js PluginModule.create": "create(host: PluginHostImports, runtime: PluginRuntimeServices): PluginGuestExports",
+      "js PluginRuntimeServices.signal": "signal(call: CallId): PluginAbortSignal",
+      "js PluginAbortSignal.aborted": "readonly aborted: boolean",
+      "js PluginAbortSignal.onAbort": "onAbort(listener: () => void): void",
+      "page protocol": "2",
+      "page theme in the address": "#--fd-a=b%20c&--fd-d=%23fff",
+      "capability commands": "offered",
+      "capability columns": "offered",
+      "capability tasks": "offered",
+      "capability kv.global": "offered",
+      "capability kv.user": "offered",
+      "capability vfs.provider": "offered",
+      "capability operation.streams": "offered",
+      "capability frame.v1": "withdrawn for frame.v2",
+      "capability log": "offered",
+      "capability settings.read": "offered",
+      "capability files.read": "offered",
+      "capability job.progress": "offered",
+      "capability job.ask": "offered",
+      "capability jobs.drafts": "offered",
+      "capability operation.download": "offered",
+      "capability http.fetch": "offered",
+      "capability frame.viewer.showing": "offered",
+      "capability forms": "offered",
+      "capability frame.v2": "offered",
+      "capability renditions": "offered",
+      "capability frame.renditions": "offered",
+      "capability frame.settings": "offered",
+      "capability frame.state": "offered",
+      "capability frame.tab": "offered",
+      "capability frame.drop": "offered",
+      "capability frame.tasks": "offered",
+      "capability frame.kv": "offered",
+      "page call viewer.showing": "needs the capability frame.viewer.showing",
+      "page call rendition.url": "needs the capability frame.renditions",
+      "page call settings.get": "needs the capability frame.settings",
+      "page call state.save": "needs the capability frame.state",
+      "page call task.start": "needs the capability frame.tasks",
+      "page call task.cancel": "needs the capability frame.tasks",
+      "page call kv.get": "needs the capability frame.kv",
+      "page call kv.set": "needs the capability frame.kv",
+      "page call kv.delete": "needs the capability frame.kv",
+      "page call kv.list": "needs the capability frame.kv",
+      "when key selectionCount": "number",
+      "when key targetCount": "number",
+      "when key targetKinds": "list",
+      "when key selectionKinds": "list",
+      "when key allFiles": "boolean",
+      "when key allFolders": "boolean",
+      "when key targetExtensions": "list",
+      "when key fileExtensions": "list",
+      "when key hasListing": "boolean",
+      "when key inFolder": "boolean",
+      "when key inMount": "boolean",
+      "when key rootWritable": "boolean",
+      "when key folderWritable": "boolean",
+      "when key showHidden": "boolean",
+      "when key sortKey": "string",
+      "when key sortDescending": "boolean",
+      "when key viewMode": "string",
+      "when key tabLocked": "boolean",
+      "when key selectionMode": "boolean",
+      "when key layout": "string",
+      "when key input": "string",
+      "when key pointer": "string",
+      "when key host": "string",
+      "when key canOpenWithSystem": "boolean",
+      "when key canRevealInOs": "boolean",
+      "when key canDragOut": "boolean",
+      "when key canUseSystemTrash": "boolean",
+      "command category archive": "known",
+      "command category checksum": "known",
+      "page theme --fd-fg": "given",
+      "page theme --fd-muted-fg": "given",
+      "page theme --fd-surface": "given",
+      "page theme --fd-list-bg": "given",
+      "page theme --fd-header-bg": "given",
+      "page theme --fd-border": "given",
+      "page theme --fd-accent": "given",
+      "page theme --fd-accent-fg": "given",
+      "page theme --fd-danger": "given",
+      "page theme --fd-danger-fg": "given",
+      "page theme --fd-hover-bg": "given",
+      "page theme --fd-selected-bg": "given",
+      "page theme --fd-selected-fg": "given",
+      "page theme --fd-notice-bg": "given",
+      "page theme --fd-font-sans": "given",
+      "page theme --fd-font-mono": "given",
+      "page theme --fd-font-size": "given",
+      "page theme --fd-space": "given",
+      "page theme --fd-radius-sm": "given",
+      "page theme --fd-radius-md": "given",
+      "page theme --fd-control-height": "given",
+      "page theme --fd-row-height": "given"
+    },
+    "demands": {
+      "wit lifecycle": "a plugin's export",
+      "wit lifecycle.run-context": "enum { host, task, sandbox }",
+      "wit lifecycle.host-hello": "record { host-version: string, api-versions: list<string>, capabilities: list<string>, context: run-context, plugin-id: string }",
+      "wit lifecycle.hello-reply": "record { api-version: string, requires: list<string>, uses: list<string> }",
+      "wit lifecycle.activation": "record { event: string }",
+      "wit lifecycle.hello": "async func(hello: host-hello) -> result<hello-reply, plugin-error>",
+      "wit lifecycle.activate": "async func(activation: activation) -> result<_, plugin-error>",
+      "wit lifecycle.deactivate": "async func() -> result<_, plugin-error>"
+    },
+    "takes": {
+      "manifest": {
+        "$ref": "#/types/PluginManifest"
+      },
+      "page message": {
+        "$ref": "#/types/FrameToHost"
+      },
+      "page call task.start, input in bytes": {
+        "maximum": 4194304
+      },
+      "page call state.save, state in bytes": {
+        "maximum": 16384
+      },
+      "page call kv.set, value in bytes": {
+        "maximum": 65536
+      },
+      "page call listDirectory": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "page call stat": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "page call file.url": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "page call invokeCommand": {
+        "type": "object",
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["commandId"],
+        "additionalProperties": false
+      },
+      "page call openPath": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "page call showMessage": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": ["info", "warning", "error"]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": ["level", "text"],
+        "additionalProperties": false
+      },
+      "page call viewer.showing": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "page call rendition.url": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "edge": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384
+          }
+        },
+        "required": ["path", "edge"],
+        "additionalProperties": false
+      },
+      "page call settings.get": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "page call state.save": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "state": {}
+        },
+        "required": ["state"],
+        "additionalProperties": false
+      },
+      "page call task.start": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 130
+          },
+          "input": {},
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["taskId", "input"],
+        "additionalProperties": false
+      },
+      "page call task.cancel": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "$ref": "#/types/Id"
+          }
+        },
+        "required": ["jobId"],
+        "additionalProperties": false
+      },
+      "page call kv.get": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/types/PageDataKey"
+          }
+        },
+        "required": ["key"],
+        "additionalProperties": false
+      },
+      "page call kv.set": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/types/PageDataKey"
+          },
+          "value": {}
+        },
+        "required": ["key", "value"],
+        "additionalProperties": false
+      },
+      "page call kv.delete": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/types/PageDataKey"
+          }
+        },
+        "required": ["key"],
+        "additionalProperties": false
+      },
+      "page call kv.list": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "gives": {
+      "page message": {
+        "$ref": "#/types/HostToFrame"
+      },
+      "answer to the page call listDirectory": {
+        "$ref": "#/types/DirectoryListing"
+      },
+      "answer to the page call stat": {
+        "$ref": "#/types/Entry"
+      },
+      "answer to the page call file.url": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 3600
+          }
+        },
+        "required": ["url", "expiresInSeconds"],
+        "additionalProperties": false
+      },
+      "answer to the page call invokeCommand": {
+        "type": "null"
+      },
+      "answer to the page call openPath": {
+        "type": "null"
+      },
+      "answer to the page call showMessage": {
+        "type": "null"
+      },
+      "answer to the page call viewer.showing": {
+        "type": "null"
+      },
+      "answer to the page call rendition.url": {
+        "$ref": "#/types/FrameRendition"
+      },
+      "answer to the page call settings.get": {
+        "$ref": "#/types/FormValues"
+      },
+      "answer to the page call state.save": {
+        "type": "null"
+      },
+      "answer to the page call task.start": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "$ref": "#/types/Id"
+          }
+        },
+        "required": ["jobId"],
+        "additionalProperties": false
+      },
+      "answer to the page call task.cancel": {
+        "type": "null"
+      },
+      "answer to the page call kv.get": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "additionalProperties": false
+      },
+      "answer to the page call kv.set": {
+        "type": "null"
+      },
+      "answer to the page call kv.delete": {
+        "type": "null"
+      },
+      "answer to the page call kv.list": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["keys"],
+        "additionalProperties": false
+      }
+    },
+    "events": {},
+    "types": {
+      "PluginManifest": {
+        "type": "object",
+        "properties": {
+          "manifestVersion": {
+            "default": 1,
+            "type": "number",
+            "const": 1
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "$ref": "#/types/PluginVersion"
+          },
+          "api": {
+            "$ref": "#/types/PluginApiRange"
+          },
+          "description": {
+            "type": "string"
+          },
+          "entry": {
+            "default": {
+              "runtime": "js"
+            },
+            "type": "object",
+            "properties": {
+              "server": {
+                "type": "string",
+                "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.(?:js|mjs|wasm)$"
+              },
+              "runtime": {
+                "default": "js",
+                "type": "string",
+                "enum": ["js", "wasm"]
+              }
+            },
+            "additionalProperties": false
+          },
+          "capabilities": {
+            "default": {
+              "requires": [],
+              "uses": []
+            },
+            "type": "object",
+            "properties": {
+              "requires": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9]*)*$"
+                }
+              },
+              "uses": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:\\.[a-z][a-z0-9]*)*$"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "activation": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^on(?:Command|Column|VfsProvider|Rendition):[a-z0-9][a-z0-9.-]{0,127}$"
+            }
+          },
+          "permissions": {
+            "default": {
+              "fs": "none",
+              "network": []
+            },
+            "type": "object",
+            "properties": {
+              "fs": {
+                "default": "none",
+                "type": "string",
+                "enum": ["none", "read"]
+              },
+              "network": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?:\\*\\.)?[a-z0-9-]+(?:\\.[a-z0-9-]+)*(?::\\d{1,5})?$"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "contributes": {
+            "default": {
+              "commands": [],
+              "categories": [],
+              "columns": [],
+              "forms": [],
+              "reports": [],
+              "fileTypes": [],
+              "vfsProviders": [],
+              "operations": [],
+              "viewers": [],
+              "pages": [],
+              "renditions": []
+            },
+            "type": "object",
+            "properties": {
+              "commands": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "placements": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["contextMenu", "toolbar", "actionDialog", "palette"]
+                      }
+                    },
+                    "when": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "type": "string",
+                      "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.(?:svg)$"
+                    },
+                    "variants": {
+                      "default": [],
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "when": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "icon": {
+                            "type": "string",
+                            "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.(?:svg)$"
+                          }
+                        },
+                        "required": ["when"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "keys": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/types/KeyChord"
+                      }
+                    },
+                    "category": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "page": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    }
+                  },
+                  "required": ["id", "title", "placements"],
+                  "additionalProperties": false
+                }
+              },
+              "categories": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "icon": {
+                      "type": "string",
+                      "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.(?:svg)$"
+                    }
+                  },
+                  "required": ["id", "title"],
+                  "additionalProperties": false
+                }
+              },
+              "columns": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": ["text", "number", "date", "badge"]
+                    }
+                  },
+                  "required": ["id", "title", "type"],
+                  "additionalProperties": false
+                }
+              },
+              "forms": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "schema": {
+                      "$ref": "#/types/FormSchema"
+                    }
+                  },
+                  "required": ["id", "title", "schema"],
+                  "additionalProperties": false
+                }
+              },
+              "reports": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "columns": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": ["text", "number", "date", "badge", "path"]
+                          }
+                        },
+                        "required": ["id", "title", "type"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id", "title", "columns"],
+                  "additionalProperties": false
+                }
+              },
+              "fileTypes": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "extensions": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^(?:\\.[a-z0-9]+)+$"
+                      }
+                    },
+                    "mimeTypes": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]*\\/(?:\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$"
+                      }
+                    },
+                    "icon": {
+                      "type": "string",
+                      "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.(?:svg)$"
+                    },
+                    "badge": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4
+                    },
+                    "content": {
+                      "default": [],
+                      "maxItems": 16,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "magic": {
+                            "minItems": 1,
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "offset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 65536
+                                },
+                                "hex": {
+                                  "type": "string",
+                                  "pattern": "^(?:[0-9a-f]{2}){1,64}$"
+                                }
+                              },
+                              "required": ["offset", "hex"],
+                              "additionalProperties": false
+                            }
+                          },
+                          "text": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "priority": {
+                            "default": 50,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id", "title", "icon"],
+                  "additionalProperties": false
+                }
+              },
+              "vfsProviders": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "extensions": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^(?:\\.[a-z0-9]+)+$"
+                      }
+                    },
+                    "signatures": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "offset": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65536
+                          },
+                          "hex": {
+                            "type": "string",
+                            "pattern": "^(?:[0-9a-f]{2}){1,64}$"
+                          }
+                        },
+                        "required": ["offset", "hex"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["id", "label", "extensions"],
+                  "additionalProperties": false
+                }
+              },
+              "operations": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "output": {
+                      "type": "string",
+                      "enum": ["file", "directory"]
+                    },
+                    "form": {
+                      "$ref": "#/types/FormSchema"
+                    },
+                    "download": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "extension": {
+                          "type": "string",
+                          "pattern": "^(?:\\.[a-z0-9]+)+$"
+                        },
+                        "mime": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]*\\/(?:\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$"
+                        }
+                      },
+                      "required": ["label", "extension", "mime"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["id", "title", "output"],
+                  "additionalProperties": false
+                }
+              },
+              "viewers": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "page": {
+                      "type": "string",
+                      "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.(?:html)$"
+                    },
+                    "fileTypes": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                      }
+                    },
+                    "extensions": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^(?:\\.[a-z0-9]+)+$"
+                      }
+                    },
+                    "mimeTypes": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]*\\/(?:\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$"
+                      }
+                    },
+                    "mobile": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "title", "page", "mobile"],
+                  "additionalProperties": false
+                }
+              },
+              "pages": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "page": {
+                      "type": "string",
+                      "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9._/-]+\\.(?:html)$"
+                    },
+                    "mobile": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "title", "page", "mobile"],
+                  "additionalProperties": false
+                }
+              },
+              "renditions": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "fileTypes": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                      }
+                    },
+                    "extensions": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^(?:\\.[a-z0-9]+)+$"
+                      }
+                    }
+                  },
+                  "required": ["id"],
+                  "additionalProperties": false
+                }
+              },
+              "settings": {
+                "$ref": "#/types/FormSchema"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "name", "version", "api"],
+        "additionalProperties": false,
+        "patternProperties": {
+          "^x-": {}
+        }
+      },
+      "PluginVersion": {
+        "type": "string",
+        "pattern": "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+      },
+      "PluginApiRange": {
+        "type": "string",
+        "pattern": "^(?:\\*|(?:\\^|~|>=|<=|>|<|=)?(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z.-]+)?(?: +(?:\\^|~|>=|<=|>|<|=)?(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z.-]+)?)*)(?: *\\|\\| *(?:\\*|(?:\\^|~|>=|<=|>|<|=)?(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z.-]+)?(?: +(?:\\^|~|>=|<=|>|<|=)?(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z.-]+)?)*))*$"
+      },
+      "KeyChord": {
+        "type": "string",
+        "pattern": "^(?:Ctrl\\+)?(?:Alt\\+)?(?:Shift\\+)?(?:Meta\\+)?[^+\\s]+$"
+      },
+      "FormSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "object"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "properties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "string"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "type": "string"
+                    },
+                    "enum": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "enumTitles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "minLength": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "maxLength": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "secret": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["number", "integer"]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "type": "number"
+                    },
+                    "minimum": {
+                      "type": "number"
+                    },
+                    "maximum": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "boolean"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "array"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "string"
+                        },
+                        "enum": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": ["type"],
+                      "additionalProperties": false
+                    },
+                    "default": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["type", "items"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            }
+          }
+        },
+        "required": ["type", "properties"],
+        "additionalProperties": false
+      },
+      "FrameToHost": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "ready"
+              },
+              "protocolVersion": {
+                "type": "number",
+                "const": 2
+              }
+            },
+            "required": ["type", "protocolVersion"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "rpc.call"
+              },
+              "token": {
+                "$ref": "#/types/FrameToken"
+              },
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "listDirectory",
+                  "stat",
+                  "file.url",
+                  "invokeCommand",
+                  "openPath",
+                  "showMessage",
+                  "viewer.showing",
+                  "rendition.url",
+                  "settings.get",
+                  "state.save",
+                  "task.start",
+                  "task.cancel",
+                  "kv.get",
+                  "kv.set",
+                  "kv.delete",
+                  "kv.list"
+                ]
+              },
+              "params": {}
+            },
+            "required": ["type", "token", "id", "method", "params"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "key"
+              },
+              "token": {
+                "$ref": "#/types/FrameToken"
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ctrl": {
+                "type": "boolean"
+              },
+              "alt": {
+                "type": "boolean"
+              },
+              "shift": {
+                "type": "boolean"
+              },
+              "meta": {
+                "type": "boolean"
+              }
+            },
+            "required": ["type", "token", "code", "ctrl", "alt", "shift", "meta"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "focus.leave"
+              },
+              "token": {
+                "$ref": "#/types/FrameToken"
+              }
+            },
+            "required": ["type", "token"]
+          }
+        ]
+      },
+      "FrameToken": {
+        "type": "string",
+        "minLength": 22,
+        "maxLength": 128
+      },
+      "HostToFrame": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "init"
+              },
+              "protocolVersion": {
+                "type": "number",
+                "const": 2
+              },
+              "token": {
+                "$ref": "#/types/FrameToken"
+              },
+              "pluginId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "slot": {
+                "type": "string",
+                "enum": ["viewer", "tab"]
+              },
+              "theme": {
+                "$ref": "#/types/FrameTheme"
+              },
+              "locale": {
+                "type": "string",
+                "minLength": 2
+              },
+              "appKeys": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/KeyChord"
+                }
+              },
+              "file": {
+                "$ref": "#/types/FrameFile"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "$ref": "#/types/VfsPath"
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["file", "directory", "symlink", "other"]
+                    }
+                  },
+                  "required": ["path", "displayName", "kind"]
+                }
+              },
+              "state": {
+                "$ref": "#/types/ViewState"
+              },
+              "detached": {
+                "type": "boolean",
+                "const": true
+              },
+              "fileUrl": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "expiresInSeconds": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 3600
+                  }
+                },
+                "required": ["url", "expiresInSeconds"],
+                "additionalProperties": false
+              },
+              "rendition": {
+                "$ref": "#/types/FrameRendition"
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": ["type", "protocolVersion", "token", "pluginId", "slot", "theme", "locale", "appKeys"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "theme"
+              },
+              "theme": {
+                "$ref": "#/types/FrameTheme"
+              }
+            },
+            "required": ["type", "theme"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "context.changed"
+              },
+              "locale": {
+                "type": "string",
+                "minLength": 2
+              },
+              "appKeys": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/KeyChord"
+                }
+              },
+              "settings": {
+                "$ref": "#/types/FormValues"
+              }
+            },
+            "required": ["type", "locale", "appKeys"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "job.changed"
+              },
+              "job": {
+                "$ref": "#/types/FrameJob"
+              }
+            },
+            "required": ["type", "job"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "file.show"
+              },
+              "file": {
+                "$ref": "#/types/FrameFile"
+              }
+            },
+            "required": ["type", "file"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "files.dropped"
+              },
+              "files": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "$ref": "#/types/VfsPath"
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["file", "directory", "symlink", "other"]
+                    }
+                  },
+                  "required": ["path", "displayName", "kind"]
+                }
+              }
+            },
+            "required": ["type", "files"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "event"
+              },
+              "name": {
+                "type": "string",
+                "enum": ["selection.changed"]
+              },
+              "payload": {
+                "$ref": "#/types/__schema0"
+              }
+            },
+            "required": ["type", "name", "payload"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "rpc.result"
+              },
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "result": {
+                "$ref": "#/types/__schema1"
+              }
+            },
+            "required": ["type", "id", "result"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "rpc.error"
+              },
+              "id": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "error": {
+                "$ref": "#/types/ErrorBody"
+              }
+            },
+            "required": ["type", "id", "error"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "focus.enter"
+              }
+            },
+            "required": ["type"]
+          }
+        ]
+      },
+      "FrameTheme": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^--fd-[a-z0-9-]+$"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "FrameFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mimeType": {
+            "type": "string"
+          }
+        },
+        "required": ["path", "displayName"]
+      },
+      "VfsPath": {
+        "type": "object",
+        "properties": {
+          "rootId": {
+            "$ref": "#/types/RootId"
+          },
+          "mount": {
+            "$ref": "#/types/Mount"
+          },
+          "segments": {
+            "maxItems": 1024,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PathSegment"
+            }
+          }
+        },
+        "required": ["rootId", "segments"],
+        "additionalProperties": false
+      },
+      "RootId": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+      },
+      "Mount": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/types/VfsPath"
+          },
+          "providerId": {
+            "$ref": "#/types/ProviderId"
+          }
+        },
+        "required": ["source", "providerId"],
+        "additionalProperties": false
+      },
+      "ProviderId": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9-]{0,63}$"
+      },
+      "PathSegment": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 5464,
+                "format": "base64",
+                "contentEncoding": "base64",
+                "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+              }
+            },
+            "required": ["bytes"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ViewState": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/ViewState"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/types/ViewState"
+            }
+          }
+        ]
+      },
+      "FrameRendition": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "edge": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pixelSize": {
+            "$ref": "#/types/PixelSize"
+          },
+          "placeholder": {
+            "$ref": "#/types/Placeholder"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PixelSize": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 65535
+          },
+          "height": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 65535
+          }
+        },
+        "required": ["width", "height"]
+      },
+      "Placeholder": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": ["format", "value"]
+      },
+      "FormValues": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "additionalProperties": {
+          "$ref": "#/types/FormValue"
+        }
+      },
+      "FormValue": {
+        "anyOf": [
+          {
+            "type": "string",
+            "maxLength": 65536
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 65536
+            }
+          }
+        ]
+      },
+      "FrameJob": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "$ref": "#/types/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["task", "plan"]
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "planId": {
+            "$ref": "#/types/Id"
+          },
+          "status": {
+            "$ref": "#/types/JobStatus"
+          },
+          "progress": {
+            "$ref": "#/types/JobProgress"
+          },
+          "error": {
+            "$ref": "#/types/ErrorBody"
+          }
+        },
+        "required": ["jobId", "kind", "status", "progress"]
+      },
+      "Id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "queued",
+          "running",
+          "waitingInput",
+          "cancelling",
+          "succeeded",
+          "failed",
+          "cancelled",
+          "interrupted"
+        ]
+      },
+      "JobProgress": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": ["scanning", "working"]
+          },
+          "waiting": {
+            "type": "boolean",
+            "const": true
+          },
+          "bytesDone": {
+            "type": "number",
+            "minimum": 0
+          },
+          "bytesTotal": {
+            "type": "number",
+            "minimum": 0
+          },
+          "itemsDone": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "itemsTotal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currentItem": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["phase", "bytesDone", "itemsDone"]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/types/ErrorCode"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": ["code", "message"]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "NOT_FOUND",
+          "ALREADY_EXISTS",
+          "PERMISSION_DENIED",
+          "OUTSIDE_ROOT",
+          "NOT_A_DIRECTORY",
+          "ROOT_READ_ONLY",
+          "INVALID_NAME",
+          "CYCLE",
+          "NO_SPACE",
+          "IO_ERROR",
+          "CANCELLED",
+          "CONFLICT",
+          "INVALID_TRANSITION",
+          "PLUGIN_ERROR",
+          "VALIDATION_ERROR",
+          "UNSUPPORTED",
+          "WORKER_CRASHED",
+          "WORKER_UNRESPONSIVE",
+          "PROTOCOL_ERROR",
+          "PLAN_EXPIRED",
+          "UPLOAD_INTERRUPTED",
+          "DOWNLOAD_INTERRUPTED"
+        ]
+      },
+      "__schema0": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/__schema0"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/types/__schema0"
+            }
+          }
+        ]
+      },
+      "__schema1": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/__schema1"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/types/__schema1"
+            }
+          }
+        ]
+      },
+      "DirectoryListing": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/Entry"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "cursor": {
+            "$ref": "#/types/ListingCursor"
+          }
+        },
+        "required": ["path", "entries", "complete"]
+      },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["file", "directory", "symlink", "other"]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mtimeMs": {
+            "$ref": "#/types/FileTime"
+          },
+          "mode": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "isHidden": {
+            "type": "boolean"
+          },
+          "symlink": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "$ref": "#/types/VfsPath"
+              }
+            }
+          },
+          "childCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["path", "displayName", "kind", "mtimeMs", "isHidden"]
+      },
+      "FileTime": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "ListingCursor": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "PageDataKey": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      }
+    }
+  }
+}

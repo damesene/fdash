@@ -5,6 +5,7 @@ import {
   parseVersion,
   previousTag,
   releaseTagProblem,
+  unmarkedApiProblem,
 } from "./release-tag.ts";
 
 function version(text: string) {
@@ -78,5 +79,12 @@ describe("release tags", () => {
       'in apps/desktop/package.json: set "version" to 0.9.0',
     );
     expect(releaseTagProblem("m6-done", versions)).toContain("not a release tag");
+  });
+
+  it("accepts a tag only when the versions of the APIs may no longer change", () => {
+    expect(unmarkedApiProblem("v0.9.1", { "plugin API": "v0.9.0", "HTTP API": "v0.9.1" })).toBeUndefined();
+    expect(unmarkedApiProblem("v0.9.1", { "plugin API": "v0.9.0", "HTTP API": null })).toMatch(
+      /\(HTTP API\): run pnpm api:update --release v0\.9\.1 /,
+    );
   });
 });

@@ -1,0 +1,4188 @@
+{
+  "version": "6.1.0",
+  "released": null,
+  "shape": {
+    "facts": {
+      "address prefix": "/api/v1",
+      "header of a change": "x-fdash: 1",
+      "header of a repeated change": "idempotency-key: ^[A-Za-z0-9_-]{8,128}$",
+      "header of a revision": "if-match: \"7\"",
+      "headers of versions": "x-fdash-api-version, x-fdash-build",
+      "GET /health": "a question, answers JSON, identity none",
+      "GET /me": "a question, answers JSON",
+      "GET /me/settings": "a question, answers JSON",
+      "PATCH /me/settings": "a change, answers JSON, revision required",
+      "GET /me/data/:key": "a question, answers JSON",
+      "PUT /me/data/:key": "a change, answers JSON, revision required",
+      "PUT /me/data/:key/:id": "a change, answers JSON, revision optional",
+      "DELETE /me/data/:key/:id": "a change, answers nothing, revision required",
+      "GET /roots": "a question, answers JSON",
+      "GET /mounts/providers": "a question, answers JSON",
+      "POST /mounts": "a change, answers JSON",
+      "GET /root": "a question, answers JSON",
+      "GET /fs/list": "a question, answers JSON",
+      "GET /fs/stat": "a question, answers JSON",
+      "GET /fs/parse": "a question, answers JSON",
+      "GET /fs/content": "a question, answers bytes",
+      "PUT /fs/upload": "a change, takes bytes, answers JSON",
+      "POST /plans/transfer": "a change, answers JSON",
+      "POST /plans/mkdir": "a change, answers JSON",
+      "POST /plans/folders": "a change, answers JSON",
+      "POST /plans/rename": "a change, answers JSON",
+      "POST /plans/delete": "a change, answers JSON",
+      "GET /plans/:id": "a question, answers JSON",
+      "DELETE /plans/:id": "a change, answers nothing",
+      "POST /jobs": "a change, answers JSON",
+      "POST /jobs/drafts": "a change, answers JSON",
+      "POST /jobs/drafts/:id/add": "a change, answers JSON",
+      "POST /jobs/drafts/:id/paste": "a change, answers JSON",
+      "POST /jobs/drafts/:id/start": "a change, answers JSON",
+      "GET /jobs": "a question, answers JSON",
+      "GET /jobs/:id": "a question, answers JSON",
+      "GET /jobs/:id/report": "a question, answers JSON",
+      "POST /jobs/:id/cancel": "a change, answers JSON",
+      "POST /jobs/:id/answer": "a change, answers JSON",
+      "POST /jobs/:id/resume": "a change, answers JSON",
+      "POST /jobs/:id/retry": "a change, answers JSON",
+      "DELETE /jobs/:id": "a change, answers nothing",
+      "POST /jobs/clear-finished": "a change, answers JSON",
+      "POST /jobs/upload": "a change, answers JSON",
+      "PUT /jobs/:id/files/:index": "a change, takes bytes, answers JSON",
+      "POST /jobs/download": "a change, answers JSON",
+      "GET /jobs/:id/download": "a question, answers bytes",
+      "GET /plugins": "a question, answers JSON",
+      "POST /plugins/:id/enable": "a change, answers JSON",
+      "POST /plugins/:id/disable": "a change, answers JSON",
+      "POST /plugins": "a change, takes bytes, answers JSON",
+      "POST /plugins/staged/:token/confirm": "a change, answers JSON",
+      "DELETE /plugins/:id": "a change, answers JSON",
+      "DELETE /plugins/:id/pending": "a change, answers nothing",
+      "GET /plugins/:id/settings": "a question, answers JSON",
+      "PATCH /plugins/:id/settings": "a change, answers JSON, revision required",
+      "POST /plugins/:id/commands/:commandId": "a change, answers JSON",
+      "POST /plugins/:id/tasks/:taskId": "a change, answers JSON",
+      "GET /plugins/:id/kv": "a question, answers JSON",
+      "PUT /plugins/:id/kv": "a change, answers nothing",
+      "DELETE /plugins/:id/kv": "a change, answers nothing",
+      "GET /plugins/:id/kv/keys": "a question, answers JSON",
+      "POST /plugins/:id/forms/:formId": "a change, answers JSON",
+      "POST /plugins/:id/columns/:columnId": "a change, answers JSON",
+      "DELETE /plugins/:id/forms/:formId": "a change, answers nothing",
+      "GET /plugins/:id/:version/assets/*": "a question, answers bytes",
+      "GET /plugins/:id/file-url": "a question, answers JSON",
+      "GET /fs/cap": "a question, answers bytes, identity none",
+      "POST /fs/hints": "a change, answers JSON",
+      "GET /fs/rendition": "a question, answers bytes, identity none",
+      "GET /system/restart": "a question, answers JSON",
+      "POST /system/restart": "a change, answers JSON",
+      "DELETE /system/restart": "a change, answers JSON",
+      "user data bookmarks": "document",
+      "user data tab-sets": "collection",
+      "user data folder-download": "document"
+    },
+    "demands": {},
+    "takes": {
+      "PATCH /me/settings, body": {
+        "$ref": "#/types/UserSettingsPatch"
+      },
+      "GET /me/data/:key, params": {
+        "$ref": "#/types/UserDataKeyParams"
+      },
+      "PUT /me/data/:key, params": {
+        "$ref": "#/types/UserDataKeyParams"
+      },
+      "PUT /me/data/:key, body": {
+        "$ref": "#/types/SaveUserDataRequest"
+      },
+      "PUT /me/data/:key/:id, params": {
+        "$ref": "#/types/UserDataItemParams"
+      },
+      "PUT /me/data/:key/:id, body": {
+        "$ref": "#/types/SaveUserDataRequest"
+      },
+      "DELETE /me/data/:key/:id, params": {
+        "$ref": "#/types/UserDataItemParams"
+      },
+      "GET /mounts/providers, query": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/types/VfsPathText"
+          }
+        },
+        "required": ["source"]
+      },
+      "POST /mounts, body": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/types/VfsPath"
+          },
+          "providerId": {
+            "$ref": "#/types/ProviderId"
+          }
+        },
+        "required": ["source"]
+      },
+      "GET /root, query": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPathText"
+          }
+        },
+        "required": ["path"]
+      },
+      "GET /fs/list, query": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPathText"
+          },
+          "hidden": {
+            "type": "string",
+            "enum": ["true", "false"]
+          },
+          "cursor": {
+            "$ref": "#/types/ListingCursor"
+          },
+          "limit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,5}$"
+          },
+          "filter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": ["path"]
+      },
+      "GET /fs/stat, query": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPathText"
+          }
+        },
+        "required": ["path"]
+      },
+      "GET /fs/parse, query": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPathText"
+          }
+        },
+        "required": ["path"]
+      },
+      "GET /fs/content, query": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPathText"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": ["inline", "attachment"]
+          }
+        },
+        "required": ["path"]
+      },
+      "PUT /fs/upload, query": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "$ref": "#/types/VfsPathText"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "conflict": {
+            "type": "string",
+            "enum": ["fail", "overwrite", "rename"]
+          }
+        },
+        "required": ["dir", "name"]
+      },
+      "POST /plans/transfer, body": {
+        "$ref": "#/types/TransferPlanRequest"
+      },
+      "POST /plans/transfer, body in bytes": {
+        "maximum": 33554432
+      },
+      "POST /plans/mkdir, body": {
+        "$ref": "#/types/CreateFolderPlanRequest"
+      },
+      "POST /plans/folders, body": {
+        "$ref": "#/types/CreateFoldersPlanRequest"
+      },
+      "POST /plans/folders, body in bytes": {
+        "maximum": 33554432
+      },
+      "POST /plans/rename, body": {
+        "$ref": "#/types/RenamePlanRequest"
+      },
+      "POST /plans/delete, body": {
+        "$ref": "#/types/DeletePlanRequest"
+      },
+      "POST /plans/delete, body in bytes": {
+        "maximum": 33554432
+      },
+      "GET /plans/:id, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "DELETE /plans/:id, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs, body": {
+        "$ref": "#/types/SubmitJobRequest"
+      },
+      "POST /jobs/drafts, body": {
+        "$ref": "#/types/CreateDraftRequest"
+      },
+      "POST /jobs/drafts, body in bytes": {
+        "maximum": 33554432
+      },
+      "POST /jobs/drafts/:id/add, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/drafts/:id/add, body": {
+        "$ref": "#/types/AddToDraftRequest"
+      },
+      "POST /jobs/drafts/:id/add, body in bytes": {
+        "maximum": 33554432
+      },
+      "POST /jobs/drafts/:id/paste, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/drafts/:id/paste, body": {
+        "$ref": "#/types/PasteDraftRequest"
+      },
+      "POST /jobs/drafts/:id/start, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/drafts/:id/start, body": {
+        "$ref": "#/types/StartDraftRequest"
+      },
+      "GET /jobs, query": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "pattern": "^(?:draft|queued|running|waitingInput|cancelling|succeeded|failed|cancelled|interrupted)(?:,(?:draft|queued|running|waitingInput|cancelling|succeeded|failed|cancelled|interrupted))*$"
+          }
+        }
+      },
+      "GET /jobs/:id, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "GET /jobs/:id/report, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/:id/cancel, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/:id/answer, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/:id/answer, body": {
+        "$ref": "#/types/JobAnswer"
+      },
+      "POST /jobs/:id/resume, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/:id/retry, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "DELETE /jobs/:id, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /jobs/upload, body": {
+        "$ref": "#/types/CreateUploadRequest"
+      },
+      "POST /jobs/upload, body in bytes": {
+        "maximum": 33554432
+      },
+      "PUT /jobs/:id/files/:index, params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/types/Id"
+          },
+          "index": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,8})$"
+          }
+        },
+        "required": ["id", "index"]
+      },
+      "POST /jobs/download, body": {
+        "$ref": "#/types/CreateDownloadRequest"
+      },
+      "POST /jobs/download, body in bytes": {
+        "maximum": 33554432
+      },
+      "GET /jobs/:id/download, params": {
+        "$ref": "#/types/IdParams"
+      },
+      "POST /plugins/:id/enable, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "POST /plugins/:id/disable, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "POST /plugins, query": {
+        "$ref": "#/types/InstallPluginQuery"
+      },
+      "POST /plugins/staged/:token/confirm, params": {
+        "$ref": "#/types/StagedPluginParams"
+      },
+      "DELETE /plugins/:id, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "DELETE /plugins/:id, query": {
+        "$ref": "#/types/RemovePluginQuery"
+      },
+      "DELETE /plugins/:id/pending, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "GET /plugins/:id/settings, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "PATCH /plugins/:id/settings, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "PATCH /plugins/:id/settings, body": {
+        "$ref": "#/types/PluginSettingsPatch"
+      },
+      "POST /plugins/:id/commands/:commandId, params": {
+        "$ref": "#/types/PluginCommandParams"
+      },
+      "POST /plugins/:id/commands/:commandId, body": {
+        "$ref": "#/types/InvokePluginCommandRequest"
+      },
+      "POST /plugins/:id/commands/:commandId, body in bytes": {
+        "maximum": 33554432
+      },
+      "POST /plugins/:id/tasks/:taskId, params": {
+        "$ref": "#/types/PluginTaskParams"
+      },
+      "POST /plugins/:id/tasks/:taskId, body": {
+        "$ref": "#/types/StartPluginTaskRequest"
+      },
+      "POST /plugins/:id/tasks/:taskId, body in bytes": {
+        "maximum": 33554432
+      },
+      "GET /plugins/:id/kv, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "GET /plugins/:id/kv, query": {
+        "$ref": "#/types/PluginDataKeyQuery"
+      },
+      "PUT /plugins/:id/kv, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "PUT /plugins/:id/kv, body": {
+        "$ref": "#/types/SetPluginDataRequest"
+      },
+      "DELETE /plugins/:id/kv, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "DELETE /plugins/:id/kv, query": {
+        "$ref": "#/types/PluginDataKeyQuery"
+      },
+      "GET /plugins/:id/kv/keys, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "GET /plugins/:id/kv/keys, query": {
+        "$ref": "#/types/PluginDataKeysQuery"
+      },
+      "POST /plugins/:id/forms/:formId, params": {
+        "$ref": "#/types/PluginFormParams"
+      },
+      "POST /plugins/:id/forms/:formId, body": {
+        "$ref": "#/types/PluginFormAnswer"
+      },
+      "POST /plugins/:id/forms/:formId, body in bytes": {
+        "maximum": 33554432
+      },
+      "POST /plugins/:id/columns/:columnId, params": {
+        "$ref": "#/types/PluginColumnParams"
+      },
+      "POST /plugins/:id/columns/:columnId, body": {
+        "$ref": "#/types/PluginColumnRequest"
+      },
+      "DELETE /plugins/:id/forms/:formId, params": {
+        "$ref": "#/types/PluginFormParams"
+      },
+      "GET /plugins/:id/:version/assets/*, params": {
+        "$ref": "#/types/PluginAssetParams"
+      },
+      "GET /plugins/:id/file-url, params": {
+        "$ref": "#/types/PluginIdParams"
+      },
+      "GET /plugins/:id/file-url, query": {
+        "$ref": "#/types/PluginFileUrlQuery"
+      },
+      "GET /fs/cap, query": {
+        "$ref": "#/types/CapabilityQuery"
+      },
+      "POST /fs/hints, body": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "$ref": "#/types/VfsPath"
+                },
+                "probe": {
+                  "type": "boolean"
+                },
+                "anyType": {
+                  "type": "boolean"
+                },
+                "rendition": {
+                  "type": "boolean"
+                },
+                "facts": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["path"]
+            }
+          },
+          "edge": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16384
+          }
+        },
+        "required": ["items", "edge"]
+      },
+      "GET /fs/rendition, query": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": ["token"]
+      },
+      "POST /system/restart, body": {
+        "$ref": "#/types/RestartRequest"
+      },
+      "user data bookmarks": {
+        "maxItems": 1000,
+        "type": "array",
+        "items": {
+          "$ref": "#/types/Bookmark"
+        }
+      },
+      "user data tab-sets": {
+        "$ref": "#/types/TabSet"
+      },
+      "user data tab-sets, items": {
+        "maximum": 200
+      },
+      "user data folder-download": {
+        "type": "object",
+        "properties": {
+          "defaultFormat": {
+            "anyOf": [
+              {
+                "$ref": "#/types/DownloadFormatRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["defaultFormat"],
+        "additionalProperties": false
+      },
+      "message of a client": {
+        "$ref": "#/types/WsClientMessage"
+      }
+    },
+    "gives": {
+      "every refusal": {
+        "$ref": "#/types/ApiError"
+      },
+      "GET /health, answer": {
+        "$ref": "#/types/HealthResponse"
+      },
+      "GET /me, answer": {
+        "$ref": "#/types/MeResponse"
+      },
+      "GET /me/settings, answer": {
+        "$ref": "#/types/UserSettingsResponse"
+      },
+      "PATCH /me/settings, answer": {
+        "$ref": "#/types/UserSettingsResponse"
+      },
+      "GET /me/data/:key, answer": {
+        "$ref": "#/types/UserDataResponse"
+      },
+      "PUT /me/data/:key, answer": {
+        "$ref": "#/types/UserDocumentResponse"
+      },
+      "PUT /me/data/:key/:id, answer": {
+        "$ref": "#/types/UserDataItem"
+      },
+      "GET /roots, answer": {
+        "type": "object",
+        "properties": {
+          "roots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/Root"
+            }
+          }
+        },
+        "required": ["roots"]
+      },
+      "GET /mounts/providers, answer": {
+        "type": "object",
+        "properties": {
+          "onEnter": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/types/ProviderId"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label"]
+            }
+          },
+          "openAs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "$ref": "#/types/ProviderId"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label"]
+            }
+          }
+        },
+        "required": ["onEnter", "openAs"]
+      },
+      "POST /mounts, answer": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/types/Root"
+          }
+        },
+        "required": ["root"]
+      },
+      "GET /root, answer": {
+        "$ref": "#/types/Root"
+      },
+      "GET /fs/list, answer": {
+        "$ref": "#/types/DirectoryListing"
+      },
+      "GET /fs/stat, answer": {
+        "$ref": "#/types/Entry"
+      },
+      "GET /fs/parse, answer": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["path"]
+      },
+      "PUT /fs/upload, answer": {
+        "$ref": "#/types/Entry"
+      },
+      "POST /plans/transfer, answer": {
+        "$ref": "#/types/Plan"
+      },
+      "POST /plans/mkdir, answer": {
+        "$ref": "#/types/Plan"
+      },
+      "POST /plans/folders, answer": {
+        "$ref": "#/types/Plan"
+      },
+      "POST /plans/rename, answer": {
+        "$ref": "#/types/Plan"
+      },
+      "POST /plans/delete, answer": {
+        "$ref": "#/types/Plan"
+      },
+      "GET /plans/:id, answer": {
+        "$ref": "#/types/Plan"
+      },
+      "POST /jobs, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/drafts, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/drafts/:id/add, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/drafts/:id/paste, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/drafts/:id/start, answer": {
+        "$ref": "#/types/Job"
+      },
+      "GET /jobs, answer": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/Job"
+            }
+          }
+        },
+        "required": ["jobs"]
+      },
+      "GET /jobs/:id, answer": {
+        "$ref": "#/types/Job"
+      },
+      "GET /jobs/:id/report, answer": {
+        "$ref": "#/types/JobReport"
+      },
+      "POST /jobs/:id/cancel, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/:id/answer, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/:id/resume, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/:id/retry, answer": {
+        "$ref": "#/types/Job"
+      },
+      "POST /jobs/clear-finished, answer": {
+        "$ref": "#/types/ClearFinishedJobsResponse"
+      },
+      "POST /jobs/upload, answer": {
+        "$ref": "#/types/CreateUploadResponse"
+      },
+      "PUT /jobs/:id/files/:index, answer": {
+        "$ref": "#/types/UploadFileResponse"
+      },
+      "POST /jobs/download, answer": {
+        "$ref": "#/types/Job"
+      },
+      "GET /plugins, answer": {
+        "$ref": "#/types/ListPluginsResponse"
+      },
+      "POST /plugins/:id/enable, answer": {
+        "$ref": "#/types/Plugin"
+      },
+      "POST /plugins/:id/disable, answer": {
+        "$ref": "#/types/Plugin"
+      },
+      "POST /plugins, answer": {
+        "$ref": "#/types/StagedPlugin"
+      },
+      "POST /plugins/staged/:token/confirm, answer": {
+        "$ref": "#/types/PluginChangeResponse"
+      },
+      "DELETE /plugins/:id, answer": {
+        "$ref": "#/types/PluginChangeResponse"
+      },
+      "GET /plugins/:id/settings, answer": {
+        "$ref": "#/types/PluginSettingsResponse"
+      },
+      "PATCH /plugins/:id/settings, answer": {
+        "$ref": "#/types/PluginSettingsResponse"
+      },
+      "POST /plugins/:id/commands/:commandId, answer": {
+        "$ref": "#/types/PluginCommandResult"
+      },
+      "POST /plugins/:id/tasks/:taskId, answer": {
+        "$ref": "#/types/Job"
+      },
+      "GET /plugins/:id/kv, answer": {
+        "$ref": "#/types/PluginDataEntry"
+      },
+      "GET /plugins/:id/kv/keys, answer": {
+        "$ref": "#/types/PluginDataKeys"
+      },
+      "POST /plugins/:id/forms/:formId, answer": {
+        "$ref": "#/types/PluginCommandResult"
+      },
+      "POST /plugins/:id/columns/:columnId, answer": {
+        "$ref": "#/types/PluginColumnResponse"
+      },
+      "GET /plugins/:id/file-url, answer": {
+        "$ref": "#/types/PluginFileUrlResponse"
+      },
+      "POST /fs/hints, answer": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/FileHint"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "GET /system/restart, answer": {
+        "$ref": "#/types/RestartState"
+      },
+      "POST /system/restart, answer": {
+        "$ref": "#/types/RestartState"
+      },
+      "DELETE /system/restart, answer": {
+        "$ref": "#/types/RestartState"
+      },
+      "user data bookmarks": {
+        "maxItems": 1000,
+        "type": "array",
+        "items": {
+          "$ref": "#/types/Bookmark"
+        }
+      },
+      "user data tab-sets": {
+        "$ref": "#/types/TabSet"
+      },
+      "user data folder-download": {
+        "type": "object",
+        "properties": {
+          "defaultFormat": {
+            "anyOf": [
+              {
+                "$ref": "#/types/DownloadFormatRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["defaultFormat"],
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "welcome": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "apiVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "build": {
+              "type": "string",
+              "minLength": 1
+            },
+            "startId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "resumed": {
+              "type": "boolean"
+            }
+          },
+          "required": ["apiVersion", "build", "startId", "resumed"]
+        }
+      },
+      "resync": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      "job.updated": {
+        "version": 7,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "job": {
+              "$ref": "#/types/Job"
+            }
+          },
+          "required": ["job"]
+        }
+      },
+      "job.removed": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/types/Id"
+            }
+          },
+          "required": ["id"]
+        }
+      },
+      "job.progress": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/types/Id"
+            },
+            "progress": {
+              "$ref": "#/types/JobProgress"
+            }
+          },
+          "required": ["id", "progress"]
+        }
+      },
+      "job.question": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/types/Id"
+            },
+            "question": {
+              "$ref": "#/types/JobQuestion"
+            }
+          },
+          "required": ["id", "question"]
+        }
+      },
+      "plugins.changed": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      "settings.changed": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["revision"]
+        }
+      },
+      "userData.changed": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "id": {
+              "$ref": "#/types/Id"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["key"]
+        }
+      },
+      "system.restart": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "$ref": "#/types/RestartState"
+            }
+          },
+          "required": ["state"]
+        }
+      },
+      "mounts.closed": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "roots": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "reason": {
+              "type": "string",
+              "enum": ["pluginUnavailable", "sourceChanged", "providerFailed"]
+            }
+          },
+          "required": ["roots", "reason"]
+        }
+      }
+    },
+    "types": {
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/types/ErrorBody"
+          }
+        },
+        "required": ["error"]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "$ref": "#/types/ErrorCode"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": ["code", "message"]
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "NOT_FOUND",
+          "ALREADY_EXISTS",
+          "PERMISSION_DENIED",
+          "OUTSIDE_ROOT",
+          "NOT_A_DIRECTORY",
+          "ROOT_READ_ONLY",
+          "INVALID_NAME",
+          "CYCLE",
+          "NO_SPACE",
+          "IO_ERROR",
+          "CANCELLED",
+          "CONFLICT",
+          "INVALID_TRANSITION",
+          "PLUGIN_ERROR",
+          "VALIDATION_ERROR",
+          "UNSUPPORTED",
+          "WORKER_CRASHED",
+          "WORKER_UNRESPONSIVE",
+          "PROTOCOL_ERROR",
+          "PLAN_EXPIRED",
+          "UPLOAD_INTERRUPTED",
+          "DOWNLOAD_INTERRUPTED"
+        ]
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": ["status", "version"]
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/types/Id"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "maxUploadFileBytes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["maxUploadFileBytes"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "displayName", "limits"]
+      },
+      "Id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      },
+      "UserSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "$ref": "#/types/Revision"
+          },
+          "settings": {
+            "$ref": "#/types/UserSettings"
+          }
+        },
+        "required": ["revision", "settings"]
+      },
+      "Revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "UserSettings": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": ["system", "light", "dark"]
+          },
+          "dateFormat": {
+            "type": "string",
+            "enum": ["locale", "iso"]
+          },
+          "sizeFormat": {
+            "type": "string",
+            "enum": ["binary", "decimal"]
+          },
+          "keymap": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "defaultConflictPolicy": {
+            "$ref": "#/types/ConflictPolicy"
+          },
+          "newTabLocation": {
+            "type": "string",
+            "enum": ["home", "current"]
+          },
+          "defaultViewMode": {
+            "type": "string",
+            "enum": ["details", "compact"]
+          },
+          "defaultSort": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": ["name", "ext", "size", "mtime"]
+              },
+              "dir": {
+                "type": "string",
+                "enum": ["asc", "desc"]
+              }
+            },
+            "required": ["key", "dir"]
+          },
+          "showHidden": {
+            "type": "boolean"
+          },
+          "homeFolder": {
+            "$ref": "#/types/VfsPath"
+          },
+          "actionBar": {
+            "$ref": "#/types/ActionBarOrder"
+          },
+          "defaultViewers": {
+            "$ref": "#/types/DefaultViewers"
+          }
+        },
+        "required": [
+          "theme",
+          "dateFormat",
+          "sizeFormat",
+          "keymap",
+          "defaultConflictPolicy",
+          "newTabLocation",
+          "defaultViewMode",
+          "defaultSort",
+          "showHidden",
+          "actionBar",
+          "defaultViewers"
+        ]
+      },
+      "ConflictPolicy": {
+        "type": "string",
+        "enum": ["ask", "overwrite", "skip", "rename", "overwriteIfNewer"]
+      },
+      "VfsPath": {
+        "type": "object",
+        "properties": {
+          "rootId": {
+            "$ref": "#/types/RootId"
+          },
+          "mount": {
+            "$ref": "#/types/Mount"
+          },
+          "segments": {
+            "maxItems": 1024,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PathSegment"
+            }
+          }
+        },
+        "required": ["rootId", "segments"],
+        "additionalProperties": false
+      },
+      "RootId": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"
+      },
+      "Mount": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/types/VfsPath"
+          },
+          "providerId": {
+            "$ref": "#/types/ProviderId"
+          }
+        },
+        "required": ["source", "providerId"],
+        "additionalProperties": false
+      },
+      "ProviderId": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9-]{0,63}$"
+      },
+      "PathSegment": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 5464,
+                "format": "base64",
+                "contentEncoding": "base64",
+                "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+              }
+            },
+            "required": ["bytes"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ActionBarOrder": {
+        "type": "object",
+        "properties": {
+          "browsing": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "selection": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        },
+        "required": ["browsing", "selection"]
+      },
+      "DefaultViewers": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^\\.[a-z0-9]{1,32}$"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+        }
+      },
+      "UserSettingsPatch": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": ["system", "light", "dark"]
+          },
+          "dateFormat": {
+            "type": "string",
+            "enum": ["locale", "iso"]
+          },
+          "sizeFormat": {
+            "type": "string",
+            "enum": ["binary", "decimal"]
+          },
+          "keymap": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "defaultConflictPolicy": {
+            "$ref": "#/types/ConflictPolicy"
+          },
+          "newTabLocation": {
+            "type": "string",
+            "enum": ["home", "current"]
+          },
+          "defaultViewMode": {
+            "type": "string",
+            "enum": ["details", "compact"]
+          },
+          "defaultSort": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": ["name", "ext", "size", "mtime"]
+              },
+              "dir": {
+                "type": "string",
+                "enum": ["asc", "desc"]
+              }
+            },
+            "required": ["key", "dir"]
+          },
+          "showHidden": {
+            "type": "boolean"
+          },
+          "homeFolder": {
+            "anyOf": [
+              {
+                "$ref": "#/types/VfsPath"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actionBar": {
+            "$ref": "#/types/ActionBarOrder"
+          },
+          "defaultViewers": {
+            "$ref": "#/types/DefaultViewers"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UserDataKeyParams": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/types/UserDataKey"
+          }
+        },
+        "required": ["key"]
+      },
+      "UserDataKey": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "UserDataResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/types/UserDocumentResponse"
+          },
+          {
+            "$ref": "#/types/UserCollectionResponse"
+          }
+        ]
+      },
+      "UserDocumentResponse": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "string",
+            "const": "document"
+          },
+          "key": {
+            "$ref": "#/types/UserDataKey"
+          },
+          "revision": {
+            "$ref": "#/types/Revision"
+          },
+          "value": {}
+        },
+        "required": ["shape", "key", "revision", "value"]
+      },
+      "UserCollectionResponse": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "string",
+            "const": "collection"
+          },
+          "key": {
+            "$ref": "#/types/UserDataKey"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/UserDataItem"
+            }
+          }
+        },
+        "required": ["shape", "key", "items"]
+      },
+      "UserDataItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/types/Id"
+          },
+          "revision": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "$ref": "#/types/Timestamp"
+          },
+          "value": {}
+        },
+        "required": ["id", "revision", "updatedAt", "value"]
+      },
+      "Timestamp": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "SaveUserDataRequest": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": ["value"],
+        "additionalProperties": false
+      },
+      "UserDataItemParams": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/types/UserDataKey"
+          },
+          "id": {
+            "$ref": "#/types/Id"
+          }
+        },
+        "required": ["key", "id"]
+      },
+      "Root": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "label": {
+            "type": "string"
+          },
+          "capabilities": {
+            "$ref": "#/types/RootCapabilities"
+          }
+        },
+        "required": ["path", "label", "capabilities"]
+      },
+      "RootCapabilities": {
+        "type": "object",
+        "properties": {
+          "writable": {
+            "type": "boolean"
+          },
+          "caseSensitive": {
+            "type": "boolean"
+          },
+          "supportsSymlinks": {
+            "type": "boolean"
+          },
+          "supportsPosixPermissions": {
+            "type": "boolean"
+          },
+          "nameRules": {
+            "$ref": "#/types/NameRules"
+          }
+        },
+        "required": ["writable", "caseSensitive", "supportsSymlinks", "supportsPosixPermissions"]
+      },
+      "NameRules": {
+        "type": "object",
+        "properties": {
+          "charset": {
+            "type": "string",
+            "enum": ["posix", "windows"]
+          },
+          "requiresUtf8": {
+            "type": "boolean"
+          },
+          "maxLength": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["charset", "requiresUtf8", "maxLength"]
+      },
+      "VfsPathText": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 32768
+      },
+      "ListingCursor": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "DirectoryListing": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/Entry"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "cursor": {
+            "$ref": "#/types/ListingCursor"
+          }
+        },
+        "required": ["path", "entries", "complete"]
+      },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["file", "directory", "symlink", "other"]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mtimeMs": {
+            "$ref": "#/types/FileTime"
+          },
+          "mode": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "isHidden": {
+            "type": "boolean"
+          },
+          "symlink": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "$ref": "#/types/VfsPath"
+              }
+            }
+          },
+          "childCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["path", "displayName", "kind", "mtimeMs", "isHidden"]
+      },
+      "FileTime": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "TransferPlanRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["copy", "move"]
+          },
+          "sources": {
+            "minItems": 1,
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/VfsPath"
+            }
+          },
+          "targetDir": {
+            "$ref": "#/types/VfsPath"
+          },
+          "conflictPolicy": {
+            "$ref": "#/types/ConflictPolicy"
+          }
+        },
+        "required": ["kind", "sources", "targetDir", "conflictPolicy"]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/types/Id"
+          },
+          "title": {
+            "type": "string"
+          },
+          "origin": {
+            "$ref": "#/types/PlanOrigin"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/Operation"
+            }
+          },
+          "conflictPolicy": {
+            "$ref": "#/types/ConflictPolicy"
+          },
+          "requiresConfirmation": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "$ref": "#/types/Timestamp"
+          }
+        },
+        "required": ["id", "title", "origin", "operations", "conflictPolicy", "requiresConfirmation"]
+      },
+      "PlanOrigin": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "core"
+              }
+            },
+            "required": ["kind"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "plugin"
+              },
+              "pluginId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["kind", "pluginId"]
+          }
+        ]
+      },
+      "Operation": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "mkdir"
+              },
+              "path": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["type", "path"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "copy"
+              },
+              "from": {
+                "$ref": "#/types/VfsPath"
+              },
+              "to": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["type", "from", "to"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "move"
+              },
+              "from": {
+                "$ref": "#/types/VfsPath"
+              },
+              "to": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["type", "from", "to"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "rename"
+              },
+              "path": {
+                "$ref": "#/types/VfsPath"
+              },
+              "newName": {
+                "$ref": "#/types/PathSegment"
+              }
+            },
+            "required": ["type", "path", "newName"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "delete"
+              },
+              "path": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["type", "path"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "writeFile"
+              },
+              "path": {
+                "$ref": "#/types/VfsPath"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": ["type", "path", "size", "sha256"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "pluginOperation"
+              },
+              "pluginId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operationId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input": {
+                "$ref": "#/types/__schema0"
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/VfsPath"
+                }
+              },
+              "declaredOutputs": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/VfsPath"
+                }
+              }
+            },
+            "required": ["type", "pluginId", "operationId", "input", "inputs", "declaredOutputs"]
+          }
+        ]
+      },
+      "__schema0": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          },
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/__schema0"
+            }
+          },
+          {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/types/__schema0"
+            }
+          }
+        ]
+      },
+      "CreateFolderPlanRequest": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "$ref": "#/types/VfsPath"
+          },
+          "name": {
+            "$ref": "#/types/PathSegment"
+          }
+        },
+        "required": ["parent", "name"]
+      },
+      "CreateFoldersPlanRequest": {
+        "type": "object",
+        "properties": {
+          "parent": {
+            "$ref": "#/types/VfsPath"
+          },
+          "folders": {
+            "minItems": 1,
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "$ref": "#/types/PathSegment"
+              }
+            }
+          }
+        },
+        "required": ["parent", "folders"]
+      },
+      "RenamePlanRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "newName": {
+            "$ref": "#/types/PathSegment"
+          }
+        },
+        "required": ["path", "newName"]
+      },
+      "DeletePlanRequest": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "minItems": 1,
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/VfsPath"
+            }
+          }
+        },
+        "required": ["paths"]
+      },
+      "IdParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/types/Id"
+          }
+        },
+        "required": ["id"]
+      },
+      "SubmitJobRequest": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "$ref": "#/types/Id"
+          },
+          "excludedOperations": {
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": ["planId"]
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/types/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["plan", "pluginTask", "upload", "download"]
+          },
+          "status": {
+            "$ref": "#/types/JobStatus"
+          },
+          "label": {
+            "$ref": "#/types/JobLabel"
+          },
+          "plan": {
+            "$ref": "#/types/Plan"
+          },
+          "draft": {
+            "$ref": "#/types/JobDraft"
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "pluginId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "taskName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pluginVersion": {
+                "type": "string"
+              },
+              "quiet": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": ["pluginId", "taskName", "pluginVersion"]
+          },
+          "progress": {
+            "$ref": "#/types/JobProgress"
+          },
+          "result": {
+            "$ref": "#/types/JobResult"
+          },
+          "error": {
+            "$ref": "#/types/ErrorBody"
+          },
+          "question": {
+            "$ref": "#/types/JobQuestion"
+          },
+          "holdReason": {
+            "type": "string",
+            "const": "restart"
+          },
+          "createdAt": {
+            "$ref": "#/types/Timestamp"
+          },
+          "startedAt": {
+            "$ref": "#/types/Timestamp"
+          },
+          "finishedAt": {
+            "$ref": "#/types/Timestamp"
+          },
+          "attempt": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "notResumable": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["reason"]
+          },
+          "retriedAs": {
+            "$ref": "#/types/Id"
+          }
+        },
+        "required": ["id", "kind", "status", "label", "progress", "createdAt", "attempt"]
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "queued",
+          "running",
+          "waitingInput",
+          "cancelling",
+          "succeeded",
+          "failed",
+          "cancelled",
+          "interrupted"
+        ]
+      },
+      "JobLabel": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["copy", "move"]
+              },
+              "items": {
+                "$ref": "#/types/JobLabelItems"
+              },
+              "target": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["kind", "items"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "delete"
+              },
+              "items": {
+                "$ref": "#/types/JobLabelItems"
+              }
+            },
+            "required": ["kind", "items"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "rename"
+              },
+              "items": {
+                "$ref": "#/types/JobLabelItems"
+              },
+              "newName": {
+                "$ref": "#/types/PathSegment"
+              }
+            },
+            "required": ["kind", "items", "newName"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "newFolder"
+              },
+              "items": {
+                "$ref": "#/types/JobLabelItems"
+              },
+              "target": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["kind", "items", "target"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "plugin"
+              },
+              "pluginId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commandId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "items": {
+                "$ref": "#/types/JobLabelItems"
+              }
+            },
+            "required": ["kind", "pluginId", "title"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "upload"
+              },
+              "items": {
+                "$ref": "#/types/JobLabelItems"
+              },
+              "target": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["kind", "items", "target"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "download"
+              },
+              "items": {
+                "$ref": "#/types/JobLabelItems"
+              },
+              "fileName": {
+                "$ref": "#/types/PathSegment"
+              }
+            },
+            "required": ["kind", "items", "fileName"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "text"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "text"]
+          }
+        ]
+      },
+      "JobLabelItems": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PathSegment"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["names", "count"]
+      },
+      "JobDraft": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "transfer"
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["copy", "cut"]
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/VfsPath"
+                }
+              }
+            },
+            "required": ["kind", "mode", "sources"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "planTemplate"
+              },
+              "pluginId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pluginVersion": {
+                "type": "string"
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "operationId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "inputs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/types/VfsPath"
+                      }
+                    },
+                    "declaredOutputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/types/PathSegment"
+                        }
+                      }
+                    }
+                  },
+                  "required": ["operationId", "inputs", "declaredOutputs"]
+                }
+              },
+              "conflictPolicy": {
+                "$ref": "#/types/ConflictPolicy"
+              }
+            },
+            "required": ["kind", "pluginId", "pluginVersion", "operations", "conflictPolicy"]
+          }
+        ]
+      },
+      "JobProgress": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": ["scanning", "working"]
+          },
+          "waiting": {
+            "type": "boolean",
+            "const": true
+          },
+          "bytesDone": {
+            "type": "number",
+            "minimum": 0
+          },
+          "bytesTotal": {
+            "type": "number",
+            "minimum": 0
+          },
+          "itemsDone": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "itemsTotal": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currentItem": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["phase", "bytesDone", "itemsDone"]
+      },
+      "JobResult": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "$ref": "#/types/Id"
+          },
+          "report": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["rows"]
+          },
+          "itemsSkipped": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobQuestion": {
+        "oneOf": [
+          {
+            "$ref": "#/types/ConflictQuestion"
+          },
+          {
+            "$ref": "#/types/ChoiceQuestion"
+          },
+          {
+            "$ref": "#/types/InvalidNameQuestion"
+          }
+        ]
+      },
+      "ConflictQuestion": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "const": "conflict"
+          },
+          "source": {
+            "$ref": "#/types/VfsPath"
+          },
+          "target": {
+            "$ref": "#/types/VfsPath"
+          },
+          "sourceSize": {
+            "type": "number",
+            "minimum": 0
+          },
+          "targetSize": {
+            "type": "number",
+            "minimum": 0
+          },
+          "sourceMtimeMs": {
+            "$ref": "#/types/FileTime"
+          },
+          "targetMtimeMs": {
+            "$ref": "#/types/FileTime"
+          }
+        },
+        "required": ["questionId", "kind", "source", "target"]
+      },
+      "ChoiceQuestion": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "const": "choice"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "choices": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["id", "label"]
+            }
+          },
+          "defaultChoice": {
+            "type": "string"
+          }
+        },
+        "required": ["questionId", "kind", "title", "message", "choices"]
+      },
+      "InvalidNameQuestion": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "const": "invalidName"
+          },
+          "source": {
+            "$ref": "#/types/VfsPath"
+          },
+          "target": {
+            "$ref": "#/types/VfsPath"
+          },
+          "problem": {
+            "type": "string",
+            "enum": ["notUtf8", "reservedCharacter", "reservedName", "trailingDotOrSpace", "tooLong"]
+          },
+          "suggestedName": {
+            "$ref": "#/types/PathSegment"
+          }
+        },
+        "required": ["questionId", "kind", "source", "target", "problem", "suggestedName"]
+      },
+      "CreateDraftRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["copy", "cut"]
+          },
+          "sources": {
+            "minItems": 1,
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/VfsPath"
+            }
+          }
+        },
+        "required": ["kind", "sources"]
+      },
+      "AddToDraftRequest": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "minItems": 1,
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/VfsPath"
+            }
+          }
+        },
+        "required": ["sources"]
+      },
+      "PasteDraftRequest": {
+        "type": "object",
+        "properties": {
+          "targetDir": {
+            "$ref": "#/types/VfsPath"
+          },
+          "conflictPolicy": {
+            "$ref": "#/types/ConflictPolicy"
+          }
+        },
+        "required": ["targetDir", "conflictPolicy"]
+      },
+      "StartDraftRequest": {
+        "type": "object",
+        "properties": {
+          "targetDir": {
+            "$ref": "#/types/VfsPath"
+          },
+          "conflictPolicy": {
+            "$ref": "#/types/ConflictPolicy"
+          }
+        },
+        "required": ["targetDir"]
+      },
+      "JobReport": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "columns": {
+            "minItems": 1,
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/ReportColumn"
+            }
+          },
+          "rows": {
+            "maxItems": 10000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "$ref": "#/types/ReportCell"
+              }
+            }
+          }
+        },
+        "required": ["columns", "rows"]
+      },
+      "ReportColumn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["text", "number", "date", "badge"]
+          }
+        },
+        "required": ["id", "title", "kind"]
+      },
+      "ReportCell": {
+        "type": ["string", "number", "boolean", "null"]
+      },
+      "JobAnswer": {
+        "anyOf": [
+          {
+            "$ref": "#/types/ConflictAnswer"
+          },
+          {
+            "$ref": "#/types/ChoiceAnswer"
+          }
+        ]
+      },
+      "ConflictAnswer": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resolution": {
+            "$ref": "#/types/ConflictResolution"
+          },
+          "applyToAll": {
+            "type": "boolean"
+          }
+        },
+        "required": ["questionId", "resolution", "applyToAll"]
+      },
+      "ConflictResolution": {
+        "type": "string",
+        "enum": ["overwrite", "skip", "rename"]
+      },
+      "ChoiceAnswer": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "choice": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["questionId", "choice"]
+      },
+      "ClearFinishedJobsResponse": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["removed"]
+      },
+      "CreateUploadRequest": {
+        "type": "object",
+        "properties": {
+          "targetDir": {
+            "$ref": "#/types/VfsPath"
+          },
+          "files": {
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/UploadFile"
+            }
+          },
+          "folders": {
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "$ref": "#/types/PathSegment"
+              }
+            }
+          },
+          "conflictPolicy": {
+            "type": "string",
+            "enum": ["ask", "overwrite", "rename"]
+          }
+        },
+        "required": ["targetDir", "files", "folders", "conflictPolicy"]
+      },
+      "UploadFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PathSegment"
+            }
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["path", "size"]
+      },
+      "CreateUploadResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "const": "started"
+              },
+              "job": {
+                "$ref": "#/types/Job"
+              }
+            },
+            "required": ["outcome", "job"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "const": "exists"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            "required": ["outcome", "files"]
+          }
+        ]
+      },
+      "UploadFileResponse": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "$ref": "#/types/Job"
+          }
+        },
+        "required": ["job"]
+      },
+      "CreateDownloadRequest": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "minItems": 1,
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/VfsPath"
+            }
+          },
+          "pluginId": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["sources", "pluginId", "operationId"]
+      },
+      "ListPluginsResponse": {
+        "type": "object",
+        "properties": {
+          "plugins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/Plugin"
+            }
+          },
+          "restartRequired": {
+            "type": "boolean"
+          }
+        },
+        "required": ["plugins", "restartRequired"]
+      },
+      "Plugin": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "enum": ["builtin", "installed"]
+          },
+          "status": {
+            "$ref": "#/types/PluginStatus"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "object",
+            "properties": {
+              "fs": {
+                "type": "string",
+                "enum": ["none", "read"]
+              },
+              "network": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["fs", "network"]
+          },
+          "pending": {
+            "$ref": "#/types/PluginPendingChange"
+          },
+          "pendingError": {
+            "$ref": "#/types/ErrorBody"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginCommand"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginCategory"
+            }
+          },
+          "viewers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginViewer"
+            }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginPage"
+            }
+          },
+          "fileTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginFileType"
+            }
+          },
+          "downloads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginDownload"
+            }
+          },
+          "hasSettings": {
+            "type": "boolean"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginColumn"
+            }
+          },
+          "vfsProviders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginVfsProvider"
+            }
+          },
+          "renditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/PluginRendition"
+            }
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["id", "name", "version", "source", "status", "permissions", "commands"]
+      },
+      "PluginStatus": {
+        "type": "string",
+        "enum": ["enabled", "disabled", "autoDisabled", "failed"]
+      },
+      "PluginPendingChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "install"
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["kind", "version"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "upgrade"
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["kind", "version"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "remove"
+              }
+            },
+            "required": ["kind"]
+          }
+        ]
+      },
+      "PluginCommand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["contextMenu", "toolbar", "actionDialog", "palette"]
+            }
+          },
+          "when": {
+            "type": "string"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "iconSvg": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "when": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "iconSvg": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8192
+                }
+              },
+              "required": ["when"]
+            }
+          },
+          "category": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "page": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["id", "title", "placements", "keys"]
+      },
+      "PluginCategory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iconSvg": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          }
+        },
+        "required": ["id", "title"]
+      },
+      "PluginViewer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fileTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            }
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:\\.[a-z0-9]+)+$"
+            }
+          },
+          "mimeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 255
+            }
+          },
+          "mobile": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "title", "page", "fileTypes", "extensions", "mimeTypes", "mobile"]
+      },
+      "PluginPage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "page": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mobile": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "title", "page", "mobile"]
+      },
+      "PluginFileType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:\\.[a-z0-9]+)+$"
+            }
+          },
+          "mimeTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 255
+            }
+          },
+          "iconSvg": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192
+          },
+          "badge": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "priority": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "magic": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "hex": {
+                        "type": "string",
+                        "minLength": 2
+                      }
+                    },
+                    "required": ["offset", "hex"]
+                  }
+                },
+                "text": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["priority"]
+            }
+          }
+        },
+        "required": ["id", "title", "extensions", "mimeTypes", "iconSvg"]
+      },
+      "PluginDownload": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "extension": {
+            "type": "string",
+            "pattern": "^(?:\\.[a-z0-9]+)+$"
+          },
+          "mime": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 255
+          }
+        },
+        "required": ["operationId", "label", "extension", "mime"]
+      },
+      "PluginColumn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 130
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": ["text", "number", "date", "badge"]
+          }
+        },
+        "required": ["id", "title", "type"]
+      },
+      "PluginVfsProvider": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:\\.[a-z0-9]+)+$"
+            }
+          }
+        },
+        "required": ["id", "label", "extensions"]
+      },
+      "PluginRendition": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fileTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            }
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(?:\\.[a-z0-9]+)+$"
+            }
+          }
+        },
+        "required": ["id", "fileTypes", "extensions"]
+      },
+      "PluginIdParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          }
+        },
+        "required": ["id"]
+      },
+      "InstallPluginQuery": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": ["name"]
+      },
+      "StagedPlugin": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$"
+          },
+          "plugin": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "permissions": {
+                "type": "object",
+                "properties": {
+                  "fs": {
+                    "type": "string",
+                    "enum": ["none", "read"]
+                  },
+                  "network": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["fs", "network"]
+              }
+            },
+            "required": ["id", "name", "version", "permissions"]
+          },
+          "upgradeFrom": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresAt": {
+            "$ref": "#/types/Timestamp"
+          }
+        },
+        "required": ["token", "plugin", "expiresAt"]
+      },
+      "StagedPluginParams": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$"
+          }
+        },
+        "required": ["token"]
+      },
+      "PluginChangeResponse": {
+        "type": "object",
+        "properties": {
+          "plugin": {
+            "$ref": "#/types/Plugin"
+          },
+          "effective": {
+            "type": "string",
+            "enum": ["afterRestart", "now"]
+          }
+        },
+        "required": ["plugin", "effective"]
+      },
+      "RemovePluginQuery": {
+        "type": "object",
+        "properties": {
+          "deleteData": {
+            "type": "string",
+            "enum": ["true", "false"]
+          }
+        }
+      },
+      "PluginSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "$ref": "#/types/Revision"
+          },
+          "schema": {
+            "$ref": "#/types/FormSchema"
+          },
+          "values": {
+            "$ref": "#/types/FormValues"
+          },
+          "secrets": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        },
+        "required": ["revision", "schema", "values", "secrets"]
+      },
+      "FormSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "object"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "properties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "string"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "type": "string"
+                    },
+                    "enum": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "enumTitles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "minLength": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "maxLength": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "secret": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": ["number", "integer"]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "type": "number"
+                    },
+                    "minimum": {
+                      "type": "number"
+                    },
+                    "maximum": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "boolean"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["type"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "array"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "string"
+                        },
+                        "enum": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": ["type"],
+                      "additionalProperties": false
+                    },
+                    "default": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": ["type", "items"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            }
+          }
+        },
+        "required": ["type", "properties"],
+        "additionalProperties": false
+      },
+      "FormValues": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "additionalProperties": {
+          "$ref": "#/types/FormValue"
+        }
+      },
+      "FormValue": {
+        "anyOf": [
+          {
+            "type": "string",
+            "maxLength": 65536
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "maxItems": 1000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 65536
+            }
+          }
+        ]
+      },
+      "PluginSettingsPatch": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/types/FormValue"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": ["values"]
+      },
+      "PluginCommandParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "commandId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 130
+          }
+        },
+        "required": ["id", "commandId"]
+      },
+      "InvokePluginCommandRequest": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/VfsPath"
+            }
+          },
+          "cwd": {
+            "$ref": "#/types/VfsPath"
+          },
+          "layout": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "pointer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["selection", "layout", "pointer"]
+      },
+      "PluginCommandResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "none"
+              }
+            },
+            "required": ["type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "message"
+              },
+              "level": {
+                "type": "string",
+                "enum": ["info", "warning", "error"]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            "required": ["type", "level", "text"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "task"
+              },
+              "job": {
+                "$ref": "#/types/Job"
+              }
+            },
+            "required": ["type", "job"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "plan"
+              },
+              "plan": {
+                "$ref": "#/types/Plan"
+              }
+            },
+            "required": ["type", "plan"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "openPath"
+              },
+              "path": {
+                "$ref": "#/types/VfsPath"
+              }
+            },
+            "required": ["type", "path"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "draft"
+              },
+              "job": {
+                "$ref": "#/types/Job"
+              }
+            },
+            "required": ["type", "job"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "form"
+              },
+              "form": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "schema": {
+                    "$ref": "#/types/FormSchema"
+                  },
+                  "values": {
+                    "$ref": "#/types/FormValues"
+                  }
+                },
+                "required": ["id", "title", "schema", "values"]
+              }
+            },
+            "required": ["type", "form"]
+          }
+        ]
+      },
+      "PluginTaskParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 130
+          }
+        },
+        "required": ["id", "taskId"]
+      },
+      "StartPluginTaskRequest": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/types/__schema0"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["input"]
+      },
+      "PluginDataKeyQuery": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/types/PageDataKey"
+          }
+        },
+        "required": ["key"]
+      },
+      "PageDataKey": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "PluginDataEntry": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/types/__schema0"
+          }
+        }
+      },
+      "SetPluginDataRequest": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/types/PageDataKey"
+          },
+          "value": {
+            "$ref": "#/types/__schema0"
+          }
+        },
+        "required": ["key", "value"]
+      },
+      "PluginDataKeysQuery": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      },
+      "PluginDataKeys": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["keys"]
+      },
+      "PluginFormParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "formId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["id", "formId"]
+      },
+      "PluginFormAnswer": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "$ref": "#/types/FormValues"
+          }
+        },
+        "required": ["values"]
+      },
+      "PluginColumnParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "columnId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 130
+          }
+        },
+        "required": ["id", "columnId"]
+      },
+      "PluginColumnRequest": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/types/VfsPath"
+            }
+          }
+        },
+        "required": ["paths"]
+      },
+      "PluginColumnResponse": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": ["string", "number", "null"]
+            }
+          }
+        },
+        "required": ["values"]
+      },
+      "PluginAssetParams": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z.+-]{1,64}$"
+          },
+          "*": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._/-]+$"
+          }
+        },
+        "required": ["id", "version", "*"]
+      },
+      "PluginFileUrlQuery": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPathText"
+          }
+        },
+        "required": ["path"]
+      },
+      "PluginFileUrlResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 65536,
+            "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 3600
+          }
+        },
+        "required": ["token", "expiresInSeconds"]
+      },
+      "CapabilityQuery": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 65536,
+            "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": ["token"]
+      },
+      "FileHint": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rendition": {
+            "$ref": "#/types/RenditionHint"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "RenditionHint": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["ready", "available", "failed", "none"]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "placeholder": {
+            "$ref": "#/types/Placeholder"
+          },
+          "pixelSize": {
+            "$ref": "#/types/PixelSize"
+          },
+          "edge": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["state"]
+      },
+      "Placeholder": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": ["format", "value"]
+      },
+      "PixelSize": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 65535
+          },
+          "height": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 65535
+          }
+        },
+        "required": ["width", "height"]
+      },
+      "RestartState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "idle"
+              },
+              "pendingChanges": {
+                "type": "boolean"
+              },
+              "runningJobs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "startId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["status", "pendingChanges", "runningJobs", "startId"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "scheduled"
+              },
+              "mode": {
+                "type": "string",
+                "const": "afterJobs"
+              },
+              "requestedAt": {
+                "$ref": "#/types/Timestamp"
+              },
+              "pendingChanges": {
+                "type": "boolean"
+              },
+              "runningJobs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "startId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["status", "mode", "requestedAt", "pendingChanges", "runningJobs", "startId"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "restarting"
+              },
+              "mode": {
+                "$ref": "#/types/RestartMode"
+              },
+              "requestedAt": {
+                "$ref": "#/types/Timestamp"
+              },
+              "pendingChanges": {
+                "type": "boolean"
+              },
+              "runningJobs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "startId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["status", "mode", "requestedAt", "pendingChanges", "runningJobs", "startId"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "RestartMode": {
+        "type": "string",
+        "enum": ["now", "afterJobs"]
+      },
+      "RestartRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/types/RestartMode"
+          }
+        },
+        "required": ["mode"]
+      },
+      "Bookmark": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "TabSet": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "panels": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/VfsPath"
+                }
+              },
+              {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/VfsPath"
+                }
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": ["name", "panels"],
+        "additionalProperties": false
+      },
+      "DownloadFormatRef": {
+        "type": "object",
+        "properties": {
+          "pluginId": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["pluginId", "operationId"],
+        "additionalProperties": false
+      },
+      "WsClientMessage": {
+        "oneOf": [
+          {
+            "$ref": "#/types/WsHello"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "mounts.inUse"
+              },
+              "paths": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "$ref": "#/types/VfsPath"
+                }
+              }
+            },
+            "required": ["type", "paths"]
+          }
+        ]
+      },
+      "WsHello": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "hello"
+          },
+          "apiVersion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastSeq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "startId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["type", "apiVersion"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

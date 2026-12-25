@@ -4,6 +4,7 @@ packages:
   - plugins/*
   - templates/plugin
   - tooling/architecture
+  - tooling/api-guard
   - tooling/wit-codegen
   - tooling/release
   - tooling/bench

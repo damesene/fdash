@@ -76,7 +76,9 @@ publish.
 2. Update the README where it describes the state of the project (it becomes the Docker Hub
    overview).
 3. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
-   pre-release) and commit: `chore: release 0.9.0`.
+   pre-release), run `pnpm api:update --release v0.9.0` and commit: `chore: release 0.9.0`. The command marks the
+   versions of the plugin API and the HTTP API as released, after which their fingerprints never change
+   (docs/testing.md "Fingerprints of the APIs"); the workflow refuses a tag without the mark.
 4. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
 5. Tag and push the tag:
 
