@@ -19,6 +19,9 @@ export function lastReleases(tags: readonly string[]): readonly string[] {
   return [...last.values()].map(({ tag }) => tag);
 }
 
+/** The components kept beside the fingerprints of the plugin API by their path, each with the hash git has of it. */
+export type KeptComponents = Readonly<Record<string, string>>;
+
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
 
 /**
@@ -36,5 +39,21 @@ export function lostFingerprintProblems(
     .map(([path, mark]) => {
       const is = now[path] === undefined ? "it is gone" : `it says ${now[path] ?? "that none has it"}`;
       return `${path} was released with ${mark ?? ""}, as ${release} has it, and now ${is}: take the file of ${release} back (git checkout ${release} -- ${path})`;
+    });
+}
+
+/** Components that `release` had and that are gone now or were built again: they are no longer what others built. */
+export function changedComponentProblems(
+  release: string,
+  then: KeptComponents,
+  now: KeptComponents,
+  marks: FingerprintMarks,
+): readonly string[] {
+  const folders = new Set(Object.keys(marks).map(folderOf));
+  return Object.entries(then)
+    .filter(([path, hash]) => folders.has(folderOf(path)) && now[path] !== hash)
+    .map(([path]) => {
+      const is = now[path] === undefined ? "is gone" : "is another build now";
+      return `${path} ${is}: take the file of ${release} back (git checkout ${release} -- ${path})`;
     });
 }

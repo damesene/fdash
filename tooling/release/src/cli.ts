@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { lastReleases, lostFingerprintProblems } from "./lost-fingerprints.ts";
+import { changedComponentProblems, lastReleases, lostFingerprintProblems } from "./lost-fingerprints.ts";
 import { renderReleaseNotes } from "./release-notes.ts";
 import {
   parseReleaseTag,
@@ -17,19 +17,24 @@ import {
   readApiVersion,
   readFingerprintMarks,
   readFingerprintRelease,
+  readKeptComponents,
   readPackageVersion,
   readPluginApiVersion,
 } from "./repository.ts";
 import { entryProblems, executableProblems, megabytes, shapeProblems, stagedShape } from "./staged-shape.ts";
 import { stagedTreeProblems } from "./staged-tree.ts";
 
-/** What the last releases marked as released and is not there any more. */
+/** What the last releases marked as released or kept and is not there any more. */
 async function lostFingerprints(tag: string): Promise<string | undefined> {
   const releases = lastReleases((await listEarlierTags()).filter((earlier) => earlier !== tag));
   const now = await readFingerprintMarks("HEAD");
+  const kept = await readKeptComponents("HEAD");
   const problems: string[] = [];
   for (const release of releases)
-    problems.push(...lostFingerprintProblems(release, await readFingerprintMarks(release), now));
+    problems.push(
+      ...lostFingerprintProblems(release, await readFingerprintMarks(release), now),
+      ...changedComponentProblems(release, await readKeptComponents(release), kept, now),
+    );
   return problems.length === 0 ? undefined : problems.join("\n");
 }
 
@@ -39,7 +44,7 @@ async function lostFingerprints(tag: string): Promise<string | undefined> {
  *
  * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json` or
  *   `desktop-v<version>` of `apps/desktop/package.json`, the versions of both APIs are marked as released, and the
- *   fingerprints that the last releases marked are still there (as far as the clone has their tags);
+ *   fingerprints that the last releases marked and the components they kept are still there and the same (as far as the clone has their tags);
  * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
  *   to stdout; `--to HEAD` previews them before the tag exists;
  * - `check-stage <folder> --core-version <version>`: fails unless a staged runtime tree holds the
