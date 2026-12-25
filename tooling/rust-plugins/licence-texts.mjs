@@ -6,10 +6,10 @@ import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cargoAbout } from "../rust/cargo-about.mjs";
-import { PLUGINS, repo, shipped, workspace } from "./plugins.mjs";
+import { PLUGINS, repo, workspace } from "./plugins.mjs";
 
 export function writeLicenceTexts() {
-  for (const id of shipped()) {
+  for (const id of Object.keys(PLUGINS)) {
     const folder = join(workspace, id, "dist/licenses");
     rmSync(folder, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true });
