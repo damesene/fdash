@@ -36,10 +36,14 @@ export async function killAndWait(pid: number): Promise<void> {
 
 /** The worker process of a job, which every core tells its job in the command line. */
 export async function workerOf(jobId: string): Promise<number> {
-  const argument = `--fdash-job=${jobId}`;
-  const [pid] = process.platform === "win32" ? await findOnWindows(argument) : await findOnLinux(argument);
+  const [pid] = await processesWith(`--fdash-job=${jobId}`);
   if (pid === undefined) throw new Error(`No worker runs the job ${jobId}`);
   return pid;
+}
+
+/** The processes that have this argument. */
+export function processesWith(argument: string): Promise<number[]> {
+  return process.platform === "win32" ? findOnWindows(argument) : findOnLinux(argument);
 }
 
 async function findOnLinux(argument: string): Promise<number[]> {
