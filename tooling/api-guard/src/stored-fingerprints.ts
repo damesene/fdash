@@ -8,6 +8,8 @@ import { lineOf } from "./versions.ts";
 
 /** Holds a folder for each API, in it one for each supported line of versions (`plugin/0.6`), in it a file for each version. */
 const API_FOLDER = "packages/contracts/api";
+/** Those of the plugin API. */
+export const PLUGIN_VERSIONS = `${API_FOLDER}/plugin`;
 
 /** Every guarded API, by the name of its folder. */
 export const readApis = async (): Promise<Readonly<Record<string, CurrentApi>>> => ({
@@ -32,15 +34,16 @@ export async function readFingerprints(name: string): Promise<readonly StoredFin
   );
 }
 
-const fingerprintFile = (name: string, version: string) =>
-  `${API_FOLDER}/${name}/${lineOf(version)}/${version}.json`;
+/** The file of a version of an API, relative to the repository. */
+export const versionFile = (name: string, version: string, extension: "json" | "wasm") =>
+  `${API_FOLDER}/${name}/${lineOf(version)}/${version}.${extension}`;
 
 export async function writeFingerprint(name: string, fingerprint: Fingerprint): Promise<string> {
-  const file = fingerprintFile(name, fingerprint.version);
+  const file = versionFile(name, fingerprint.version, "json");
   await mkdir(dirname(join(REPOSITORY_ROOT, file)), { recursive: true });
   await writeFile(join(REPOSITORY_ROOT, file), `${JSON.stringify(fingerprint, null, 2)}\n`);
   return file;
 }
 
 export const deleteFingerprint = (name: string, version: string) =>
-  rm(join(REPOSITORY_ROOT, fingerprintFile(name, version)));
+  rm(join(REPOSITORY_ROOT, versionFile(name, version, "json")));

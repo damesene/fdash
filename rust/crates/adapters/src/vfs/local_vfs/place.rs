@@ -34,8 +34,8 @@ impl Located {
         &self,
         disk: &WatchedRoot,
         disk_use: DiskUse,
-        call: impl FnOnce(&Folder, &OsStr) -> T,
-    ) -> T {
+        call: impl FnOnce(&Folder, &OsStr) -> io::Result<T>,
+    ) -> io::Result<T> {
         disk.call_item(disk_use, &self.place.key, &self.name, || {
             call(&self.place.folder, &self.name)
         })

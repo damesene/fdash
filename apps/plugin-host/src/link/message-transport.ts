@@ -28,6 +28,18 @@ export interface MessageTransport {
   close(): void;
 }
 
+/** The sender ended a stream as failed. */
+export class StreamAbortedError extends Error {
+  /** Its number for why, 0 when it did not say; what it means is up to the two sides. */
+  readonly reason: number;
+
+  constructor(reason: number) {
+    super("Stream aborted by sender");
+    this.name = "StreamAbortedError";
+    this.reason = reason;
+  }
+}
+
 export interface OutgoingBinaryStream {
   readonly id: number;
   /** Resolves when more may be written (backpressure); rejects when the link is gone. */

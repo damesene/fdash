@@ -1,11 +1,10 @@
 import { mkdir, open, readdir, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { join } from "node:path";
-import { type JobDto, JobSchema } from "@fdash-app/contracts";
+import type { JobDto } from "@fdash-app/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { apiParts, pluginPart } from "../api-coverage/api-parts.ts";
 import { useTestedCore } from "../harness/core.ts";
-import { listenLocally } from "../harness/listen-locally.ts";
+import { answersOfEveryFunction, EVERY_FUNCTION, startEcho } from "../harness/every-function.ts";
 import { addPlugin, carryOut, copyInto, reportOf, runCommand } from "../harness/plugins.ts";
 import { processesWith } from "../harness/processes.ts";
 import { change, getJob, inMedia, jobIn, succeeded } from "../harness/requests.ts";
@@ -88,59 +87,21 @@ describe("a WebAssembly plugin's task", { timeout: 60_000 }, () => {
   });
 });
 
-/** Answers a request with its body. */
-const echo = createServer((request, response) => void request.pipe(response));
-const echoHost = `127.0.0.1:${await listenLocally(echo)}`;
+const echo = await startEcho();
 
 /** Those a JavaScript plugin calls are noted while the suite runs; a component is asked to call each and tell. */
 describe("every function that fdash offers", { timeout: 60_000 }, () => {
   const core = useTestedCore({
     plugins: true,
     prepare: ({ plugins }) =>
-      addPlugin(plugins, "component", "wasm", { commands: [], network: [echoHost], uses: ["frame.tasks"] }),
+      addPlugin(plugins, "component", "wasm", { commands: [], network: [echo.host], uses: ["frame.tasks"] }),
   });
-  afterAll(() => void echo.close());
+  afterAll(echo.close);
 
   it("answers a WebAssembly plugin", async () => {
     await writeFile(join(core().media, "a.txt"), "hello");
-    const at = (...names: string[]) => ({
-      rootId: "media",
-      mounts: [],
-      segments: names.map((val) => ({ tag: "text", val })),
-    });
-    const input = { selection: [at(), at("a.txt")], url: `http://${echoHost}/` };
-    const key = { "idempotency-key": "every-function" };
-    const started = await change(core(), "POST", "/plugins/component/tasks/functions", { input }, key);
-    expect(started.status).toBe(200);
-    const { id } = JobSchema.parse(await started.json());
-    succeeded(await jobIn(core(), id, "succeeded", "failed"));
-    const { rows } = await reportOf(core(), id);
-    const answers: Record<string, unknown> = Object.fromEntries(
-      rows.map((row) => [String(row.function), row.answer]),
-    );
-    expect(answers).toEqual({
-      "log.write": "told",
-      "job.progress": "told",
-      "kv.set": "done",
-      "kv.get": "[1]",
-      "kv.list": "functions/a",
-      "kv.delete": "done",
-      "settings.get": "{}",
-      "files.stat": "Some(5)",
-      "files.listDir": "1",
-      "files.read": "a stream",
-      "bytes.read": "el",
-      "bytes.cancel": "told",
-      "bytes.open": "a stream",
-      "bytes.write": "done",
-      "bytes.finish": "done",
-      "bytes.abort": "told",
-      "http.fetch": "200 echo",
-      // A task has no output folder and no mount; `builtin-archive-zip` uses them with success.
-      "outputs.mkdir": "unsupported",
-      "outputs.begin": "unsupported",
-      "source.read": "notFound",
-    });
+    const answers = await answersOfEveryFunction(core(), "component", echo.host);
+    expect(answers).toEqual(EVERY_FUNCTION);
     // A question ends the task's run until it is answered: the case above has it.
     const imports = (await apiParts()).filter((part) => part.startsWith("plugin import "));
     const called = [...Object.keys(answers), "job.ask"].map((name) => pluginPart("import", name));

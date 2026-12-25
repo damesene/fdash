@@ -94,6 +94,14 @@ describe("RuntimePeer", () => {
     });
   });
 
+  it("takes a code it does not know as an I/O error", async () => {
+    const { corePeer } = pair(() => {
+      throw new RuntimeFailure({ code: "melted" as "ioError", message: "The disk melted" });
+    });
+    const outcome = await corePeer.request("lifecycle.hello", { hello });
+    expect(outcome).toEqual({ ok: false, error: { code: "ioError", message: "The disk melted" } });
+  });
+
   it("aborts an incoming call on $/cancel and answers it as cancelled", async () => {
     let aborted = false;
     const { corePeer } = pair(

@@ -54,6 +54,11 @@ fn a_stream_without_its_end_fails() {
     assert_eq!(run(aborted.next()), Some(Err(StreamError::Aborted)));
     assert_eq!(run(aborted.next()), None);
 
+    near.open_stream().fail(7);
+    let mut failed = stream(&mut events);
+    assert_eq!(run(failed.next()), Some(Err(StreamError::Failed(7))));
+    assert_eq!(run(failed.next()), None);
+
     let _open = near.open_stream();
     let mut cut = stream(&mut events);
     near.close();

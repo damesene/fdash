@@ -100,7 +100,7 @@ and the output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits f
 calls `assert_built` (`tests/support/node_build.rs`) first, which says when the build is missing, older than its sources or has type
 errors. That code counts as an input of `pnpm check:rust` (`NODE_INPUTS` in `tooling/rust/check.mjs`).
 
-The job workers of a conformance case with a bad disk (one that hangs, sleeps, is another device or holds the worker at a
+The job workers of a conformance case with a bad disk (one that hangs, sleeps, refuses calls with an error, is another device or holds the worker at a
 rename) are an executable of their own with the cargo feature `disk-faults` (`adapters/src/vfs/disk_faults.rs`). It gets
 its parameters in `FDASH_TEST_DISK`; without the feature it refuses them and the test fails. The suite builds it into
 `rust/target/disk-faults`, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature), and
@@ -133,7 +133,7 @@ with its manifest.
 
 | Folder               | What its files say                                                                                                                                                                                                         |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api/plugin/<line>/` | The plugin API (`PLUGIN_API_VERSION`): the WIT and its JavaScript form, the manifest, the messages and calls of pages with their limits, capabilities, the keys of when clauses, the theme names a page gets               |
+| `api/plugin/<line>/` | The plugin API (`PLUGIN_API_VERSION`): the WIT, the entry of a JavaScript plugin, the manifest, the messages and calls of pages with their limits, capabilities, the keys of when clauses, the theme names a page gets     |
 | `api/http/<line>/`   | The HTTP and WebSocket API (`API_VERSION`): routes with their requests and answers, the error body with its codes, the messages of a client, the events with their versions, the values of the user data (`/me/data/:key`) |
 
 A line is the versions compatible with each other (`0.6`, `6`) and has one file per version. A change of shape fails
@@ -144,19 +144,22 @@ the test with what changed, whether it is breaking or an addition, the version i
 - **The check checks itself.** `every-change.test.ts` changes the committed files in many places, one at a time (a
   field gone, a new value, another default, an unknown keyword, ...), and fails when one is not reported.
 - **Breaking or not** depends on who sends the value: a new required field breaks those who send it, a new value of
-  a list breaks those who receive it. What the check does not know to be safe is breaking. An event whose own version
+  a list breaks those who receive it. For a type of the WIT the functions that use it say who sends it (`wit-shape.ts`); one
+  that goes both ways may only gain optional fields, and one that `bytes` uses (`error-code`) may not change within a line. What the check does not know to be safe is breaking. An event whose own version
   (`WS_PAYLOAD_VERSIONS`) rises is an addition, as an older client then loads its state again.
 - **Released versions.** `released` in a file names the first release that has the version; the update refuses to
   change it from then on, and compares with the last released file. `pnpm api:update --release <tag>` sets it before a
-  tag (docs/releasing.md).
+  tag (docs/releasing.md) and keeps the WebAssembly test plugin beside the file (`0.6.0.wasm`).
+- **Components of supported versions.** `plugin-versions.conformance.ts` runs every kept component, and for a version
+  without a release the current one. After a change of the WIT or of the test plugin, build it again
+  (`tooling/wasm-test-plugin/build.sh`) and commit `plugin.wasm` with `plugin.wasm.json`: `kept-components.test.ts` fails until then.
 - **After an upgrade of zod or TypeScript** the same API may be written in another way. Where the check knows both ways,
   nothing fails. Where it reports a difference it has no rule for, run
   `pnpm api:update --notation`, which writes the last released files anew and keeps their mark, and read the diff before
   the commit: it must show another way to say the same. The command refuses as soon as a rule finds a change. That is the proof there is, as far as the
   rules go: when a rule sees a change and none was made, let `schema-reader.ts` write the new notation in the old way.
 - **To drop a version of the plugin API** delete its folder and its entry in `PLUGIN_API_VERSIONS`, nothing else: a
-  test fails while the two disagree. Whatever else is kept for one version belongs into its folder, later also a
-  test plugin built with that version. The HTTP API serves only its newest line, so its old folder goes when the
+  test fails while the two disagree. Whatever else is kept for one version belongs into its folder, as its component does. The HTTP API serves only its newest line, so its old folder goes when the
   major version rises.
 
 Not in the fingerprint: the functions of the SDK, its page stylesheet and its test harness. A plugin has its own copy
@@ -236,7 +239,7 @@ its sandboxed frame to the server and back. Its tables (`e2e/page-api/`) name ev
 ### Killed jobs and bad disks
 
 `pnpm test:conformance --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
-hangs, sleeps or is slow in one call, and servers and workers that are really killed in the middle of a file job, which then is
+hangs, sleeps, is slow in one call or refuses with an error (full, read-only, held), and servers and workers that are really killed in the middle of a file job, which then is
 resumed or retried. They take longer, so CI runs them in a job of their own, on Linux and Windows, as it does the suite itself.
 
 - `useTestedCore({ workerDisk: true })` runs the workers from a folder of the test, where each reads at its start

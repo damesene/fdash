@@ -262,6 +262,8 @@ function errorFromRpc(error: { readonly code: number; readonly message: string; 
   if (error.code === PLUGIN_RPC_ERRORS.pluginError) {
     const data = pluginRuntime.PluginErrorSchema.safeParse(error.data);
     if (data.success) return data.data;
+    // A code this side does not know.
+    if (error.data !== undefined) return runtimeError("ioError", error.message);
   }
   return runtimeError("pluginError", error.message);
 }

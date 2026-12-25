@@ -84,6 +84,15 @@ const MUTATIONS: Readonly<Record<string, { readonly breaking: boolean; readonly 
       return put(schema, optionsIn(schema), without(options, 0));
     },
   },
+  "an option is new": {
+    breaking: false,
+    make(schema) {
+      const options = schema[optionsIn(schema)];
+      if (!Array.isArray(options)) return undefined;
+      const added = { type: "object", properties: { tag: { const: "zz" } }, required: ["tag"] };
+      return put(schema, optionsIn(schema), [...listOf(options), added]);
+    },
+  },
   "the type is another": {
     breaking: true,
     make: (schema) => (typeof schema.type === "string" ? put(schema, "type", "zz") : undefined),
@@ -96,6 +105,14 @@ const MUTATIONS: Readonly<Record<string, { readonly breaking: boolean; readonly 
   "the default is another": { breaking: false, make: (schema) => put(schema, "default", "zz") },
   "a keyword is unknown": { breaking: true, make: (schema) => put(schema, "zz", 1) },
 };
+
+/** Those that only one side notices: who gets the value, or who sends it. */
+const NOTICED_BY = {
+  "a value is new": ["gives"],
+  "an option is new": ["gives"],
+  "a field is no longer required": ["gives"],
+  "a field is required now": ["takes"],
+} as const;
 
 /** Every schema in the shape, the ones in types and in other schemas among them, with its place. */
 function schemasOf({ takes, gives, events, types }: ApiShape): [place: string, schema: Node][] {
@@ -120,6 +137,41 @@ function schemasOf({ takes, gives, events, types }: ApiShape): [place: string, s
 
 /** At most this many schemas are changed in each way: enough to meet each kind of place, in a moment. */
 const PLACES = 60;
+
+describe("a change of a type of the WIT breaks", async () => {
+  const [stored] = await readFingerprints("plugin");
+  if (stored === undefined) throw new Error("No fingerprint of the plugin API");
+  const before = stored.fingerprint.shape;
+  const after = structuredClone(before);
+  const types = Object.entries(after.types).filter(([name]) => name.startsWith("wit "));
+
+  /** Whether the functions of the WIT have the type in what fdash takes or gives. */
+  const goes = (direction: "takes" | "gives", type: string) => {
+    let reached = JSON.stringify(
+      Object.entries(before[direction]).filter(([name]) => name.startsWith("wit ")),
+    );
+    for (let size = 0; size !== reached.length; ) {
+      size = reached.length;
+      for (const [name, schema] of types)
+        if (reached.includes(`"#/types/${name}"`) && !reached.includes(`<${name}>`))
+          reached += `<${name}>${JSON.stringify(schema)}`;
+    }
+    return reached.includes(`<${type}>`);
+  };
+  const breaks = () => compareShapes(before, after).some(({ kind }) => kind === "breaking");
+
+  it.each(Object.entries(NOTICED_BY))("where %s, whoever notices it", (name, [direction]) => {
+    const verdicts = types.flatMap(([type, schema]) => {
+      const undo = MUTATIONS[name]?.make(schema);
+      if (undo === undefined) return [];
+      const breaking = breaks();
+      undo();
+      return [{ type, breaking }];
+    });
+    expect(new Set(verdicts.map(({ breaking }) => breaking)).size).toBe(2);
+    expect(verdicts).toEqual(verdicts.map(({ type }) => ({ type, breaking: goes(direction, type) })));
+  });
+});
 
 describe.each(["plugin", "http"])("in the committed fingerprint of the API %s", async (name) => {
   const [stored] = await readFingerprints(name);

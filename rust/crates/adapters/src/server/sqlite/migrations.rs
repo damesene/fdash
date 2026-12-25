@@ -162,7 +162,7 @@ pub(super) fn migrate(connection: &mut Connection) -> Result<(), SqliteError> {
     let latest = MIGRATIONS.len();
     let version = usize::try_from(stored).unwrap_or(usize::MAX);
     if version > latest {
-        return Err(SqliteError(format!(
+        return Err(SqliteError::new(format!(
             "fdash.db has schema version {stored}, newer than this fdash build reads ({latest})"
         )));
     }

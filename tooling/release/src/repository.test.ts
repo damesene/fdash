@@ -1,3 +1,8 @@
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { API_VERSION, pluginRuntime } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { parseReleaseTag, parseVersion } from "./release-tag.ts";
@@ -5,6 +10,7 @@ import {
   apiVersionIn,
   readApiVersion,
   readFingerprintRelease,
+  readKeptComponents,
   readPackageVersion,
   readPluginApiVersion,
 } from "./repository.ts";
@@ -24,6 +30,24 @@ describe("release sources", () => {
     ];
     for (const release of releases) if (release !== null) expect(parseReleaseTag(release)).toBeDefined();
     await expect(readFingerprintRelease("http", "0.0.1")).rejects.toThrow("0.0.1.json");
+  });
+
+  it("lists the components kept at a commit by the hash of git", async () => {
+    const root = await mkdtemp(join(tmpdir(), "fdash-release-"));
+    try {
+      const git = (...args: string[]) => promisify(execFile)("git", args, { cwd: root });
+      const file = "packages/contracts/api/plugin/0.6/0.6.0.wasm";
+      await mkdir(dirname(join(root, file)), { recursive: true });
+      await writeFile(join(root, file), "component");
+      await writeFile(join(root, file.replace(/wasm$/, "json")), "{}");
+      await git("init", "--quiet");
+      await git("add", ".");
+      const { stdout } = await git("write-tree");
+      const hash = (await git("hash-object", file)).stdout.trim();
+      expect(await readKeptComponents(stdout.trim(), root)).toEqual({ [file]: hash });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("keeps the release version in package.json a semantic version a tag can name", async () => {

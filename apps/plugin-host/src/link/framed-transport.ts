@@ -2,7 +2,12 @@ import type { Readable, Writable } from "node:stream";
 import { LinkFrameDecoder, nextStreamId } from "@fdash-app/contracts";
 import { disconnected, LinkOutput } from "./link-output.ts";
 import { IncomingLinkStream, OutgoingLinkStream } from "./link-streams.ts";
-import type { IncomingBinaryStream, MessageTransport, OutgoingBinaryStream } from "./message-transport.ts";
+import {
+  type IncomingBinaryStream,
+  type MessageTransport,
+  type OutgoingBinaryStream,
+  StreamAbortedError,
+} from "./message-transport.ts";
 
 /**
  * {@link MessageTransport} over two pipes, a child's stdin and stdout (ADR-0014). Messages and byte streams
@@ -33,7 +38,7 @@ export class FramedTransport implements MessageTransport {
         if (!this.#stream(id).push(bytes)) this.#fail(`Stream ${id} exceeds its credit`);
       },
       end: (id) => this.#finish(id),
-      abort: (id) => this.#finish(id, new Error("Stream aborted by sender")),
+      abort: (id, reason) => this.#finish(id, new StreamAbortedError(reason)),
       // The stream may have ended meanwhile.
       credit: (id, bytes) => this.#outgoing.get(id)?.granted(bytes),
       close: () => this.close(),

@@ -20,6 +20,8 @@ pub(super) struct Outgoing {
     /// next one without a pause, and the streams take turns.
     under_way: Option<oneshot::Receiver<()>>,
     ended: bool,
+    /// Told with the frame that aborts it.
+    reason: u8,
 }
 
 impl Outgoing {
@@ -30,6 +32,7 @@ impl Outgoing {
             window,
             under_way: None,
             ended: false,
+            reason: 0,
         }
     }
 
@@ -44,6 +47,7 @@ impl Outgoing {
             kind,
             stream: self.id,
             payload,
+            reason: self.reason,
             written,
         })?;
         Ok(self.under_way.replace(done))
@@ -109,6 +113,10 @@ impl OutgoingStream for Outgoing {
 
     fn end_blocking(mut self: Box<Self>) -> Result<(), LinkClosed> {
         self.last()?.into_iter().try_for_each(written_blocking)
+    }
+
+    fn fail(mut self: Box<Self>, reason: u8) {
+        self.reason = reason;
     }
 }
 

@@ -29,6 +29,9 @@ export const ErrorCodeSchema = z.enum([
   "cancelled",
   "timeout",
   "ioError",
+  "noSpace",
+  "busy",
+  "changed",
   "pluginError",
 ]);
 

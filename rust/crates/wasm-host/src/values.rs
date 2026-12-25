@@ -249,6 +249,7 @@ mod tests {
             Type::Record(record) => record.fields().map(|field| field.ty).collect(),
             Type::List(list) => vec![list.ty()],
             Type::Option(option) => vec![option.ty()],
+            Type::Result(result) => result.ok().into_iter().chain(result.err()).collect(),
             _ => Vec::new(),
         };
         let mut all: Vec<Type> = parts.into_iter().flat_map(within).collect();
@@ -256,30 +257,58 @@ mod tests {
         all
     }
 
-    /// The first type that a function of the plugin takes and that is wanted.
-    fn taken(wanted: impl Fn(&Type) -> bool) -> Type {
+    /// The first type that a function of the plugin or of fdash takes or answers and that is wanted.
+    fn used(wanted: impl Fn(&Type) -> bool) -> Type {
         let engine = engine().unwrap();
         let plugin = Component::new(&engine, PLUGIN).unwrap().component_type();
-        for (_, export) in plugin.exports(&engine) {
-            let ComponentItem::ComponentInstance(interface) = export.ty else {
+        for (_, item) in plugin.exports(&engine).chain(plugin.imports(&engine)) {
+            let ComponentItem::ComponentInstance(interface) = item.ty else {
                 continue;
             };
             for (_, item) in interface.exports(&engine) {
                 let ComponentItem::ComponentFunc(function) = item.ty else {
                     continue;
                 };
-                let kinds = function.params().flat_map(|(_, kind)| within(kind));
+                let kinds = function.params().map(|(_, kind)| kind);
+                let kinds = kinds.chain(function.results()).flat_map(within);
                 if let Some(found) = kinds.into_iter().find(|kind| wanted(kind)) {
                     return found;
                 }
             }
         }
-        panic!("the plugin takes no such type")
+        panic!("the plugin uses no such type")
+    }
+
+    /// To a component, a record that got an optional field later is one with a field it does not know. The guard of the
+    /// API (`tooling/api-guard`) calls that compatible also for the records that go both ways, which are these.
+    #[test]
+    fn a_field_that_the_component_does_not_know_is_left_out() {
+        for (field, text) in [
+            (
+                "writable",
+                r#"{"name":{"tag":"text","val":"a"},"kind":"file"}"#,
+            ),
+            ("entries", r#"{"entries":[]}"#),
+            ("mounts", r#"{"rootId":"a","mounts":[],"segments":[]}"#),
+            ("provider-id", r#"{"source":[],"providerId":"a"}"#),
+            ("value", r#"{"name":"a","value":"b"}"#),
+        ] {
+            let record = used(
+                |kind| matches!(kind, Type::Record(record) if record.fields().any(|part| part.name == field)),
+            );
+            let known = to_component(&record, &json(text), None).unwrap();
+            let later = text.replacen('{', r#"{"later":true,"#, 1);
+            assert_eq!(
+                to_component(&record, &json(&later), None).unwrap(),
+                known,
+                "{field}"
+            );
+        }
     }
 
     #[test]
     fn an_unknown_case_is_refused() {
-        let segment = taken(|kind| matches!(kind, Type::Variant(_)));
+        let segment = used(|kind| matches!(kind, Type::Variant(_)));
         let into = |text| to_component(&segment, &json(text), None);
         let text = Val::Variant(
             "text".to_owned(),
@@ -295,7 +324,7 @@ mod tests {
     fn an_unknown_value_of_an_enum_is_refused() {
         let context =
             |kind: &Type| matches!(kind, Type::Enum(all) if all.names().any(|name| name == "host"));
-        let context = taken(context);
+        let context = used(context);
         let into = |text| to_component(&context, &json(text), None);
         let known = Val::Enum("host".to_owned());
         assert_eq!(into(r#""host""#).unwrap(), known);

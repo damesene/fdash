@@ -21,6 +21,8 @@ pub const LINK_MESSAGE: u64 = 1;
 
 pub const LINK_WINDOW_BYTES: u64 = 2_097_152;
 
+pub const MAX_ABORT_REASON: u64 = 255;
+
 pub const MAX_LINK_DATA_BYTES: u64 = 262_144;
 
 pub const MAX_LINK_MESSAGE_BYTES: u64 = 67_108_864;

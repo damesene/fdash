@@ -128,6 +128,8 @@ with a 12-byte header, integers big endian:
 ```
 
 The kinds are message (JSON in UTF-8, at most 64 MiB), data (at most 256 KiB), end, abort, credit and close.
+The length of an abort is a number for the reason, 0 to 255, 0 for none; what it means is up to the two sides (toward a
+plugin: the place of the code in `error-code`, from 1).
 The one definition with all rules is `@fdash-app/contracts` `ipc/link-frames.ts`; Rust is checked against it by
 vectors. The port `MessageTransport` and the messages do not change.
 

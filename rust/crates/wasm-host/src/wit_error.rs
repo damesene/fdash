@@ -26,6 +26,12 @@ pub(crate) enum WitCode {
     Timeout,
     #[component(name = "io-error")]
     IoError,
+    #[component(name = "no-space")]
+    NoSpace,
+    #[component(name = "busy")]
+    Busy,
+    #[component(name = "changed")]
+    Changed,
     #[component(name = "plugin-error")]
     PluginError,
 }
@@ -51,6 +57,9 @@ impl From<PluginError> for WitError {
             ErrorCode::Cancelled => WitCode::Cancelled,
             ErrorCode::Timeout => WitCode::Timeout,
             ErrorCode::IoError => WitCode::IoError,
+            ErrorCode::NoSpace => WitCode::NoSpace,
+            ErrorCode::Busy => WitCode::Busy,
+            ErrorCode::Changed => WitCode::Changed,
             ErrorCode::PluginError => WitCode::PluginError,
         };
         Self {

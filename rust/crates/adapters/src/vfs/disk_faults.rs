@@ -1,7 +1,8 @@
-//! A disk that hangs, sleeps, is another device or stops at a rename, for the process tests. Only the feature
+//! A disk that hangs, sleeps, refuses, is another device or stops at a rename, for the process tests. Only the feature
 //! `disk-faults` compiles it.
 
 use std::ffi::OsStr;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::time::Duration;
@@ -35,6 +36,12 @@ enum Disk {
         needs: Needs,
         wake: Duration,
         awake: Once,
+    },
+    /// Every call of the kind `needs` fails with `error`.
+    Refusing {
+        dir: String,
+        needs: Needs,
+        error: ErrorKind,
     },
 }
 
@@ -89,6 +96,18 @@ impl DiskFaults {
         }
     }
 
+    /// The answer to a call that [`DiskFaults::meet`] let pass.
+    pub(super) fn refuse(&self, disk_use: DiskUse, folder: &Path) -> io::Result<()> {
+        match &self.disk {
+            Disk::Refusing { dir, needs, error }
+                if needs.is(disk_use) && is_below(dir, disk_use, folder) =>
+            {
+                Err((*error).into())
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// A call on the item at `path`.
     pub(super) fn meet_item(&self, path: &Path) {
         let Disk::Hung { dir, hung } = &self.disk else {
@@ -118,6 +137,7 @@ struct Values {
     hung: Option<String>,
     needs: Option<String>,
     wake: Option<String>,
+    error: Option<String>,
     apart: Option<String>,
     stop_at: Option<String>,
     stop_after: Option<String>,
@@ -133,6 +153,7 @@ impl Values {
             "hung" => &mut self.hung,
             "needs" => &mut self.needs,
             "wake" => &mut self.wake,
+            "error" => &mut self.error,
             "apart" => &mut self.apart,
             "stopAt" => &mut self.stop_at,
             "stopAfter" => &mut self.stop_after,
@@ -192,6 +213,17 @@ impl Values {
                     .map(Duration::from_millis)
                     .map_err(|error| format!("The time to wake up: {error}"))?,
                 awake: Once::new(),
+            },
+            Some("refusing") => Disk::Refusing {
+                dir: given(self.dir, "dir")?,
+                needs: Needs::parse(&given(self.needs, "needs")?)?,
+                error: match given(self.error, "error")?.as_str() {
+                    "ENOSPC" => ErrorKind::StorageFull,
+                    "EROFS" => ErrorKind::ReadOnlyFilesystem,
+                    "EBUSY" => ErrorKind::ResourceBusy,
+                    "ETXTBSY" => ErrorKind::ExecutableFileBusy,
+                    other => return Err(format!("Unknown error '{other}'")),
+                },
             },
             Some(other) => return Err(format!("The Rust worker has no disk fault '{other}'")),
         };
@@ -275,12 +307,18 @@ mod tests {
     #[test]
     fn refuses_what_it_cannot_do() {
         let asleep = [("disk", "asleep"), ("dir", "/a")];
-        let refused: [&[(&str, &str)]; 12] = [
+        let refused: [&[(&str, &str)]; 13] = [
             &[],
             &[("disk", "slow"), ("dir", "/a")],
             &[("disk", "hung"), ("dir", "/a")],
             &[asleep[0], asleep[1], ("needs", "all"), ("wake", "1")],
             &[asleep[0], asleep[1], ("needs", "read"), ("wake", "x")],
+            &[
+                ("disk", "refusing"),
+                asleep[1],
+                ("needs", "read"),
+                ("error", "EIO"),
+            ],
             &[("apart", "/a"), ("other", "/b")],
             &[("stopAt", "a")],
             &[("stopped", "/held")],
@@ -292,6 +330,21 @@ mod tests {
         for parameters in refused {
             assert!(faults(parameters).is_err(), "{parameters:?}");
         }
+    }
+
+    #[test]
+    fn a_refusing_disk_refuses_only_calls_of_its_kind_below_its_folder() {
+        let given = [
+            ("disk", "refusing"),
+            ("dir", "/a"),
+            ("needs", "write"),
+            ("error", "ENOSPC"),
+        ];
+        let faults = faults(&given).unwrap();
+        let refused = |disk_use, folder| faults.refuse(disk_use, Path::new(folder)).is_err();
+        assert!(refused(DiskUse::Create, "/a/b"));
+        assert!(!refused(DiskUse::Read, "/a/b"));
+        assert!(!refused(DiskUse::Create, "/b"));
     }
 
     #[test]

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { FingerprintMarks } from "./lost-fingerprints.ts";
+import type { FingerprintMarks, KeptComponents } from "./lost-fingerprints.ts";
 import type { Commit } from "./release-notes.ts";
 
 /** The repository root, from this file's location (`tooling/release/src`). */
@@ -66,6 +66,14 @@ export async function readFingerprintMarks(at: string, root = REPOSITORY_ROOT): 
     releasedIn(file, await git(["show", `${at}:${file}`], root)),
   ]);
   return Object.fromEntries(await Promise.all(marks)) as FingerprintMarks;
+}
+
+/** The components kept beside the fingerprints as they are at a tag or commit. */
+export async function readKeptComponents(at: string, root = REPOSITORY_ROOT): Promise<KeptComponents> {
+  const listed = await git(["ls-tree", "-r", at, "--", FINGERPRINTS], root);
+  // `100644 blob <hash><tab><path>`
+  const files = listed.matchAll(/^\d+ blob ([0-9a-f]+)\t(.+\.wasm)$/gm);
+  return Object.fromEntries([...files].map(([, hash = "", path = ""]) => [path, hash]));
 }
 
 /** The release that the committed fingerprint of an API's version names (ADR-0048); `null` while none has it. */

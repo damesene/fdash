@@ -7,7 +7,8 @@ use std::sync::{Mutex, PoisonError, mpsc};
 use std::thread::{Builder, JoinHandle};
 use std::time::Duration;
 
-use rusqlite::{Connection, Transaction, TransactionBehavior};
+use fdash_domain::{DomainError, DomainErrorCode};
+use rusqlite::{Connection, ErrorCode, Transaction, TransactionBehavior};
 use tokio::sync::oneshot;
 
 use super::migrations::migrate;
@@ -16,11 +17,36 @@ type Work = Box<dyn FnOnce(&mut Connection) + Send>;
 
 /// Why the database could not be used: SQLite's message, which names no OS paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SqliteError(pub String);
+pub struct SqliteError {
+    pub message: String,
+    /// What SQLite calls it, when it comes from there.
+    code: Option<ErrorCode>,
+}
+
+impl SqliteError {
+    pub(crate) fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            code: None,
+        }
+    }
+
+    /// The error of a store in this database.
+    pub(super) fn into_domain(self, message: &str) -> DomainError {
+        let (code, reason) = match self.code {
+            Some(ErrorCode::DiskFull) => (DomainErrorCode::NoSpace, self.message),
+            Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
+                (DomainErrorCode::IoError, "EBUSY".to_owned())
+            }
+            _ => (DomainErrorCode::IoError, self.message),
+        };
+        DomainError::new(code, message).with_details([("reason", reason.into())])
+    }
+}
 
 impl fmt::Display for SqliteError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.message)
     }
 }
 
@@ -28,7 +54,10 @@ impl std::error::Error for SqliteError {}
 
 impl From<rusqlite::Error> for SqliteError {
     fn from(error: rusqlite::Error) -> Self {
-        Self(error.to_string())
+        Self {
+            message: error.to_string(),
+            code: error.sqlite_error_code(),
+        }
     }
 }
 
@@ -65,7 +94,7 @@ impl SqliteDatabase {
         let thread = Builder::new()
             .name("sqlite".to_owned())
             .spawn(move || serve(connection, &given))
-            .map_err(|error| SqliteError(error.to_string()))?;
+            .map_err(|error| SqliteError::new(error.to_string()))?;
         Ok(Self {
             owner: Mutex::new(Some(Owner { work, thread })),
         })
@@ -82,11 +111,11 @@ impl SqliteDatabase {
             let _ = answer.send(work(connection));
         });
         if !self.give(work) {
-            return Err(SqliteError("the database is closed".to_owned()));
+            return Err(SqliteError::new("the database is closed"));
         }
         match answered.await {
             Ok(result) => Ok(result?),
-            Err(_) => Err(SqliteError("the work on the database failed".to_owned())),
+            Err(_) => Err(SqliteError::new("the work on the database failed")),
         }
     }
 
@@ -234,7 +263,7 @@ mod tests {
             drop(given);
             database.close();
             assert_eq!(
-                count(&database).await.unwrap_err().0,
+                count(&database).await.unwrap_err().message,
                 "the database is closed"
             );
         });

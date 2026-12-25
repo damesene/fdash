@@ -5,19 +5,19 @@ import { FRAME_THEME_TOKENS } from "@fdash-app/web-core";
 import { REPOSITORY_ROOT, readWitSources } from "@fdash-app/wit-codegen";
 import { declarationFacts } from "./declaration-facts.ts";
 import type { CurrentApi } from "./judge.ts";
+import { notationFacts } from "./notation-sample.ts";
 import { SchemaReader } from "./schema-reader.ts";
 import { type ApiShape, type JsonSchema, shapeOf } from "./shape.ts";
-import { witFacts } from "./wit-facts.ts";
-
-/** What a JavaScript plugin exports and gets, whether it is made with the SDK or without. */
-const JAVASCRIPT_FILES = [
-  "generated/plugin-runtime-interfaces.ts",
-  "generated/plugin-runtime-types.ts",
-  "plugins/plugin-module.ts",
-];
+import { witShape } from "./wit-shape.ts";
 
 /**
- * The plugin API (docs/plugins.md "Versioning and compatibility"): the WIT, its JavaScript form, the manifest and
+ * What the entry of a JavaScript plugin is besides the WIT. The functions and types that are generated from the WIT are
+ * not here again: `witShape` judges them for both languages.
+ */
+const JAVASCRIPT_FILE = "plugins/plugin-module.ts";
+
+/**
+ * The plugin API (docs/plugins.md "Versioning and compatibility"): the WIT, the entry of a JavaScript plugin, the manifest and
  * the messages of pages. Not here: what a plugin takes along as a copy in its own package (the functions of the
  * SDK, its page stylesheet), which counts with the version of the SDK, and the messages between fdash and its own
  * plugin host.
@@ -34,13 +34,12 @@ export async function pluginApi(): Promise<CurrentApi> {
 }
 
 async function pluginApiShape(): Promise<ApiShape> {
-  const { facts, demands } = witFacts(await readWitSources());
-  for (const name of JAVASCRIPT_FILES) {
-    const file = join(REPOSITORY_ROOT, "packages/contracts/src", name);
-    Object.assign(facts, declarationFacts(file, await readFile(file, "utf8")));
-  }
+  const wit = witShape(await readWitSources());
+  const file = join(REPOSITORY_ROOT, "packages/contracts/src", JAVASCRIPT_FILE);
+  const entry = declarationFacts(file, await readFile(file, "utf8"));
   const schemas = new SchemaReader(contracts);
   const takes = {
+    ...wit.takes,
     manifest: schemas.read(contracts.PluginManifestSchema),
     "page message": schemas.read(contracts.FrameToHostSchema),
     // Limits that no schema has, in bytes of JSON.
@@ -48,7 +47,7 @@ async function pluginApiShape(): Promise<ApiShape> {
     "page call state.save, state in bytes": { maximum: contracts.VIEW_STATE_MAX_BYTES },
     "page call kv.set, value in bytes": { maximum: contracts.PAGE_DATA_MAX_BYTES },
   };
-  const gives: Record<string, JsonSchema> = {};
+  const gives: Record<string, JsonSchema> = { ...wit.gives };
   // Each on its own: a page drops a message it does not know (docs/plugins.md), so a new one is an addition.
   for (const message of contracts.HostToFrameSchema.options)
     gives[`message to a page ${message.shape.type.value}`] = schemas.read(message);
@@ -56,7 +55,13 @@ async function pluginApiShape(): Promise<ApiShape> {
     Object.assign(takes, { [`page call ${name}`]: schemas.read(params) });
     gives[`answer to the page call ${name}`] = schemas.read(result);
   }
-  return shapeOf({ facts: { ...facts, ...namesOfPlugins() }, demands, takes, gives, types: schemas.types });
+  return shapeOf({
+    facts: { ...wit.facts, ...entry, ...notationFacts(), ...namesOfPlugins() },
+    demands: wit.demands,
+    takes,
+    gives,
+    types: { ...wit.types, ...schemas.types },
+  });
 }
 
 /** Names plugins use that are neither types nor messages. */

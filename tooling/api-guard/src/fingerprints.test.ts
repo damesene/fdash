@@ -15,9 +15,14 @@ describe("the APIs", async () => {
   it("have every part in their shape", () => {
     const { http, plugin } = apis;
     expect(Object.keys(plugin?.shape.facts ?? {})).toEqual(
-      expect.arrayContaining(["wit kv.get", "js HostKv.get", "capability frame.kv", "page theme --fd-fg"]),
+      expect.arrayContaining([
+        "wit kv.get",
+        "js PluginModule.create",
+        "capability frame.kv",
+        "page theme --fd-fg",
+      ]),
     );
-    expect(plugin?.shape.demands["wit lifecycle.hello"]).toMatch(/^async func\(hello: host-hello\)/);
+    expect(plugin?.shape.demands["wit lifecycle.hello"]).toBe("async func(hello)");
     expect(Object.keys(plugin?.shape.takes ?? {})).toEqual(
       expect.arrayContaining(["manifest", "page message", "page call kv.set"]),
     );

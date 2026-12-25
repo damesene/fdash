@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastReleases, lostFingerprintProblems } from "./lost-fingerprints.ts";
+import { changedComponentProblems, lastReleases, lostFingerprintProblems } from "./lost-fingerprints.ts";
 
 describe("fingerprints of earlier releases", () => {
   const first = "api/plugin/0.6/0.6.0.json";
@@ -17,6 +17,19 @@ describe("fingerprints of earlier releases", () => {
     // One that the release did not mark was free to go.
     expect(problems({ [first]: "v0.9.0" })).toEqual([]);
     expect(problems({ "api/plugin/0.7/0.7.0.json": null })).toEqual([]);
+  });
+
+  it("have the component that was built for them", () => {
+    const built = "api/plugin/0.6/0.6.0.wasm";
+    const changed = (
+      now: Record<string, string>,
+      marks: Record<string, string | null> = { [first]: "v0.9.0" },
+    ) => changedComponentProblems("v0.9.0", { [built]: "a1" }, now, marks);
+    expect(changed({ [built]: "a1", "api/plugin/0.6/0.6.1.wasm": "b2" })).toEqual([]);
+    expect(changed({ [built]: "b2" })).toEqual([expect.stringContaining("is another build now: take the")]);
+    expect(changed({})).toEqual([expect.stringContaining("is gone")]);
+    // The whole line was dropped.
+    expect(changed({}, { "api/plugin/0.7/0.7.0.json": null })).toEqual([]);
   });
 
   it("are missed when they were deleted or written again", () => {

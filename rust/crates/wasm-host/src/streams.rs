@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use bytes::Bytes;
-use fdash_application::ports::{IncomingStream, MessageTransport, OutgoingStream};
+use fdash_application::ports::{IncomingStream, MessageTransport, OutgoingStream, StreamError};
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
 use tokio::sync::{Mutex as Turn, Semaphore, oneshot};
 
@@ -119,7 +119,12 @@ impl Streams {
                 Some(Ok(piece)) => *rest = piece,
                 Some(Err(error)) => {
                     self.forget(id);
-                    return Err(failed(&format!("The stream failed: {error}")));
+                    let code = match error {
+                        StreamError::Failed(reason) => ErrorCode::of_stream_reason(reason),
+                        _ => None,
+                    };
+                    let message = format!("The stream failed: {error}");
+                    return Err(failure(code.unwrap_or(ErrorCode::IoError), message));
                 }
                 None => {
                     self.forget(id);

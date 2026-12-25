@@ -25,8 +25,8 @@ pub struct ComponentInterfaces {
 pub struct ComponentApi<'a> {
     /// Its WIT package, `fdash:plugin`.
     pub package: &'a str,
-    /// The version the host links. Older lines run for JavaScript plugins only: the calls of a component are
-    /// bound to the types of its version.
+    /// The version the host links. Older lines run for JavaScript plugins only: a rule, as a component brings its own
+    /// types and those of `bytes` alone must be the host's (ADR-0020).
     pub version: &'a str,
 }
 

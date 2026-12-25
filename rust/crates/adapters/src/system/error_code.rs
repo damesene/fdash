@@ -56,6 +56,7 @@ fn kind_code(kind: ErrorKind) -> &'static str {
         ErrorKind::QuotaExceeded => "EDQUOT",
         ErrorKind::FileTooLarge => "EFBIG",
         ErrorKind::ResourceBusy => "EBUSY",
+        ErrorKind::ExecutableFileBusy => "ETXTBSY",
         ErrorKind::CrossesDevices => "EXDEV",
         ErrorKind::TooManyLinks => "EMLINK",
         ErrorKind::InvalidFilename => "ENAMETOOLONG",
@@ -63,5 +64,37 @@ fn kind_code(kind: ErrorKind) -> &'static str {
         ErrorKind::TimedOut => "ETIMEDOUT",
         ErrorKind::InvalidInput => "EINVAL",
         _ => "unknown",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use super::error_code;
+
+    /// Numbers of the system, as they come from its calls.
+    #[test]
+    fn a_held_file_and_a_full_disk_have_their_names() {
+        #[cfg(unix)]
+        let named = [
+            (16, "EBUSY"),
+            (26, "ETXTBSY"),
+            (28, "ENOSPC"),
+            (30, "EROFS"),
+        ];
+        // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL, ERROR_WRITE_PROTECT
+        #[cfg(windows)]
+        let named = [
+            (32, "EBUSY"),
+            (33, "EBUSY"),
+            (39, "ENOSPC"),
+            (112, "ENOSPC"),
+            (19, "EROFS"),
+        ];
+        for (number, name) in named {
+            let error = io::Error::from_raw_os_error(number);
+            assert_eq!(error_code(&error), name, "{number}");
+        }
     }
 }

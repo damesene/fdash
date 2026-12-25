@@ -333,8 +333,7 @@ impl JobRepository for SqliteJobRepository {
 }
 
 fn unusable(error: SqliteError) -> DomainError {
-    let message = "The job database could not be used";
-    DomainError::new(DomainErrorCode::IoError, message).with_details([("reason", error.0.into())])
+    error.into_domain("The job database could not be used")
 }
 
 fn not_found(message: &str, job_id: &JobId) -> DomainError {

@@ -1,4 +1,5 @@
 /** What the checks of the API read from the WIT (`tooling/api-guard`, `tooling/conformance`). */
+export { emitInterfaces, emitTypes } from "./emit-types.ts";
 export { loadModel, WIT_DIR, type WitSource } from "./generate.ts";
 export { methodName } from "./names.ts";
 export { REPOSITORY_ROOT, readWitSources } from "./repository.ts";

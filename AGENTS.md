@@ -239,7 +239,7 @@ Additional rules:
   `pnpm check` fails while they are stale.
 - `pnpm format`: apply Biome formatting.
 - `pnpm api:update`: rewrites the fingerprints of the current API versions (`packages/contracts/api/`), refuses
-  released ones; `--release <tag>` marks them as released, `--notation` rewrites released files of which only the
+  released ones; `--release <tag>` marks them as released and keeps the WebAssembly test plugin of that version beside them, `--notation` rewrites released files of which only the
   notation changed (docs/releasing.md, ADR-0048).
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
   (ADR-0023); `pnpm check` fails while they are stale, or while a source names another version of the

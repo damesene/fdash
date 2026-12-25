@@ -33,6 +33,13 @@ export default {
       },
       crash,
       hang,
+      /** A folder in which the operation of this plugin makes another. */
+      make({ cwd, selection }) {
+        const folder = { ...cwd, segments: [...cwd.segments, text("from-operation")] };
+        const val = { operationId: "make", input: null, inputs: selection, declaredOutputs: [folder] };
+        const operations = [{ tag: "pluginOperation", val }];
+        return { tag: "submitPlan", val: { title: "Make", operations, conflictPolicy: "ask" } };
+      },
     };
 
     const readAll = async (stream) => {
@@ -67,6 +74,32 @@ export default {
           rows.push({ writable: writable ?? null });
         }
         return { report: { columns: [{ id: "writable", title: "Writable", kind: "text" }], rows } };
+      },
+      /** The code of the error that each file ends with when it is read. */
+      async codes(call, { selection }) {
+        const rows = [];
+        for (const path of selection) {
+          const answer = await readFile(call, path).then(
+            () => "read",
+            (error) => error.code,
+          );
+          rows.push({ answer });
+        }
+        return { report: { columns: [{ id: "answer", title: "Answer", kind: "text" }], rows } };
+      },
+      /** Reads a file up to the size it has now, asks after the first piece and goes on. */
+      async reread(call, { selection }) {
+        const { size } = await host.files.stat(call.id, selection[0]);
+        const stream = await host.files.read(call.id, selection[0], 0, size);
+        await host.bytes.read(stream, 65_536);
+        const choices = [{ id: "on", label: "Go on" }];
+        await host.job.ask(call.id, { title: "Wait", message: "Go on?", choices });
+        const answer = await readAll(stream).then(
+          () => "read",
+          (error) => error.code,
+        );
+        const columns = [{ id: "answer", title: "Answer", kind: "text" }];
+        return { report: { columns, rows: [{ answer }] } };
       },
       plan(_call, { selection }) {
         const path = { ...selection[0], segments: [text("from-task")] };
@@ -128,6 +161,12 @@ export default {
             tag: "startTask",
             val: { taskId, input: { selection: request.selection }, label: `Task ${taskId}` },
           };
+        },
+      },
+      operations: {
+        run(call, { outputs: [folder] }) {
+          const inside = { ...folder, segments: [...folder.segments, text("inside")] };
+          return host.outputs.mkdir(call.id, inside);
         },
       },
       tasks: { run: (call, { taskId, input }) => tasks[taskId](call, input) },

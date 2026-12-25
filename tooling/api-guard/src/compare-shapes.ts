@@ -1,6 +1,7 @@
 import { SchemaComparison } from "./compare-schemas.ts";
 import { sameShape } from "./same-shape.ts";
 import type { ApiShape, Change, JsonSchema } from "./shape.ts";
+import { ANSWER } from "./wit-shape.ts";
 
 /** Every change between two shapes of an API, the breaking ones first; one that no rule names is breaking as well. */
 export function compareShapes(before: ApiShape, after: ApiShape): readonly Change[] {
@@ -19,7 +20,7 @@ export function knownChanges(before: ApiShape, after: ApiShape): readonly Change
     ...texts(before.facts, after.facts, "addition"),
     ...texts(before.demands, after.demands, "breaking"),
     ...taken(schemas, before, after),
-    ...given(schemas, before.gives, after.gives),
+    ...given(schemas, before, after),
     ...events(before, after),
     ...schemas.changes,
   ];
@@ -44,14 +45,16 @@ const added = (before: object, after: object, kind: Change["kind"]): Change[] =>
     .map((name) => ({ kind, text: `${name}: is new` }));
 
 /** What an API gives by name; the schemas of a name are compared by `schemas`. */
-function given(schemas: SchemaComparison, before: ApiShape["gives"], after: ApiShape["gives"]): Change[] {
-  const gone: Change[] = [];
-  for (const [name, schema] of Object.entries(before)) {
-    const now = after[name];
-    if (now === undefined) gone.push({ kind: "breaking", text: `${name}: is gone` });
-    else schemas.compare(schema, now, "gives", name);
+function given(schemas: SchemaComparison, before: ApiShape, after: ApiShape): Change[] {
+  const changes: Change[] = [];
+  for (const name of new Set([...Object.keys(before.gives), ...Object.keys(after.gives)])) {
+    const [old, now] = [before.gives[name], after.gives[name]];
+    if (old !== undefined && now !== undefined) schemas.compare(old, now, "gives", name);
+    else if (hasOwnFact(before, name) !== hasOwnFact(after, name)) continue;
+    else if (now === undefined) changes.push({ kind: "breaking", text: `${name}: is gone` });
+    else changes.push({ kind: "addition", text: `${name}: is new` });
   }
-  return [...gone, ...added(before, after, "addition")];
+  return changes;
 }
 
 /**
@@ -63,19 +66,32 @@ function taken(schemas: SchemaComparison, before: ApiShape, after: ApiShape): Ch
   for (const name of new Set([...Object.keys(before.takes), ...Object.keys(after.takes)])) {
     const [old, now] = [before.takes[name], after.takes[name]];
     if (old !== undefined && now !== undefined) schemas.compare(old, now, "takes", name);
+    else if (hasOwner(before, name) && hasOwner(after, name) && isAnswer(name))
+      // Older plugins answer as before: nothing where a record is read now, or the other way round.
+      changes.push({ kind: "breaking", text: `${name}: is ${old === undefined ? "new" : "gone"}` });
     else if (hasOwner(before, name) && hasOwner(after, name))
       schemas.compare(old ?? nothingLike(now), now ?? nothingLike(old), "takes", name);
+    else if (hasOwnFact(before, name) !== hasOwnFact(after, name)) continue;
     else if (now === undefined) changes.push({ kind: "breaking", text: `${name}: is gone` });
     else changes.push({ kind: "addition", text: `${name}: is new` });
   }
   return changes;
 }
 
-/** Whether the shape has what the part belongs to: a route, a call of pages, a key of the user data. */
-function hasOwner({ facts, takes }: ApiShape, name: string): boolean {
-  const [owner = "", part] = name.split(", ");
-  return part !== undefined && (owner in facts || owner in takes);
+/** Whether a text of the shape is about the owner of the part. When the owner comes or goes, that text says so already. */
+function hasOwnFact({ facts, demands }: ApiShape, name: string): boolean {
+  const [owner = ""] = name.split(", ");
+  return owner in facts || owner in demands;
 }
+
+/** Whether the shape has what the part belongs to: a route, a call of pages, a key of the user data. */
+function hasOwner({ facts, demands, takes }: ApiShape, name: string): boolean {
+  const [owner = "", part] = name.split(", ");
+  return part !== undefined && (owner in facts || owner in demands || owner in takes);
+}
+
+/** Whether the part is what a plugin's function answers (`wit-shape.ts`), and not something that is sent to fdash. */
+const isAnswer = (name: string) => name.endsWith(ANSWER);
 
 /** What a part that is not there says: no field to send, or no limit. */
 const nothingLike = (part: JsonSchema | undefined): JsonSchema =>

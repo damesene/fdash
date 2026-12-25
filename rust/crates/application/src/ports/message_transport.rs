@@ -25,13 +25,15 @@ impl std::error::Error for LinkClosed {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StreamError {
     Aborted,
+    /// Aborted with a number that says why; what it means is up to the two sides.
+    Failed(u8),
     Disconnected,
 }
 
 impl fmt::Display for StreamError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Aborted => "Stream aborted by sender",
+            Self::Aborted | Self::Failed(_) => "Stream aborted by sender",
             Self::Disconnected => "Transport disconnected",
         })
     }
@@ -122,6 +124,10 @@ pub trait OutgoingStream: fmt::Debug + Send {
     /// Ends the stream normally, once everything is written.
     async fn end(self: Box<Self>) -> Result<(), LinkClosed>;
     fn end_blocking(self: Box<Self>) -> Result<(), LinkClosed>;
+
+    /// Aborts it as dropping does, and tells the receiver why with a number other than 0. A link that has no place for
+    /// it only aborts.
+    fn fail(self: Box<Self>, _reason: u8) {}
 }
 
 /// Dropping a stream cancels it: its remaining bytes are thrown away.

@@ -10,5 +10,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-../../.test-tmp/wasm-test-plugin}"
 cargo build --release --target wasm32-unknown-unknown --locked
 wasm-tools component new "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/fdash_wasm_test_plugin.wasm" -o plugin.wasm
 wasm-tools validate plugin.wasm
+# Which sources it was made from: `pnpm check` compares them (tooling/api-guard/src/component-seal.ts).
+node --conditions=@fdash-app/source ../api-guard/src/seal-component.ts
 wasm-tools component wit plugin.wasm | sed -n '/^world/,/^}/p'
 echo "Component: plugin.wasm ($(wc -c < plugin.wasm) bytes)"

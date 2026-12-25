@@ -3,74 +3,29 @@
   "released": null,
   "shape": {
     "facts": {
-      "wit commands": "a plugin's export",
-      "wit commands.command-request": "record { command-id: string, selection: list<vfs-path>, cwd: option<vfs-path>, layout: string, pointer: string, form-values: option<json>, form-context: option<json> }",
-      "wit commands.message-level": "enum { info, warning, error }",
-      "wit commands.message": "record { level: message-level, text: string }",
-      "wit commands.form-request": "record { title: string, schema: json, initial-values: option<json>, submit-command: string, context: option<json> }",
-      "wit commands.task-start": "record { task-id: string, input: json, label: option<string> }",
-      "wit commands.action": "variant { none, show-message(message), open-form(form-request), start-task(task-start), submit-plan(plan), open-path(vfs-path), create-draft(plan-template) }",
-      "wit commands.invoke": "async func(call: call-info, request: command-request) -> result<action, plugin-error>",
-      "wit columns": "a plugin's export",
-      "wit columns.column-entry": "record { path: vfs-path, kind: entry-kind, size: option<u64>, mtime-ms: option<time-ms> }",
-      "wit columns.compute": "async func(call: call-info, column-id: string, entries: list<column-entry>) -> result<list<json>, plugin-error>",
-      "wit tasks": "a plugin's export",
-      "wit tasks.task-request": "record { task-id: string, input: json }",
-      "wit tasks.task-result": "record { plan: option<plan>, report: option<report> }",
-      "wit tasks.run": "async func(call: call-info, request: task-request) -> result<task-result, plugin-error>",
-      "wit vfs": "a plugin's export",
-      "wit vfs.mount-request": "record { mount: mount-id, provider-id: string, source-name: path-segment, source-size: u64 }",
-      "wit vfs.mount-info": "record { root: option<listing> }",
-      "wit vfs.open": "async func(call: call-info, request: mount-request) -> result<mount-info, plugin-error>",
-      "wit vfs.stat": "async func(call: call-info, mount: mount-id, path: list<path-segment>) -> result<entry, plugin-error>",
-      "wit vfs.list-dir": "async func(call: call-info, mount: mount-id, path: list<path-segment>, cursor: option<string>) -> result<listing, plugin-error>",
-      "wit vfs.read": "async func(call: call-info, mount: mount-id, path: list<path-segment>, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>",
-      "wit vfs.close": "async func(call: call-info, mount: mount-id) -> result<_, plugin-error>",
-      "wit operations": "a plugin's export",
-      "wit operations.output-kind": "enum { file, directory, download }",
-      "wit operations.operation-request": "record { operation-id: string, input: json, inputs: list<vfs-path>, outputs: list<vfs-path>, output-kind: output-kind }",
-      "wit operations.run": "async func(call: call-info, request: operation-request) -> result<_, plugin-error>",
-      "wit renditions": "a plugin's export",
-      "wit renditions.raster-format": "enum { webp, jpeg, png }",
-      "wit renditions.rendition-request": "record { rendition-id: string, source: mount-id, source-name: path-segment, source-size: u64, max-edge: u32, formats: list<raster-format> }",
-      "wit renditions.placeholder": "record { format: string, value: string }",
-      "wit renditions.pixel-size": "record { width: u32, height: u32 }",
-      "wit renditions.rendition": "record { format: raster-format, width: u32, height: u32, source-size: option<pixel-size>, placeholder: option<placeholder>, bytes: stream-id }",
-      "wit renditions.render": "async func(call: call-info, request: rendition-request) -> result<rendition, plugin-error>",
       "wit log": "a plugin's import",
-      "wit log.log-level": "enum { debug, info, warn, error }",
-      "wit log.write": "func(level: log-level, message: string, fields: option<json>)",
+      "wit log.write": "func(level, message, fields)",
       "wit kv": "a plugin's import",
-      "wit kv.kv-scope": "enum { global, user }",
-      "wit kv.get": "async func(call: call-id, scope: kv-scope, key: string) -> result<option<json>, plugin-error>",
-      "wit kv.set": "async func(call: call-id, scope: kv-scope, key: string, value: json) -> result<_, plugin-error>",
-      "wit kv.delete": "async func(call: call-id, scope: kv-scope, key: string) -> result<_, plugin-error>",
-      "wit kv.list": "async func(call: call-id, scope: kv-scope, prefix: option<string>) -> result<list<string>, plugin-error>",
+      "wit kv.get": "async func(call, scope, key)",
+      "wit kv.set": "async func(call, scope, key, value)",
+      "wit kv.delete": "async func(call, scope, key)",
+      "wit kv.list": "async func(call, scope, prefix)",
       "wit settings": "a plugin's import",
-      "wit settings.get": "async func(call: call-id) -> result<json, plugin-error>",
+      "wit settings.get": "async func(call)",
       "wit source": "a plugin's import",
-      "wit source.read": "async func(call: call-id, mount: mount-id, offset: u64, length: u64) -> result<stream-id, plugin-error>",
+      "wit source.read": "async func(call, mount, offset, length)",
       "wit files": "a plugin's import",
-      "wit files.stat": "async func(call: call-id, path: vfs-path) -> result<entry, plugin-error>",
-      "wit files.list-dir": "async func(call: call-id, path: vfs-path, cursor: option<string>) -> result<listing, plugin-error>",
-      "wit files.read": "async func(call: call-id, path: vfs-path, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>",
+      "wit files.stat": "async func(call, path)",
+      "wit files.list-dir": "async func(call, path, cursor)",
+      "wit files.read": "async func(call, path, offset, length)",
       "wit outputs": "a plugin's import",
-      "wit outputs.output-decision": "enum { write, skip }",
-      "wit outputs.mkdir": "async func(call: call-id, path: vfs-path) -> result<_, plugin-error>",
-      "wit outputs.begin": "async func(call: call-id, path: vfs-path, stream: stream-id, mtime-ms: option<time-ms>) -> result<output-decision, plugin-error>",
+      "wit outputs.mkdir": "async func(call, path)",
+      "wit outputs.begin": "async func(call, path, stream, mtime-ms)",
       "wit job": "a plugin's import",
-      "wit job.progress-phase": "enum { scanning, working }",
-      "wit job.progress-update": "record { phase: option<progress-phase>, items-done: option<u64>, items-total: option<u64>, bytes-done: option<u64>, bytes-total: option<u64>, current: option<string> }",
-      "wit job.choice": "record { id: string, label: string }",
-      "wit job.question": "record { title: string, message: string, choices: list<choice>, default-choice: option<string>, form: option<json> }",
-      "wit job.answer": "record { choice: string, form-values: option<json> }",
-      "wit job.progress": "func(call: call-id, update: progress-update)",
-      "wit job.ask": "async func(call: call-id, question: question) -> result<answer, plugin-error>",
+      "wit job.progress": "func(call, update)",
+      "wit job.ask": "async func(call, question)",
       "wit http": "a plugin's import",
-      "wit http.http-header": "record { name: string, value: string }",
-      "wit http.http-request": "record { method: string, url: string, headers: list<http-header>, body: option<string>, timeout-ms: option<u32> }",
-      "wit http.http-response": "record { status: u16, headers: list<http-header>, body: stream-id }",
-      "wit http.fetch": "async func(call: call-id, request: http-request) -> result<http-response, plugin-error>",
+      "wit http.fetch": "async func(call, request)",
       "wit bytes": "a plugin's import",
       "wit bytes.open": "async func(call: call-id) -> result<stream-id, plugin-error>",
       "wit bytes.read": "async func(stream: stream-id, max-bytes: u32) -> result<list<u8>, plugin-error>",
@@ -78,156 +33,44 @@
       "wit bytes.write": "async func(stream: stream-id, data: list<u8>) -> result<_, plugin-error>",
       "wit bytes.finish": "async func(stream: stream-id) -> result<_, plugin-error>",
       "wit bytes.abort": "func(stream: stream-id)",
-      "wit types": "types",
+      "wit commands": "a plugin's export",
+      "wit commands.invoke": "async func(call, request)",
+      "wit columns": "a plugin's export",
+      "wit columns.compute": "async func(call, column-id, entries)",
+      "wit tasks": "a plugin's export",
+      "wit tasks.run": "async func(call, request)",
+      "wit vfs": "a plugin's export",
+      "wit vfs.open": "async func(call, request)",
+      "wit vfs.stat": "async func(call, mount, path)",
+      "wit vfs.list-dir": "async func(call, mount, path, cursor)",
+      "wit vfs.read": "async func(call, mount, path, offset, length)",
+      "wit vfs.close": "async func(call, mount)",
+      "wit operations": "a plugin's export",
+      "wit operations.run": "async func(call, request)",
+      "wit renditions": "a plugin's export",
+      "wit renditions.render": "async func(call, request)",
       "wit types.json": "type string",
       "wit types.stream-id": "type u32",
       "wit types.call-id": "type u32",
-      "wit types.mount-id": "type u32",
-      "wit types.time-ms": "type s64",
-      "wit types.error-code": "enum { not-found, already-exists, not-a-directory, permission-denied, invalid-input, unsupported, cancelled, timeout, io-error, plugin-error }",
+      "wit types.error-code": "enum { not-found, already-exists, not-a-directory, permission-denied, invalid-input, unsupported, cancelled, timeout, io-error, no-space, busy, changed, plugin-error }",
       "wit types.plugin-error": "record { code: error-code, message: string, details: option<json> }",
-      "wit types.caller": "record { user-id: string, display-name: string }",
-      "wit types.call-info": "record { id: call-id, caller: caller }",
-      "wit types.path-segment": "variant { text(string), bytes(string) }",
-      "wit types.mount-step": "record { source: list<path-segment>, provider-id: string }",
-      "wit types.vfs-path": "record { root-id: string, mounts: list<mount-step>, segments: list<path-segment> }",
-      "wit types.entry-kind": "enum { file, directory, symlink, other }",
-      "wit types.entry": "record { name: path-segment, kind: entry-kind, size: option<u64>, mtime-ms: option<time-ms>, child-count: option<u32>, writable: option<bool> }",
-      "wit types.listing": "record { entries: list<entry>, cursor: option<string> }",
-      "wit types.conflict-policy": "enum { ask, overwrite, skip, rename, overwrite-if-newer }",
-      "wit types.mkdir-op": "record { path: vfs-path }",
-      "wit types.transfer-op": "record { from: vfs-path, to: vfs-path }",
-      "wit types.rename-op": "record { path: vfs-path, new-name: path-segment }",
-      "wit types.delete-op": "record { path: vfs-path }",
-      "wit types.file-content": "variant { text(string), base64(string) }",
-      "wit types.write-file-op": "record { path: vfs-path, content: file-content }",
-      "wit types.plugin-operation-op": "record { operation-id: string, input: json, inputs: list<vfs-path>, declared-outputs: list<vfs-path> }",
-      "wit types.operation": "variant { mkdir(mkdir-op), copy(transfer-op), move(transfer-op), rename(rename-op), delete(delete-op), write-file(write-file-op), plugin-operation(plugin-operation-op) }",
-      "wit types.target-path": "record { segments: list<path-segment> }",
-      "wit types.template-operation": "record { operation-id: string, input: json, inputs: list<vfs-path>, declared-outputs: list<target-path> }",
-      "wit types.plan-template": "record { title: string, operations: list<template-operation>, conflict-policy: conflict-policy }",
-      "wit types.plan": "record { title: string, operations: list<operation>, conflict-policy: conflict-policy }",
-      "wit types.column-kind": "enum { text, number, date, badge }",
-      "wit types.report-column": "record { id: string, title: string, kind: column-kind }",
-      "wit types.report": "record { title: option<string>, columns: list<report-column>, rows: json }",
-      "js HostLog.write": "write(level: LogLevel, message: string, fields?: JsonValue): void",
-      "js HostKv.get": "get(call: CallId, scope: KvScope, key: string): Promise<JsonValue | null>",
-      "js HostKv.set": "set(call: CallId, scope: KvScope, key: string, value: JsonValue): Promise<void>",
-      "js HostKv.delete": "delete(call: CallId, scope: KvScope, key: string): Promise<void>",
-      "js HostKv.list": "list(call: CallId, scope: KvScope, prefix?: string): Promise<string[]>",
-      "js HostSettings.get": "get(call: CallId): Promise<JsonValue>",
-      "js HostSource.read": "read(call: CallId, mount: MountId, offset: number, length: number): Promise<StreamId>",
-      "js HostFiles.stat": "stat(call: CallId, path: VfsPath): Promise<Entry>",
-      "js HostFiles.listDir": "listDir(call: CallId, path: VfsPath, cursor?: string): Promise<Listing>",
-      "js HostFiles.read": "read(call: CallId, path: VfsPath, offset?: number, length?: number): Promise<StreamId>",
-      "js HostOutputs.mkdir": "mkdir(call: CallId, path: VfsPath): Promise<void>",
-      "js HostOutputs.begin": "begin(call: CallId, path: VfsPath, stream: StreamId, mtimeMs?: TimeMs): Promise<OutputDecision>",
-      "js HostJob.progress": "progress(call: CallId, update: ProgressUpdate): void",
-      "js HostJob.ask": "ask(call: CallId, question: Question): Promise<Answer>",
-      "js HostHttp.fetch": "fetch(call: CallId, request: HttpRequest): Promise<HttpResponse>",
-      "js HostBytes.open": "open(call: CallId): Promise<StreamId>",
-      "js HostBytes.read": "read(stream: StreamId, maxBytes: number): Promise<Uint8Array>",
-      "js HostBytes.cancel": "cancel(stream: StreamId): void",
-      "js HostBytes.write": "write(stream: StreamId, data: Uint8Array): Promise<void>",
-      "js HostBytes.finish": "finish(stream: StreamId): Promise<void>",
-      "js HostBytes.abort": "abort(stream: StreamId): void",
-      "js GuestLifecycle.hello": "hello(hello: HostHello): HelloReply | Promise<HelloReply>",
-      "js GuestLifecycle.activate": "activate(activation: Activation): void | Promise<void>",
-      "js GuestLifecycle.deactivate": "deactivate(): void | Promise<void>",
-      "js GuestCommands.invoke": "invoke(call: CallInfo, request: CommandRequest): Action | Promise<Action>",
-      "js GuestColumns.compute": "compute(call: CallInfo, columnId: string, entries: ColumnEntry[]): JsonValue[] | Promise<JsonValue[]>",
-      "js GuestTasks.run": "run(call: CallInfo, request: TaskRequest): TaskResult | Promise<TaskResult>",
-      "js GuestVfs.open": "open(call: CallInfo, request: MountRequest): MountInfo | Promise<MountInfo>",
-      "js GuestVfs.stat": "stat(call: CallInfo, mount: MountId, path: PathSegment[]): Entry | Promise<Entry>",
-      "js GuestVfs.listDir": "listDir(call: CallInfo, mount: MountId, path: PathSegment[], cursor?: string): Listing | Promise<Listing>",
-      "js GuestVfs.read": "read(call: CallInfo, mount: MountId, path: PathSegment[], offset?: number, length?: number): StreamId | Promise<StreamId>",
-      "js GuestVfs.close": "close(call: CallInfo, mount: MountId): void | Promise<void>",
-      "js GuestOperations.run": "run(call: CallInfo, request: OperationRequest): void | Promise<void>",
-      "js GuestRenditions.render": "render(call: CallInfo, request: RenditionRequest): Rendition | Promise<Rendition>",
-      "js PluginHostImports.log": "log: HostLog",
-      "js PluginHostImports.kv": "kv: HostKv",
-      "js PluginHostImports.settings": "settings: HostSettings",
-      "js PluginHostImports.source": "source: HostSource",
-      "js PluginHostImports.files": "files: HostFiles",
-      "js PluginHostImports.outputs": "outputs: HostOutputs",
-      "js PluginHostImports.job": "job: HostJob",
-      "js PluginHostImports.http": "http: HostHttp",
-      "js PluginHostImports.bytes": "bytes: HostBytes",
-      "js PluginGuestExports.lifecycle": "lifecycle: GuestLifecycle",
-      "js PluginGuestExports.commands": "commands?: GuestCommands",
-      "js PluginGuestExports.columns": "columns?: GuestColumns",
-      "js PluginGuestExports.tasks": "tasks?: GuestTasks",
-      "js PluginGuestExports.vfs": "vfs?: GuestVfs",
-      "js PluginGuestExports.operations": "operations?: GuestOperations",
-      "js PluginGuestExports.renditions": "renditions?: GuestRenditions",
-      "js JsonValue": "type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue; }",
-      "js StreamId": "type StreamId = number",
-      "js CallId": "type CallId = number",
-      "js MountId": "type MountId = number",
-      "js TimeMs": "type TimeMs = number",
-      "js ErrorCode": "type ErrorCode = \"notFound\" | \"alreadyExists\" | \"notADirectory\" | \"permissionDenied\" | \"invalidInput\" | \"unsupported\" | \"cancelled\" | \"timeout\" | \"ioError\" | \"pluginError\"",
-      "js PluginError": "interface PluginError { code: ErrorCode; message: string; details?: JsonValue | undefined; }",
-      "js Caller": "interface Caller { userId: string; displayName: string; }",
-      "js CallInfo": "interface CallInfo { id: CallId; caller: Caller; }",
-      "js PathSegment": "type PathSegment = { tag: \"text\"; val: string; } | { tag: \"bytes\"; val: string; }",
-      "js MountStep": "interface MountStep { source: PathSegment[]; providerId: string; }",
-      "js VfsPath": "interface VfsPath { rootId: string; mounts: MountStep[]; segments: PathSegment[]; }",
-      "js EntryKind": "type EntryKind = \"file\" | \"directory\" | \"symlink\" | \"other\"",
-      "js Entry": "interface Entry { name: PathSegment; kind: EntryKind; size?: number | undefined; mtimeMs?: TimeMs | undefined; childCount?: number | undefined; writable?: boolean | undefined; }",
-      "js Listing": "interface Listing { entries: Entry[]; cursor?: string | undefined; }",
-      "js ConflictPolicy": "type ConflictPolicy = \"ask\" | \"overwrite\" | \"skip\" | \"rename\" | \"overwriteIfNewer\"",
-      "js MkdirOp": "interface MkdirOp { path: VfsPath; }",
-      "js TransferOp": "interface TransferOp { from: VfsPath; to: VfsPath; }",
-      "js RenameOp": "interface RenameOp { path: VfsPath; newName: PathSegment; }",
-      "js DeleteOp": "interface DeleteOp { path: VfsPath; }",
-      "js FileContent": "type FileContent = { tag: \"text\"; val: string; } | { tag: \"base64\"; val: string; }",
-      "js WriteFileOp": "interface WriteFileOp { path: VfsPath; content: FileContent; }",
-      "js PluginOperationOp": "interface PluginOperationOp { operationId: string; input: JsonValue; inputs: VfsPath[]; declaredOutputs: VfsPath[]; }",
-      "js Operation": "type Operation = { tag: \"mkdir\"; val: MkdirOp; } | { tag: \"copy\"; val: TransferOp; } | { tag: \"move\"; val: TransferOp; } | { tag: \"rename\"; val: RenameOp; } | { tag: \"delete\"; val: DeleteOp; } | { tag: \"writeFile\"; val: WriteFileOp; } | { tag: \"pluginOperation\"; val: PluginOperationOp; }",
-      "js TargetPath": "interface TargetPath { segments: PathSegment[]; }",
-      "js TemplateOperation": "interface TemplateOperation { operationId: string; input: JsonValue; inputs: VfsPath[]; declaredOutputs: TargetPath[]; }",
-      "js PlanTemplate": "interface PlanTemplate { title: string; operations: TemplateOperation[]; conflictPolicy: ConflictPolicy; }",
-      "js Plan": "interface Plan { title: string; operations: Operation[]; conflictPolicy: ConflictPolicy; }",
-      "js ColumnKind": "type ColumnKind = \"text\" | \"number\" | \"date\" | \"badge\"",
-      "js ReportColumn": "interface ReportColumn { id: string; title: string; kind: ColumnKind; }",
-      "js Report": "interface Report { title?: string | undefined; columns: ReportColumn[]; rows: JsonValue; }",
-      "js LogLevel": "type LogLevel = \"debug\" | \"info\" | \"warn\" | \"error\"",
-      "js KvScope": "type KvScope = \"global\" | \"user\"",
-      "js OutputDecision": "type OutputDecision = \"write\" | \"skip\"",
-      "js ProgressPhase": "type ProgressPhase = \"scanning\" | \"working\"",
-      "js ProgressUpdate": "interface ProgressUpdate { phase?: ProgressPhase | undefined; itemsDone?: number | undefined; itemsTotal?: number | undefined; bytesDone?: number | undefined; bytesTotal?: number | undefined; current?: string | undefined; }",
-      "js Choice": "interface Choice { id: string; label: string; }",
-      "js Question": "interface Question { title: string; message: string; choices: Choice[]; defaultChoice?: string | undefined; form?: JsonValue | undefined; }",
-      "js Answer": "interface Answer { choice: string; formValues?: JsonValue | undefined; }",
-      "js HttpHeader": "interface HttpHeader { name: string; value: string; }",
-      "js HttpRequest": "interface HttpRequest { method: string; url: string; headers: HttpHeader[]; body?: string | undefined; timeoutMs?: number | undefined; }",
-      "js HttpResponse": "interface HttpResponse { status: number; headers: HttpHeader[]; body: StreamId; }",
-      "js RunContext": "type RunContext = \"host\" | \"task\" | \"sandbox\"",
-      "js HostHello": "interface HostHello { hostVersion: string; apiVersions: string[]; capabilities: string[]; context: RunContext; pluginId: string; }",
-      "js HelloReply": "interface HelloReply { apiVersion: string; requires: string[]; uses: string[]; }",
-      "js Activation": "interface Activation { event: string; }",
-      "js CommandRequest": "interface CommandRequest { commandId: string; selection: VfsPath[]; cwd?: VfsPath | undefined; layout: string; pointer: string; formValues?: JsonValue | undefined; formContext?: JsonValue | undefined; }",
-      "js MessageLevel": "type MessageLevel = \"info\" | \"warning\" | \"error\"",
-      "js Message": "interface Message { level: MessageLevel; text: string; }",
-      "js FormRequest": "interface FormRequest { title: string; schema: JsonValue; initialValues?: JsonValue | undefined; submitCommand: string; context?: JsonValue | undefined; }",
-      "js TaskStart": "interface TaskStart { taskId: string; input: JsonValue; label?: string | undefined; }",
-      "js Action": "type Action = { tag: \"none\"; } | { tag: \"showMessage\"; val: Message; } | { tag: \"openForm\"; val: FormRequest; } | { tag: \"startTask\"; val: TaskStart; } | { tag: \"submitPlan\"; val: Plan; } | { tag: \"openPath\"; val: VfsPath; } | { tag: \"createDraft\"; val: PlanTemplate; }",
-      "js ColumnEntry": "interface ColumnEntry { path: VfsPath; kind: EntryKind; size?: number | undefined; mtimeMs?: TimeMs | undefined; }",
-      "js TaskRequest": "interface TaskRequest { taskId: string; input: JsonValue; }",
-      "js TaskResult": "interface TaskResult { plan?: Plan | undefined; report?: Report | undefined; }",
-      "js MountRequest": "interface MountRequest { mount: MountId; providerId: string; sourceName: PathSegment; sourceSize: number; }",
-      "js MountInfo": "interface MountInfo { root?: Listing | undefined; }",
-      "js OutputKind": "type OutputKind = \"file\" | \"directory\" | \"download\"",
-      "js OperationRequest": "interface OperationRequest { operationId: string; input: JsonValue; inputs: VfsPath[]; outputs: VfsPath[]; outputKind: OutputKind; }",
-      "js RasterFormat": "type RasterFormat = \"webp\" | \"jpeg\" | \"png\"",
-      "js RenditionRequest": "interface RenditionRequest { renditionId: string; source: MountId; sourceName: PathSegment; sourceSize: number; maxEdge: number; formats: RasterFormat[]; }",
-      "js Placeholder": "interface Placeholder { format: string; value: string; }",
-      "js PixelSize": "interface PixelSize { width: number; height: number; }",
-      "js Rendition": "interface Rendition { format: RasterFormat; width: number; height: number; sourceSize?: PixelSize | undefined; placeholder?: Placeholder | undefined; bytes: StreamId; }",
       "js PluginModule.create": "create(host: PluginHostImports, runtime: PluginRuntimeServices): PluginGuestExports",
       "js PluginRuntimeServices.signal": "signal(call: CallId): PluginAbortSignal",
       "js PluginAbortSignal.aborted": "readonly aborted: boolean",
       "js PluginAbortSignal.onAbort": "onAbort(listener: () => void): void",
+      "notation of js JsonValue": "type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue; }",
+      "notation of js ItemId": "type ItemId = number",
+      "notation of js PluginError": "interface PluginError { message: string; }",
+      "notation of js KindOfItem": "type KindOfItem = { tag: \"plain\"; } | { tag: \"withText\"; val: string; } | { tag: \"withItems\"; val: (ItemId | null)[]; }",
+      "notation of js Level": "type Level = \"low\" | \"veryHigh\"",
+      "notation of js FullItem": "interface FullItem { itemId: ItemId; kind: KindOfItem; fileSize?: number | undefined; when: number; data: JsonValue; }",
+      "notation of js HostItemStore.getItem": "getItem(id: ItemId, maxSize?: number): Promise<FullItem | null>",
+      "notation of js HostItemStore.setItem": "setItem(item: FullItem): Promise<void>",
+      "notation of js HostItemStore.getData": "getData(): Promise<JsonValue>",
+      "notation of js HostItemStore.tell": "tell(text: string): void",
+      "notation of js GuestItemHandler.handle": "handle(level: Level, item?: FullItem): string | null | Promise<string | null>",
+      "notation of js PluginHostImports.itemStore": "itemStore: HostItemStore",
+      "notation of js PluginGuestExports.itemHandler": "itemHandler: GuestItemHandler",
       "page protocol": "2",
       "page theme in the address": "#--fd-a=b%20c&--fd-d=%23fff",
       "capability commands": "offered",
@@ -321,15 +164,275 @@
     },
     "demands": {
       "wit lifecycle": "a plugin's export",
-      "wit lifecycle.run-context": "enum { host, task, sandbox }",
-      "wit lifecycle.host-hello": "record { host-version: string, api-versions: list<string>, capabilities: list<string>, context: run-context, plugin-id: string }",
-      "wit lifecycle.hello-reply": "record { api-version: string, requires: list<string>, uses: list<string> }",
-      "wit lifecycle.activation": "record { event: string }",
-      "wit lifecycle.hello": "async func(hello: host-hello) -> result<hello-reply, plugin-error>",
-      "wit lifecycle.activate": "async func(activation: activation) -> result<_, plugin-error>",
-      "wit lifecycle.deactivate": "async func() -> result<_, plugin-error>"
+      "wit lifecycle.hello": "async func(hello)",
+      "wit lifecycle.activate": "async func(activation)",
+      "wit lifecycle.deactivate": "async func()"
     },
     "takes": {
+      "wit log.write, parameters": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "$ref": "#/types/wit log-level"
+          },
+          "message": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "json"
+          }
+        },
+        "required": ["level", "message"]
+      },
+      "wit kv.get, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "scope": {
+            "$ref": "#/types/wit kv-scope"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": ["call", "scope", "key"]
+      },
+      "wit kv.set, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "scope": {
+            "$ref": "#/types/wit kv-scope"
+          },
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "json"
+          }
+        },
+        "required": ["call", "scope", "key", "value"]
+      },
+      "wit kv.delete, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "scope": {
+            "$ref": "#/types/wit kv-scope"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": ["call", "scope", "key"]
+      },
+      "wit kv.list, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "scope": {
+            "$ref": "#/types/wit kv-scope"
+          },
+          "prefix": {
+            "type": "string"
+          }
+        },
+        "required": ["call", "scope"]
+      },
+      "wit settings.get, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          }
+        },
+        "required": ["call"]
+      },
+      "wit source.read, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "mount": {
+            "type": "u32",
+            "alias": "mount-id"
+          },
+          "offset": {
+            "type": "u64"
+          },
+          "length": {
+            "type": "u64"
+          }
+        },
+        "required": ["call", "mount", "offset", "length"]
+      },
+      "wit files.stat, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          }
+        },
+        "required": ["call", "path"]
+      },
+      "wit files.list-dir, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": ["call", "path"]
+      },
+      "wit files.read, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "offset": {
+            "type": "u64"
+          },
+          "length": {
+            "type": "u64"
+          }
+        },
+        "required": ["call", "path"]
+      },
+      "wit outputs.mkdir, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          }
+        },
+        "required": ["call", "path"]
+      },
+      "wit outputs.begin, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "stream": {
+            "type": "u32",
+            "alias": "stream-id"
+          },
+          "mtime-ms": {
+            "type": "s64",
+            "alias": "time-ms"
+          }
+        },
+        "required": ["call", "path", "stream"]
+      },
+      "wit job.progress, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "update": {
+            "$ref": "#/types/wit progress-update"
+          }
+        },
+        "required": ["call", "update"]
+      },
+      "wit job.ask, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "question": {
+            "$ref": "#/types/wit question"
+          }
+        },
+        "required": ["call", "question"]
+      },
+      "wit http.fetch, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "request": {
+            "$ref": "#/types/wit http-request"
+          }
+        },
+        "required": ["call", "request"]
+      },
+      "wit lifecycle.hello, answer": {
+        "$ref": "#/types/wit hello-reply"
+      },
+      "wit commands.invoke, answer": {
+        "$ref": "#/types/wit action"
+      },
+      "wit columns.compute, answer": {
+        "type": "array",
+        "items": {
+          "type": "json"
+        }
+      },
+      "wit tasks.run, answer": {
+        "$ref": "#/types/wit task-result"
+      },
+      "wit vfs.open, answer": {
+        "$ref": "#/types/wit mount-info"
+      },
+      "wit vfs.stat, answer": {
+        "$ref": "#/types/wit entry"
+      },
+      "wit vfs.list-dir, answer": {
+        "$ref": "#/types/wit listing"
+      },
+      "wit vfs.read, answer": {
+        "type": "u32",
+        "alias": "stream-id"
+      },
+      "wit renditions.render, answer": {
+        "$ref": "#/types/wit rendition"
+      },
       "manifest": {
         "$ref": "#/types/PluginManifest"
       },
@@ -528,6 +631,224 @@
       }
     },
     "gives": {
+      "wit kv.get, answer": {
+        "type": "option",
+        "items": {
+          "type": "json"
+        }
+      },
+      "wit kv.list, answer": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "wit settings.get, answer": {
+        "type": "json"
+      },
+      "wit source.read, answer": {
+        "type": "u32",
+        "alias": "stream-id"
+      },
+      "wit files.stat, answer": {
+        "$ref": "#/types/wit entry"
+      },
+      "wit files.list-dir, answer": {
+        "$ref": "#/types/wit listing"
+      },
+      "wit files.read, answer": {
+        "type": "u32",
+        "alias": "stream-id"
+      },
+      "wit outputs.begin, answer": {
+        "$ref": "#/types/wit output-decision"
+      },
+      "wit job.ask, answer": {
+        "$ref": "#/types/wit answer"
+      },
+      "wit http.fetch, answer": {
+        "$ref": "#/types/wit http-response"
+      },
+      "wit lifecycle.hello, parameters": {
+        "type": "object",
+        "properties": {
+          "hello": {
+            "$ref": "#/types/wit host-hello"
+          }
+        },
+        "required": ["hello"]
+      },
+      "wit lifecycle.activate, parameters": {
+        "type": "object",
+        "properties": {
+          "activation": {
+            "$ref": "#/types/wit activation"
+          }
+        },
+        "required": ["activation"]
+      },
+      "wit lifecycle.deactivate, parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "wit commands.invoke, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "request": {
+            "$ref": "#/types/wit command-request"
+          }
+        },
+        "required": ["call", "request"]
+      },
+      "wit columns.compute, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "column-id": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit column-entry"
+            }
+          }
+        },
+        "required": ["call", "column-id", "entries"]
+      },
+      "wit tasks.run, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "request": {
+            "$ref": "#/types/wit task-request"
+          }
+        },
+        "required": ["call", "request"]
+      },
+      "wit vfs.open, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "request": {
+            "$ref": "#/types/wit mount-request"
+          }
+        },
+        "required": ["call", "request"]
+      },
+      "wit vfs.stat, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "mount": {
+            "type": "u32",
+            "alias": "mount-id"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit path-segment"
+            }
+          }
+        },
+        "required": ["call", "mount", "path"]
+      },
+      "wit vfs.list-dir, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "mount": {
+            "type": "u32",
+            "alias": "mount-id"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit path-segment"
+            }
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": ["call", "mount", "path"]
+      },
+      "wit vfs.read, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "mount": {
+            "type": "u32",
+            "alias": "mount-id"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit path-segment"
+            }
+          },
+          "offset": {
+            "type": "u64"
+          },
+          "length": {
+            "type": "u64"
+          }
+        },
+        "required": ["call", "mount", "path"]
+      },
+      "wit vfs.close, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "mount": {
+            "type": "u32",
+            "alias": "mount-id"
+          }
+        },
+        "required": ["call", "mount"]
+      },
+      "wit operations.run, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "request": {
+            "$ref": "#/types/wit operation-request"
+          }
+        },
+        "required": ["call", "request"]
+      },
+      "wit renditions.render, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "request": {
+            "$ref": "#/types/wit rendition-request"
+          }
+        },
+        "required": ["call", "request"]
+      },
       "message to a page init": {
         "type": "object",
         "properties": {
@@ -849,6 +1170,1000 @@
     },
     "events": {},
     "types": {
+      "wit caller": {
+        "type": "object",
+        "properties": {
+          "user-id": {
+            "type": "string"
+          },
+          "display-name": {
+            "type": "string"
+          }
+        },
+        "required": ["user-id", "display-name"]
+      },
+      "wit call-info": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "caller": {
+            "$ref": "#/types/wit caller"
+          }
+        },
+        "required": ["id", "caller"]
+      },
+      "wit path-segment": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "text"
+              },
+              "val": {
+                "type": "string"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "bytes"
+              },
+              "val": {
+                "type": "string"
+              }
+            },
+            "required": ["tag", "val"]
+          }
+        ]
+      },
+      "wit mount-step": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit path-segment"
+            }
+          },
+          "provider-id": {
+            "type": "string"
+          }
+        },
+        "required": ["source", "provider-id"]
+      },
+      "wit vfs-path": {
+        "type": "object",
+        "properties": {
+          "root-id": {
+            "type": "string"
+          },
+          "mounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit mount-step"
+            }
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit path-segment"
+            }
+          }
+        },
+        "required": ["root-id", "mounts", "segments"]
+      },
+      "wit entry-kind": {
+        "type": "string",
+        "enum": ["file", "directory", "symlink", "other"]
+      },
+      "wit entry": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/types/wit path-segment"
+          },
+          "kind": {
+            "$ref": "#/types/wit entry-kind"
+          },
+          "size": {
+            "type": "u64"
+          },
+          "mtime-ms": {
+            "type": "s64",
+            "alias": "time-ms"
+          },
+          "child-count": {
+            "type": "u32"
+          },
+          "writable": {
+            "type": "bool"
+          }
+        },
+        "required": ["name", "kind"]
+      },
+      "wit listing": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit entry"
+            }
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "required": ["entries"]
+      },
+      "wit conflict-policy": {
+        "type": "string",
+        "enum": ["ask", "overwrite", "skip", "rename", "overwrite-if-newer"]
+      },
+      "wit mkdir-op": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          }
+        },
+        "required": ["path"]
+      },
+      "wit transfer-op": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "to": {
+            "$ref": "#/types/wit vfs-path"
+          }
+        },
+        "required": ["from", "to"]
+      },
+      "wit rename-op": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "new-name": {
+            "$ref": "#/types/wit path-segment"
+          }
+        },
+        "required": ["path", "new-name"]
+      },
+      "wit delete-op": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          }
+        },
+        "required": ["path"]
+      },
+      "wit file-content": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "text"
+              },
+              "val": {
+                "type": "string"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "base64"
+              },
+              "val": {
+                "type": "string"
+              }
+            },
+            "required": ["tag", "val"]
+          }
+        ]
+      },
+      "wit write-file-op": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "content": {
+            "$ref": "#/types/wit file-content"
+          }
+        },
+        "required": ["path", "content"]
+      },
+      "wit plugin-operation-op": {
+        "type": "object",
+        "properties": {
+          "operation-id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "json"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit vfs-path"
+            }
+          },
+          "declared-outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit vfs-path"
+            }
+          }
+        },
+        "required": ["operation-id", "input", "inputs", "declared-outputs"]
+      },
+      "wit operation": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "mkdir"
+              },
+              "val": {
+                "$ref": "#/types/wit mkdir-op"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "copy"
+              },
+              "val": {
+                "$ref": "#/types/wit transfer-op"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "move"
+              },
+              "val": {
+                "$ref": "#/types/wit transfer-op"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "rename"
+              },
+              "val": {
+                "$ref": "#/types/wit rename-op"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "delete"
+              },
+              "val": {
+                "$ref": "#/types/wit delete-op"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "write-file"
+              },
+              "val": {
+                "$ref": "#/types/wit write-file-op"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "plugin-operation"
+              },
+              "val": {
+                "$ref": "#/types/wit plugin-operation-op"
+              }
+            },
+            "required": ["tag", "val"]
+          }
+        ]
+      },
+      "wit target-path": {
+        "type": "object",
+        "properties": {
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit path-segment"
+            }
+          }
+        },
+        "required": ["segments"]
+      },
+      "wit template-operation": {
+        "type": "object",
+        "properties": {
+          "operation-id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "json"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit vfs-path"
+            }
+          },
+          "declared-outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit target-path"
+            }
+          }
+        },
+        "required": ["operation-id", "input", "inputs", "declared-outputs"]
+      },
+      "wit plan-template": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit template-operation"
+            }
+          },
+          "conflict-policy": {
+            "$ref": "#/types/wit conflict-policy"
+          }
+        },
+        "required": ["title", "operations", "conflict-policy"]
+      },
+      "wit plan": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit operation"
+            }
+          },
+          "conflict-policy": {
+            "$ref": "#/types/wit conflict-policy"
+          }
+        },
+        "required": ["title", "operations", "conflict-policy"]
+      },
+      "wit column-kind": {
+        "type": "string",
+        "enum": ["text", "number", "date", "badge"]
+      },
+      "wit report-column": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/types/wit column-kind"
+          }
+        },
+        "required": ["id", "title", "kind"]
+      },
+      "wit report": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit report-column"
+            }
+          },
+          "rows": {
+            "type": "json"
+          }
+        },
+        "required": ["columns", "rows"]
+      },
+      "wit log-level": {
+        "type": "string",
+        "enum": ["debug", "info", "warn", "error"]
+      },
+      "wit kv-scope": {
+        "type": "string",
+        "enum": ["global", "user"]
+      },
+      "wit output-decision": {
+        "type": "string",
+        "enum": ["write", "skip"]
+      },
+      "wit progress-phase": {
+        "type": "string",
+        "enum": ["scanning", "working"]
+      },
+      "wit progress-update": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "$ref": "#/types/wit progress-phase"
+          },
+          "items-done": {
+            "type": "u64"
+          },
+          "items-total": {
+            "type": "u64"
+          },
+          "bytes-done": {
+            "type": "u64"
+          },
+          "bytes-total": {
+            "type": "u64"
+          },
+          "current": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "wit choice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "label"]
+      },
+      "wit question": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit choice"
+            }
+          },
+          "default-choice": {
+            "type": "string"
+          },
+          "form": {
+            "type": "json"
+          }
+        },
+        "required": ["title", "message", "choices"]
+      },
+      "wit answer": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "type": "string"
+          },
+          "form-values": {
+            "type": "json"
+          }
+        },
+        "required": ["choice"]
+      },
+      "wit http-header": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "value"]
+      },
+      "wit http-request": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit http-header"
+            }
+          },
+          "body": {
+            "type": "string"
+          },
+          "timeout-ms": {
+            "type": "u32"
+          }
+        },
+        "required": ["method", "url", "headers"]
+      },
+      "wit http-response": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "u16"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit http-header"
+            }
+          },
+          "body": {
+            "type": "u32",
+            "alias": "stream-id"
+          }
+        },
+        "required": ["status", "headers", "body"]
+      },
+      "wit run-context": {
+        "type": "string",
+        "enum": ["host", "task", "sandbox"]
+      },
+      "wit host-hello": {
+        "type": "object",
+        "properties": {
+          "host-version": {
+            "type": "string"
+          },
+          "api-versions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "context": {
+            "$ref": "#/types/wit run-context"
+          },
+          "plugin-id": {
+            "type": "string"
+          }
+        },
+        "required": ["host-version", "api-versions", "capabilities", "context", "plugin-id"]
+      },
+      "wit hello-reply": {
+        "type": "object",
+        "properties": {
+          "api-version": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["api-version", "requires", "uses"]
+      },
+      "wit activation": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string"
+          }
+        },
+        "required": ["event"]
+      },
+      "wit command-request": {
+        "type": "object",
+        "properties": {
+          "command-id": {
+            "type": "string"
+          },
+          "selection": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit vfs-path"
+            }
+          },
+          "cwd": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "layout": {
+            "type": "string"
+          },
+          "pointer": {
+            "type": "string"
+          },
+          "form-values": {
+            "type": "json"
+          },
+          "form-context": {
+            "type": "json"
+          }
+        },
+        "required": ["command-id", "selection", "layout", "pointer"]
+      },
+      "wit message-level": {
+        "type": "string",
+        "enum": ["info", "warning", "error"]
+      },
+      "wit message": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "$ref": "#/types/wit message-level"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": ["level", "text"]
+      },
+      "wit form-request": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "json"
+          },
+          "initial-values": {
+            "type": "json"
+          },
+          "submit-command": {
+            "type": "string"
+          },
+          "context": {
+            "type": "json"
+          }
+        },
+        "required": ["title", "schema", "submit-command"]
+      },
+      "wit task-start": {
+        "type": "object",
+        "properties": {
+          "task-id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "json"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": ["task-id", "input"]
+      },
+      "wit action": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "none"
+              }
+            },
+            "required": ["tag"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "show-message"
+              },
+              "val": {
+                "$ref": "#/types/wit message"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "open-form"
+              },
+              "val": {
+                "$ref": "#/types/wit form-request"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "start-task"
+              },
+              "val": {
+                "$ref": "#/types/wit task-start"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "submit-plan"
+              },
+              "val": {
+                "$ref": "#/types/wit plan"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "open-path"
+              },
+              "val": {
+                "$ref": "#/types/wit vfs-path"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "create-draft"
+              },
+              "val": {
+                "$ref": "#/types/wit plan-template"
+              }
+            },
+            "required": ["tag", "val"]
+          }
+        ]
+      },
+      "wit column-entry": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "kind": {
+            "$ref": "#/types/wit entry-kind"
+          },
+          "size": {
+            "type": "u64"
+          },
+          "mtime-ms": {
+            "type": "s64",
+            "alias": "time-ms"
+          }
+        },
+        "required": ["path", "kind"]
+      },
+      "wit task-request": {
+        "type": "object",
+        "properties": {
+          "task-id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "json"
+          }
+        },
+        "required": ["task-id", "input"]
+      },
+      "wit task-result": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/types/wit plan"
+          },
+          "report": {
+            "$ref": "#/types/wit report"
+          }
+        },
+        "required": []
+      },
+      "wit mount-request": {
+        "type": "object",
+        "properties": {
+          "mount": {
+            "type": "u32",
+            "alias": "mount-id"
+          },
+          "provider-id": {
+            "type": "string"
+          },
+          "source-name": {
+            "$ref": "#/types/wit path-segment"
+          },
+          "source-size": {
+            "type": "u64"
+          }
+        },
+        "required": ["mount", "provider-id", "source-name", "source-size"]
+      },
+      "wit mount-info": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/types/wit listing"
+          }
+        },
+        "required": []
+      },
+      "wit output-kind": {
+        "type": "string",
+        "enum": ["file", "directory", "download"]
+      },
+      "wit operation-request": {
+        "type": "object",
+        "properties": {
+          "operation-id": {
+            "type": "string"
+          },
+          "input": {
+            "type": "json"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit vfs-path"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit vfs-path"
+            }
+          },
+          "output-kind": {
+            "$ref": "#/types/wit output-kind"
+          }
+        },
+        "required": ["operation-id", "input", "inputs", "outputs", "output-kind"]
+      },
+      "wit raster-format": {
+        "type": "string",
+        "enum": ["webp", "jpeg", "png"]
+      },
+      "wit rendition-request": {
+        "type": "object",
+        "properties": {
+          "rendition-id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "u32",
+            "alias": "mount-id"
+          },
+          "source-name": {
+            "$ref": "#/types/wit path-segment"
+          },
+          "source-size": {
+            "type": "u64"
+          },
+          "max-edge": {
+            "type": "u32"
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit raster-format"
+            }
+          }
+        },
+        "required": ["rendition-id", "source", "source-name", "source-size", "max-edge", "formats"]
+      },
+      "wit placeholder": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": ["format", "value"]
+      },
+      "wit pixel-size": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "u32"
+          },
+          "height": {
+            "type": "u32"
+          }
+        },
+        "required": ["width", "height"]
+      },
+      "wit rendition": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "$ref": "#/types/wit raster-format"
+          },
+          "width": {
+            "type": "u32"
+          },
+          "height": {
+            "type": "u32"
+          },
+          "source-size": {
+            "$ref": "#/types/wit pixel-size"
+          },
+          "placeholder": {
+            "$ref": "#/types/wit placeholder"
+          },
+          "bytes": {
+            "type": "u32",
+            "alias": "stream-id"
+          }
+        },
+        "required": ["format", "width", "height", "bytes"]
+      },
       "PluginManifest": {
         "type": "object",
         "properties": {

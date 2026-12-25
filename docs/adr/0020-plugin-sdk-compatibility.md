@@ -63,15 +63,25 @@ version of its own. The version of fdash plays no part: every change that affect
 - **SDKs.** `@fdash-app/plugin-sdk` and the crate `fdash-plugin-sdk` name the API version they are made for in their
   own `PLUGIN_API_VERSION` (tested against the WIT). Nothing ties the versions of the packages to it.
 - **When it rises.** Before 1.0 a breaking change raises the minor, an addition and a fix a plugin can notice raise the
-  patch. From 1.0 on: major, minor, patch. In the WIT a changed record, variant or enum is breaking, a new function
-  or interface is an addition.
+  patch. From 1.0 on: major, minor, patch. In the WIT a new function or interface is an addition. A
+  changed type is judged by who sends it (ADR-0048): what only plugins send may get a new case or value or an optional
+  field, what only fdash sends an optional field; anything else is breaking. Tried on 2026-12-25: a component and a
+  JavaScript plugin for 0.6.0 passed their cases on a core with a new first case in `operation` and new optional fields
+  in `plan` and `entry`, because the types stand in the component and the host converts by name.
+- **What cannot grow within a line.** The interface `bytes` is linked with types of the host (ADR-0042), so a component
+  does not load when `error-code`, or another type `bytes` uses, differs in any way: a new error code is a new line. A
+  later case that is worth telling apart can go into `details` of `plugin-error` at any time, beside the nearest code. A
+  type that goes both ways (`entry`, `vfs-path`) may get an optional field, but no new case or value.
 - **What runs.** A plugin runs when the host has the version it was built for or a newer one of the same line (`^`). A
   newer patch is refused as well, because it may use an addition the host lacks. One rule (`runs_on`,
   `api_version.rs`) serves the handshake, the start of a component and its install.
 - **Components.** wasmtime would also match an import with any patch of its line, newer ones too, so the host checks the
   versions first and links its functions under the names the component carries. The install reads those names from the file (`wasmparser`), because a range is only what the author promises.
 - **Older lines.** `PLUGIN_API_VERSIONS` is 0.6.0 alone: the renamed fields break what was made for 0.1 to 0.5. An older
-  line may join the list later while JavaScript plugins made for it run unchanged; for a component only the newest counts.
+  line may join the list later while JavaScript plugins made for it run unchanged. For a component only the newest counts:
+  that is a rule of the host (`api_versions_for`, `ComponentApi`), not a limit of the format. With both opened, a
+  component for 0.6.0 passed its cases on a core with 0.7.0 whose types had only grown. Whoever lists a second line decides then
+  whether to open them; `plugin-versions.conformance.ts` fails until its components run or its folder is gone.
 - **Capabilities** stay for what a host may lack or switch off.
 
 This replaces "SDK major version" above, and the last consequence: a plugin built for a newer version does not run on an

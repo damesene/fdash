@@ -1,5 +1,9 @@
-import type { pluginRuntime } from "@fdash-app/contracts";
-import type { IncomingBinaryStream, OutgoingBinaryStream } from "./link/message-transport.ts";
+import { pluginRuntime } from "@fdash-app/contracts";
+import {
+  type IncomingBinaryStream,
+  type OutgoingBinaryStream,
+  StreamAbortedError,
+} from "./link/message-transport.ts";
 
 /** The part of the process link the byte streams use. */
 export interface StreamLink {
@@ -62,7 +66,7 @@ export class PluginBytes implements pluginRuntime.HostBytes {
       } catch (error) {
         this.#incoming.delete(streamId);
         return this.#fail(
-          "ioError",
+          codeOf(error),
           `The stream failed: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
@@ -109,4 +113,10 @@ export class PluginBytes implements pluginRuntime.HostBytes {
     if (this.#waiting.has(streamId)) this.#fail("invalidInput", `Stream ${streamId} is already being read`);
     return new Promise((resolve) => this.#waiting.set(streamId, resolve));
   }
+}
+
+/** The core gives the place of the code in the WIT's list, from 1. */
+function codeOf(error: unknown): pluginRuntime.ErrorCode {
+  const reason = error instanceof StreamAbortedError ? error.reason : 0;
+  return pluginRuntime.ErrorCodeSchema.options[reason - 1] ?? "ioError";
 }

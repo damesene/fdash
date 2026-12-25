@@ -287,9 +287,13 @@ fn error_of(error: PluginRpcFailureError) -> PluginError {
     if error.code == rpc_codes::CANCELLED {
         return failure(ErrorCode::Cancelled, error.message);
     }
-    let data = error.data.filter(|_| error.code == rpc_codes::PLUGIN_ERROR);
-    data.and_then(|data| PluginError::parse(data).ok())
-        .unwrap_or_else(|| failure(ErrorCode::PluginError, error.message))
+    match error.data {
+        // Unreadable is a code this side does not know.
+        Some(data) if error.code == rpc_codes::PLUGIN_ERROR => {
+            PluginError::parse(data).unwrap_or_else(|_| failure(ErrorCode::IoError, error.message))
+        }
+        _ => failure(ErrorCode::PluginError, error.message),
+    }
 }
 
 #[cfg(test)]
@@ -298,6 +302,25 @@ mod tests {
     use futures_util::FutureExt as _;
 
     use super::*;
+
+    #[test]
+    fn a_code_it_does_not_know_is_an_io_error() {
+        let data = Json::parse(r#"{"code":"melted","message":"no"}"#).unwrap();
+        let error = |code, data| {
+            let message = "no".into();
+            error_of(PluginRpcFailureError {
+                code,
+                message,
+                data,
+            })
+            .code
+        };
+        assert_eq!(
+            error(rpc_codes::PLUGIN_ERROR, Some(data)),
+            ErrorCode::IoError
+        );
+        assert_eq!(error(rpc_codes::PLUGIN_ERROR, None), ErrorCode::PluginError);
+    }
 
     #[tokio::test]
     async fn a_cancelled_call_that_asks_nothing_is_told_by_its_next_request() {
