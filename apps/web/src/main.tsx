@@ -70,3 +70,4 @@ createRoot(container).render(
     <Root />
   </StrictMode>,
 );
+// Trial of the CI: a change of the web app only.
