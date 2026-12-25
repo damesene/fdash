@@ -135,8 +135,7 @@ export function restoreWorkspace(
     const rawTabs = isRecord(raw) && Array.isArray(raw.tabs) ? (raw.tabs as unknown[]) : [];
     const entries = rawTabs
       .slice(0, MAX_TABS_PER_PANEL)
-      .map((tab) => decodeTab(tab, tabDefaults))
-      .map((tab): TabState | undefined => (tab === undefined ? undefined : { ...tab, id: ids.newTabId() }));
+      .map((tab) => decodeTab(tab, tabDefaults, ids.newTabId));
     const tabs = entries.filter((tab) => tab !== undefined);
     const first = tabs[0] ?? createTab(ids.newTabId(), null, tabDefaults);
     // The active tab is counted among the stored tabs; when it could not be read the first is.
@@ -157,22 +156,20 @@ export function restoreWorkspace(
 const SORT_KEYS: readonly SortKey[] = ["name", "ext", "size", "mtime"];
 const VIEW_MODES: readonly ViewMode[] = ["details", "compact"];
 
-function decodeTab(raw: unknown, defaults: TabDefaults): Omit<TabState, "id"> | undefined {
+function decodeTab(raw: unknown, defaults: TabDefaults, newTabId: () => string): TabState | undefined {
   if (!isRecord(raw)) return undefined;
   const location = raw.location === null ? null : VfsPathSchema.safeParse(raw.location);
   if (location !== null && !location.success) return undefined;
   const cursor = PathSegmentSchema.safeParse(raw.cursor);
-  const folder = location === null ? null : location.data;
-  return {
-    location: folder,
-    // The breadcrumb trail is not stored: after a reload it starts at the tab's folder.
-    trail: folder,
-    history: { back: [], forward: [] },
-    selection: [],
-    cursor: cursor.success ? cursor.data : null,
+  // The breadcrumb trail is not stored: after a reload it starts at the tab's folder.
+  const options: TabDefaults = {
     sort: decodeSort(raw.sort, defaults.sort),
     viewMode: VIEW_MODES.find((mode) => mode === raw.viewMode) ?? defaults.viewMode,
     showHidden: typeof raw.showHidden === "boolean" ? raw.showHidden : defaults.showHidden,
+  };
+  return {
+    ...createTab(newTabId(), location === null ? null : location.data, options),
+    cursor: cursor.success ? cursor.data : null,
     locked: raw.locked === true,
   };
 }

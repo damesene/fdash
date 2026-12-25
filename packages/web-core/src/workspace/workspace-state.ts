@@ -4,48 +4,36 @@
  * through `workspaceReducer` (workspace.ts), and it is serialisable for tab sets and for the single
  * layout (M4). This module holds the shapes, constructors and queries.
  */
-import { MAX_TABS_PER_PANEL, type PathSegmentDto, type VfsPathDto } from "@fdash-app/contracts";
+import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
+import {
+  FOLDER_KIND,
+  type FolderData,
+  newFolderData,
+  type SortSpec,
+  type TabDefaults,
+  type ViewMode,
+} from "../tab-kinds/folder/index.ts";
+import { kindOf } from "../tab-kinds/registry.ts";
+import type { EntryNameDto, TabLocation } from "./tab-location.ts";
+
+export type { SortKey, SortSpec, TabDefaults, ViewMode } from "../tab-kinds/folder/index.ts";
+export {
+  archiveHolder,
+  type EntryNameDto,
+  sameLocation,
+  sameName,
+  type TabLocation,
+} from "./tab-location.ts";
 
 export type PanelIndex = 0 | 1;
 
-/** A folder shown in a tab (also inside a mounted archive); `null` is the roots overview. */
-export type TabLocation = VfsPathDto | null;
-
-/** An entry name as the core sends it: text, or raw bytes for names that are not valid UTF-8. */
-export type EntryNameDto = PathSegmentDto;
-
-export type SortKey = "name" | "ext" | "size" | "mtime";
-export interface SortSpec {
-  readonly key: SortKey;
-  readonly dir: "asc" | "desc";
-}
-export type ViewMode = "details" | "compact";
-
-/** Options a new tab starts with (from the user's settings). */
-export interface TabDefaults {
-  readonly sort: SortSpec;
-  readonly viewMode: ViewMode;
-  readonly showHidden: boolean;
-}
-
-export interface TabState {
+/** A tab: its kind (`tab-kinds/`, ADR-0038), what the kind knows about it, and whether it is locked. */
+export interface TabState extends FolderData {
   readonly id: string;
-  readonly location: TabLocation;
-  readonly history: { readonly back: readonly TabLocation[]; readonly forward: readonly TabLocation[] };
-  /** Names of selected entries, in selection order, without duplicates. */
-  readonly selection: readonly EntryNameDto[];
-  /** Name of the entry under the cursor; `null` before the listing is shown or when it is empty. */
-  readonly cursor: EntryNameDto | null;
-  readonly sort: SortSpec;
-  readonly viewMode: ViewMode;
-  readonly showHidden: boolean;
+  /** The id of its {@link TabKind}; only the registry reads it (`kindOf`). */
+  readonly kind: string;
   /** A locked tab keeps its folder: navigation from it opens a new tab (commands decide that). */
   readonly locked: boolean;
-  /**
-   * The deepest folder of the breadcrumb trail: `location` or a folder below it that the tab was
-   * in before it went up (`trail.ts`); the path row shows the crumbs down to it.
-   */
-  readonly trail: TabLocation;
 }
 
 export interface PanelState {
@@ -182,56 +170,26 @@ export type WorkspaceAction =
   /** Tabs inside these closed mounts move to the folder of the outermost archive (`mounts.closed`). */
   | { readonly type: "leaveMounts"; readonly roots: readonly VfsPathDto[] };
 
-/** Exact comparison of two names (no normalisation; bytes and text never equal). */
-export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {
-  return typeof a === "string" || typeof b === "string" ? a === b : a.bytes === b.bytes;
-}
-
 /**
- * The folder a tab shows (`null`: the roots overview). Code outside the workspace model reads a
- * tab's folder only through this (m6-change-amplification B4, `tab-folder.test.ts`): it is the
- * first step of tab kinds (ADR-0038), where a tab is `{ id, kind, data }` and only the `folder`
- * kind's data holds a location. Then this asks the tab's kind, and a tab of another kind (a viewer)
- * answers the folder it belongs to, so its callers stay as they are.
+ * The folder a tab belongs to (`null`: the roots overview): the one it shows, or for a tab of another
+ * kind the one its kind answers (ADR-0038). Code outside the workspace model reads a tab's folder
+ * only through this (m6-change-amplification B4, `tab-folder.test.ts`).
  */
-export function folderOf(tab: Pick<TabState, "location">): TabLocation {
-  return tab.location;
+export function folderOf(tab: TabState): TabLocation {
+  return kindOf(tab).folder(tab);
 }
 
 /** The folders some tabs show, in their order; tabs showing the roots overview are left out. */
-export function tabFolders(tabs: readonly Pick<TabState, "location">[]): VfsPathDto[] {
+export function tabFolders(tabs: readonly TabState[]): VfsPathDto[] {
   return tabs.flatMap((tab) => {
     const folder = folderOf(tab);
     return folder === null ? [] : [folder];
   });
 }
 
-/** Exact comparison of two locations (same root, mount chain and names). */
-export function sameLocation(a: TabLocation, b: TabLocation): boolean {
-  if (a === null || b === null) return a === b;
-  if (a.rootId !== b.rootId || a.segments.length !== b.segments.length) return false;
-  if (!a.segments.every((segment, index) => sameNameAt(segment, b.segments[index]))) return false;
-  if (a.mount === undefined || b.mount === undefined) return a.mount === b.mount;
-  return a.mount.providerId === b.mount.providerId && sameLocation(a.mount.source, b.mount.source);
-}
-
-function sameNameAt(a: EntryNameDto, b: EntryNameDto | undefined): boolean {
-  return b !== undefined && sameName(a, b);
-}
-
+/** A new tab showing a folder, the kind every panel can start with. */
 export function createTab(id: string, location: TabLocation, defaults: TabDefaults): TabState {
-  return {
-    id,
-    location,
-    history: { back: [], forward: [] },
-    selection: [],
-    cursor: null,
-    sort: defaults.sort,
-    viewMode: defaults.viewMode,
-    showHidden: defaults.showHidden,
-    locked: false,
-    trail: location,
-  };
+  return { id, kind: FOLDER_KIND.id, locked: false, ...newFolderData(location, defaults) };
 }
 
 export const DEFAULT_TAB_DEFAULTS: TabDefaults = {
@@ -299,20 +257,6 @@ export function replacedPanel(
   if (replacement === undefined || panelOf(state, replacement.id) !== undefined) return null;
   const tab = createTab(replacement.id, replacement.location, replacement.defaults);
   return { ...panel, tabs: [tab], activeTabId: tab.id };
-}
-
-/**
- * The folder holding a mounted archive and the archive's name, from the mount's `source` (the
- * archive file): one step up from an archive's root (Go up, the breadcrumb trail).
- */
-export function archiveHolder(source: VfsPathDto): {
-  readonly folder: VfsPathDto;
-  readonly archive: EntryNameDto | null;
-} {
-  return {
-    folder: { ...source, segments: source.segments.slice(0, -1) },
-    archive: source.segments.at(-1) ?? null,
-  };
 }
 
 /** The panel holding `tabId`, or `undefined`. */

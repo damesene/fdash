@@ -6,12 +6,12 @@ import {
   type CommandRegistry,
   commandTitle,
   type DeviceSettings,
-  folderOf,
   groupedTitle,
   type Keymap,
   pluginBarCommandIds,
   type SelectionInfo,
   tabFolders,
+  tabName,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
@@ -32,7 +32,6 @@ import { FileDialogs } from "./file-action-dialog.tsx";
 import { FileTypesDialog } from "./file-types-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
 import { InfoSheet } from "./info-sheet.tsx";
-import { tabTitle } from "./panel-parts.tsx";
 import { PlacesView } from "./places-view.tsx";
 import { PluginsDialog } from "./plugins-dialog.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
@@ -116,7 +115,10 @@ export function ShellDialogs(props: ShellDialogsProps) {
           label={
             menu.kind === "tab"
               ? t("tabMenu.title", {
-                  name: tabTitle(folderOf(activeTab(workspace)), props.roots, t("panel.roots")),
+                  name: tabName(activeTab(workspace), {
+                    roots: props.roots,
+                    rootsLabel: t("panel.roots"),
+                  }),
                 })
               : t(`menus.${menu.kind}`)
           }

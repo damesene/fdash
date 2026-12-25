@@ -16,6 +16,7 @@ export * from "./ports/index.ts";
 export * from "./settings/index.ts";
 export * from "./status/index.ts";
 export * from "./sync/index.ts";
+export * from "./tab-kinds/index.ts";
 export * from "./targets/index.ts";
 export * from "./uploads/index.ts";
 export * from "./user-data/index.ts";

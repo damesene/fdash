@@ -1,27 +1,33 @@
 import type { RootDto } from "@fdash-app/contracts";
 import type { MenuItem, TabStripTab } from "@fdash-app/ui-kit";
-import { type AllTabsEntry, allTabsEntries, folderOf, type TabState, tabTitles } from "@fdash-app/web-core";
+import {
+  type AllTabsEntry,
+  allTabsEntries,
+  kindOf,
+  type TabIcon,
+  type TabState,
+  tabTitles,
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
-import { tabIcon } from "./panel-parts.tsx";
+
+/** The kinds' icons a strip draws instead of the name: the roots overview's drive, so its tab is no `/`. */
+const STRIP_ICONS: Readonly<Partial<Record<TabIcon, TabStripTab["icon"]>>> = { roots: "root" };
 
 /**
- * The tabs of one strip as `TabStrip` draws them: each folder's name, or the start and end of its
+ * The tabs of one strip as `TabStrip` draws them: each tab's name, or the start and end of its
  * path where the strip has tabs of the same name (web-core `tabTitles`), the roots overview's icon,
  * a close button where the tab may be closed (`canClose`, web-core `canCloseTab`).
  */
 export function stripTabs(
-  tabs: readonly Pick<TabState, "id" | "location" | "locked">[],
+  tabs: readonly TabState[],
   roots: readonly RootDto[],
   rootsLabel: string,
   canClose: (tabId: string) => boolean,
 ): TabStripTab[] {
-  const titles = tabTitles(
-    tabs.map((tab) => folderOf(tab)),
-    roots,
-    rootsLabel,
-  );
+  const titles = tabTitles(tabs, { roots, rootsLabel });
   return tabs.map((tab, index) => {
     const title = titles[index] ?? { name: "", start: "", middle: "", title: "" };
+    const icon = STRIP_ICONS[kindOf(tab).icon(tab)];
     return {
       id: tab.id,
       label: title.title,
@@ -30,7 +36,7 @@ export function stripTabs(
       middle: title.middle,
       locked: tab.locked,
       closable: canClose(tab.id),
-      ...tabIcon(folderOf(tab)),
+      ...(icon === undefined ? {} : { icon }),
     };
   });
 }
@@ -44,7 +50,7 @@ const ENTRY_ICONS = { roots: "roots", locked: "lock", folder: "folder" } as cons
  */
 export function allTabsMenu(
   t: TFunction,
-  tabs: readonly Pick<TabState, "id" | "location" | "locked">[],
+  tabs: readonly TabState[],
   activeTabId: string,
   roots: readonly RootDto[],
   label: string = t("panel.allTabs"),
@@ -57,6 +63,6 @@ export function allTabsMenu(
   });
   return {
     label,
-    items: allTabsEntries(tabs, activeTabId, roots, t("panel.roots")).map(item),
+    items: allTabsEntries(tabs, activeTabId, { roots, rootsLabel: t("panel.roots") }).map(item),
   };
 }

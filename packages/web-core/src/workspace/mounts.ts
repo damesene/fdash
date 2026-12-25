@@ -1,4 +1,5 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
+import { kindOf } from "../tab-kinds/registry.ts";
 import type { PanelState, TabLocation, TabState, WorkspaceState } from "./workspace-state.ts";
 import { archiveHolder, sameLocation } from "./workspace-state.ts";
 
@@ -6,7 +7,7 @@ import { archiveHolder, sameLocation } from "./workspace-state.ts";
 const MAX_MOUNTS_IN_USE = 200;
 
 /**
- * The locations of every tab that lie inside a mounted archive (brief 5.3): the client reports
+ * The paths tabs show (their kinds' `openPaths`) that lie inside a mounted archive (brief 5.3): the client reports
  * them in `mounts.inUse`, so the core keeps those mounts open while the tabs show them. Each
  * distinct location once, in panel and tab order.
  */
@@ -14,11 +15,11 @@ export function mountsInUse(state: WorkspaceState): readonly VfsPathDto[] {
   const paths: VfsPathDto[] = [];
   for (const panel of state.panels) {
     for (const tab of panel.tabs) {
-      const location = tab.location;
-      if (location?.mount === undefined) continue;
-      if (paths.some((known) => sameLocation(known, location))) continue;
-      paths.push(location);
-      if (paths.length === MAX_MOUNTS_IN_USE) return paths;
+      for (const path of kindOf(tab).openPaths(tab)) {
+        if (path.mount === undefined || paths.some((known) => sameLocation(known, path))) continue;
+        paths.push(path);
+        if (paths.length === MAX_MOUNTS_IN_USE) return paths;
+      }
     }
   }
   return paths;

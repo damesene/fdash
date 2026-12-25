@@ -1,0 +1,47 @@
+/** What a tab showing a folder knows: where it is, how it got there, its marks and view options. */
+import type { EntryNameDto, TabLocation } from "../../workspace/tab-location.ts";
+
+export type SortKey = "name" | "ext" | "size" | "mtime";
+export interface SortSpec {
+  readonly key: SortKey;
+  readonly dir: "asc" | "desc";
+}
+export type ViewMode = "details" | "compact";
+
+/** Options a new tab starts with (from the user's settings). */
+export interface TabDefaults {
+  readonly sort: SortSpec;
+  readonly viewMode: ViewMode;
+  readonly showHidden: boolean;
+}
+
+export interface FolderData {
+  readonly location: TabLocation;
+  readonly history: { readonly back: readonly TabLocation[]; readonly forward: readonly TabLocation[] };
+  /** Names of selected entries, in selection order, without duplicates. */
+  readonly selection: readonly EntryNameDto[];
+  /** Name of the entry under the cursor; `null` before the listing is shown or when it is empty. */
+  readonly cursor: EntryNameDto | null;
+  readonly sort: SortSpec;
+  readonly viewMode: ViewMode;
+  readonly showHidden: boolean;
+  /**
+   * The deepest folder of the breadcrumb trail: `location` or a folder below it that the tab was
+   * in before it went up (`trail.ts`); the path row shows the crumbs down to it.
+   */
+  readonly trail: TabLocation;
+}
+
+/** A folder just opened: no history, nothing marked. */
+export function newFolderData(location: TabLocation, defaults: TabDefaults): FolderData {
+  return {
+    location,
+    history: { back: [], forward: [] },
+    selection: [],
+    cursor: null,
+    sort: defaults.sort,
+    viewMode: defaults.viewMode,
+    showHidden: defaults.showHidden,
+    trail: location,
+  };
+}

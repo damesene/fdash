@@ -6,7 +6,7 @@
  */
 import type { TabSetDto } from "@fdash-app/contracts";
 import type { BrowseCommand } from "../../commands/browse-context.ts";
-import { folderOf, type PanelIndex, type PanelState } from "../../workspace/workspace-state.ts";
+import type { PanelIndex, PanelState } from "../../workspace/workspace-state.ts";
 import { addTabSet, openTabSet, type TabSetContent, tabSetOf } from "./tab-set-content.ts";
 
 /** A saved set with its id, as last read. */
@@ -47,8 +47,7 @@ export function tabSetCommands(controls: TabSetControls): readonly BrowseCommand
       titleKey: "commands.tabSet.save",
       shortcutGroup: "tabs",
       icon: "saveTabSet",
-      isEnabled: ({ workspace }) =>
-        workspace.panels.some((panel) => panel.tabs.some((tab) => folderOf(tab) !== null)),
+      isEnabled: ({ workspace }) => tabSetOf(workspace).panels.some((folders) => folders.length > 0),
       run: ({ workspace }) => controls.save(tabSetOf(workspace)),
     },
     {

@@ -1,6 +1,6 @@
 import type { RootDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import type { TabLocation } from "../workspace/workspace-state.ts";
+import { createTab, DEFAULT_TAB_DEFAULTS, type TabLocation } from "../workspace/workspace-state.ts";
 import { type TabTitle, tabTitles } from "./tab-titles.ts";
 
 const root = (rootId: string, label: string): RootDto => ({
@@ -10,10 +10,14 @@ const root = (rootId: string, label: string): RootDto => ({
 });
 const roots = [root("work", "work"), root("media", "media")];
 const at = (rootId: string, ...segments: string[]): TabLocation => ({ rootId, segments });
+const of = (...locations: TabLocation[]): readonly TabTitle[] =>
+  tabTitles(
+    locations.map((location, index) => createTab(`t${index}`, location, DEFAULT_TAB_DEFAULTS)),
+    { roots, rootsLabel: "Roots" },
+  );
 /** What each tab shows. */
 const shown = (...locations: TabLocation[]) =>
-  tabTitles(locations, roots, "Roots").map((title) => `${title.start}${title.middle}${title.name}`);
-const of = (...locations: TabLocation[]): readonly TabTitle[] => tabTitles(locations, roots, "Roots");
+  of(...locations).map((title) => `${title.start}${title.middle}${title.name}`);
 
 describe("tabTitles", () => {
   it("keeps a unique name short", () => {
