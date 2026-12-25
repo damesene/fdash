@@ -9,6 +9,7 @@ use fdash_domain::{
     PluginOperation, StepIntent, StepRef, VfsPath,
 };
 
+use super::conflict_resolver::{Decision, Destination, Taking};
 use super::earlier_attempts::Ended;
 use super::execution_state::{ExecutionState, SkipReason, StepPaths, error_at, provider_of};
 use super::plugin_output::{NewOutput, begin_output};
@@ -147,8 +148,8 @@ impl<'s, 'a> OutputScope<'s, 'a> {
     }
 
     /// Creates `folder` and its missing parents up to (and including) its output, and answers where it
-    /// is: a name the target cannot store is asked about, and what is below follows the answer. `None`
-    /// when the user skips it or a folder above it.
+    /// is: a name the target cannot store is asked about, a file in its way is a conflict as for a copied
+    /// folder, and what is below follows the decision. `None` when it or a folder above it is skipped.
     fn ensure_folder(
         &self,
         shared: &mut Shared<'_, '_>,
@@ -159,20 +160,18 @@ impl<'s, 'a> OutputScope<'s, 'a> {
         }
         let place = if self.operation.declared_outputs.contains(folder) {
             // The scan checked its name.
+            make_output(shared, folder)?;
             Some(folder.clone())
         } else {
-            self.place_folder(shared, folder)?
+            self.make_folder(shared, folder)?
         };
-        if let Some(place) = &place {
-            make_folder(shared, place)?;
-        }
         shared.folders.insert(folder.clone(), place.clone());
         Ok(place)
     }
 
-    /// Where a folder below an output goes. An answer is recorded as a step of the folder, so a resumed
-    /// job does not ask again.
-    fn place_folder(
+    /// Makes a folder below an output. What was decided about its name, or about a file in its way, is
+    /// recorded as a step of the folder, so a resumed job does not ask again.
+    fn make_folder(
         &self,
         shared: &mut Shared<'_, '_>,
         folder: &VfsPath,
@@ -189,48 +188,64 @@ impl<'s, 'a> OutputScope<'s, 'a> {
             state.items_skipped += 1;
             return Ok(None);
         }
-        let begun = state.begun_before(&step_ref);
-        if let Some(renamed) = begun.and_then(|begun| begun.target.name()) {
-            return Ok(Some(parent.child(renamed)));
-        }
         let asked = parent.child(name);
-        let Some(target) = state.target_name(folder, &asked)? else {
-            let started = state.start_step(self.index, &step_ref, Some(folder), None);
-            state.skip_step(&started, StepPaths::only_target(&asked), SkipReason::Chosen);
-            return Ok(None);
+        let begun = state.begun_before(&step_ref);
+        let recorded = begun.and_then(|begun| begun.target.name());
+        let recorded = recorded.map(|name| parent.child(name));
+        let target = match &recorded {
+            Some(recorded) => Some(recorded.clone()),
+            None => state.target_name(folder, &asked)?,
         };
-        if target != asked {
-            let now = self.input.clock.now();
-            let made = Entry {
-                kind: EntryKind::Directory,
-                ..new_file(&target, None, now)
-            };
+        let now = self.input.clock.now();
+        let folder_at = |path: &VfsPath| Entry {
+            kind: EntryKind::Directory,
+            ..new_file(path, None, now)
+        };
+        let decision = match &target {
+            Some(target) => state.decide(&folder_at(target), target, Taking::Content)?,
+            None => Decision::Skip(SkipReason::Chosen),
+        };
+        let Destination { to, existing, .. } = match decision {
+            Decision::Write(destination) => destination,
+            Decision::Skip(reason) => {
+                let started = state.start_step(self.index, &step_ref, Some(folder), None);
+                state.skip_step(&started, StepPaths::only_target(&asked), reason);
+                return Ok(None);
+            }
+        };
+        if to != asked && recorded.as_ref() != Some(&to) {
             state.intend(&[IntendedStep {
                 operation_index: self.index,
                 step_ref,
                 source: folder.clone(),
-                target: target.clone(),
-                intent: StepIntent::new(&made, None, now),
+                target: to.clone(),
+                intent: StepIntent::new(&folder_at(&to), None, now),
             }])?;
         }
-        Ok(Some(target))
+        if existing.is_none() {
+            create(shared, &to)?;
+        }
+        Ok(Some(to))
     }
 }
 
-fn make_folder(shared: &mut Shared<'_, '_>, folder: &VfsPath) -> Result<(), DomainError> {
-    match shared.state.stat(folder) {
+/// A directory output, which the plan names: a file in its way is no question.
+fn make_output(shared: &mut Shared<'_, '_>, output: &VfsPath) -> Result<(), DomainError> {
+    match shared.state.stat(output) {
         Ok(existing) if existing.kind != EntryKind::Directory => {
             let message = "A file is in the way of a folder";
-            Err(error_at(DomainErrorCode::AlreadyExists, message, folder))
+            Err(error_at(DomainErrorCode::AlreadyExists, message, output))
         }
         Ok(_) => Ok(()),
-        Err(error) if error.code == DomainErrorCode::NotFound => {
-            shared.state.provider(folder)?.mkdir(folder, None)?;
-            shared.created.push(folder.clone());
-            Ok(())
-        }
+        Err(error) if error.code == DomainErrorCode::NotFound => create(shared, output),
         Err(error) => Err(error),
     }
+}
+
+fn create(shared: &mut Shared<'_, '_>, folder: &VfsPath) -> Result<(), DomainError> {
+    shared.state.provider(folder)?.mkdir(folder, None)?;
+    shared.created.push(folder.clone());
+    Ok(())
 }
 
 impl OperationIo for OutputScope<'_, '_> {

@@ -488,6 +488,9 @@ operations: {
 },
 ```
 
+When fdash skips anything the operation writes (a name that is taken or cannot be stored), a later
+`delete` of its inputs in the same plan is skipped too, with a warning.
+
 A `pluginOperation` step names the operation without the plugin id. With the **download role**
 (`"download": { "label": "Zip", "extension": ".zip", "mime": "application/zip" }`, capability
 `operation.download`) fdash offers the operation for downloading folders and selections: it runs

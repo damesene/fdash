@@ -139,7 +139,11 @@ that is not in this list is a bug.
     it tries a rename first where another disk is mounted inside one of the roots.
 30. **A folder of an unpacked archive whose name the target cannot store is asked about** like a file: it is skipped with
     all that is in it, or gets the suggested name. Node ends the job with `INVALID_NAME` there, after writing what
-    came before, and at each retry.
+    came before, and at each retry. A folder that meets a file follows the conflict policy, as a copied one does; Node
+    ends the job with `ALREADY_EXISTS`.
+31. **What a plugin operation read stays when it skipped anything**, also in a first attempt: a later delete of the same
+    plan is skipped with a warning. Node deletes the archive although a file of it was left out, and the originals
+    although their archive was not written because its name was taken.
 
 ## Alternatives considered
 
@@ -153,7 +157,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 30, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 31, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.

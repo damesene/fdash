@@ -309,7 +309,9 @@ way. Which skipped items count depends on the attempt:
 
 - **In every attempt:** what the job itself could not take, with a warning: a link that leads out of
   the target's root, an item that is not a file, folder or link (step end `kept`, recorded as
-  `skipped`). Nobody chose that.
+  `skipped`). Nobody chose that. Also every input of a plugin operation that skipped anything, for any
+  reason: a file or folder left out of an unpacked archive may exist only in it, and an archive that was
+  not written, because its name was taken, has none of the originals.
 - **After an earlier attempt** (a resume or a retry, `ExecutionInput.continues`): every item whose copy
   was changed since, and every item whose step was skipped, in this attempt or an earlier one. Files changed between the attempts, so what was
   skipped may exist nowhere else.

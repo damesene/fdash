@@ -1,5 +1,5 @@
 //! No counterpart: the Node core fails such a folder (ADR-0040). Folders a plugin operation makes whose
-//! names the target root cannot store (G45).
+//! names the target root cannot store (G45), or that meet a file.
 
 use fdash_application::ports::BytesReader;
 use fdash_application::testing::test_path;
@@ -151,10 +151,13 @@ fn nothing_below_a_skipped_folder_is_written_or_asked_about() {
     let skip = vec![once(ConflictResolution::Skip)];
     let run = run(&env, options(&SEASONS, skip));
     assert!(run.succeeded(), "{:?}", run.outcome);
-    assert_eq!((run.questions.len(), run.skipped()), (1, 1));
+    // The folder, and the delete of the archive, which has the only copy of it.
+    assert_eq!((run.questions.len(), run.skipped()), (1, 2));
     assert_eq!(names(&env, &below(&[])), ["z.txt"]);
-    let skipped = |(_, status): &&(&str, JobStepStatus)| *status == JobStepStatus::Skipped;
-    assert_eq!(run.ended().iter().filter(skipped).count(), 1);
+    let ended = run.ended().into_iter();
+    let skipped = ended.filter(|(_, status)| *status == JobStepStatus::Skipped);
+    assert_eq!(skipped.count(), 2);
+    assert!(env.media.exists("/in.zip"));
 }
 
 #[test]
@@ -177,7 +180,6 @@ fn a_continued_job_keeps_the_answers_about_folders() {
     let renamed: &[&str] = &["Season 1_ Pilot", "z.txt"];
     for (resolution, left, archive_stays) in [
         (ConflictResolution::Rename, renamed, false),
-        // In a continued job a skip proves no other copy.
         (ConflictResolution::Skip, &["z.txt"], true),
     ] {
         // Before any file was written, and after some.
@@ -200,6 +202,41 @@ fn a_continued_job_keeps_the_answers_about_folders() {
             assert_eq!(second.questions.len(), later, "{breaks_at} {resolution:?}");
             assert_eq!(names(&env, &below(&[])), left);
             assert_eq!(env.media.exists("/in.zip"), archive_stays);
+        }
+    }
+}
+
+#[test]
+fn a_folder_that_meets_a_file_follows_the_conflict_policy() {
+    let archive = Archive {
+        files: &["a?/x.txt"],
+        breaks_at: None,
+    };
+    for (policy, left, failure) in [
+        (ConflictPolicy::Skip, vec!["a_"], None),
+        (ConflictPolicy::Rename, vec!["a_", "a_ (2)"], None),
+        // A folder never replaces a file.
+        (
+            ConflictPolicy::Overwrite,
+            vec!["a_"],
+            Some(DomainErrorCode::AlreadyExists),
+        ),
+    ] {
+        let env = setup();
+        env.media.seed_file("/new/a_", "MY NOTES");
+        let options = RunOptions {
+            policy,
+            ..options(&archive, vec![once(ConflictResolution::Rename)])
+        };
+        let run = run(&env, options);
+        assert_eq!(run.failure(), failure, "{policy:?}");
+        assert_eq!(names(&env, &below(&[])), left, "{policy:?}");
+        let text = env.media.read_text("/new/a_");
+        assert_eq!(text.as_deref(), Some("MY NOTES"), "{policy:?}");
+        let is_unpacked = policy == ConflictPolicy::Rename;
+        assert_eq!(env.media.exists("/in.zip"), !is_unpacked, "{policy:?}");
+        if is_unpacked {
+            assert_eq!(names(&env, &below(&["a_ (2)"])), ["x.txt"]);
         }
     }
 }
