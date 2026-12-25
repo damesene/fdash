@@ -441,6 +441,7 @@ async function count(input: JsonValue, t: TaskContext) {
 ```
 
 `t.files` (`stat`, `list`, `read`) reads only what `permissions.fs: "read"` allows, read-only.
+`t.progress` moves the job's bar and numbers; its text `current` is accepted but not shown yet.
 A report is a table: `columns` (`id`, `title`, `kind`: `text`, `number`, `date`, `badge`) and
 `rows`, one JSON object per row keyed by column id.
 
