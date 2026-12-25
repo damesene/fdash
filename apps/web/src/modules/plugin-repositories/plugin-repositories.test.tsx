@@ -65,24 +65,37 @@ interface Core {
   readonly known?: PluginRepositoryDto;
   /** What reading the repository leads to. */
   readonly afterRead?: PluginRepositoryDto;
-  readonly download?: StagedPluginDto | CoreClientError;
+  readonly download?: StagedPluginDto | CoreClientError | Promise<StagedPluginDto>;
+  /** What the owner uploads. */
+  readonly upload?: Promise<StagedPluginDto>;
 }
 
 /** The plugins page with the module, on a core that answers this and records what it is asked to do. */
-function show({ plugins = [], known = unread, afterRead = read, download = staged }: Core) {
+function show(core: Core) {
+  const { calls, open } = app(core);
+  open();
+  return calls;
+}
+
+/** The app, in which `open` opens the plugins page. */
+function app({ plugins = [], known = unread, afterRead = read, download = staged, upload }: Core) {
   const calls: string[] = [];
+  let current = known;
   const client: Partial<CoreClient> = {
     listPlugins: async () => ({ ok: true, value: { plugins: [...plugins], restartRequired: false } }),
     getRestartState: async () => ({ ok: true, value: idle }),
-    listPluginRepositories: async () => ({ ok: true, value: { repositories: [known] } }),
+    listPluginRepositories: async () => ({ ok: true, value: { repositories: [current] } }),
     refreshPluginRepository: async ({ params: { id }, body: { when } }) => {
       calls.push(`read ${id} ${when}`);
+      current = afterRead;
       return { ok: true, value: afterRead };
     },
     downloadPlugin: async ({ params: { id }, body }) => {
       calls.push(`download ${id} ${body.pluginId} ${body.version}`);
-      return "token" in download ? { ok: true, value: download } : { ok: false, error: download };
+      const answer = await download;
+      return "token" in answer ? { ok: true, value: answer } : { ok: false, error: answer };
     },
+    installPlugin: async () => ({ ok: true, value: (await upload) ?? staged }),
     confirmPluginInstall: async ({ params: { token }, query }) => {
       calls.push(`confirm ${token} keepData=${query?.keepData ?? "no"}`);
       return { ok: true, value: { plugin: installedClock, effective: "afterRestart" } };
@@ -90,21 +103,22 @@ function show({ plugins = [], known = unread, afterRead = read, download = stage
   };
   const { t } = createI18n();
   const module = new PluginRepositoriesRuntime(testModuleHost(new WorkspaceStore(), { client, t }));
-  renderWithApp(
-    <PluginsDialog
-      onClose={() => undefined}
-      pickFiles={async () => []}
-      notify={() => undefined}
-      formats={createFormatters({ ...DEFAULT_SETTINGS, dateFormat: "iso" })}
-      modules={{
-        pluginsTabs: (page) => [module.pluginsTab(page)],
-        pluginsHeadings: module.pluginsHeading,
-        installedPlugin: module.installedPlugin,
-      }}
-    />,
-    client,
-  );
-  return calls;
+  const open = () =>
+    renderWithApp(
+      <PluginsDialog
+        onClose={() => undefined}
+        pickFiles={async () => (upload === undefined ? [] : [new File([], "a.fdplug")])}
+        notify={() => undefined}
+        formats={createFormatters({ ...DEFAULT_SETTINGS, dateFormat: "iso" })}
+        modules={{
+          pluginsTabs: (page) => [module.pluginsTab(page)],
+          pluginsHeadings: module.pluginsHeading,
+          installedPlugin: module.installedPlugin,
+        }}
+      />,
+      client,
+    );
+  return { calls, open };
 }
 
 const openAvailable = () => fireEvent.click(screen.getByRole("tab", { name: "Available" }));
@@ -138,14 +152,91 @@ describe("the plugins of a repository on the plugins page", () => {
     expect(clock.textContent).toContain("Version 1.0.0 was withdrawn: It stopped at noon.");
     press(clock, "Update to 1.1.0…");
     const confirm = await screen.findByRole("dialog", { name: "Update Clock from 1.0.0 to 1.1.0?" });
-    const [, added] = within(confirm).getAllByRole("list");
-    expect(added?.textContent).toBe("Read your filesConnect to zones.example.org from the server");
+    const asked = within(confirm).getAllByRole("listitem");
+    expect(asked.map((permission) => permission.textContent)).toEqual([
+      "New: Read your files",
+      "New: Connect to zones.example.org from the server",
+      "Connect to time.example.org from the server",
+    ]);
     press(confirm, "Install");
     await waitFor(() =>
       expect(calls).toEqual([
         "read main now",
         "download main clock 1.1.0",
         "confirm staged-token-0001 keepData=no",
+      ]),
+    );
+  });
+
+  it("lists plugins with an update first, in an order taken when the index was read", async () => {
+    const other = { ...installedClock, id: "alarm", name: "Alarm" };
+    const plugins = [{ ...other, id: "zip", name: "Zip", source: "builtin" as const }, installedClock, other];
+    show({ plugins, afterRead: withUpdate, download: { ...staged, upgradeFrom: "1.0.0" } });
+    const names = () => screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
+    await entry("Clock");
+    expect(names()).toEqual(["Alarm", "Clock", "Zip"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+    await waitFor(() => expect(names()).toEqual(["Clock", "Alarm", "Zip"]));
+    // The update now waits for the restart, and the page keeps its order.
+    press(await entry("Clock"), "Update to 1.1.0…");
+    const confirm = await screen.findByRole("dialog", { name: /^Update Clock/ });
+    plugins[1] = { ...installedClock, pending: { kind: "upgrade", version: "1.1.0" } };
+    press(confirm, "Install");
+    await waitFor(async () =>
+      expect((await entry("Clock")).textContent).toContain("Updates to 1.1.0 after restart"),
+    );
+    expect(names()).toEqual(["Clock", "Alarm", "Zip"]);
+  });
+
+  it("keeps a downloaded package while the page is closed and asks when it opens again", async () => {
+    const download = Promise.withResolvers<StagedPluginDto>();
+    const { calls, open } = app({ known: read, download: download.promise });
+    open();
+    openAvailable();
+    press(await entry("Clock"), "Install 1.1.0…");
+    cleanup();
+    download.resolve(staged);
+    await download.promise;
+    open();
+    press(await screen.findByRole("dialog", { name: "Install Clock 1.1.0?" }), "Cancel");
+    await screen.findByRole("dialog", { name: "Plugins" });
+    cleanup();
+    // It was asked about once.
+    open();
+    await screen.findByRole("dialog", { name: "Plugins" });
+    expect(calls.some((call) => call.startsWith("confirm"))).toBe(false);
+  });
+
+  it("shows a second package only after the first was decided, without its choice", async () => {
+    const download = Promise.withResolvers<StagedPluginDto>();
+    const upload = Promise.withResolvers<StagedPluginDto>();
+    const other: StagedPluginDto = {
+      ...{ ...staged, token: "staged-token-0002", otherSource: true },
+      plugin: { ...staged.plugin, id: "alarm", name: "Alarm", version: "3.0.0" },
+    };
+    const calls = show({ known: read, download: download.promise, upload: upload.promise });
+    openAvailable();
+    press(await entry("Clock"), "Install 1.1.0…");
+    fireEvent.click(screen.getByRole("button", { name: "Install from file…" }));
+    await screen.findByRole("button", { name: "Checking the package…" });
+    upload.resolve({ ...staged, otherSource: true });
+    const first = await screen.findByRole("dialog", { name: "Install Clock 1.1.0?" });
+    const keep = (dialog: HTMLElement) =>
+      within(dialog).getByRole("checkbox", { name: "Keep its settings and stored data" });
+    fireEvent.click(keep(first));
+    download.resolve(other);
+    await download.promise;
+    press(screen.getByRole("dialog", { name: "Install Clock 1.1.0?" }), "Install");
+    const second = await screen.findByRole("dialog", { name: "Install Alarm 3.0.0?" });
+    expect(keep(second)).toHaveProperty("checked", false);
+    // The rest of a double click on the first one.
+    fireEvent.click(within(second).getByRole("button", { name: "Install" }), { detail: 2 });
+    press(second, "Install");
+    const confirmed = () => calls.filter((call) => call.startsWith("confirm"));
+    await waitFor(() =>
+      expect(confirmed()).toEqual([
+        "confirm staged-token-0001 keepData=true",
+        "confirm staged-token-0002 keepData=no",
       ]),
     );
   });
@@ -160,7 +251,7 @@ describe("the plugins of a repository on the plugins page", () => {
     expect(screen.queryByRole("region", { name: "Alarm" })).toBeNull();
     press(await entry("Clock"), "Install 1.1.0…");
     const confirm = await screen.findByRole("dialog", { name: "Install Clock 1.1.0?" });
-    expect(confirm.textContent).not.toContain("New in this version");
+    expect(confirm.textContent).not.toContain("New: ");
     press(confirm, "Cancel");
     // The tab stays; nothing was installed.
     expect(screen.getByRole("tab", { name: "Available" }).getAttribute("aria-selected")).toBe("true");

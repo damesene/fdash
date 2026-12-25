@@ -1,7 +1,7 @@
 import type { PluginDto } from "@fdash-app/contracts";
 import { Button, FormError, Modal, ViewTabs } from "@fdash-app/ui-kit";
-import type { UploadFile } from "@fdash-app/web-core";
-import { useState } from "react";
+import { orderedPlugins, type UploadFile } from "@fdash-app/web-core";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import type { Formatters } from "../features/panel/format.ts";
@@ -31,7 +31,7 @@ const INSTALLED = "installed";
  * The plugins page of the settings (brief 8.4, 8.8, 11.11): above the list, while changes wait,
  * "Changes take effect after a restart" with "Restart now" and "After jobs finish" (or the
  * scheduled restart with its cancel); the installed plugins with their status, reason,
- * permissions and pending change; "Install plugin…" uploads a package and asks for the
+ * permissions and pending change; "Install from file…" uploads a package and asks for the
  * confirmation, Remove asks whether to keep the plugin's data; "Settings…" opens a plugin's
  * settings page in its place. Modules may add tabs beside the installed plugins; a package one of them had the core
  * check goes through the same confirmation.
@@ -47,17 +47,14 @@ export function PluginsDialog({ onClose, pickFiles, notify, modules, formats }: 
   const [removing, setRemoving] = useState<PluginDto | null>(null);
   const [configuring, setConfiguring] = useState<PluginDto | null>(null);
   const [tab, setTab] = useState(INSTALLED);
-  const { staged } = admin;
-  if (staged !== null) {
-    return (
-      <PluginInstallDialog
-        staged={staged}
-        installed={admin.plugins.find((plugin) => plugin.id === staged.plugin.id)}
-        onConfirm={admin.confirm}
-        onCancel={admin.dismissStaged}
-      />
-    );
-  }
+  const [first, setFirst] = useState<{ readonly asOf?: string; readonly ids: readonly string[] }>({
+    ids: [],
+  });
+  const onFirst = useCallback(
+    (asOf: string, ids: readonly string[]) =>
+      setFirst((taken) => (taken.asOf === asOf ? taken : { asOf, ids })),
+    [],
+  );
   if (configuring !== null) {
     return <PluginSettingsDialog plugin={configuring} onClose={() => setConfiguring(null)} notify={notify} />;
   }
@@ -73,20 +70,33 @@ export function PluginsDialog({ onClose, pickFiles, notify, modules, formats }: 
       />
     );
   }
+  // After what the user has open already: a package that arrives does not take its place.
+  const { staged } = admin;
+  if (staged !== null) {
+    return (
+      <PluginInstallDialog
+        key={staged.token}
+        staged={staged}
+        installed={admin.plugins.find((plugin) => plugin.id === staged.plugin.id)}
+        onConfirm={(keepData) => admin.confirm(staged, keepData)}
+        onCancel={() => admin.dismiss(staged)}
+      />
+    );
+  }
   const install = () =>
     void pickFiles().then((files) => {
       const [file] = files;
       if (file !== undefined) void admin.upload(file);
     });
   const shownError = admin.error ?? error;
-  const page = { plugins: admin.plugins, formats, onStaged: admin.ask };
+  const page = { plugins: admin.plugins, formats, onStaged: admin.ask, onFirst };
   const tabs = modules.pluginsTabs(page);
   const installed = (
     <>
       {modules.pluginsHeadings(page)}
       {admin.plugins.length === 0 && !admin.loading ? <p>{t("plugins.empty")}</p> : null}
       <ul className="m-0 list-none p-0">
-        {admin.plugins.map((plugin) => (
+        {orderedPlugins(admin.plugins, first.ids).map((plugin) => (
           <PluginListItem
             key={plugin.id}
             t={t}

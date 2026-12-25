@@ -45,6 +45,12 @@ export class PluginRepositoriesPage {
     await expect(this.plugins.dialog).toContainText(text);
   }
 
+  /** The plugin is the first in the list. */
+  async expectFirst(plugin: string): Promise<void> {
+    const entries = this.plugins.dialog.getByRole("listitem");
+    await expect.poll(async () => (await entries.allTextContents())[0]).toContain(plugin);
+  }
+
   /** Presses a button of a plugin's entry that leads to the confirmation of a downloaded package. */
   async download(plugin: string, button: string): Promise<void> {
     await this.plugins.plugin(plugin).getByRole("button", { name: button, exact: true }).click();

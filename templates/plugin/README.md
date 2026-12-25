@@ -20,7 +20,7 @@ example plugin, "Word count", shows the three kinds of plugin code:
    against (`"@fdash-app/plugin-sdk": "^0.6.0"`; inside the fdash repository it is `workspace:^`).
 2. Choose your plugin id and rename `word-count` everywhere (manifest, command ids, `src/`).
 3. `npm install`, then `npm test` (the contract test), `npm run build` and `npm run package`.
-4. In fdash: the settings, "Plugins…", "Install plugin…", choose the `.fdplug` file,
+4. In fdash: the settings, "Plugins…", "Install from file…", choose the `.fdplug` file,
    confirm the permissions and restart.
 
 The full guide (manifest reference, capabilities, tasks and plans, viewers, the harness,

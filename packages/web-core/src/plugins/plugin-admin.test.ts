@@ -2,11 +2,13 @@ import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash-app/con
 import { describe, expect, it } from "vitest";
 import {
   newlyAutoDisabled,
+  orderedPlugins,
   pendingChangeText,
   permissionTexts,
   pluginActions,
   restartAttention,
   restartPhase,
+  stagedPermissions,
   stagedTitle,
 } from "./plugin-admin.ts";
 
@@ -46,6 +48,45 @@ describe("plugin administration (brief 8.8, 11.11)", () => {
       { key: "plugins.permissions.fsRead" },
       { key: "plugins.permissions.network", values: { hosts: "api.example.org, img.example.org" } },
     ]);
+  });
+
+  it("names each permission once, first what an update adds", () => {
+    const staged = (network: string[], upgradeFrom?: string): StagedPluginDto => ({
+      token: "t".repeat(32),
+      plugin: { id: "movies", name: "Movies", version: "2.0.0", permissions: { fs: "read", network } },
+      expiresAt: 0,
+      ...(upgradeFrom === undefined ? {} : { upgradeFrom }),
+    });
+    const shown = (package_: StagedPluginDto, installed?: PluginDto) =>
+      stagedPermissions(package_, installed).map(({ text, added }) => [
+        text.values?.hosts ?? text.key,
+        added,
+      ]);
+    const before = plugin({ permissions: { fs: "none", network: ["a.org", "gone.org"] } });
+    expect(shown(staged(["a.org", "b.org"], "1.0.0"), before)).toEqual([
+      ["plugins.permissions.fsRead", true],
+      ["b.org", true],
+      ["a.org", false],
+    ]);
+    const same = plugin({ permissions: { fs: "read", network: ["a.org"] } });
+    const unmarked = [
+      ["plugins.permissions.fsRead", false],
+      ["a.org", false],
+    ];
+    expect(shown(staged(["a.org"], "1.0.0"), same)).toEqual(unmarked);
+    expect(shown(staged(["a.org"]))).toEqual(unmarked);
+  });
+
+  it("lists plugins with an update first, then the user's own, then the built-in ones", () => {
+    const listed = [
+      plugin({ id: "zip", name: "Zip", source: "builtin" }),
+      plugin({ id: "checksum", name: "Checksum", source: "builtin" }),
+      plugin({ id: "movies", name: "Movies" }),
+      plugin({ id: "alarm", name: "Alarm" }),
+    ];
+    const ids = (first: readonly string[]) => orderedPlugins(listed, first).map(({ id }) => id);
+    expect(ids([])).toEqual(["alarm", "movies", "checksum", "zip"]);
+    expect(ids(["movies"])).toEqual(["movies", "alarm", "checksum", "zip"]);
   });
 
   it("asks to install a new plugin or to update an installed one", () => {

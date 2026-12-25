@@ -12,7 +12,6 @@ import { useDownloads, useRepositories } from "./use-repositories.ts";
  */
 export function InstalledUpdate({
   plugin,
-  onStaged,
   downloads,
 }: InstalledPluginProps & { readonly downloads: PluginDownloads }) {
   const { t } = useTranslation();
@@ -39,10 +38,7 @@ export function InstalledUpdate({
             variant="primary"
             disabled={state.running !== null}
             onClick={() =>
-              void downloads.start(
-                { key, repositoryId: repository.id, pluginId: plugin.id, version: update },
-                onStaged,
-              )
+              void downloads.start({ key, repositoryId: repository.id, pluginId: plugin.id, version: update })
             }
           >
             {t("pluginRepositories.update", { version: update })}

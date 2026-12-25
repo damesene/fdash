@@ -38,10 +38,10 @@ test("installs a plugin, updates it, goes back to an older version and uninstall
   server.publish([newest, { version: "1.0.0" }]);
   await repositories.check();
   await repositories.expectText("1 update available");
+  await repositories.expectFirst(name);
   await repositories.download(name, "Update to 1.1.0…");
   await repositories.confirm(`Update ${name} from 1.0.0 to 1.1.0?`, [
-    "New in this version: it may also",
-    "Connect to time.example.org from the server",
+    "New: Connect to time.example.org from the server",
   ]);
   await plugins.expectListed(name, ["Updates to 1.1.0 after restart"]);
   await repositories.restart();
@@ -95,6 +95,7 @@ test("says calmly that the repository has no plugins, or is not available; the i
   await repositories.showTab("Available");
   await repositories.check();
   await repositories.expectText("The plugin repository has no plugins yet");
+  await repositories.plugins.expectFooterOrder();
   server.unpublish();
   await repositories.check();
   await repositories.expectText(

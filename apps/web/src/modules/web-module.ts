@@ -165,6 +165,11 @@ export interface PluginsPageProps {
   readonly formats: Formatters;
   /** Takes a package the core has checked and staged: the page asks to confirm it, as after an upload. */
   readonly onStaged: (staged: StagedPluginDto) => void;
+  /**
+   * Lists these plugins before all others. Taken once for each `asOf` (when the module learned it), so the list does not
+   * move while the user works in it. The same function for as long as the page shows.
+   */
+  readonly onFirst: (asOf: string, pluginIds: readonly string[]) => void;
 }
 
 /** A tab a module adds to the plugins page, beside "Installed". */

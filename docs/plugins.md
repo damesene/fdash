@@ -43,7 +43,7 @@ plugins its owner trusts (brief 8.8).
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
 5. Build and pack: `npm run build`, then `npm run package`, which writes
    `<id>-<version>.fdplug`.
-6. In fdash open the settings, then "Plugins…", choose "Install plugin…" and pick the file. fdash
+6. In fdash open the settings, then "Plugins…", choose "Install from file…" and pick the file. fdash
    shows the permissions the manifest asks for and the trust statement; confirm with "Install",
    then restart fdash from the notice. The plugin is active after the restart.
 

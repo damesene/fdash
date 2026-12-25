@@ -16,13 +16,17 @@ export interface DownloadState {
   readonly running: PluginDownload | null;
   /** Why the last one failed, shown in its entry. */
   readonly failure: { readonly key: string; readonly text: string } | null;
+  /** A checked package nobody was asked about yet; it waits for the plugins page. */
+  readonly staged: StagedPluginDto | null;
 }
 
-/** The download of a package, kept outside the components so it goes on while another tab is shown. */
+/**
+ * The download of a package and its result, kept outside the components: both outlive the plugins page being closed.
+ */
 export class PluginDownloads {
   readonly #host: ModuleHost;
   readonly #listeners = new Set<() => void>();
-  #state: DownloadState = { running: null, failure: null };
+  #state: DownloadState = { running: null, failure: null, staged: null };
 
   constructor(host: ModuleHost) {
     this.#host = host;
@@ -35,10 +39,17 @@ export class PluginDownloads {
 
   readonly state = (): DownloadState => this.#state;
 
-  /** Has the core download and check the version; `onStaged` then asks the owner to confirm it. */
-  async start(download: PluginDownload, onStaged: (staged: StagedPluginDto) => void): Promise<void> {
+  /** The downloaded package, to ask the owner about it; answered once. */
+  takeStaged(): StagedPluginDto | null {
+    const { staged } = this.#state;
+    if (staged !== null) this.#set({ ...this.#state, staged: null });
+    return staged;
+  }
+
+  /** Has the core download and check the version; `staged` then has the package to confirm. */
+  async start(download: PluginDownload): Promise<void> {
     if (this.#state.running !== null) return;
-    this.#set({ running: download, failure: null });
+    this.#set({ ...this.#state, running: download, failure: null });
     const { client, t } = this.#host;
     const { key, repositoryId, pluginId, version } = download;
     const result = await client.downloadPlugin({
@@ -46,13 +57,13 @@ export class PluginDownloads {
       body: { pluginId, version },
     });
     if (result.ok) {
-      this.#set({ running: null, failure: null });
-      onStaged(result.value);
+      this.#set({ running: null, failure: null, staged: result.value });
       return;
     }
     const problem = downloadProblem(result.error);
     const reason = problem === null ? errorText(t, result.error) : t(problem.key);
-    this.#set({ running: null, failure: { key, text: t("pluginRepositories.failed", { reason }) } });
+    const failure = { key, text: t("pluginRepositories.failed", { reason }) };
+    this.#set({ ...this.#state, running: null, failure });
   }
 
   #set(state: DownloadState): void {

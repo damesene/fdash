@@ -11,12 +11,14 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - Install plugins inside fdash: "Available" on the plugins page lists the plugins of the fdash plugin repository. Search it, install a plugin or choose another version. Pre-releases show on demand, and a version that does not fit says why.
 - "Check for updates" on the plugins page finds newer versions of plugins that came from the repository. fdash asks the repository only when you open "Available" or check for updates, and nothing updates by itself.
-- Before an update, fdash names the permissions that the new version asks for in addition.
+- Before an update, fdash marks the permissions that the new version asks for in addition.
 
 ### Changed
 
+- "Install plugin…" on the plugins page is now called "Install from file…".
+- On the plugins page, plugins with an update come first, then the ones you installed, then the built-in ones.
 - Installing a plugin over one of the same id from another source (your own package, or a repository) deletes its settings and stored data, unless you choose to keep them.
-- fdash 0.9 cannot read the list of plugin states (`plugins/state.json`) that this version writes. Back up `/config` if you may want to go back.
+- **Going back to fdash 0.9 needs a step by hand:** fdash 0.9 does not start with the list of plugin states (`plugins/state.json`) that this version writes, from the first plugin you install, remove or switch on or off. Stop fdash and restore your backup of `/config`. Without a backup, move that one file away: your plugins and their data stay, and every plugin is switched on again.
 
 ### Fixed
 

@@ -1,6 +1,6 @@
 import type { PluginDto, StagedPluginDto } from "@fdash-app/contracts";
 import { Button, Checkbox, Modal } from "@fdash-app/ui-kit";
-import { newPermissionTexts, permissionTexts, stagedTitle } from "@fdash-app/web-core";
+import { stagedPermissions, stagedTitle } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pluginText } from "./plugin-list-item.tsx";
@@ -8,7 +8,7 @@ import { pluginText } from "./plugin-list-item.tsx";
 /**
  * The install confirmation (brief 8.8, OQ-4): the checked package's name and version (or the
  * upgrade), what it may do, and the trust statement, including that the browser cannot hold its
- * pages to the network permissions. An update names what it asks for besides the installed version, a step back to
+ * pages to the network permissions. An update marks what it asks for besides the installed version, a step back to
  * an older version warns, and a plugin that is here from another source asks what becomes of its data (ADR-0047).
  * Nothing is installed before Install.
  */
@@ -26,7 +26,6 @@ export function PluginInstallDialog({
 }) {
   const { t } = useTranslation();
   const [keepData, setKeepData] = useState(false);
-  const added = newPermissionTexts(staged, installed);
   return (
     <Modal
       title={pluginText(t, stagedTitle(staged))}
@@ -34,7 +33,13 @@ export function PluginInstallDialog({
       actions={
         <>
           <Button onClick={onCancel}>{t("plugins.install.cancel")}</Button>
-          <Button variant="primary" onClick={() => onConfirm(keepData)}>
+          <Button
+            variant="primary"
+            onClick={(event) => {
+              // The second click of a double click on the confirmation before this one says nothing about this package.
+              if (event.detail <= 1) onConfirm(keepData);
+            }}
+          >
             {t("plugins.install.confirm")}
           </Button>
         </>
@@ -43,20 +48,14 @@ export function PluginInstallDialog({
       {staged.plugin.description === undefined ? null : <p className="mb-3">{staged.plugin.description}</p>}
       <h3 className="m-0 text-base font-semibold">{t("plugins.permissions.title")}</h3>
       <ul className="mb-3 list-disc pl-5">
-        {permissionTexts(staged.plugin.permissions).map((text) => (
-          <li key={text.key}>{pluginText(t, text)}</li>
+        {stagedPermissions(staged, installed).map(({ text, added }) => (
+          <li key={`${text.key} ${added}`} className={added ? "font-semibold" : undefined}>
+            {added
+              ? t("plugins.install.newPermission", { permission: pluginText(t, text) })
+              : pluginText(t, text)}
+          </li>
         ))}
       </ul>
-      {added.length === 0 ? null : (
-        <>
-          <h3 className="m-0 text-base font-semibold">{t("plugins.install.newPermissions")}</h3>
-          <ul className="mb-3 list-disc pl-5">
-            {added.map((text) => (
-              <li key={text.key}>{pluginText(t, text)}</li>
-            ))}
-          </ul>
-        </>
-      )}
       {staged.downgrade === true ? (
         <p className="mb-3 font-semibold">{t("plugins.install.downgrade")}</p>
       ) : null}

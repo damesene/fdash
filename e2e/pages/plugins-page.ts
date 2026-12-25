@@ -45,7 +45,7 @@ export class PluginsPage {
   /** Chooses the package in the file chooser and checks the confirmation before installing it. */
   async install(pkg: typeof POSTERS_PACKAGE): Promise<void> {
     const chooser = this.#page.waitForEvent("filechooser");
-    await this.dialog.getByRole("button", { name: "Install plugin…" }).click();
+    await this.dialog.getByRole("button", { name: "Install from file…" }).click();
     await (await chooser).setFiles({
       name: pkg.fileName,
       mimeType: "application/zip",
@@ -142,6 +142,29 @@ export class PluginsPage {
 
   async expectRestartNotice(shown: boolean): Promise<void> {
     await expect(this.dialog.getByRole("region", { name: RESTART_NOTICE })).toHaveCount(shown ? 1 : 0);
+  }
+
+  /** The buttons below the page are "Install from file…" and "Close", reached by Tab in this order. */
+  async expectFooterOrder(): Promise<void> {
+    const [install, close] = this.#footer();
+    await install.focus();
+    await this.#page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+  }
+
+  /** Both buttons are inside the window and beside each other. */
+  async expectFooterFits(): Promise<void> {
+    const [install, close] = await Promise.all(this.#footer().map((button) => button.boundingBox()));
+    if (!install || !close) throw new Error("The buttons below the plugins page are not shown");
+    expect(install.x).toBeGreaterThanOrEqual(0);
+    expect(install.x + install.width).toBeLessThanOrEqual(close.x);
+    expect(close.x + close.width).toBeLessThanOrEqual(this.#page.viewportSize()?.width ?? 0);
+    expect(Math.abs(install.y - close.y)).toBeLessThanOrEqual(1);
+  }
+
+  #footer(): readonly [Locator, Locator] {
+    const button = (name: string) => this.dialog.getByRole("button", { name, exact: true });
+    return [button("Install from file…"), button("Close")];
   }
 
   /** Closes the page; the settings dialog it was opened from comes back. */

@@ -156,7 +156,7 @@ describe("PluginsDialog (brief 8.8, 11.11)", () => {
   it("shows a package's permissions and the trust statement before it installs anything", async () => {
     const { calls, client } = core([enabled]);
     const { dialog, notices } = show(client, [{ name: "posters.fdplug", size: 10 }]);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Install plugin…" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Install from file…" }));
     const confirm = await screen.findByRole("dialog", { name: "Install Posters 2.0.0?" });
     expect(confirm.textContent).toContain("Read your files");
     expect(confirm.textContent).toContain("Connect to img.example.org from the server");
@@ -170,7 +170,7 @@ describe("PluginsDialog (brief 8.8, 11.11)", () => {
   it("uploads the chosen file whatever its name, as fdash goes by the content", async () => {
     const { calls, client } = core([enabled]);
     const { dialog } = show(client, [{ name: "posters.zip", size: 10 }]);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Install plugin…" }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Install from file…" }));
     await screen.findByRole("dialog", { name: "Install Posters 2.0.0?" });
     expect(calls).toEqual(["upload posters.zip"]);
   });

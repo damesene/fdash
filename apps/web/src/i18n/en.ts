@@ -384,7 +384,7 @@ export const EN = {
       cancel: "Cancel scheduled restart",
     },
     install: {
-      open: "Install plugin…",
+      open: "Install from file…",
       uploading: "Checking the package…",
       confirmNew: "Install {{name}} {{version}}?",
       confirmUpgrade: "Update {{name}} from {{from}} to {{version}}?",
@@ -393,7 +393,7 @@ export const EN = {
       confirm: "Install",
       cancel: "Cancel",
       staged: "{{name}} installs after a restart",
-      newPermissions: "New in this version: it may also",
+      newPermission: "New: {{permission}}",
       downgrade:
         "This version is older than the installed one. It may not be able to read what the newer one stored.",
       otherSource:

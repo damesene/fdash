@@ -47,8 +47,8 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `fileTypesSection()` (a read-only section of the "File types" page after the file types; folder
   download lists its formats there, `DownloadFormatsCard`), `pluginsTab(page)` (a tab of the plugins page beside "Installed"; without one
   the page has no tabs), `pluginsHeading(page)` (above the installed plugins) and `installedPlugin({ ...page, plugin })` (in the
-  entry of an installed plugin), where `page` has the plugins, the formatters and `onStaged`, which hands a staged package to the page's
-  confirmation, `rowDecorator(props)` (a component
+  entry of an installed plugin), where `page` has the plugins, the formatters, `onStaged`, which hands a staged package to the page's
+  confirmation, and `onFirst`, which names the plugins to list first (`orderedPlugins`; taken once for each reading of an index), `rowDecorator(props)` (a component
   every file list renders with its rows, the blocks in view and the module's device settings; it
   draws nothing and reports through the bound `report` what to draw in place of rows' icons, ui-kit
   `FileListRow.leading`, the first module's decoration of a row wins; `Modules.rowDecorators`,

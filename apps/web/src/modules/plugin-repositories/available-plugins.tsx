@@ -17,7 +17,7 @@ const NONE: readonly PluginRepositoryDto[] = [];
  */
 export function AvailablePlugins(props: PluginsPageProps & { readonly downloads: PluginDownloads }) {
   const { t } = useTranslation();
-  const { plugins, formats, onStaged, downloads } = props;
+  const { plugins, formats, downloads } = props;
   const [search, setSearch] = useState("");
   const { data: repositories, isPending } = useRepositories();
   const { mutate: check, isPending: checking } = useRepositoryCheck();
@@ -54,15 +54,12 @@ export function AvailablePlugins(props: PluginsPageProps & { readonly downloads:
             formats={formats}
             state={state}
             onInstall={(version) =>
-              void downloads.start(
-                {
-                  key: available.key,
-                  repositoryId: available.repository.id,
-                  pluginId: available.plugin.id,
-                  version,
-                },
-                onStaged,
-              )
+              void downloads.start({
+                key: available.key,
+                repositoryId: available.repository.id,
+                pluginId: available.plugin.id,
+                version,
+              })
             }
           />
         ))}

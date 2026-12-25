@@ -16,13 +16,16 @@ const NO_PLUGINS: readonly PluginDto[] = [];
  * The plugins page's data and actions (brief 8.4, 11.11): the list, enabling and disabling at
  * once, and installs, upgrades and removals staged for the next restart. Installing is two steps:
  * the chosen package is uploaded and checked (`staged` then holds what it asks for), and only the
- * owner's confirmation stages it. A failure is shown on the page (`error`).
+ * owner's confirmation stages it. A second package waits until the first is decided, so the one on the screen never
+ * changes under the pointer. A failure is shown on the page (`error`).
  */
 export function usePluginAdmin(t: TFunction, notify: PostMessage) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const query = usePluginList();
-  const [staged, setStaged] = useState<StagedPluginDto | null>(null);
+  const [waiting, setWaiting] = useState<readonly StagedPluginDto[]>([]);
+  const ask = useCallback((checked: StagedPluginDto) => setWaiting((others) => [...others, checked]), []);
+  const decided = (token: string) => setWaiting((all) => all.filter((one) => one.token !== token));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +52,7 @@ export function usePluginAdmin(t: TFunction, notify: PostMessage) {
     plugins: query.data ?? NO_PLUGINS,
     loading: query.isPending,
     error,
-    staged,
+    staged: waiting[0] ?? null,
     uploading,
     enable: (id: string) => void change(client.enablePlugin({ params: { id } })),
     disable: (id: string) => void change(client.disablePlugin({ params: { id } })),
@@ -68,25 +71,20 @@ export function usePluginAdmin(t: TFunction, notify: PostMessage) {
       setUploading(true);
       const result = await client.installPlugin(file);
       setUploading(false);
-      if (result.ok) setStaged(result.value);
+      if (result.ok) ask(result.value);
       else failed(result.error);
     },
     /** Asks to confirm a package that was staged in another way than `upload` (a module downloaded it). */
-    ask: (checked: StagedPluginDto) => {
-      setError(null);
-      setStaged(checked);
-    },
-    /** Installs the staged package; `keepData` keeps the data of the same plugin from another source. */
-    confirm: (keepData: boolean) => {
-      const confirmed = staged;
-      setStaged(null);
-      if (confirmed === null) return;
+    ask,
+    /** Installs this package, the one the owner was shown; `keepData` keeps the data of the same plugin from another source. */
+    confirm: (confirmed: StagedPluginDto, keepData: boolean) => {
+      decided(confirmed.token);
       const query = keepData ? { query: { keepData: "true" as const } } : {};
       void change(client.confirmPluginInstall({ params: { token: confirmed.token }, ...query }), () =>
         notify(t("plugins.install.staged", { name: confirmed.plugin.name })),
       );
     },
-    /** Drops the uploaded package unconfirmed (the core discards it when it expires). */
-    dismissStaged: () => setStaged(null),
+    /** Drops the package unconfirmed (the core discards it when it expires). */
+    dismiss: (refused: StagedPluginDto) => decided(refused.token),
   };
 }

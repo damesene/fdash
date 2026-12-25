@@ -41,21 +41,54 @@ export function permissionTexts(permissions: PluginDto["permissions"]): readonly
   return texts.length === 0 ? [{ key: "plugins.permissions.none" }] : texts;
 }
 
+/** A permission the install confirmation names. */
+export interface StagedPermission {
+  readonly text: PluginText;
+  /** The installed version may not do it. */
+  readonly added: boolean;
+}
+
 /**
- * What a checked package asks for besides what its installed version may do already, for the confirmation of an
- * update; nothing for a new plugin, whose permissions are all shown.
+ * What a checked package asks for, each permission once: first what an update adds to what the installed version
+ * may do, then the rest. Nothing is marked as added for a new plugin.
  */
-export function newPermissionTexts(
+export function stagedPermissions(
   staged: StagedPluginDto,
   installed: PluginDto | undefined,
-): readonly PluginText[] {
-  if (staged.upgradeFrom === undefined || installed === undefined) return [];
+): readonly StagedPermission[] {
   const { fs, network } = staged.plugin.permissions;
+  const all = (texts: readonly PluginText[], added: boolean) => texts.map((text) => ({ text, added }));
+  if (staged.upgradeFrom === undefined || installed === undefined) {
+    return all(permissionTexts({ fs, network }), false);
+  }
+  const before = installed.permissions;
+  const isNewRead = fs === "read" && before.fs !== "read";
   const added = {
-    fs: installed.permissions.fs === "read" ? "none" : fs,
-    network: network.filter((host) => !installed.permissions.network.includes(host)),
+    fs: isNewRead ? fs : "none",
+    network: network.filter((host) => !before.network.includes(host)),
   } as const;
-  return added.fs === "none" && added.network.length === 0 ? [] : permissionTexts(added);
+  const kept = {
+    fs: isNewRead ? "none" : fs,
+    network: network.filter((host) => before.network.includes(host)),
+  } as const;
+  const asks = (some: PluginDto["permissions"]) => some.fs !== "none" || some.network.length > 0;
+  if (!asks(added)) return all(permissionTexts(kept), false);
+  return [...all(permissionTexts(added), true), ...(asks(kept) ? all(permissionTexts(kept), false) : [])];
+}
+
+/**
+ * The plugins page's order: the plugins named in `first` (those with an update), then those the user installed, then the
+ * built-in ones, by name within each group.
+ */
+export function orderedPlugins(
+  plugins: readonly PluginDto[],
+  first: readonly string[],
+): readonly PluginDto[] {
+  const group = (plugin: PluginDto) =>
+    first.includes(plugin.id) ? 0 : plugin.source === "installed" ? 1 : 2;
+  return [...plugins].sort(
+    (a, b) => group(a) - group(b) || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1),
+  );
 }
 
 /** What the install confirmation asks about: a new plugin or an upgrade from the installed version. */

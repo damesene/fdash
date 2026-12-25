@@ -44,7 +44,7 @@ export { mayOpenAsFolder } from "./mount-match.ts";
 export { pageSettings } from "./page-settings.ts";
 export {
   newlyAutoDisabled,
-  newPermissionTexts,
+  orderedPlugins,
   type PluginActions,
   type PluginText,
   pendingChangeText,
@@ -53,6 +53,8 @@ export {
   pluginStatusText,
   restartAttention,
   restartPhase,
+  type StagedPermission,
+  stagedPermissions,
   stagedTitle,
 } from "./plugin-admin.ts";
 export {

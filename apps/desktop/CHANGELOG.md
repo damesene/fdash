@@ -11,6 +11,10 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 - Install and update plugins from the fdash plugin repository inside the app: "Available" and "Check for updates" on the plugins page. The app asks the repository only then.
 
+### Changed
+
+- **Going back to 0.1 needs a step by hand:** 0.1 does not start with the list of plugin states (`plugins/state.json`) that this version writes, from the first plugin you install, remove or switch on or off. Stop fdash and restore your backup of the folder `core` in the app's data folder. Without a backup, move that one file away: your plugins and their data stay, and every plugin is switched on again.
+
 ### Fixed
 
 - The page of a plugin no longer has a second X in its header. Close the page with the X of its tab or with Alt+W.

@@ -1,23 +1,45 @@
 import type { PluginRepositoryDto } from "@fdash-app/contracts";
 import { Button, FormError } from "@fdash-app/ui-kit";
 import { problemText, updatablePlugins } from "@fdash-app/web-core";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { failureText } from "../../features/errors/error-text.ts";
 import type { PluginsPageProps } from "../web-module.ts";
-import { useRepositories, useRepositoryCheck } from "./use-repositories.ts";
+import type { PluginDownloads } from "./plugin-downloads.ts";
+import { useDownloads, useRepositories, useRepositoryCheck } from "./use-repositories.ts";
 
 const NONE: readonly PluginRepositoryDto[] = [];
 
 /**
- * Which plugins can be updated, how old that knowledge is, and the button that asks the repositories now. A repository
- * that cannot be read is no failure of fdash: it is said calmly, and what was read before stays.
+ * Which plugins can be updated (the page lists them first), how old that knowledge is, and the button that asks the
+ * repositories now. A repository that cannot be read is no failure of fdash: it is said calmly, and what was read before
+ * stays. It is on both tabs, so it also hands a downloaded package to the page, at the latest when the page opens again.
  */
-export function RepositoryStatus({ plugins, formats }: PluginsPageProps) {
+export function RepositoryStatus({
+  plugins,
+  formats,
+  onFirst,
+  onStaged,
+  downloads,
+}: PluginsPageProps & { readonly downloads: PluginDownloads }) {
   const { t } = useTranslation();
   const query = useRepositories();
   const check = useRepositoryCheck();
   const repositories = query.data ?? NONE;
   const updates = updatablePlugins(repositories, plugins);
+  useEffect(() => {
+    if (query.data === undefined || plugins.length === 0) return;
+    const asOf = query.data.map(({ id, readAt }) => `${id} ${readAt ?? ""}`).join();
+    onFirst(
+      asOf,
+      updatablePlugins(query.data, plugins).map((plugin) => plugin.id),
+    );
+  }, [query.data, plugins, onFirst]);
+  const { staged } = useDownloads(downloads);
+  useEffect(() => {
+    const taken = staged === null ? null : downloads.takeStaged();
+    if (taken !== null) onStaged(taken);
+  }, [staged, downloads, onStaged]);
   const failure = check.error ?? query.error;
   return (
     <div className="grid gap-1 pb-2">

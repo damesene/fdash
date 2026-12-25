@@ -27,6 +27,7 @@ test("installs a chosen version of a plugin, updates it and uninstalls it", asyn
   await repositories.confirm(`Install ${name} 1.0.0?`, ["Ask for no permissions"]);
   await repositories.restart();
   await repositories.expectText("1 update available");
+  await repositories.expectFirst(name);
   await repositories.download(name, "Update to 1.1.0…");
   await repositories.confirm(`Update ${name} from 1.0.0 to 1.1.0?`, ["only plugins you trust"]);
   await repositories.restart();
@@ -49,6 +50,13 @@ test("says calmly that the repository has no plugins, or is not available", asyn
   await repositories.showTab("Available");
   await repositories.check();
   await repositories.expectText("The plugin repository has no plugins yet");
+  for (const width of [320, 412]) {
+    await app.resizeTo(width);
+    await repositories.plugins.expectFooterFits();
+    await repositories.showTab("Installed");
+    await repositories.plugins.expectFooterFits();
+    await repositories.showTab("Available");
+  }
   server.unpublish();
   await repositories.check();
   await repositories.expectText(
