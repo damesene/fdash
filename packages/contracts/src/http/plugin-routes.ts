@@ -136,8 +136,9 @@ export const pluginRoutes = {
   },
   /**
    * Starts a task of a plugin for one of its pages (API 6.1, ADR-0045): a job that is `quiet`. Only for an enabled
-   * plugin that lists the capability `frame.tasks` (`PERMISSION_DENIED` otherwise). A repeat with the same
-   * `Idempotency-Key` answers the job of the first one.
+   * plugin that lists the capability `frame.tasks` (`PERMISSION_DENIED` otherwise), with an input within the
+   * limits of `checkTaskInput` (`VALIDATION_ERROR`). A repeat with the same `Idempotency-Key` answers the job of
+   * the first one.
    */
   startPluginTask: {
     method: "POST",

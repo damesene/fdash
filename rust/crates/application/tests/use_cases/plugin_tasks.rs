@@ -2,10 +2,11 @@
 
 use fdash_application::JobView;
 use fdash_application::testing::test_manifest;
+use fdash_application::use_cases::{MAX_TASK_INPUT_BYTES, MAX_TASK_INPUT_LEVELS};
 use fdash_domain::{
     DomainError, DomainErrorCode, JobKind, JobLabel, JobReport, JobResult, JobStatus, PlanId,
 };
-use fdash_json::WireText;
+use fdash_json::{Json, JsonObject, WireText};
 
 use super::plugin_core::{PluginCore, builtin, code};
 
@@ -19,9 +20,13 @@ fn setup(capabilities: &[&str]) -> PluginCore {
 
 impl PluginCore {
     fn start(&self, title: Option<WireText>) -> Result<JobView, DomainError> {
+        self.start_with(7.into(), title)
+    }
+
+    fn start_with(&self, input: Json, title: Option<WireText>) -> Result<JobView, DomainError> {
         let start = &self.use_cases.start_plugin_task;
         let task = "scan".to_owned();
-        self.run(start.execute(&self.owner, "shelf", task, 7.into(), title))
+        self.run(start.execute(&self.owner, "shelf", task, input, title))
     }
 }
 
@@ -67,6 +72,44 @@ fn is_refused_without_the_capability_and_for_a_plugin_that_is_off() {
     test.disable("shelf");
     assert_eq!(code(&test.start(None)), Some(DomainErrorCode::PluginError));
     assert!(test.core.scheduler.submitted.is_empty());
+}
+
+/// `levels` lists and objects inside each other, in turn.
+fn nested(levels: usize) -> Json {
+    (0..levels).fold(Json::Null, |inner, level| {
+        if level % 2 == 0 {
+            return Json::List(vec![1.into(), inner]);
+        }
+        Json::Object(JsonObject::from_iter([("a", inner)]))
+    })
+}
+
+#[test]
+fn an_input_that_is_too_large_or_too_deep_is_refused() {
+    let test = setup(&["frame.tasks"]);
+    // With its quotes; `é` has two bytes.
+    let sized = |bytes: usize| Json::from("é".repeat(bytes / 2 - 1));
+    for input in [sized(MAX_TASK_INPUT_BYTES), nested(MAX_TASK_INPUT_LEVELS)] {
+        assert!(test.start_with(input, None).is_ok());
+    }
+    assert_eq!(test.core.scheduler.submitted.len(), 2);
+    let too_large = (
+        sized(MAX_TASK_INPUT_BYTES + 2),
+        "maxBytes",
+        MAX_TASK_INPUT_BYTES,
+    );
+    let too_deep = (
+        nested(MAX_TASK_INPUT_LEVELS + 1),
+        "maxLevels",
+        MAX_TASK_INPUT_LEVELS,
+    );
+    for (input, name, most) in [too_large, too_deep] {
+        let refused = test.start_with(input, None).unwrap_err();
+        assert_eq!(refused.code, DomainErrorCode::ValidationError);
+        let details = refused.details.unwrap();
+        assert_eq!(details.get(name).unwrap().to_text(), most.to_string());
+    }
+    assert_eq!(test.core.scheduler.submitted.len(), 2);
 }
 
 #[test]
