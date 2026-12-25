@@ -9,6 +9,7 @@ pub const FRAME_CALL_CAPABILITIES: &[(&str, &str)] = &[
     ("viewer.showing", "frame.viewer.showing"),
     ("rendition.url", "frame.renditions"),
     ("settings.get", "frame.settings"),
+    ("settings.set", "frame.settings.set"),
     ("state.save", "frame.state"),
     ("task.start", "frame.tasks"),
     ("task.cancel", "frame.tasks"),
@@ -30,6 +31,7 @@ pub const FRAME_RPC_METHODS: &[&str] = &[
     "viewer.showing",
     "rendition.url",
     "settings.get",
+    "settings.set",
     "state.save",
     "task.start",
     "task.cancel",
@@ -192,6 +194,7 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     ViewerShowing = "viewer.showing",
     RenditionUrl = "rendition.url",
     SettingsGet = "settings.get",
+    SettingsSet = "settings.set",
     StateSave = "state.save",
     TaskStart = "task.start",
     TaskCancel = "task.cancel",
@@ -201,7 +204,7 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     KvList = "kv.list",
 });
 
-pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("state.save"), Literal::Text("task.start"), Literal::Text("task.cancel"), Literal::Text("kv.get"), Literal::Text("kv.set"), Literal::Text("kv.delete"), Literal::Text("kv.list")]);
+pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("settings.set"), Literal::Text("state.save"), Literal::Text("task.start"), Literal::Text("task.cancel"), Literal::Text("kv.get"), Literal::Text("kv.set"), Literal::Text("kv.delete"), Literal::Text("kv.list")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameToHostKey {
@@ -292,6 +295,8 @@ pub struct HostToFrameInit {
     pub file_url: Option<HostToFrameInitFileUrl>,
     pub rendition: Option<FrameRendition>,
     pub capabilities: Option<Vec<WireText>>,
+    pub device: Option<WireText>,
+    pub shown: Option<bool>,
 }
 
 wire_object!(HostToFrameInit = HOST_TO_FRAME_INIT_SCHEMA, ["type" = Literal::Text("init"), "protocolVersion" = Literal::Number(2.0)], {
@@ -308,6 +313,8 @@ wire_object!(HostToFrameInit = HOST_TO_FRAME_INIT_SCHEMA, ["type" = Literal::Tex
     optional file_url "fileUrl",
     optional rendition "rendition",
     optional capabilities "capabilities",
+    optional device "device",
+    optional shown "shown",
 });
 
 pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -326,6 +333,8 @@ pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFie
     Field { name: "fileUrl", required: false, schema: &HOST_TO_FRAME_INIT_FILE_URL_SCHEMA },
     Field { name: "rendition", required: false, schema: &FRAME_RENDITION_SCHEMA },
     Field { name: "capabilities", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[] } },
+    Field { name: "device", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "shown", required: false, schema: &Schema::Bool },
 ] };
 
 wire_values!(
@@ -406,12 +415,16 @@ pub struct HostToFrameContextChanged {
     pub locale: WireText,
     pub app_keys: Vec<manifest_contributions::KeyChord>,
     pub settings: Option<plugin_settings_dto::FormValuesDto>,
+    pub device: Option<WireText>,
+    pub shown: Option<bool>,
 }
 
 wire_object!(HostToFrameContextChanged = HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA, ["type" = Literal::Text("context.changed")], {
     required locale "locale",
     required app_keys "appKeys",
     optional settings "settings",
+    optional device "device",
+    optional shown "shown",
 });
 
 pub static HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -419,6 +432,8 @@ pub static HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA: Schema = Schema::Object { other
     Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
     Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
     Field { name: "settings", required: false, schema: &plugin_settings_dto::FORM_VALUES_SCHEMA },
+    Field { name: "device", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "shown", required: false, schema: &Schema::Bool },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

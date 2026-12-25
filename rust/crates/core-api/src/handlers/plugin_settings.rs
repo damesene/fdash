@@ -3,25 +3,45 @@
 
 use fdash_application::use_cases::{PluginColumnValue, PluginSettingsPatch, PluginSettingsView};
 use fdash_contracts::{
-    PluginColumnParams, PluginColumnRequest, PluginColumnResponseDto,
-    PluginColumnResponseValuesItem, PluginFormAnswerDto, PluginFormParams, PluginIdParams,
-    PluginSettingsPatchDto, PluginSettingsResponseDto, Wire as _,
+    ListPluginSettingsResponseDto, ListPluginSettingsResponseItemsItem, PluginColumnParams,
+    PluginColumnRequest, PluginColumnResponseDto, PluginColumnResponseValuesItem,
+    PluginFormAnswerDto, PluginFormParams, PluginIdParams, PluginSettingsPatchDto,
+    PluginSettingsResponseDto, PluginSettingsResponseSets, SettingsSetQuery, Wire as _,
 };
 
 use super::{Handled, name};
+use fdash_json::Record;
+
 use crate::dispatch::{Context, Input, Reply};
-use crate::mapping::{command_result_to_dto, form_schema_to_dto, form_values_to_dto};
+use crate::mapping::{command_result_to_dto, form_schema_to_dto, form_values_to_dto, not_stored};
 use crate::wire::paths_from_dto;
 
 fn reply(settings: PluginSettingsView) -> Reply {
     let revision = settings.revision;
-    let body = PluginSettingsResponseDto {
-        revision,
+    Reply::revised(to_dto(settings), revision)
+}
+
+fn to_dto(settings: PluginSettingsView) -> PluginSettingsResponseDto {
+    PluginSettingsResponseDto {
+        revision: settings.revision,
         schema: form_schema_to_dto(&settings.schema),
         values: form_values_to_dto(&settings.values),
+        sets: PluginSettingsResponseSets {
+            phone: Record::default(),
+        },
         secrets: settings.secrets,
-    };
-    Reply::revised(body, revision)
+    }
+}
+
+pub(super) async fn list(api: &Context, input: Input) -> Handled {
+    let settings = &api.use_cases.list_plugin_settings;
+    let settings = settings.execute(input.caller()?).await?.into_iter();
+    let items = settings.map(|settings| ListPluginSettingsResponseItemsItem {
+        plugin_id: settings.plugin_id.as_str().into(),
+        settings: to_dto(settings),
+    });
+    let items = items.collect();
+    Ok(Reply::new(ListPluginSettingsResponseDto { items }))
 }
 
 pub(super) async fn get(api: &Context, mut input: Input) -> Handled {
@@ -32,6 +52,9 @@ pub(super) async fn get(api: &Context, mut input: Input) -> Handled {
 
 /// `null` in a change clears the field.
 pub(super) async fn update(api: &Context, mut input: Input) -> Handled {
+    if input.query::<SettingsSetQuery>()?.set {
+        return Err(not_stored());
+    }
     let values = input.body::<PluginSettingsPatchDto>()?.values;
     let cleared = values.iter().filter(|(_, value)| value.is_none());
     let clear = cleared.map(|(key, _)| key.clone()).collect();

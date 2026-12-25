@@ -13,12 +13,12 @@ function core(answers: boolean[] = []) {
   let settings: UserSettingsDto = DEFAULT_SETTINGS;
   const patches: unknown[] = [];
   const client: Partial<CoreClient> = {
-    getSettings: async () => ({ ok: true, value: { revision: 1, settings } }),
+    getSettings: async () => ({ ok: true, value: { revision: 1, settings, sets: { phone: {} } } }),
     updateSettings: async ({ body }) => {
       patches.push(body);
       if (answers.shift() === false) return { ok: false, error: { kind: "network", message: "offline" } };
       settings = { ...settings, ...body } as UserSettingsDto;
-      return { ok: true, value: { revision: 1, settings } };
+      return { ok: true, value: { revision: 1, settings, sets: { phone: {} } } };
     },
   };
   return { client, patches };

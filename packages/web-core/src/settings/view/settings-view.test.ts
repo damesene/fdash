@@ -1,4 +1,8 @@
-import type { FormSchema, PluginSettingsResponseDto, UserSettingsDto } from "@fdash-app/contracts";
+import {
+  type FormSchema,
+  type PluginSettingsResponseDto,
+  USER_SETTINGS_DEFAULTS,
+} from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DEVICE_SETTINGS, DEVICE_SETTING_FIELDS } from "../../layout/device-settings.ts";
 import { ENABLED_MODULES } from "../../modules/registry.ts";
@@ -13,19 +17,7 @@ import {
   searchSettings,
 } from "./index.ts";
 
-const user: UserSettingsDto = {
-  theme: "system",
-  dateFormat: "locale",
-  sizeFormat: "binary",
-  keymap: {},
-  defaultConflictPolicy: "ask",
-  newTabLocation: "home",
-  defaultViewMode: "details",
-  defaultSort: { key: "name", dir: "asc" },
-  showHidden: false,
-  actionBar: { browsing: [], selection: [] },
-  defaultViewers: {},
-};
+const user = USER_SETTINGS_DEFAULTS;
 const values: SettingsValues = { user, device: DEFAULT_DEVICE_SETTINGS };
 const rows = SETTINGS_SECTIONS.flatMap((section) => section.rows);
 const row = (id: string) => {
@@ -130,6 +122,7 @@ const stored: PluginSettingsResponseDto = {
   revision: 3,
   schema,
   values: { limit: 5 },
+  sets: { phone: {} },
   secrets: { key: true },
 };
 

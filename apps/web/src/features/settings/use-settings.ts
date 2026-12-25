@@ -1,4 +1,10 @@
-import type { RouteBody, routes, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
+import {
+  type RouteBody,
+  type routes,
+  USER_SETTINGS_DEFAULTS,
+  type UserSettingsDto,
+  type VfsPathDto,
+} from "@fdash-app/contracts";
 import type { CoreClient } from "@fdash-app/web-core";
 import {
   useIsMutating,
@@ -15,19 +21,7 @@ export const settingsQueryKey = ["settings"] as const;
 const saveSettingsKey = ["settings", "save"] as const;
 
 /** What the UI uses until the settings are loaded (the server's defaults for a new user). */
-export const DEFAULT_SETTINGS: UserSettingsDto = {
-  theme: "system",
-  dateFormat: "locale",
-  sizeFormat: "binary",
-  keymap: {},
-  defaultConflictPolicy: "ask",
-  newTabLocation: "home",
-  defaultViewMode: "details",
-  defaultSort: { key: "name", dir: "asc" },
-  showHidden: false,
-  actionBar: { browsing: [], selection: [] },
-  defaultViewers: {},
-};
+export const DEFAULT_SETTINGS: UserSettingsDto = USER_SETTINGS_DEFAULTS;
 
 export interface StoredSettings {
   readonly revision: number;

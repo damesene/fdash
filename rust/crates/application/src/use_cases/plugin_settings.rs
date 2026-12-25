@@ -6,8 +6,8 @@ use fdash_domain::{
 use fdash_json::{Json, JsonObject, Record, WireText};
 
 use super::UseCaseDeps;
-use crate::Revisioned;
 use crate::ports::{AccessAction, PluginSettingsChange, PluginSettingsValues};
+use crate::{CoreEvent, Revisioned};
 
 /// A plugin's settings as the browser may see them (brief 8.8): the schema, the stored values of the
 /// fields that are not secret (defaults are the client's to show), and for each secret field only
@@ -44,6 +44,36 @@ impl GetPluginSettings {
         let schema = deps.settings_schema(identity, plugin_id).await?;
         let stored = deps.plugin_settings.get(plugin_id).await?;
         Ok(masked(plugin_id, schema, stored))
+    }
+}
+
+use_case! {
+    /// `GET /plugins/settings`: the settings of every plugin that has some and that the user manages, in the
+    /// order of the plugins. One whose stored settings are unreadable is left out: `GetPluginSettings` says why.
+    ListPluginSettings
+}
+
+impl ListPluginSettings {
+    pub async fn execute(
+        &self,
+        identity: &UserIdentity,
+    ) -> Result<Vec<PluginSettingsView>, DomainError> {
+        let deps = &self.deps;
+        let mut settings = Vec::new();
+        for plugin in deps.plugins.list().await? {
+            let id = plugin.plugin.id.as_str();
+            let Some(schema) = plugin.settings.clone() else {
+                continue;
+            };
+            let allowed = deps.check_plugin(identity, AccessAction::Manage, id).await;
+            if allowed.is_err() {
+                continue;
+            }
+            if let Ok(stored) = deps.plugin_settings.get(id).await {
+                settings.push(masked(id, schema, stored));
+            }
+        }
+        Ok(settings)
     }
 }
 
@@ -85,6 +115,10 @@ impl UpdatePluginSettings {
         schema.check(&Json::Object(after.collect()), FormCheck::Complete)?;
         let change = PluginSettingsChange { set, remove: clear };
         let updated = repository.update(plugin_id, change, base_revision).await?;
+        deps.events.publish(CoreEvent::PluginSettingsChanged {
+            plugin_id: plugin_id.to_owned(),
+            revision: updated.revision,
+        });
         Ok(masked(plugin_id, schema, updated))
     }
 }

@@ -31,19 +31,20 @@
 ["DesktopClientMessageSchema",{"type":"call","route":"/ ","request":1e+300,"another":1},null,[["id","Invalid input: expected number, received undefined"],["request","Invalid input: expected object, received number"]]]
 ["DesktopClientMessageSchema",{"id":"\udc80","type":"events.close"},{"type":"events.close","id":"\udc80"}]
 ["DesktopClientMessageSchema",{"type":"events.send","id":"0--0","text":"\u0000"}]
-["DesktopClientMessageSchema",{"type":"call","id":1,"route":"a0ZZ0/","request":{"params":{"Z":"/"},"baseRevision":"\udc80","idempotencyKey":"Z/-- "}},null,[["request.baseRevision","Invalid input: expected number, received string"]]]
-["DesktopClientMessageSchema",{"type":"events.close","id":"0"}]
-["DesktopClientMessageSchema",{"text":"-/-","id":"Z0a ","type":"events.send"},{"type":"events.send","id":"Z0a ","text":"-/-"}]
-["DesktopClientMessageSchema",{"type":"events.open","id":" a-Z"}]
-["DesktopClientMessageSchema",{"type":"call","id":103682,"route":"😀Z\ud800","request":{"body":{"x":1},"idempotencyKey":"0 "}}]
-["DesktopClientMessageSchema",{"type":"events.close"},null,[["id","Invalid input: expected string, received undefined"]]]
-["DesktopClientMessageSchema",{"text":"\\a0 0\u0000","id":"/ 0---a","type":"events.send"},{"type":"events.send","id":"/ 0---a","text":"\\a0 0\u0000"}]
-["DesktopClientMessageSchema",{"type":"events.send","id":"0","text":""}]
-["DesktopClientMessageSchema",{"type":"events.open"},null,[["id","Invalid input: expected string, received undefined"]]]
-["DesktopClientMessageSchema",[],null,[["","Invalid input: expected object, received array"]]]
-["DesktopClientMessageSchema",{"type":"events.close","id":"a中\ud800﻿"}]
-["DesktopClientMessageSchema",{"id":"Z /- ","type":"events.open"},{"type":"events.open","id":"Z /- "}]
-["DesktopClientMessageSchema",9007199254740992,null,[["","Invalid input: expected object, received number"]]]
+["DesktopClientMessageSchema",{"another":1,"request":{"params":{"Z":"/"},"baseRevision":"\udc80","idempotencyKey":"Z/-- ","device":"\udcffé\ud800\n\udc80 "},"route":"a0ZZ0/","id":1,"type":"call"},null,[["request.baseRevision","Invalid input: expected number, received string"]]]
+["DesktopClientMessageSchema",{"type":"events.open","id":"\n\n-\u0000a﻿\"\udcff- \udc80é/a-\\ \udc80 \n- \udc80\u0000\\﻿0é/\"é\u0000﻿ \udc80\udc80\n\ud800\n\\\u0000\u0000a﻿\ud800😀é😀Z\ud800-///\ud800é\udc80\\中"},null,[["id","Too big: expected string to have <=64 characters"]]]
+["DesktopClientMessageSchema",{"type":"events.open","id":"\udcff\n\naa/\u0000"}]
+["DesktopClientMessageSchema",{"route":"a-/-0","id":0,"type":"call"},null,[["request","Invalid input: expected object, received undefined"]]]
+["DesktopClientMessageSchema",{"type":"events.close","id":"aZ"}]
+["DesktopClientMessageSchema","",null,[["","Invalid input: expected object, received string"]]]
+["DesktopClientMessageSchema",{"text":"  -Z/Z","id":"a a//aZZa- 0-a / -a0000Z ZZ0---aZZZ -aZ aa0-// //a0Z0/-/- 0 0-Za","type":"events.send"},{"type":"events.send","id":"a a//aZZa- 0-a / -a0000Z ZZ0---aZZZ -aZ aa0-// //a0Z0/-/- 0 0-Za","text":"  -Z/Z"}]
+["DesktopClientMessageSchema",{"id":"\ud800","type":"events.close"},{"type":"events.close","id":"\ud800"}]
+["DesktopClientMessageSchema",{"type":"events.open","id":"/Z"}]
+["DesktopClientMessageSchema",{"id":1e+300,"type":{}},null,[["type","Invalid discriminator value. Expected 'call' | 'events.open' | 'events.send' | 'events.close'"]]]
+["DesktopClientMessageSchema",{"type":"call","id":22243,"route":"a -Z","request":{"idempotencyKey":"\u0000😀\ud800 é","baseRevision":30259422}},{"type":"call","id":22243,"route":"a -Z","request":{"baseRevision":30259422,"idempotencyKey":"\u0000😀\ud800 é"}}]
+["DesktopClientMessageSchema",{"type":"call","id":66309091296,"route":"a","request":{"query":{"/Z0":"😀"," -0-aa":"a-Z0-","00--":"0 - "},"body":"\udc80","baseRevision":2653029504000,"idempotencyKey":"","device":"\udc80\n\"\\\udcff😀\"﻿\u0000中\\😀\u0000éZ\udcffé\udc80😀\n\udc80Z\u0000é\ud800\ud800﻿ééé😀😀\udcffa-0\udc80中-a\udcffZ \udcff\n中/\udcff\udc80 \udcff\u0000﻿Z0\ud800 \"a\"Zé é中0\n/中aé- \\/-\"\n中\ud800\n\\ \udcff  é😀\"\ud800\ud800 éZ﻿\"\udc80\"\n\udc80\ud800/中\udc80\udcff\\\\\\中﻿\\\u0000éZ﻿\\/\u0000\"中/éé0\udc80\ud800😀Zé\n\u0000中\ud800é﻿😀😀\"😀\\é0Z中😀\u0000é \u0000\\é\"\\\udc80 é \udcff\"﻿é中\" \u0000Z中\udcff0\udc80😀Z\\Z /Z\udc80é/Z﻿a﻿Z\udc80\u0000"},"é\ud800":1.5},null,[["request.device","Too big: expected string to have <=200 characters"]]]
+["DesktopClientMessageSchema",{"type":"call","id":64,"route":"0\"","request":{"idempotencyKey":"0","body":9007199254740992,"query":{"":"///"},"params":{"":"","\udcff":"é\ud800/"}}},{"type":"call","id":64,"route":"0\"","request":{"params":{"":"","\udcff":"é\ud800/"},"query":{"":"///"},"body":9007199254740992,"idempotencyKey":"0"}}]
+["DesktopClientMessageSchema",-9007199254740992,null,[["","Invalid input: expected object, received number"]]]
 ["DesktopCoreMessageSchema",{"reason":"\u0000\ud800","id":" -Z","type":"events.closed"},{"type":"events.closed","id":" -Z","reason":"\u0000\ud800"}]
 ["DesktopCoreMessageSchema",{"type":"events.closed","id":"/0-","reason":"\"😀"}]
 ["DesktopCoreMessageSchema",{"reason":"00","id":"/ ","type":"events.closed"},{"type":"events.closed","id":"/ ","reason":"00"}]

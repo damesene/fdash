@@ -111,13 +111,13 @@ describe("the plugins page (brief 8.8, 11.11)", () => {
     };
     client.getPluginSettings = async () => ({
       ok: true,
-      value: { revision: 4, schema, values: {}, secrets: { apiKey: false } },
+      value: { revision: 4, schema, values: {}, sets: { phone: {} }, secrets: { apiKey: false } },
     });
     client.updatePluginSettings = async ({ params: { id }, body: patch, revision }) => {
       patches.push([id, patch, revision]);
       return {
         ok: true,
-        value: { revision: revision + 1, schema, values: {}, secrets: { apiKey: true } },
+        value: { revision: revision + 1, schema, values: {}, sets: { phone: {} }, secrets: { apiKey: true } },
       };
     };
     show(client);

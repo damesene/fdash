@@ -66,7 +66,7 @@ function Host(props: Options) {
 export function showSettings(client: Partial<CoreClient> = {}, options: Options = {}) {
   const settings: UserSettingsDto = options.settings ?? DEFAULT_SETTINGS;
   const rendered = renderWithApp(<Host {...options} />, {
-    getSettings: async () => ({ ok: true, value: { revision: 1, settings, syncedAt: 0 } }),
+    getSettings: async () => ({ ok: true, value: { revision: 1, settings, sets: { phone: {} } } }),
     listPlugins: async () => ({ ok: true, value: { plugins: [], restartRequired: false } }),
     health: async () => ({ ok: false, error: { kind: "network", message: "" } }),
     getRestartState: async () => ({

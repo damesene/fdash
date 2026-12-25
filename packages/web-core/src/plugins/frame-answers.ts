@@ -156,6 +156,9 @@ export class FrameAnswers {
         this.#settings = undefined;
         return read;
       }
+      // Built with the frame host's part of ADR-0053 (docs/progress/settings-plan.md step 8).
+      case "settings.set":
+        return failure("UNSUPPORTED", "This fdash does not take settings from a page yet");
       case "state.save": {
         const path = params.path as VfsPathDto | undefined;
         if ((path === undefined) !== (slot === "tab")) {

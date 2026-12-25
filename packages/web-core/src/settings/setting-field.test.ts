@@ -1,4 +1,4 @@
-import type { UserSettingsDto } from "@fdash-app/contracts";
+import { USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_DEVICE_SETTINGS,
@@ -9,19 +9,7 @@ import {
 import { changedSettings, settingValue, withSettingValue } from "./setting-field.ts";
 import { USER_SETTING_FIELDS } from "./user-setting-fields.ts";
 
-const shown: UserSettingsDto = {
-  theme: "system",
-  dateFormat: "locale",
-  sizeFormat: "binary",
-  keymap: {},
-  defaultConflictPolicy: "ask",
-  newTabLocation: "home",
-  defaultViewMode: "details",
-  defaultSort: { key: "name", dir: "asc" },
-  showHidden: false,
-  actionBar: { browsing: [], selection: [] },
-  defaultViewers: {},
-};
+const shown: UserSettingsDto = USER_SETTINGS_DEFAULTS;
 
 const field = (key: string) => {
   const found = USER_SETTING_FIELDS.find((candidate) => candidate.key === key);

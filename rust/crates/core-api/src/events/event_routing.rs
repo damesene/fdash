@@ -8,7 +8,8 @@ use fdash_contracts::{
     WsServerMessageJobQuestion, WsServerMessageJobQuestionPayload, WsServerMessageJobRemoved,
     WsServerMessageJobRemovedPayload, WsServerMessageJobUpdated, WsServerMessageJobUpdatedPayload,
     WsServerMessageMountsClosed, WsServerMessageMountsClosedPayload,
-    WsServerMessageMountsClosedPayloadReason, WsServerMessagePluginsChanged,
+    WsServerMessageMountsClosedPayloadReason, WsServerMessagePluginSettingsChanged,
+    WsServerMessagePluginSettingsChangedPayload, WsServerMessagePluginsChanged,
     WsServerMessagePluginsChangedPayload, WsServerMessageSettingsChanged,
     WsServerMessageSettingsChangedPayload, WsServerMessageSystemRestart,
     WsServerMessageSystemRestartPayload, WsServerMessageUserDataChanged,
@@ -91,6 +92,19 @@ pub(super) fn route_event(
         CoreEvent::PluginsChanged => {
             let payload = WsServerMessagePluginsChangedPayload {};
             WsServerMessage::PluginsChanged(WsServerMessagePluginsChanged { seq, payload })
+        }
+        CoreEvent::PluginSettingsChanged {
+            plugin_id,
+            revision,
+        } => {
+            let payload = WsServerMessagePluginSettingsChangedPayload {
+                plugin_id: plugin_id.as_str().into(),
+                revision: *revision,
+            };
+            WsServerMessage::PluginSettingsChanged(WsServerMessagePluginSettingsChanged {
+                seq,
+                payload,
+            })
         }
         CoreEvent::MountsClosed { roots, reason } => {
             let shown = roots

@@ -28,6 +28,36 @@ pub type FormValuesDto = Record<FormValueDto>;
 
 pub static FORM_VALUES_SCHEMA: Schema = Schema::Record { key: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] }, value: &FORM_VALUE_SCHEMA };
 
+/// `ListPluginSettingsResponseSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListPluginSettingsResponseDto {
+    pub items: Vec<ListPluginSettingsResponseItemsItem>,
+}
+
+wire_object!(ListPluginSettingsResponseDto = LIST_PLUGIN_SETTINGS_RESPONSE_SCHEMA, [], {
+    required items "items",
+});
+
+pub static LIST_PLUGIN_SETTINGS_RESPONSE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "items", required: true, schema: &Schema::List { item: &LIST_PLUGIN_SETTINGS_RESPONSE_ITEMS_ITEM_SCHEMA, checks: &[] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListPluginSettingsResponseItemsItem {
+    pub plugin_id: WireText,
+    pub settings: PluginSettingsResponseDto,
+}
+
+wire_object!(ListPluginSettingsResponseItemsItem = LIST_PLUGIN_SETTINGS_RESPONSE_ITEMS_ITEM_SCHEMA, [], {
+    required plugin_id "pluginId",
+    required settings "settings",
+});
+
+pub static LIST_PLUGIN_SETTINGS_RESPONSE_ITEMS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "pluginId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "settings", required: true, schema: &PLUGIN_SETTINGS_RESPONSE_SCHEMA },
+] };
+
 /// `PluginSettingsPatchSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginSettingsPatchDto {
@@ -48,6 +78,7 @@ pub struct PluginSettingsResponseDto {
     pub revision: settings::Revision,
     pub schema: manifest_forms::FormSchema,
     pub values: FormValuesDto,
+    pub sets: PluginSettingsResponseSets,
     pub secrets: Record<bool>,
 }
 
@@ -55,6 +86,7 @@ wire_object!(PluginSettingsResponseDto = PLUGIN_SETTINGS_RESPONSE_SCHEMA, [], {
     required revision "revision",
     required schema "schema",
     required values "values",
+    required sets "sets",
     required secrets "secrets",
 });
 
@@ -62,5 +94,19 @@ pub static PLUGIN_SETTINGS_RESPONSE_SCHEMA: Schema = Schema::Object { others: Ot
     Field { name: "revision", required: true, schema: &settings::REVISION_SCHEMA },
     Field { name: "schema", required: true, schema: &manifest_forms::FORM_SCHEMA_SCHEMA },
     Field { name: "values", required: true, schema: &FORM_VALUES_SCHEMA },
+    Field { name: "sets", required: true, schema: &PLUGIN_SETTINGS_RESPONSE_SETS_SCHEMA },
     Field { name: "secrets", required: true, schema: &Schema::Record { key: &Schema::Text { format: None, checks: &[] }, value: &Schema::Bool } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginSettingsResponseSets {
+    pub phone: FormValuesDto,
+}
+
+wire_object!(PluginSettingsResponseSets = PLUGIN_SETTINGS_RESPONSE_SETS_SCHEMA, [], {
+    required phone "phone",
+});
+
+pub static PLUGIN_SETTINGS_RESPONSE_SETS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "phone", required: true, schema: &FORM_VALUES_SCHEMA },
 ] };
