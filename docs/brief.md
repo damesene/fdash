@@ -35,6 +35,7 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 25. 2026-12-23: accessibility target WCAG 2.2 AA and the status line's 24 px targets on phones (decisions-log 2026-12-23): 11.7, 11.10.
 26. 2026-12-24: a retry keeps the conflict policy the user chose (OQ-16): 5.4.
 27. 2026-12-24: the core is written in Rust; the Node core left the repository (ADR-0021, ADR-0043): 1, 2, 3, 4, 5.3, 7, 9, 10, 13, 14, 15.
+28. 2026-12-24: processes are linked over stdin and stdout; fdash's own server plugins are written in Rust and run as WebAssembly in wasmtime (ADR-0014, ADR-0042): 0, 3, 7.3, 8.2, 14.1.
 
 Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
@@ -52,7 +53,7 @@ Still pending: any row added to STATUS "To confirm afterwards" after C-118. See 
 - fdash ("file dash") is a self-hosted web file manager that runs in a Docker container and is used from a browser on desktop and on mobile.
 - Wide screens: two panels side by side, each with tabs, fully keyboard driven (Total Commander style).
 - Narrow screens: one panel with swipeable tabs and touch gestures (MiXplorer style).
-- Core in Rust (one executable for server and job workers), web client and plugins in TypeScript (React + Vite), SQLite, one monorepo with pnpm and cargo.
+- Core in Rust (one executable for server and job workers), web client and plugin pages in TypeScript (React + Vite), SQLite, one monorepo with pnpm and cargo.
 - Every file operation that can take time runs as a **background job in its own OS process**, independent of the UI, isolated from failures and cancellable at any time.
 - Extensible by **plugins** that can be installed and removed at runtime without rebuilding the app. Plugin code never runs inside the main server process and never mutates the filesystem directly.
 - Clean (hexagonal) architecture with **enforced** dependency rules.
@@ -114,15 +115,15 @@ Use the latest stable version of each tool at the time of M0, pin exact versions
 
 | Area | Choice | Why |
 |---|---|---|
-| Language | Rust for the core, TypeScript `strict` for the web client, plugins, contracts and tooling | Small and fast processes; one language for everything a plugin author or the UI touches. |
-| Runtime | None for the core. Node.js, current LTS, for plugin hosts and sandboxes (its permission model) and for the build | Mature ecosystem, permission model for plugin processes. |
+| Language | Rust for the core and fdash's own server plugins, TypeScript `strict` for the web client, plugin pages, contracts and tooling | Small and fast processes; one language for everything a plugin author or the UI touches. |
+| Runtime | None for the core. Node.js, current LTS, for JavaScript plugins (its permission model) and for the build | Mature ecosystem, permission model for plugin processes. |
 | Monorepo | pnpm workspaces + Turborepo | Fast installs, task caching, simple setup. |
 | Validation | zod in `contracts`; the core validates with tables generated from it | One schema gives runtime validation and static types for every boundary. |
 | HTTP server | axum on hyper with an own contract-driven route layer (generated route table) | Routes and validation straight from the shared contract table, thin layer at the edge. |
 | Dependency injection | Manual composition root (constructor or factory injection) | No decorators or framework coupling; wiring stays explicit. |
 | Persistence | SQLite through `rusqlite` with its bundled SQLite (jobs, steps, logs, plugin key-value data) plus atomic JSON files (settings, tab sets, plugin state) and an in-memory plan store (section 10) | No extra service, transactions where they matter, readable files where they suffice. |
-| Worker IPC | `child_process.fork` IPC channel, zod-validated messages | Process isolation with a typed protocol. |
-| Plugin RPC | JSON-RPC 2.0 over the IPC channel (`vscode-jsonrpc` or a thin own implementation); the plugin runtime interface is defined once in WIT in `@fdash-app/contracts`, and the TypeScript SDK types and the transport zod schemas are generated from it, committed and checked for staleness (OQ-6) | Proven model (VS Code extension host, language servers); one language-neutral definition for JavaScript and WebAssembly plugins. |
+| Worker IPC | Own framing for JSON messages and binary streams over the child's stdin and stdout; every message is validated against the contracts | Process isolation with a typed protocol. |
+| Plugin RPC | JSON-RPC 2.0 over the same link (own implementation); the plugin runtime interface is defined once in WIT in `@fdash-app/contracts`, and the TypeScript SDK types and the transport zod schemas are generated from it, committed and checked for staleness (OQ-6) | Proven model (VS Code extension host, language servers); one language-neutral definition for JavaScript and WebAssembly plugins. |
 | Logging | Own JSON logger (JSON lines to stdout) | Structured logs; worker and plugin logs are forwarded and tagged. |
 | Frontend | React + Vite | Largest ecosystem, well known to agents. Plugin UI does not depend on it (sandboxed iframes, section 8.7). |
 | Server state | TanStack Query | Caching of listings and jobs; WebSocket events only invalidate queries. |
@@ -191,7 +192,8 @@ The crates of the core (`rust/crates/`, names with the prefix `fdash-`), equal t
 | `os` | nothing |
 | `adapters` | `application`, `contracts`, `core-api`, `domain`, `json`, `os` |
 | `job-runtime` | `adapters`, `application`, `contracts`, `core-api`, `domain`, `json`, `os` |
-| `server` | `adapters`, `application`, `contracts`, `core-api`, `domain`, `job-runtime`, `json`, `os` |
+| `wasm-host` | `application`, `contracts`, `json`, `os` |
+| `server` | `adapters`, `application`, `contracts`, `core-api`, `domain`, `job-runtime`, `json`, `os`, `wasm-host` |
 
 Additional rules:
 
@@ -415,11 +417,11 @@ Browser (UI) ── HTTP + WebSocket ──► [server process]
 
 ### 7.3 Worker IPC protocol (`contracts/ipc`)
 
-Messages travel over `MessageTransport` (ADR-0014). The Node adapter uses fork IPC with `serialization: "json"` for messages and two extra pipes (fd 4 parent to child, fd 5 child to parent) for binary frames `[u32 streamId][u32 length][bytes]` (length 0 ends a stream, `0xFFFFFFFF` aborts it; frames of at most 1 MiB; reading pauses above 8 MiB buffered). A worker in another language needs only an adapter with the same framing, for example over stdio.
+Messages travel over `MessageTransport` (ADR-0014). The parent writes to the child's stdin and reads its stdout; stderr is the log. Messages (JSON, at most 64 MiB) and binary streams (pieces of at most 256 KiB) share the two pipes in frames with a 12-byte header, defined once in `contracts/src/ipc/link-frames.ts`. A stream nobody reads stops after 2 MiB and holds up nothing else. Anything else a child writes into the link ends that child.
 
 Supervisor to worker: `start { job }` (with the roots, and the plugin code the plan needs, `plugins: []` otherwise), `cancel { reason }`, `answer { questionId, answer, applyToAll }`.
 Worker to supervisor: `ready`, `heartbeat { ts }`, `progress { ... }` (at most 4 per second), `stepStarted { stepRef, partial? }` (also announces each plugin operation output's partial file, STATUS C-70; the former `partialFile` and `outputDone` messages were removed, OQ-15 A, worker protocol 8), `stepsDone { steps[] }` (batched), `question { questionId, kind: "conflict", details }`, `log { level, message, fields }`, `result { status, summary, error? }`. Partial files are VfsPaths the supervisor checks with `isPartialLocationAllowed` before it ever deletes one.
-Both sides validate every message with zod. An invalid message is a protocol error: the supervisor kills the worker and fails the job.
+Both sides validate every message against the contracts. An invalid message is a protocol error: the supervisor kills the worker and fails the job.
 
 ### 7.4 Cancellation, hangs and crashes
 
@@ -472,7 +474,7 @@ Both sides validate every message with zod. An invalid message is a protocol err
 
 Distributed as a folder or as a `.fdash-plugin` zip archive uploaded in the UI. Plugins are built separately from fdash against a published `@fdash-app/plugin-sdk` version.
 
-Server code comes in two formats behind one interface (OQ-6): JavaScript, run natively in the Node plugin process, and WebAssembly components for compiled languages (Rust), run in the same sandbox process; the manifest names the runtime. JavaScript is never compiled to WebAssembly. The JavaScript host comes first, the WebAssembly loader second.
+Server code comes in two formats behind one interface (OQ-6), and the manifest names the runtime: WebAssembly components, run by wasmtime in a process of fdash's own executable, and JavaScript, run by Node in a process with its permission model. fdash's own server plugins (`checksum`, `renditions`, `archive-zip`) are written in Rust and run as WebAssembly; plugins of others may be either. JavaScript is never compiled to WebAssembly. Pages stay HTML and JavaScript.
 
 Example manifest:
 
@@ -1121,8 +1123,8 @@ The same plugin package must work, without changes or rebuilds, on the Docker se
 1. **Only the SDK, never the environment.** Plugins get paths, storage, settings, network access and platform information exclusively through the SDK. They never read environment variables, absolute OS paths, `process.cwd()` or deployment-specific URLs.
 2. **Only VfsPath.** Plugins see and return structured `VfsPath` values (text form only for display), never OS paths. This works the same for Docker volumes and for local folders on a desktop machine (including Windows later).
 3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with a lint rule, and the Node.js permission model backs it up at runtime (section 8.8).
-4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly (for example compression in an archive plugin). Compiled-language plugins are WebAssembly components run in the same sandbox process as JavaScript plugins; JavaScript is never compiled to WebAssembly (OQ-6). Near-native speed comes later through compute capabilities the core offers natively (hash, compress, decompress, image resize, text search), announced as versioned handshake capabilities (owner decision, decisions-log 2026-12-21).
-5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. The core starts them with the Node it is given: the image's, or the one the desktop app brings. Plugins cannot tell the difference.
+4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly (for example compression in an archive plugin). Compiled-language plugins are WebAssembly components run by wasmtime, each in a process of its own like a JavaScript plugin; JavaScript is never compiled to WebAssembly (OQ-6). Near-native speed comes later through compute capabilities the core offers natively (hash, compress, decompress, image resize, text search), announced as versioned handshake capabilities (owner decision, decisions-log 2026-12-21).
+5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. WebAssembly plugins run in the core's own executable, JavaScript plugins with the Node the core is given: the image's, or the one the desktop app brings. Plugins cannot tell the difference.
 6. **Plugin web assets are resolved, never hard-coded.** The web app obtains the URL of a plugin page from `CoreClient.pluginAssetUrl(pluginId, version, file)` and loads it into a sandboxed iframe. On the server this returns `/api/v1/plugins/<id>/<version>/assets/<file>`; in Electron it will return a custom protocol URL. Plugin pages never construct URLs to the core; they talk to fdash only through `postMessage`, wrapped by `@fdash-app/plugin-sdk/web` (8.7), so they do not depend on the web app's framework.
 7. **Capabilities instead of assumptions.** The SDK exposes `ctx.platform`: `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and the same values are available in `when` clauses (`host`, `canRevealInOs`, ...). A plugin that wants a desktop-only feature declares it with a `when` clause, so it is hidden on the web instead of failing. (Decided 2026-12-22, OQ-13: `ctx.platform` in the plugin runtime waits for the desktop work; until then `host` and the platform capabilities exist only as `when` clause keys.)
 8. **Same permissions everywhere.** Network allowlists, read-only VFS for tasks and plan-only mutations apply identically in both deployments.
