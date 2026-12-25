@@ -5,6 +5,7 @@ import { FRAME_THEME_TOKENS } from "@fdash-app/web-core";
 import { REPOSITORY_ROOT, readWitSources } from "@fdash-app/wit-codegen";
 import { declarationFacts } from "./declaration-facts.ts";
 import type { CurrentApi } from "./judge.ts";
+import { notationFacts } from "./notation-sample.ts";
 import { SchemaReader } from "./schema-reader.ts";
 import { type ApiShape, type JsonSchema, shapeOf } from "./shape.ts";
 import { witShape } from "./wit-shape.ts";
@@ -55,7 +56,7 @@ async function pluginApiShape(): Promise<ApiShape> {
     gives[`answer to the page call ${name}`] = schemas.read(result);
   }
   return shapeOf({
-    facts: { ...wit.facts, ...entry, ...namesOfPlugins() },
+    facts: { ...wit.facts, ...entry, ...notationFacts(), ...namesOfPlugins() },
     demands: wit.demands,
     takes,
     gives,
