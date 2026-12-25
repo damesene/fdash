@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_application::ports::{PluginKvScope, PluginKvStore};
-use fdash_domain::DomainError;
+use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::{Json, WireText};
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 
@@ -196,13 +196,24 @@ fn names_of(scope: &PluginKvScope) -> (String, String) {
     }
 }
 
+/// A plugin acts on a store that takes no changes as on a read-only disk. For the jobs it stays a failure of
+/// the server.
 fn unusable(error: SqliteError) -> DomainError {
-    error.into_domain("The plugin data could not be used")
+    let is_read_only = error.is_read_only();
+    let error = error.into_domain("The plugin data could not be used");
+    DomainError {
+        code: if is_read_only {
+            DomainErrorCode::PermissionDenied
+        } else {
+            error.code
+        },
+        ..error
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use fdash_domain::DomainErrorCode as Code;
+    use DomainErrorCode as Code;
     use tokio::runtime::Builder;
 
     use super::*;
@@ -229,6 +240,10 @@ mod tests {
 
         let read_only = refused("PRAGMA query_only = 1");
         assert_eq!(read_only.code, Code::PermissionDenied);
+        // For the other stores in the database nobody was refused: the server failed.
+        let write = database.run(|connection| connection.execute("DELETE FROM jobs", []));
+        let failed = runtime.block_on(write).unwrap_err().into_domain("no");
+        assert_eq!(failed.code, Code::IoError);
 
         let other = Connection::open(&file).unwrap();
         other.execute_batch("BEGIN IMMEDIATE").unwrap();

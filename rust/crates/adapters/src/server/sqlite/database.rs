@@ -31,13 +31,16 @@ impl SqliteError {
         }
     }
 
+    /// Whether the database, or the disk it is on, takes no changes.
+    pub(super) fn is_read_only(&self) -> bool {
+        let code = self.code;
+        code.is_some_and(|code| matches!(code, ErrorCode::ReadOnly | ErrorCode::PermissionDenied))
+    }
+
     /// The error of a store in this database.
     pub(super) fn into_domain(self, message: &str) -> DomainError {
         let (code, reason) = match self.code {
             Some(ErrorCode::DiskFull) => (DomainErrorCode::NoSpace, self.message),
-            Some(ErrorCode::ReadOnly | ErrorCode::PermissionDenied) => {
-                (DomainErrorCode::PermissionDenied, self.message)
-            }
             Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => {
                 (DomainErrorCode::IoError, "EBUSY".to_owned())
             }
