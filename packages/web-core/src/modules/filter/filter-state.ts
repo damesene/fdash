@@ -4,6 +4,7 @@
  * it is closed, and it ends when its tab shows another folder or closes. It lives for the session
  * only: nothing of it is stored, so a reload starts without filters.
  */
+import { rowText } from "../../listing/listing-view.ts";
 import type { ListingNarrowing } from "../../listing/narrowing.ts";
 import {
   allTabs,
@@ -66,5 +67,5 @@ export function filterNarrowing(filter: TabFilter | undefined): ListingNarrowing
   const { query } = filter;
   // Prepared once per query: a keystroke tests every row of the listing.
   const matches = nameFilter(query) ?? (() => true);
-  return { keeps: (row) => matches(row.displayName), serverFilter: query };
+  return { keeps: (row) => matches(rowText(row)), serverFilter: query };
 }

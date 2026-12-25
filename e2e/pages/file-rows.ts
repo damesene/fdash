@@ -171,6 +171,14 @@ export abstract class FileRows {
     else expect(fill).toBe(NO_FILL);
   }
 
+  /** Row `name` shows `text` as what describes it, in another colour than its name. */
+  async expectSecondaryText(name: string, text: string): Promise<void> {
+    const secondary = this.row(name).getByTestId("secondary-text");
+    await expect(secondary).toHaveText(text);
+    const colour = await this.row(name).evaluate(computed, "color");
+    expect(await secondary.evaluate(computed, "color")).not.toBe(colour);
+  }
+
   /** Waits until the list shows `folder` ("Roots" for the roots overview); it is named after it. */
   async expectFolder(folder: string): Promise<void> {
     await expect(this.list).toHaveAccessibleName(folder === "Roots" ? "Roots" : `Files in ${folder}`);

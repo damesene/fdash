@@ -193,6 +193,25 @@ export class CoreTraffic {
     return { expired: () => expired };
   }
 
+  /**
+   * The core tells volume names (root id to name) for its roots, as that of the desktop app does for drives
+   * (call before {@link open}).
+   */
+  async nameVolumes(names: Readonly<Record<string, string>>): Promise<void> {
+    await this.#page.route(
+      (url) => url.pathname === "/api/v1/roots",
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { roots: { path: { rootId: string } }[] };
+        const roots = body.roots.map((root) => {
+          const volumeName = names[root.path.rootId];
+          return volumeName === undefined ? root : { ...root, volumeName };
+        });
+        await route.fulfill({ response, json: { ...body, roots } });
+      },
+    );
+  }
+
   /** Counts the page's requests to the core API path `path` from now on (call `count()` to read). */
   async countRequests(path: string): Promise<{ readonly count: () => number }> {
     let count = 0;

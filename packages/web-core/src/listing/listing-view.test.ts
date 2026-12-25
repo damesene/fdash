@@ -1,4 +1,4 @@
-import type { EntryDto } from "@fdash-app/contracts";
+import type { EntryDto, RootDto } from "@fdash-app/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,6 +7,8 @@ import {
   moveCursor,
   nameCollator,
   rangeNames,
+  rootRows,
+  rowText,
   selectionSummary,
   viewEntries,
 } from "./listing-view.ts";
@@ -86,6 +88,35 @@ describe("extensions", () => {
     expect(tar && extensionOf(tar)).toBe("gz");
     expect(dot && extensionOf(dot)).toBe("");
     expect(folder && extensionOf(folder)).toBe("");
+  });
+});
+
+describe("roots", () => {
+  const capabilities = {
+    writable: true,
+    caseSensitive: false,
+    supportsSymlinks: false,
+    supportsPosixPermissions: false,
+  };
+  const drive = (letter: string, volumeName?: string): RootDto => ({
+    path: { rootId: letter, segments: [] },
+    label: `${letter.toUpperCase()}:`,
+    ...(volumeName === undefined ? {} : { volumeName }),
+    capabilities,
+  });
+
+  it("keep the name of a drive's volume beside their name and are sorted by the name alone", () => {
+    const rows = viewEntries(rootRows([drive("e", "Archive"), drive("d", "data"), drive("c")]), {
+      sort: { key: "name", dir: "asc" },
+      showHidden: false,
+      collator,
+    });
+    expect(rows.map((row) => [row.displayName, row.secondary])).toEqual([
+      ["C:", undefined],
+      ["D:", "data"],
+      ["E:", "Archive"],
+    ]);
+    expect(rows.map(rowText)).toEqual(["C:", "D: data", "E: Archive"]);
   });
 });
 
