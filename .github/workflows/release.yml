@@ -1,14 +1,14 @@
 name: Release
 
 # Server line (docs/releasing.md, owner decisions 2026-12-21): a pushed `v<version>` tag builds and
-# checks the image for amd64 and arm64 (image.yml), then creates a DRAFT release with generated notes.
+# checks the image for amd64 and arm64 (image.yml), then creates a DRAFT release with the notes of the changelog.
 # Nothing is pushed to a registry until the owner publishes that release; then both are built and checked
 # again, joined under their tags on Docker Hub and GHCR, and the Docker Hub overview is synced from the
 # README. A push to dev or to a branch `ci/*` that touches the core or the image is a dry run: it builds and checks both
 # and pushes nothing.
 # Desktop line: a pushed `desktop-v<version>` tag builds the Electron app on Linux (AppImage, deb)
 # and Windows (NSIS, experimental: its failure does not stop the release), unsigned,
-# then creates a DRAFT pre-release with the files and generated notes naming the embedded core.
+# then creates a DRAFT pre-release with the files and the notes of its changelog, naming the embedded core.
 # A push to dev or to a branch `ci/*` that touches the core, the desktop app or its packaging (including
 # the shared runtime staging and the release tooling), and a manual run (workflow_dispatch,
 # offered by GitHub only once this file is on the default branch), are dry runs of the desktop
@@ -112,8 +112,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Every commit and tag, to find the previous tag of the line and the commits since.
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -292,7 +290,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

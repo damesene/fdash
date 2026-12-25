@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   compareVersions,
+  HIGHEST_MAJOR_VERSION,
   parseReleaseTag,
   parseVersion,
-  previousTag,
   releaseTagProblem,
   unmarkedApiProblem,
 } from "./release-tag.ts";
@@ -11,12 +11,6 @@ import {
 function version(text: string) {
   const parsed = parseVersion(text);
   if (parsed === undefined) throw new Error(`not a version: ${text}`);
-  return parsed;
-}
-
-function tag(text: string) {
-  const parsed = parseReleaseTag(text);
-  if (parsed === undefined) throw new Error(`not a release tag: ${text}`);
   return parsed;
 }
 
@@ -59,14 +53,15 @@ describe("release tags", () => {
     expect(compareVersions(version("1.2.3"), version("1.2.3"))).toBe(0);
   });
 
-  it("starts the notes at the previous tag of the same line", () => {
-    const tags = ["m5-done", "v0.8.0", "v0.9.0-rc.1", "v0.9.0-rc.2", "desktop-v0.2.0", "v0.10.0"];
-    expect(previousTag(tag("v0.9.0-rc.2"), tags)?.tag).toBe("v0.9.0-rc.1");
-    // A final release skips the pre-releases before it.
-    expect(previousTag(tag("v0.9.0"), tags)?.tag).toBe("v0.8.0");
-    expect(previousTag(tag("v0.8.0"), tags)).toBeUndefined();
-    expect(previousTag(tag("desktop-v0.3.0"), tags)?.tag).toBe("desktop-v0.2.0");
-    expect(previousTag(tag("desktop-v0.1.0"), tags)).toBeUndefined();
+  it("refuses 1.0 and above on both lines until the owner decides it", () => {
+    // Owner decision 2026-12-25. Changing the constant changes this line too, on purpose.
+    expect(HIGHEST_MAJOR_VERSION).toBe(0);
+    for (const text of ["1.0.0", "1.0.0-rc.1", "2.3.4"]) {
+      const versions = { server: text, desktop: text };
+      expect(releaseTagProblem(`v${text}`, versions)).toContain("only when the owner decides it");
+      expect(releaseTagProblem(`desktop-v${text}`, versions)).toContain("only when the owner decides it");
+    }
+    expect(releaseTagProblem("v0.10.0", { server: "0.10.0", desktop: "0.1.0" })).toBeUndefined();
   });
 
   it("accepts a tag only when it names the version of its line", () => {

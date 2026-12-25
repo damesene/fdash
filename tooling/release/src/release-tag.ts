@@ -3,7 +3,14 @@
  * (the core with the web UI, one Docker image) is tagged `v<version>`, the desktop app
  * `desktop-v<version>`. Each line has its own version.
  */
-type ReleaseLine = "server" | "desktop";
+export type ReleaseLine = "server" | "desktop";
+
+/**
+ * The highest major version a release of either line may have. Owner decision 2026-12-25: versions stay below 1.0
+ * until the owner says that 1.0 comes, as it promises that stored data is migrated from then on. Raise it only for that
+ * decision, with its line in docs/decisions-log.md.
+ */
+export const HIGHEST_MAJOR_VERSION: number = 0;
 
 const TAG_PREFIX: Readonly<Record<ReleaseLine, string>> = { server: "v", desktop: "desktop-v" };
 
@@ -45,10 +52,6 @@ export function parseReleaseTag(tag: string): ReleaseTag | undefined {
   return undefined;
 }
 
-function isPrerelease(version: Version): boolean {
-  return version.prerelease.length > 0;
-}
-
 function compareIdentifiers(a: string, b: string): number {
   const numeric = /^\d+$/;
   const aNumber = numeric.test(a);
@@ -79,23 +82,6 @@ export function compareVersions(a: Version, b: Version): number {
 }
 
 /**
- * The tag the release notes start from: the highest earlier tag of the same line. A final release
- * skips pre-releases, so `v0.9.0` lists everything since `v0.8.0`, not since `v0.9.0-rc.2`.
- */
-export function previousTag(current: ReleaseTag, tags: readonly string[]): ReleaseTag | undefined {
-  const final = !isPrerelease(current.version);
-  let best: ReleaseTag | undefined;
-  for (const tag of tags) {
-    const candidate = parseReleaseTag(tag);
-    if (candidate === undefined || candidate.line !== current.line) continue;
-    if (compareVersions(candidate.version, current.version) >= 0) continue;
-    if (final && isPrerelease(candidate.version)) continue;
-    if (best === undefined || compareVersions(candidate.version, best.version) > 0) best = candidate;
-  }
-  return best;
-}
-
-/**
  * Checks that the fingerprints of the APIs are marked as released before a tag makes them so (ADR-0048): from then on
  * they never change. `releases` has the mark of each API's current version.
  */
@@ -116,7 +102,7 @@ export const VERSION_FILES: Readonly<Record<ReleaseLine, string>> = {
 
 /**
  * Checks that a release tag names the version of its line: the root `package.json` for `v*`, the
- * desktop app's `package.json` for `desktop-v*`. Returns the problem, or undefined when they match.
+ * desktop app's `package.json` for `desktop-v*`, and that the owner allows its major version. Returns the problem, or undefined when they match.
  */
 export function releaseTagProblem(
   tag: string,
@@ -124,6 +110,9 @@ export function releaseTagProblem(
 ): string | undefined {
   const parsed = parseReleaseTag(tag);
   if (parsed === undefined) return `${tag} is not a release tag (v<semver> or desktop-v<semver>)`;
+  const [major] = parsed.version.core;
+  if (major > HIGHEST_MAJOR_VERSION)
+    return `${tag} is above ${HIGHEST_MAJOR_VERSION}.x: 1.0 comes only when the owner decides it (HIGHEST_MAJOR_VERSION in tooling/release/src/release-tag.ts)`;
   const expected = versions[parsed.line];
   if (parsed.version.text !== expected)
     return `${tag} does not match the version ${expected} in ${VERSION_FILES[parsed.line]}: set "version" to ${parsed.version.text} first`;

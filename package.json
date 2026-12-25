@@ -36,6 +36,7 @@
     "gen:rust-contracts": "node --conditions=@fdash-app/source tooling/rust-codegen/src/cli.ts",
     "api:update": "node --conditions=@fdash-app/source tooling/api-guard/src/cli.ts",
     "release:check-tag": "node tooling/release/src/cli.ts check-tag",
+    "release:prepare": "node tooling/release/src/cli.ts prepare",
     "release:notes": "node tooling/release/src/cli.ts notes",
     "build:e2e": "pnpm --filter @fdash-app/web --filter @fdash-app/plugin-checksum --filter @fdash-app/plugin-archive-zip --filter @fdash-app/plugin-text-viewer --filter @fdash-app/plugin-image-viewer --filter @fdash-app/plugin-pdf-viewer --filter @fdash-app/plugin-renditions build && tsc -b apps/plugin-host",
     "test:e2e": "playwright test",

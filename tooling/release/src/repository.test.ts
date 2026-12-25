@@ -13,6 +13,8 @@ import {
   readKeptComponents,
   readPackageVersion,
   readPluginApiVersion,
+  readRepositoryFile,
+  writePackageVersion,
 } from "./repository.ts";
 
 describe("release sources", () => {
@@ -45,6 +47,20 @@ describe("release sources", () => {
       const { stdout } = await git("write-tree");
       const hash = (await git("hash-object", file)).stdout.trim();
       expect(await readKeptComponents(stdout.trim(), root)).toEqual({ [file]: hash });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("sets the version of a package and nothing else in its file", async () => {
+    const root = await mkdtemp(join(tmpdir(), "fdash-release-"));
+    try {
+      const text = '{\n  "name": "x",\n  "version": "0.9.0",\n  "tools": { "y": "0.9.0" }\n}\n';
+      await writeFile(join(root, "package.json"), text);
+      await writePackageVersion("0.10.0", "package.json", root);
+      expect(await readRepositoryFile("package.json", root)).toBe(
+        text.replace('"version": "0.9.0"', '"version": "0.10.0"'),
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }

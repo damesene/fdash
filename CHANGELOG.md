@@ -1,0 +1,36 @@
+# Changelog of fdash
+
+What changes for people who run and use fdash: the server with its web app, released as a Docker image. The desktop
+app has [its own changelog](https://github.com/fdash-app/fdash/blob/main/apps/desktop/CHANGELOG.md). The style is that of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, a new minor version (0.10.0) has new features and may
+break things, which "Breaking changes" then names first; a new patch version (0.9.1) only fixes.
+
+## Unreleased
+
+## 0.9.0 - 2026-12-25
+
+The first release of fdash, a file manager for your own server that you use from a browser on a computer or a phone.
+
+**No login of its own:** whoever reaches fdash can read, change and delete every file in the folders you give it. Run it
+only behind a reverse proxy that asks for a login. The
+[README](https://github.com/fdash-app/fdash#security-model-read-this-first) explains it and has a complete example.
+
+**Until 1.0, an update may set stored settings, tabs and jobs aside and start with defaults.** Your own files are not
+touched by that. Back up `/config` before you update.
+
+### Added
+
+- Two panels with tabs on a wide screen, worked by keyboard or mouse; one panel at a time on a phone, where you swipe between tabs.
+- Copy, move, rename and delete files and folders, create folders, upload from your computer and download files, or whole folders as a ZIP archive.
+- Deleted files are gone at once: there is no trash.
+- Copies, moves, renames, deletes, uploads and downloads of whole folders run as jobs in the background, each in a process of its own. You can cancel a job, try a failed one again, and resume one after a restart of the server.
+- fdash looks for conflicts before a copy or a move starts and asks you what to do with files that already exist.
+- Type in a list to filter it by name.
+- Viewers for images, text and PDF files, and thumbnails for JPEG, PNG and WebP. On a computer a viewer can move to a window of its own.
+- ZIP archives open like folders; pack files into a new archive or unpack one.
+- SHA-256 checksums of the selected files.
+- Bookmarks, saved sets of tabs, a light and a dark theme, and keyboard shortcuts that you can change.
+- The web app can be installed on a computer or a phone, over HTTPS.
+- Plugins that you install, update and remove in the app. fdash restarts for that; switching a plugin on or off needs no restart.
+- Folders can be offered for reading only.
+- Docker images for amd64 and arm64. fdash runs as the user and group you choose, not as root.
