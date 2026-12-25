@@ -1,4 +1,4 @@
-import type { CoreClient, Platform } from "@fdash-app/web-core";
+import { type CoreClient, deviceKind, type Platform, settingsSetOf } from "@fdash-app/web-core";
 import { browserPlatform } from "./browser-platform.ts";
 import { desktopBridge } from "./desktop/desktop-bridge.ts";
 import { desktopCoreClient } from "./desktop/desktop-core-client.ts";
@@ -21,13 +21,14 @@ export interface AppEnvironment {
  * counts as secure, but the desktop app has nothing to cache and no share target).
  */
 export function appEnvironment(): AppEnvironment {
+  const device = () => settingsSetOf(deviceKind(browserPlatform.deviceScreen()));
   const bridge = desktopBridge();
   if (bridge !== undefined) {
-    return { client: desktopCoreClient(bridge), platform: desktopPlatform(bridge) };
+    return { client: desktopCoreClient(bridge, device), platform: desktopPlatform(bridge) };
   }
   registerServiceWorker();
   /** Where the core's API lives: the page's own origin (HTTP and WebSocket alike). */
   const baseUrl = "";
   const events = new BrowserEventStream({ url: eventsUrl(window.location.href, baseUrl) });
-  return { client: createHttpCoreClient({ baseUrl, events }), platform: browserPlatform };
+  return { client: createHttpCoreClient({ baseUrl, events, device }), platform: browserPlatform };
 }

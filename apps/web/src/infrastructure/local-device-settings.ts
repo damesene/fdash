@@ -1,15 +1,13 @@
-import type { DeviceSettingsStore, StoredDeviceSettings } from "@fdash-app/web-core";
+import type { DeviceSettingsStore, StoredDeviceState } from "@fdash-app/web-core";
+import { browserStorage, type KeyValueStorage } from "./browser-storage.ts";
 
-/** Key of the device settings in `localStorage`. */
+/** Key of the device's state in `localStorage`; named after the settings that were there before too. */
 export const DEVICE_SETTINGS_KEY = "fdash.deviceSettings";
 
-/** The part of `Storage` the store uses. */
-export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
-
 /**
- * `DeviceSettingsStore` in the browser's `localStorage` (brief 11.3: stored per device). Reading
+ * `DeviceSettingsStore` in the browser's `localStorage` . Reading
  * never fails: storage that is blocked, or a value that is not JSON, reads as nothing and the
- * defaults apply; a write that is refused is dropped (the setting then lasts for this page only).
+ * defaults apply; a write that is refused is dropped (the state then lasts for this page only).
  */
 export function localDeviceSettings(storage: KeyValueStorage | null = browserStorage()): DeviceSettingsStore {
   let memory: unknown;
@@ -23,22 +21,13 @@ export function localDeviceSettings(storage: KeyValueStorage | null = browserSto
         return memory;
       }
     },
-    save(settings: StoredDeviceSettings) {
-      memory = settings;
+    save(state: StoredDeviceState) {
+      memory = state;
       try {
-        storage?.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(settings));
+        storage?.setItem(DEVICE_SETTINGS_KEY, JSON.stringify(state));
       } catch {
         // Full or blocked storage: kept in memory for this page.
       }
     },
   };
-}
-
-/** The page's `localStorage`, or `null` where the browser blocks it. */
-export function browserStorage(): KeyValueStorage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
 }

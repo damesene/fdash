@@ -23,10 +23,11 @@ import { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../jobs/use-job-corner.ts";
 import { useKeyboard } from "../keyboard/use-keyboard.ts";
 import { useKeymap } from "../keyboard/use-keymap.ts";
-import { useLayout } from "../layout/use-layout.ts";
+import { type LayoutState, useLayout } from "../layout/use-layout.ts";
 import { createFormatters } from "../panel/format.ts";
 import { usePanelViews } from "../panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
+import { useOldDeviceSettings } from "../settings/use-old-device-settings.ts";
 import { useTabDefaultsSync } from "../settings/use-tab-defaults-sync.ts";
 import { useDetachedWindows } from "../windows/use-detached-windows.ts";
 import { useWorkspace } from "../workspace/workspace-store.ts";
@@ -52,11 +53,12 @@ export function useShell(inputs: ShellInputs) {
   const { store, navigation, platform, deviceSettings, dragEnvironment, windows } = inputs;
   const { t, i18n } = useTranslation();
   const workspace = useWorkspace(store);
-  const shape = useLayout(deviceSettings, platform);
+  const measured = useLayout(deviceSettings, platform);
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
-  const { layout } = shape;
+  const { layout } = measured;
   const data = useShellData(platform);
   const { settingsQuery, settings, save, roots, jobs, jobActions } = data;
+  useOldDeviceSettings(deviceSettings, save);
   useDocumentTitle(platform, workspace, roots);
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const signals = usePanelSignals(workspace.activePanel);
@@ -72,9 +74,14 @@ export function useShell(inputs: ShellInputs) {
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const hasDraft = clipboardDrafts(jobs).length > 0;
   const formatters = useMemo(() => createFormatters(settings), [settings]);
-  const actionBar = useActionBar(settings.actionBar, shape.width);
+  const actionBar = useActionBar(settings.actionBar, measured.width);
   const picker = useFolderPicker();
   const notices = useShellNotices({ t, store, save, now: platform.now, size: formatters.size });
+  const { saveDeviceSettings } = measured;
+  const shape: LayoutState = {
+    ...measured,
+    saveDeviceSettings: (next) => saveDeviceSettings(next, notices.settingsNotSaved),
+  };
   const clipboard = useClipboard(notices.clipboardEvents);
   const dialogs = useShellDialogActions({
     t,
