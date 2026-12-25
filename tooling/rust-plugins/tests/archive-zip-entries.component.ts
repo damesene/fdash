@@ -1,14 +1,8 @@
 import type { PluginModule } from "@fdash-app/plugin-sdk/server";
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  caller,
-  fakeHost,
-  path,
-  runtime,
-  text,
-} from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import { componentPlugin } from "./component-plugin.ts";
 import { endProcesses } from "./server-process.ts";
+import { caller, fakeHost, path, runtime, text } from "./support/fake-host.ts";
 
 /** Archives of many entries, honest and made to exhaust the memory of the plugin (ADR-0042). */
 const MILLION = 1_000_000;

@@ -30,19 +30,6 @@ pub struct PluginHostPoolOptions {
     pub handshake_timeout: Duration,
     /// After `deactivate` and closing the link, how long until SIGTERM, and again until SIGKILL.
     pub stop_grace: Duration,
-    /// Built-in plugins whose host may start worker threads (ADR-0034, codec choice: `wasm-vips` is
-    /// built with threads). Only an exact match gets `--allow-worker` and the capability
-    /// `wasm.threads`; nothing a manifest says grants it.
-    pub trusted_worker_plugins: Vec<TrustedWorkerPlugin>,
     /// Told to the hosts, so that a later start finds those this process leaves behind.
     pub owner: Option<HostOwner>,
-}
-
-/// A built-in plugin the core lets start worker threads.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TrustedWorkerPlugin {
-    pub plugin_id: String,
-    /// [`plugin_package_digest`] of the package fdash shipped, taken at startup from the application
-    /// folder.
-    pub sha256: String,
 }

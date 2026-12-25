@@ -1,5 +1,5 @@
-// Builds the plugins in Rust into the cache of the repository, and those that ship in Rust from there into
-// `plugins/<id>/dist/server.wasm`; with --testing also the parts of two for the tests of both forms:
+// Builds the plugins in Rust into the cache of the repository, and from there into `plugins/<id>/dist/server.wasm`; with
+// --testing also the parts of two that only tests call:
 //   node build-plugins.mjs [--fetch-clang] [--testing] [plugin...]
 // Needs cargo with the target wasm32-unknown-unknown, and clang for `renditions` only (clang.mjs); --fetch-clang fetches
 // a pinned one where none is installed. A component is
@@ -25,7 +25,7 @@ import {
   cache,
   componentFile,
   here,
-  inRust,
+  PARTS,
   PLUGINS,
   repo,
   TARGET,
@@ -48,13 +48,11 @@ function checkTarget() {
 }
 
 /**
- * Puts a component where its manifest names it, alone: what an older build left in `dist`, a JavaScript form before
- * all, would ship with it. Of a plugin whose JavaScript form ships, `dist` stays as it is.
+ * Puts a component where its manifest names it, alone: what an older build left in `dist` would ship with it.
  */
 function ship(id) {
-  const plugin = join(workspace, id);
-  if (!Object.hasOwn(PLUGINS, id) || !inRust(plugin)) return;
-  const dist = join(plugin, "dist");
+  if (!Object.hasOwn(PLUGINS, id)) return;
+  const dist = join(workspace, id, "dist");
   mkdirSync(dist, { recursive: true });
   for (const name of readdirSync(dist))
     if (name !== ".tsbuildinfo") rmSync(join(dist, name), { recursive: true });
@@ -80,7 +78,11 @@ function inputHash(plugin, clang, cargo) {
     (pattern) => `:(glob)${pattern}`,
   );
   sources.push("plugins/Cargo.lock", "packages/fdash-plugin-sdk", "packages/contracts/wit");
-  sources.push("tooling/rust-plugins/component", ":(glob)tooling/rust-plugins/*.mjs");
+  sources.push(
+    "tooling/rust-plugins/component",
+    "tooling/rust-plugins/parts",
+    ":(glob)tooling/rust-plugins/*.mjs",
+  );
   const list = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...sources];
   const listed = spawnSync("git", list, { cwd: repo, encoding: "utf8" });
   if (listed.status !== 0) return undefined;
@@ -122,15 +124,20 @@ function build(id, cargo) {
   run("cargo", args, { cwd: folder, env });
   mkdirSync(dirname(component), { recursive: true });
   const module = join(target, TARGET, "release", `${plugin.crate.replaceAll("-", "_")}.wasm`);
-  const maker = ["run", "--manifest-path", join(here, "component/Cargo.toml"), "--release", "--locked"];
-  // From `plugins/`, whose rust-toolchain.toml counts for it too.
-  run("cargo", [...maker, "--quiet", "--", module, component], { cwd: workspace, env });
+  if (Object.hasOwn(PARTS, id)) copyFileSync(module, component);
+  else makeComponent(module, component, env);
   if (inputs !== undefined) {
     mkdirSync(dirname(passFile), { recursive: true });
     // The inputs as they were when the build began: a change during it is built by the next one.
     writeFileSync(passFile, `${inputs} ${sha256(component)}`);
   }
   return `${readFileSync(component).length} bytes`;
+}
+
+function makeComponent(module, component, env) {
+  const maker = ["run", "--manifest-path", join(here, "component/Cargo.toml"), "--release", "--locked"];
+  // From `plugins/`, whose rust-toolchain.toml counts for it too.
+  run("cargo", [...maker, "--quiet", "--", module, component], { cwd: workspace, env });
 }
 
 async function attempt(work) {

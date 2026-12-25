@@ -36,7 +36,6 @@ async function check() {
   const all = [...ids, ...ids.map((id) => `${id}-testing`).filter((id) => Object.hasOwn(ALL, id))];
   // Before the lints, because it says what to install where clang is missing.
   run(process.execPath, [join(here, "build-plugins.mjs"), ...all], repo);
-  run(process.execPath, [join(here, "build-javascript.mjs"), ...ids], repo);
   for (const id of all) {
     const { folder, crate, c, features } = ALL[id];
     const clang = c === true ? findClang(cache) : undefined;

@@ -244,14 +244,15 @@ One more core, `rust-wasm`, compares the same plugins in two forms (ADR-0042): i
 | `--javascript-plugins <dir>` | Plugin packages, a folder per id, for all other cores: the JavaScript form of the plugins that ship in Rust |
 | `--wasm-plugins <dir>`       | The same for `rust-wasm`, in place of the built-in ones: a plugin in Rust that does not ship yet            |
 
+The JavaScript forms are no longer in the repository: `tooling/rust-plugins/build-javascript.mjs` of commit 7cc0d049 builds
+them into its `node_modules/.cache/fdash-plugins/javascript`.
+
 ```sh
-node tooling/rust-plugins/build-javascript.mjs
-pnpm bench:core --matrix --cores rust,rust-wasm --javascript-plugins node_modules/.cache/fdash-plugins/javascript \
+pnpm bench:core --matrix --cores rust,rust-wasm --javascript-plugins <that folder> \
   --only checksum-big-file,thumbnails,zip-list,zip-pack,zip-unpack,plugin-start-archive-zip,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
 ```
 
-All three plugins with server code ship in Rust; the first command builds their JavaScript forms, kept until this comparison is
-done. The third form, the same WebAssembly in Node through jco, needs a core from before wasmtime (119c80b8 or older), which no
+All three plugins with server code ship in Rust. The third form, the same WebAssembly in Node through jco, needs a core from before wasmtime (119c80b8 or older), which no
 option starts: a script for that one measurement does (remove-node-core.md, step 11).
 
 A plugin given in one form only runs in that form in both, so its scenarios compare nothing. Peak and later

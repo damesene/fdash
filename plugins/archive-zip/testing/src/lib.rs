@@ -1,345 +1,157 @@
-//! `../format` as a component for the tests of the JavaScript plugin (`../../tests`). Only for tests: it panics on a
-//! handle it does not know.
-#![expect(
-    clippy::unwrap_used,
-    clippy::indexing_slicing,
-    reason = "code of the tests: a wrong handle ends the test"
-)]
+//! `../format` for its tests in JavaScript (`tooling/rust-plugins/tests/zip/zip-parts.ts`). Things a test holds are
+//! numbers, never freed: a test is short. It panics on a number it does not know.
 
-wit_bindgen::generate!({ path: "wit", world: "testing" });
+mod parts;
+mod types;
 
-use std::cell::RefCell;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
+use fdash_plugin_parts::{Answer, Bytes, answer, answered, arguments, export_parts};
+use serde_json::Value;
 
-use exports::fdash::zip_testing::zip::{
-    Candidates, Data, DecodedName, Failure, Guest, Node, Segment, UnicodePath, ZipRecord,
-};
-use fdash::zip_testing::host;
-use fdash_zip_format as zip;
+use types::{Candidates, Data, Segment, UnicodePath, ZipRecord};
 
-struct Testing;
+export_parts!(run);
 
-/// Things a test holds, by their number.
-struct Store<T>(RefCell<Vec<T>>);
-
-impl<T> Store<T> {
-    const fn new() -> Self {
-        Self(RefCell::new(Vec::new()))
-    }
-    fn add(&self, value: T) -> u32 {
-        self.0.borrow_mut().push(value);
-        u32::try_from(self.0.borrow().len() - 1).unwrap()
-    }
-    fn with<R>(&self, at: u32, run: impl FnOnce(&mut T) -> R) -> R {
-        run(&mut self.0.borrow_mut()[at as usize])
-    }
-}
-
-thread_local! {
-    static ENTRIES: Store<zip::EntryReader<Reader>> = const { Store::new() };
-    static TREES: Store<zip::Tree> = const { Store::new() };
-    static WRITERS: Store<zip::Writer> = const { Store::new() };
-    static INFLATES: Store<zip::Inflate> = const { Store::new() };
-    static DEFLATES: Store<zip::Deflate> = const { Store::new() };
-    static CRCS: Store<crc32fast::Hasher> = const { Store::new() };
-}
-
-/// Its calls block, so every future that uses it is ready at once.
-struct Reader(u32);
-
-impl zip::ReadAt for Reader {
-    type Error = ();
-    async fn read(&self, offset: u64, length: u64) -> Result<Vec<u8>, ()> {
-        host::read(self.0, offset, length).map_err(drop)
-    }
-}
-
-fn ready<T>(future: impl Future<Output = T>) -> T {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(value) => value,
-        Poll::Pending => unreachable!("nothing here waits"),
-    }
-}
-
-fn format_failure(error: zip::FormatError) -> Failure {
-    Failure::Format(error.0.into_owned())
-}
-
-fn failure(error: zip::Error<()>) -> Failure {
-    match error {
-        zip::Error::Format(error) => format_failure(error),
-        zip::Error::Source(()) => Failure::Source,
-    }
-}
-
-fn from_zip(name: &zip::Segment) -> Segment {
+/// Calls the function a test names.
+fn run(name: &str, given: Value) -> Answer {
     match name {
-        zip::Segment::Text(text) => Segment::Text((**text).to_owned()),
-        zip::Segment::Bytes(text) => Segment::Bytes((**text).to_owned()),
-    }
-}
-
-fn to_zip(name: &Segment) -> zip::Segment {
-    match name {
-        Segment::Text(text) => zip::Segment::Text(text.as_str().into()),
-        Segment::Bytes(text) => zip::Segment::Bytes(text.as_str().into()),
-    }
-}
-
-fn path(names: &[Segment]) -> Vec<zip::Segment> {
-    names.iter().map(to_zip).collect()
-}
-
-fn data(data: Data) -> zip::Data {
-    zip::Data {
-        method: data.method,
-        encrypted: data.encrypted,
-        crc32: data.crc32,
-        compressed_size: data.compressed_size,
-        uncompressed_size: data.uncompressed_size,
-        local_header_offset: data.local_header_offset,
-    }
-}
-
-fn from_record(record: zip::Record) -> ZipRecord {
-    ZipRecord {
-        raw_name: record.raw_name,
-        segments: record.segments.iter().map(from_zip).collect(),
-        is_unsafe: record.is_unsafe,
-        is_directory: record.is_directory,
-        is_symlink: record.is_symlink,
-        flags: record.flags,
-        mtime_ms: record.mtime_ms,
-        data: Data {
-            method: record.data.method,
-            encrypted: record.data.encrypted,
-            crc32: record.data.crc32,
-            compressed_size: record.data.compressed_size,
-            uncompressed_size: record.data.uncompressed_size,
-            local_header_offset: record.data.local_header_offset,
-        },
-    }
-}
-
-fn to_record(record: ZipRecord) -> zip::Record {
-    zip::Record {
-        segments: path(&record.segments),
-        raw_name: record.raw_name,
-        is_unsafe: record.is_unsafe,
-        is_directory: record.is_directory,
-        is_symlink: record.is_symlink,
-        flags: record.flags,
-        mtime_ms: record.mtime_ms,
-        data: data(record.data),
-    }
-}
-
-fn node(node: &zip::Node) -> Node {
-    Node {
-        name: from_zip(&node.name),
-        is_directory: node.children().is_some(),
-        mtime_ms: match node.kind {
-            zip::NodeKind::File { mtime_ms, .. } => Some(mtime_ms),
-            zip::NodeKind::Directory { mtime_ms, .. } => mtime_ms,
-        },
-    }
-}
-
-fn writer_failure(error: zip::WriterError) -> Failure {
-    Failure::Other(error.0.into_owned())
-}
-
-impl Guest for Testing {
-    fn read_index(reader: u32, size: u64, chunk: Option<u64>) -> Result<Vec<ZipRecord>, Failure> {
-        let mut records = Vec::new();
-        let chunk = chunk.unwrap_or(zip::CHUNK);
-        ready(zip::read_index(&Reader(reader), size, chunk, |record| {
-            records.push(from_record(record));
-            Ok(())
-        }))
-        .map_err(failure)?;
-        Ok(records)
-    }
-    fn open_entry(
-        reader: u32,
-        entry: Data,
-        offset: Option<u64>,
-        length: Option<u64>,
-        chunk: Option<u64>,
-    ) -> u32 {
-        let range = zip::Range { offset, length };
-        let chunk = chunk.unwrap_or(zip::CHUNK);
-        let entry = zip::EntryReader::new(Reader(reader), data(entry), range, chunk);
-        ENTRIES.with(|entries| entries.add(entry))
-    }
-    fn next(entry: u32) -> Result<Option<Vec<u8>>, Failure> {
-        ENTRIES.with(|entries| entries.with(entry, |entry| ready(entry.next()).map_err(failure)))
-    }
-
-    fn tree_new(records: Vec<ZipRecord>) -> u32 {
-        let mut tree = zip::Tree::new(&zip::Budget::new(usize::MAX));
-        for record in records {
-            tree.add(to_record(record)).unwrap();
+        "readIndex" => {
+            let (reader, size, chunk): (u32, u64, Option<u64>) = arguments(given);
+            answered(parts::read_index(reader, size, chunk))
         }
-        TREES.with(|trees| trees.add(tree))
-    }
-    fn tree_skipped(tree: u32) -> u64 {
-        TREES.with(|trees| trees.with(tree, |tree| tree.skipped()))
-    }
-    fn tree_node(tree: u32, at: Vec<Segment>) -> Option<Node> {
-        TREES.with(|trees| {
-            trees.with(tree, |tree| {
-                tree.find(&path(&at)).and_then(|id| tree.node(id)).map(node)
-            })
-        })
-    }
-    fn tree_children(tree: u32, at: Vec<Segment>) -> Option<Vec<Node>> {
-        TREES.with(|trees| {
-            trees.with(tree, |tree| {
-                let folder = tree.node(tree.find(&path(&at))?)?;
-                let children = folder.children()?.iter();
-                Some(children.filter_map(|id| tree.node(*id)).map(node).collect())
-            })
-        })
-    }
-
-    fn writer_new(force_zip64: bool) -> u32 {
-        let writer = if force_zip64 {
-            zip::Writer::with_zip64()
-        } else {
-            zip::Writer::default()
-        };
-        WRITERS.with(|writers| writers.add(writer))
-    }
-    fn writer_written(writer: u32) -> u64 {
-        WRITERS.with(|writers| writers.with(writer, |writer| writer.bytes_written()))
-    }
-    fn writer_directory(writer: u32, at: Vec<Segment>, mtime_ms: i64) -> Result<Vec<u8>, Failure> {
-        let run = |writer: &mut zip::Writer| writer.directory(&path(&at), mtime_ms);
-        WRITERS
-            .with(|writers| writers.with(writer, run))
-            .map_err(writer_failure)
-    }
-    fn writer_begin(
-        writer: u32,
-        at: Vec<Segment>,
-        mtime_ms: i64,
-        size: u64,
-        store: bool,
-    ) -> Result<Vec<u8>, Failure> {
-        let run = |writer: &mut zip::Writer| writer.begin_file(&path(&at), mtime_ms, size, store);
-        WRITERS
-            .with(|writers| writers.with(writer, run))
-            .map_err(writer_failure)
-    }
-    fn writer_data(writer: u32, data: Vec<u8>) -> Vec<u8> {
-        WRITERS.with(|writers| writers.with(writer, |writer| writer.data(data)))
-    }
-    fn writer_end(writer: u32) -> Result<Vec<u8>, Failure> {
-        WRITERS
-            .with(|writers| writers.with(writer, |writer| writer.end_file()))
-            .map_err(writer_failure)
-    }
-    fn writer_finish(writer: u32) -> Vec<u8> {
-        WRITERS.with(|writers| writers.with(writer, |writer| writer.finish()))
-    }
-
-    fn inflate_new() -> u32 {
-        INFLATES.with(|inflates| inflates.add(zip::Inflate::default()))
-    }
-    fn inflate_put(inflate: u32, data: Vec<u8>) {
-        INFLATES.with(|inflates| inflates.with(inflate, |inflate| inflate.put(data)));
-    }
-    fn inflate_step(inflate: u32) -> Result<Option<Vec<u8>>, Failure> {
-        match INFLATES.with(|inflates| inflates.with(inflate, |inflate| inflate.step())) {
-            Ok(zip::Inflated::Data(data)) => Ok(Some(data)),
-            Ok(zip::Inflated::Hungry) => Ok(None),
-            Err(error) => Err(format_failure(error)),
+        "openEntry" => {
+            let (reader, entry, offset, length, chunk): (
+                u32,
+                Data,
+                Option<u64>,
+                Option<u64>,
+                Option<u64>,
+            ) = arguments(given);
+            Ok(answer(parts::open_entry(
+                reader, entry, offset, length, chunk,
+            )))
         }
-    }
-    fn inflate_end(inflate: u32) -> Result<(), Failure> {
-        INFLATES
-            .with(|inflates| inflates.with(inflate, |inflate| inflate.end()))
-            .map_err(format_failure)
-    }
-    fn deflate_new() -> u32 {
-        DEFLATES.with(|deflates| deflates.add(zip::Deflate::default()))
-    }
-    fn deflate_push(deflate: u32, data: Vec<u8>) -> Vec<u8> {
-        let mut ready = Vec::new();
-        DEFLATES.with(|deflates| deflates.with(deflate, |deflate| deflate.push(&data, &mut ready)));
-        ready
-    }
-    fn deflate_end(deflate: u32) -> Vec<u8> {
-        let mut rest = Vec::new();
-        DEFLATES.with(|deflates| deflates.with(deflate, |deflate| deflate.end(&mut rest)));
-        rest
-    }
-
-    fn crc32_new() -> u32 {
-        CRCS.with(|crcs| crcs.add(crc32fast::Hasher::new()))
-    }
-    fn crc32_update(crc: u32, data: Vec<u8>) {
-        CRCS.with(|crcs| crcs.with(crc, |crc| crc.update(&data)));
-    }
-    fn crc32_digest(crc: u32) -> u32 {
-        CRCS.with(|crcs| crcs.with(crc, |crc| crc.clone().finalize()))
-    }
-
-    fn decode_cp437(data: Vec<u8>) -> String {
-        zip::decode_cp437(&data)
-    }
-    fn to_segment(data: Vec<u8>) -> Segment {
-        from_zip(&zip::Segment::from_bytes(&data))
-    }
-    fn from_segment(name: Segment) -> Option<Vec<u8>> {
-        to_zip(&name).to_bytes()
-    }
-    fn decode_entry_name(raw: Vec<u8>, flags: u16, unicode: Option<UnicodePath>) -> DecodedName {
-        let unicode = unicode.as_ref().map(|path| zip::UnicodePath {
-            name_crc32: path.name_crc32,
-            name: &path.name,
-        });
-        let name = zip::decode_entry_name(&raw, flags, unicode);
-        DecodedName {
-            segments: name.segments.iter().map(from_zip).collect(),
-            is_directory: name.is_directory,
-            is_unsafe: name.is_unsafe,
+        "next" => {
+            let (entry,): (u32,) = arguments(given);
+            answered(parts::next(entry).map(|bytes| bytes.map(Bytes)))
         }
-    }
-    fn encode_entry_name(at: Vec<Segment>, is_directory: bool) -> Result<Vec<u8>, String> {
-        zip::encode_entry_name(&path(&at), is_directory).map_err(|error| error.0.into_owned())
-    }
-    fn is_precompressed(name: Segment) -> bool {
-        zip::is_precompressed(&to_zip(&name))
-    }
-
-    fn find_extra_field(extra: Vec<u8>, id: u16) -> Option<Vec<u8>> {
-        zip::find_extra_field(&extra, id).map(<[u8]>::to_vec)
-    }
-    fn apply_zip64(extra: Vec<u8>, values: Candidates) -> Result<Candidates, Failure> {
-        let values = zip::Zip64Candidates {
-            uncompressed_size: values.uncompressed_size,
-            compressed_size: values.compressed_size,
-            local_header_offset: values.local_header_offset,
-        };
-        let values = zip::apply_zip64(&extra, values).map_err(format_failure)?;
-        Ok(Candidates {
-            uncompressed_size: values.uncompressed_size,
-            compressed_size: values.compressed_size,
-            local_header_offset: values.local_header_offset,
-        })
-    }
-    fn timestamp_mtime_ms(extra: Vec<u8>) -> Option<i64> {
-        zip::timestamp_mtime_ms(&extra)
-    }
-    fn unicode_path_field(extra: Vec<u8>) -> Option<UnicodePath> {
-        zip::unicode_path(&extra).map(|path| UnicodePath {
-            name_crc32: path.name_crc32,
-            name: path.name.to_vec(),
-        })
+        "treeNew" => {
+            let (records,): (Vec<ZipRecord>,) = arguments(given);
+            Ok(answer(parts::tree_new(records)))
+        }
+        "treeSkipped" => {
+            let (tree,): (u32,) = arguments(given);
+            Ok(answer(parts::tree_skipped(tree)))
+        }
+        "treeNode" => {
+            let (tree, at): (u32, Vec<Segment>) = arguments(given);
+            Ok(answer(parts::tree_node(tree, at)))
+        }
+        "treeChildren" => {
+            let (tree, at): (u32, Vec<Segment>) = arguments(given);
+            Ok(answer(parts::tree_children(tree, at)))
+        }
+        "writerNew" => {
+            let (force_zip64,): (bool,) = arguments(given);
+            Ok(answer(parts::writer_new(force_zip64)))
+        }
+        "writerWritten" => {
+            let (writer,): (u32,) = arguments(given);
+            Ok(answer(parts::writer_written(writer)))
+        }
+        "writerDirectory" => {
+            let (writer, at, mtime_ms): (u32, Vec<Segment>, i64) = arguments(given);
+            answered(parts::writer_directory(writer, at, mtime_ms).map(Bytes))
+        }
+        "writerBegin" => {
+            let (writer, at, mtime_ms, size, store): (u32, Vec<Segment>, i64, u64, bool) =
+                arguments(given);
+            answered(parts::writer_begin(writer, at, mtime_ms, size, store).map(Bytes))
+        }
+        "writerData" => {
+            let (writer, data): (u32, Bytes) = arguments(given);
+            Ok(answer(Bytes(parts::writer_data(writer, data.0))))
+        }
+        "writerEnd" => {
+            let (writer,): (u32,) = arguments(given);
+            answered(parts::writer_end(writer).map(Bytes))
+        }
+        "writerFinish" => {
+            let (writer,): (u32,) = arguments(given);
+            Ok(answer(Bytes(parts::writer_finish(writer))))
+        }
+        "inflateNew" => Ok(answer(parts::inflate_new())),
+        "inflatePut" => {
+            let (inflate, data): (u32, Bytes) = arguments(given);
+            parts::inflate_put(inflate, data.0);
+            Ok(Value::Null)
+        }
+        "inflateStep" => {
+            let (inflate,): (u32,) = arguments(given);
+            answered(parts::inflate_step(inflate).map(|bytes| bytes.map(Bytes)))
+        }
+        "inflateEnd" => {
+            let (inflate,): (u32,) = arguments(given);
+            answered(parts::inflate_end(inflate))
+        }
+        "deflateNew" => Ok(answer(parts::deflate_new())),
+        "deflatePush" => {
+            let (deflate, data): (u32, Bytes) = arguments(given);
+            Ok(answer(Bytes(parts::deflate_push(deflate, data.0))))
+        }
+        "deflateEnd" => {
+            let (deflate,): (u32,) = arguments(given);
+            Ok(answer(Bytes(parts::deflate_end(deflate))))
+        }
+        "crc32New" => Ok(answer(parts::crc32_new())),
+        "crc32Update" => {
+            let (crc, data): (u32, Bytes) = arguments(given);
+            parts::crc32_update(crc, data.0);
+            Ok(Value::Null)
+        }
+        "crc32Digest" => {
+            let (crc,): (u32,) = arguments(given);
+            Ok(answer(parts::crc32_digest(crc)))
+        }
+        "decodeCp437" => {
+            let (data,): (Bytes,) = arguments(given);
+            Ok(answer(parts::decode_cp437(data.0)))
+        }
+        "toSegment" => {
+            let (data,): (Bytes,) = arguments(given);
+            Ok(answer(parts::to_segment(data.0)))
+        }
+        "fromSegment" => {
+            let (name,): (Segment,) = arguments(given);
+            Ok(answer(parts::from_segment(name).map(Bytes)))
+        }
+        "decodeEntryName" => {
+            let (raw, flags, unicode): (Bytes, u16, Option<UnicodePath>) = arguments(given);
+            Ok(answer(parts::decode_entry_name(raw.0, flags, unicode)))
+        }
+        "encodeEntryName" => {
+            let (at, is_directory): (Vec<Segment>, bool) = arguments(given);
+            answered(parts::encode_entry_name(at, is_directory).map(Bytes))
+        }
+        "isPrecompressed" => {
+            let (name,): (Segment,) = arguments(given);
+            Ok(answer(parts::is_precompressed(name)))
+        }
+        "findExtraField" => {
+            let (extra, id): (Bytes, u16) = arguments(given);
+            Ok(answer(parts::find_extra_field(extra.0, id).map(Bytes)))
+        }
+        "applyZip64" => {
+            let (extra, values): (Bytes, Candidates) = arguments(given);
+            answered(parts::apply_zip64(extra.0, values))
+        }
+        "timestampMtimeMs" => {
+            let (extra,): (Bytes,) = arguments(given);
+            Ok(answer(parts::timestamp_mtime_ms(extra.0)))
+        }
+        "unicodePathField" => {
+            let (extra,): (Bytes,) = arguments(given);
+            Ok(answer(parts::unicode_path_field(extra.0)))
+        }
+        _ => unreachable!("no function {name}"),
     }
 }
-
-export!(Testing);

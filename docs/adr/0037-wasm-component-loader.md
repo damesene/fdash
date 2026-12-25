@@ -1,6 +1,7 @@
 # ADR-0037: The WebAssembly component loader in the plugin process
 
-- **Status:** Accepted (decided under owner delegation, 2026-12-22)
+- **Status:** Superseded by ADR-0042: components run in wasmtime, and the loader of this ADR was removed on 2026-12-25
+  (accepted under owner delegation, 2026-12-22)
 - **Date:** 2026-12-22
 
 ## Context

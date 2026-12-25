@@ -11,9 +11,6 @@ const NOT_GENERATED: ReadonlyMap<string, string> = new Map([
   ["userDataRoutes", "part of the route table"],
   ["USER_DATA_REGISTRY", "the same declarations as USER_DATA_DEFINITIONS, by key"],
   ["FRAME_RPC", "calls between a plugin page and the web client"],
-  ["COMPONENT_TYPES", "the WebAssembly plugin host, which stays in Node"],
-  ["COMPONENT_IMPORTS", "the WebAssembly plugin host, which stays in Node"],
-  ["COMPONENT_EXPORTS", "the WebAssembly plugin host, which stays in Node"],
 ]);
 
 /** An exported constant as Rust, `undefined` for one that is left out on purpose. */

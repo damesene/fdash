@@ -1,4 +1,3 @@
-import { emitComponentFiles } from "./emit-component.ts";
 import { emitMethodBase, emitMethods } from "./emit-methods.ts";
 import { emitIndex, emitSdkTypes, emitTypesTest } from "./emit-modules.ts";
 import { emitSchemas } from "./emit-schemas.ts";
@@ -36,7 +35,6 @@ export function loadModel(sources: readonly WitSource[]): WitModel {
 /** Every generated file, in memory. Throws `WitError` on WIT outside the conventions. */
 export function generatePluginRuntime(sources: readonly WitSource[]): GeneratedFile[] {
   const model = loadModel(sources);
-  const component = emitComponentFiles(model);
   return [
     { path: `${CONTRACTS_OUT}/plugin-runtime.ts`, content: emitIndex() },
     { path: `${CONTRACTS_OUT}/plugin-runtime-types.ts`, content: emitTypes(model) },
@@ -45,10 +43,6 @@ export function generatePluginRuntime(sources: readonly WitSource[]): GeneratedF
     { path: `${CONTRACTS_OUT}/plugin-runtime-methods.ts`, content: emitMethodBase(model) },
     { path: `${CONTRACTS_OUT}/plugin-runtime-host-methods.ts`, content: emitMethods(model, "import") },
     { path: `${CONTRACTS_OUT}/plugin-runtime-guest-methods.ts`, content: emitMethods(model, "export") },
-    { path: `${CONTRACTS_OUT}/plugin-runtime-component.ts`, content: component.index },
-    { path: `${CONTRACTS_OUT}/plugin-runtime-component-types.ts`, content: component.types },
-    { path: `${CONTRACTS_OUT}/plugin-runtime-component-host.ts`, content: component.host },
-    { path: `${CONTRACTS_OUT}/plugin-runtime-component-guest.ts`, content: component.guest },
     { path: `${CONTRACTS_OUT}/plugin-runtime-types.test.ts`, content: emitTypesTest(model) },
     { path: `${SDK_OUT}/runtime-types.ts`, content: emitSdkTypes(model) },
   ];

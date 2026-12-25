@@ -1,11 +1,10 @@
 import type { PluginModule } from "@fdash-app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
-import { caller, runtime } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
 import { componentPlugin } from "./component-plugin.ts";
-import { javascriptPlugin } from "./javascript-plugin.ts";
 import { type Pictures, pictures } from "./renditions-pictures.ts";
 import { endProcesses } from "./server-process.ts";
+import { caller, runtime } from "./support/fake-host.ts";
 
 /**
  * Renditions side by side: one whose file comes slowly holds up no other. fdash asks each plugin for one at a time
@@ -14,10 +13,8 @@ import { endProcesses } from "./server-process.ts";
 const made: Pictures = await pictures();
 const SLOW = 99;
 
-describe.each([
-  ["JavaScript", await javascriptPlugin("renditions")],
-  ["Rust", componentPlugin("renditions")],
-] as const)("the renditions plugin in %s", { timeout: 60_000 }, (_name, plugin: PluginModule) => {
+describe("the renditions plugin", { timeout: 60_000 }, () => {
+  const plugin = componentPlugin("renditions");
   afterAll(endProcesses);
 
   it("draws every picture while the file of another one waits", async () => {

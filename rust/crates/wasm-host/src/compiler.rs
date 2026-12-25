@@ -1,5 +1,5 @@
-//! No counterpart: compiles one component for this machine, in a process of its own (ADR-0042). jco does that
-//! when a plugin is built, and V8 while it runs.
+//! No counterpart: compiles one component for this machine, in a process of its own (ADR-0042). A plugin in
+//! JavaScript is compiled by V8 while it runs.
 
 use std::hash::{Hash as _, Hasher};
 use std::thread;

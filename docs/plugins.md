@@ -95,8 +95,8 @@ plugins you trust**.
 
   This is hardening inside the JavaScript realm the plugin shares with its host, no security boundary: it stops a
   plugin that tries, not one that finds a flaw in Node or V8.
-- A worker thread has a `process` of its own, with all of these but the V8 flags. Only fdash's renditions plugin
-  may start threads (see `wasm.threads` below), so only its code could use that.
+- A worker thread has a `process` of its own, with all of these but the V8 flags, so no plugin may start one
+  (Node's `--allow-worker` is given to none).
 - A link inside a plugin's folder is followed when the plugin reads it, wherever it leads. A plugin cannot
   create one, and fdash refuses packages with links, so only a link you put there yourself matters.
 - A WebAssembly plugin has none of these calls: it reaches only what it imports, the host interfaces of
@@ -298,15 +298,7 @@ never reused.
 | `forms`                | `actions.openForm` (SDK 0.5)                |
 | `columns`              | column values (SDK 0.5)                     |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
-| `wasm.threads`         | granted, never offered: see below           |
 | `frame.settings`       | `page.settings()` in a page                 |
-
-`wasm.threads` lets a plugin's host process start worker threads (Node's `--allow-worker`), which
-a WebAssembly codec built with threads needs. A worker can leave the permission model, so fdash
-grants it only to its own built-in renditions plugin, by its id and the SHA-256 of its package as
-shipped, never because a manifest asks; a plugin sees whether it was granted with
-`ctx.offered("wasm.threads")` and must work without it. Every other plugin process runs without
-it (ADR-0034).
 
 ### Renditions
 

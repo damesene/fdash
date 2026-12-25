@@ -2,6 +2,8 @@
 
 - **Status:** Accepted (decided by the owner 2026-12-22; phase 1 before the 0.9 release)
 - **Date:** 2026-12-22
+- **Since then:** the renditions plugin is written in Rust and needs no worker threads, so the exception for
+  `--allow-worker` with the capability `wasm.threads` was removed on 2026-12-25 (ADR-0042).
 
 ## Context
 

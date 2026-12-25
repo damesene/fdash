@@ -11,7 +11,7 @@ const target = join(repo, ".test-tmp", `runtime-bundles-${process.pid}`);
  * it never calls costs time and memory in each one: `yaml` and `pino` once came in through the index of
  * a package. Add a package here only when the process itself uses it.
  */
-const ALLOWED = ["@bytecodealliance/jco-transpile", "zod"];
+const ALLOWED = ["zod"];
 
 /** `node_modules/.pnpm/zod@4/node_modules/zod` is `zod`. */
 function packageName(folder: string): string {

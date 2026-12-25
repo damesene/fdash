@@ -1,7 +1,7 @@
-import { appendFile, cp, readFile, writeFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
-import { addBuiltinPlugin, PLUGIN_FORMS } from "../harness/builtin-plugin.ts";
+import { describe, expect, it } from "vitest";
+import { addBuiltinPlugin } from "../harness/builtin-plugin.ts";
 import { makePicture } from "../harness/builtin-renditions.ts";
 import { type CoreFolders, type TestedCore, useTestedCore } from "../harness/core.ts";
 import { hintOf, readRendition } from "../harness/renditions.ts";
@@ -24,12 +24,12 @@ async function rendered(core: TestedCore, name: string, edge: number) {
 
 const WEBP = { type: "image/webp", signature: "WEBP" };
 
-describe.each(PLUGIN_FORMS)("the renditions plugin of fdash in %s", { timeout: 60_000 }, (form) => {
+describe("the renditions plugin of fdash", { timeout: 60_000 }, () => {
   const core = useTestedCore({
     plugins: true,
     shipped: true,
     async prepare({ plugins, media }) {
-      await addBuiltinPlugin(plugins, "renditions", form);
+      await addBuiltinPlugin(plugins, "renditions");
       const photo = await makePicture(1600, 1200, ".jpg");
       await writeFile(join(media, "photo.jpg"), photo);
       await writeFile(join(media, "drawing.png"), await makePicture(300, 600, ".png"));
@@ -62,8 +62,8 @@ describe.each(PLUGIN_FORMS)("the renditions plugin of fdash in %s", { timeout: 6
 });
 
 /**
- * Worker threads leave Node's permission model, so only the plugin `renditions` as it was when the core
- * started may start them (ADR-0034). The plugin `threads` of the suite asks for them and tells what it got.
+ * Worker threads leave Node's permission model, so no plugin may start them, not even one laid out as the plugin of
+ * fdash that once could (ADR-0034, ADR-0042). The plugin `threads` of the suite tells what it got.
  */
 describe("worker threads", { timeout: 60_000 }, () => {
   /** Gives the core `threads` under its own name and, laid out as the plugin of fdash, as `renditions`. */
@@ -72,53 +72,14 @@ describe("worker threads", { timeout: 60_000 }, () => {
     await cp(join(own, "server.js"), join(builtin, "dist/server.js"));
     const manifest = (await readFile(join(own, "manifest.json"), "utf8"))
       .replaceAll("threads", "renditions")
-      .replace("wasm.renditions", "wasm.threads")
       .replace("server.js", "dist/server.js");
     await writeFile(join(builtin, "manifest.json"), manifest);
     for (const name of ["a.threads", "a.renditions"]) await writeFile(join(media, name), "x");
   }
-  const toldBy = async (core: TestedCore, plugin: string) =>
-    (await rendered(core, `a.${plugin}`, 128)).hint?.placeholder?.value;
+  const core = useTestedCore({ plugins: true, prepare });
 
-  describe("with the package the core started with", () => {
-    const core = useTestedCore({ plugins: true, prepare });
-
-    it("are for the plugin of fdash alone, whatever another one asks", async () => {
-      expect(await toldBy(core(), "renditions")).toBe("allowed=true offered=true started=true");
-      expect(await toldBy(core(), "threads")).toBe("allowed=false offered=false started=false");
-    });
-  });
-
-  describe("with a package changed since", () => {
-    let folder = "";
-    const core = useTestedCore({
-      plugins: true,
-      prepare: async (folders) => {
-        await prepare(folders);
-        folder = join(folders.plugins, "renditions");
-      },
-    });
-    beforeAll(() => appendFile(join(folder, "dist/server.js"), "\n// changed\n"));
-
-    it("are for nobody", async () => {
-      expect(await toldBy(core(), "renditions")).toBe("allowed=false offered=false started=false");
-    });
-  });
-
-  describe("without them", () => {
-    let folder = "";
-    const core = useTestedCore({
-      plugins: true,
-      async prepare({ plugins, media }) {
-        await addBuiltinPlugin(plugins, "renditions", "JavaScript");
-        await writeFile(join(media, "photo.jpg"), await makePicture(1600, 1200, ".jpg"));
-        folder = join(plugins, "renditions");
-      },
-    });
-    beforeAll(() => appendFile(join(folder, "dist/server.js"), "\n// changed\n"));
-
-    it("the plugin of fdash in JavaScript makes small pictures too", async () => {
-      expect(await rendered(core(), "photo.jpg", 128)).toMatchObject({ ...WEBP, size: "128x96" });
-    });
+  it.each(["renditions", "threads"])("are not for the plugin %s", async (plugin) => {
+    const { hint } = await rendered(core(), `a.${plugin}`, 128);
+    expect(hint?.placeholder?.value).toBe("allowed=false started=false");
   });
 });

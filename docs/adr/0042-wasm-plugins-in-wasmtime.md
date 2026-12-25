@@ -56,8 +56,8 @@ open until the measurement (below).
 6. **The current wasmtime release (52.0.1), and wasmtime 60 when it comes out** (owner 2026-12-24; "Which release"
    below). The version stands in one place, `rust/Cargo.toml`. A new one compiles the plugins again by itself,
    because the compatibility hash is part of the cache's name.
-7. **jco goes** together with `apps/plugin-host/src/wasm`, once no core runs components in Node. Until then it runs the
-   asynchronous components as they are, so the WIT did not have to wait for the wasmtime host.
+7. **jco goes** together with `apps/plugin-host/src/wasm`, once no core runs components in Node (done on 2026-12-25).
+   Until then it ran the asynchronous components as they are, so the WIT did not have to wait for the wasmtime host.
 
 ### Asynchronous calls
 
@@ -181,13 +181,11 @@ Linux the process could give up file and network access before it loads the plug
 The host, the compiler and the cache are in the Rust core (docs/architecture/wasm-plugins.md, "In the Rust core").
 Besides the decisions above:
 
-- `checksum` ships in Rust since 2026-12-25 (`plugins/checksum`, 0.22 MB). Its JavaScript form stays buildable until the
-  measurement (`tooling/rust-plugins/build-javascript.mjs`).
-- `renditions` ships in Rust since the same day (`plugins/renditions` 1.2.0, 1.27 MB). It needs no worker threads, so no
-  plugin that ships is started with `--allow-worker` any more, and it holds no LGPL component. wasm-vips and the
-  Squoosh codecs are in its JavaScript form only.
+- `checksum` ships in Rust since 2026-12-25 (`plugins/checksum`, 0.22 MB).
+- `renditions` ships in Rust since the same day (`plugins/renditions` 1.2.0, 1.27 MB). It needs no worker threads, so the
+  exception for `--allow-worker` (ADR-0034) went with its JavaScript form, and it holds no LGPL component.
 - `archive-zip` ships in Rust since the same day (`plugins/archive-zip` 1.5.0, 0.46 MB), so no built-in plugin runs in Node any
-  more. Node stays for plugins in JavaScript.
+  more. The JavaScript forms of the three and jco were removed the same day. Node stays for plugins in JavaScript.
 - The executable as shipped grew from 17.3 to 30.6 MB on Windows (17,336,320 to 30,594,560 bytes) and has 28.0 MB on Linux
   (27,951,744 bytes). `tooling/release` refuses one above 33 MB. The whole staged runtime with the Windows executable has
   58.8 MB, of 62 MB allowed.

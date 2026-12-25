@@ -2,10 +2,10 @@ import { Buffer } from "node:buffer";
 import { crc32, deflateSync } from "node:zlib";
 import { createPluginHarness, type PluginHarness } from "@fdash-app/plugin-sdk/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { jpeg } from "../../../plugins/renditions/src/test-images.ts";
 import { fail } from "./bounded-streams.ts";
 import { componentPlugin } from "./component-plugin.ts";
-import { type Image, loadVips, type Pictures, pictures } from "./renditions-pictures.ts";
+import { jpeg } from "./renditions/test-images.ts";
+import { type Image, type Pictures, pictures, vipsImages } from "./renditions-pictures.ts";
 import { endProcesses } from "./server-process.ts";
 
 /** Pictures made to bring the plugin down, and kinds that `renditions-damaged` has not. */
@@ -54,11 +54,11 @@ function twoSizes(progressive: Uint8Array): Uint8Array {
 }
 
 describe("the renditions plugin", { timeout: 60_000 }, () => {
-  let vips: Awaited<ReturnType<typeof loadVips>>;
+  let vips: Awaited<ReturnType<typeof vipsImages>>;
   let made: Pictures;
   let plugin: PluginHarness;
   beforeAll(async () => {
-    vips = await loadVips();
+    vips = await vipsImages();
     made = await pictures();
     plugin = createPluginHarness(componentPlugin("renditions"), { capabilities: ["renditions"] });
     await plugin.hello();

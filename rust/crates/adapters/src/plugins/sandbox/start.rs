@@ -42,11 +42,7 @@ pub fn start_sandbox(
     let node = || Program::Node {
         entry: text(&launch.entry),
         runtime_args: texts(&launch.runtime_args),
-        permissions: Some(plugin_permissions(
-            &texts(&launch.read_paths),
-            &directory,
-            false,
-        )),
+        permissions: Some(plugin_permissions(&texts(&launch.read_paths), &directory)),
     };
     let args = plugin_args(&plugin_id, &directory, &server_entry);
     let (program, args) = plugin_program(wasm.as_ref(), &server_entry, args, node);

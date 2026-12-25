@@ -6,8 +6,5 @@
   "type": "module",
   "scripts": {
     "build": "node ../../tooling/rust-plugins/build-plugins.mjs checksum"
-  },
-  "dependencies": {
-    "@fdash-app/plugin-sdk": "workspace:*"
   }
 }

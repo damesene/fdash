@@ -16,7 +16,6 @@ mod manifest;
 pub mod mapping;
 mod open_reads;
 pub mod package;
-mod package_digest;
 mod plugin_process;
 mod random_bytes;
 mod rendition_calls;
@@ -33,12 +32,8 @@ pub use compiled_plugins::{CompileFor, CompiledPlugins, PluginCompiler, WasmPlug
 pub use compiler_process::COMPILER_ARGUMENT;
 pub use discovery::FsPluginDiscovery;
 pub use host_calls::{GuestMethod, HostCall};
-pub use host_pool::{
-    ChildPluginHostPool, PluginHostPoolOptions, TrustedWorkerPlugin, plugin_args,
-    plugin_permissions,
-};
+pub use host_pool::{ChildPluginHostPool, PluginHostPoolOptions, plugin_args, plugin_permissions};
 pub use leftover_hosts::{HostOwner, kill_leftover_hosts};
-pub use package_digest::plugin_package_digest;
 pub use plugin_process::{
     HostImports, Imports, PluginProcess, PluginProcessEvent, PluginProcessListener,
 };

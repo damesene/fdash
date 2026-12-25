@@ -18,7 +18,7 @@ import { compiledPlugin } from "./compiled-plugin.ts";
 import { startServerProcess } from "./server-process.ts";
 
 /**
- * A built-in plugin in Rust as a `PluginModule`, so the tests of a JavaScript plugin run against it: they call its
+ * A built-in plugin in Rust as a `PluginModule`, so tests written for a plugin in JavaScript run against it: they call its
  * exports, which go over the real link to the core's executable, and its imports come back to their host.
  */
 
@@ -35,19 +35,20 @@ const TIMERS = {
   clearTimeout: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-/** `megabytes`: the most memory it gets (`plugins.maxWasmMegabytes`). `context`: what it is started for. */
+/** `megabytes`: the most memory it gets (`plugins.maxWasmMegabytes`). `context`: what it is started for. `hostVersion`: the build of fdash. */
 export function componentPlugin(
   id: string,
   megabytes = DEFAULT_MEGABYTES,
   context: Context = "host",
+  hostVersion = "test",
 ): PluginModule {
-  return { create: (host, runtime) => start(id, megabytes, context, host, runtime) };
+  return { create: (host, runtime) => start(id, megabytes, { context, hostVersion }, host, runtime) };
 }
 
 function start(
   id: string,
   megabytes: number,
-  context: Context,
+  about: Pick<pluginRuntime.HostHello, "context" | "hostVersion">,
   host: Host,
   runtime: Partial<Runtime>,
 ): ReturnType<PluginModule["create"]> {
@@ -97,10 +98,9 @@ function start(
     link.send({ jsonrpc: "2.0", method: PLUGIN_RPC_COMPILED, params: compiled });
     return call("lifecycle.hello", pluginRuntime.GUEST_METHODS["lifecycle.hello"], [
       {
-        hostVersion: "test",
+        ...about,
         sdkVersions: [...PLUGIN_SDK_VERSIONS],
         capabilities: [...PLUGIN_CAPABILITIES],
-        context,
         pluginId: id,
       },
     ]);

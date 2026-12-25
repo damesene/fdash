@@ -30,15 +30,9 @@ Part of the [architecture overview](../architecture.md).
   remembered failures (at most 100,000). The key holds the path, size, mtime, plugin id and
   version, bucket and format. Only the server writes it. The core also remembers files whose render
   crashed the plugin or ran out of time, in memory only and for every size (`fatal_files.rs`, ADR-0040).
-- **Worker threads for one plugin.** Only the JavaScript form of the renditions plugin uses them, which no longer ships
-  but is kept until both forms are measured (ADR-0042). `ChildPluginHostPool` starts a host with `--allow-worker` and
-  offers `wasm.threads` only to entries of `trusted_worker_plugins`: the built-in `renditions` plugin
-  with the SHA-256 of its package (`plugin_package_digest`) taken from the app folder at startup and
-  checked again at every activation.
 - **Built-in plugin.** `plugins/renditions`, in Rust: JPEG, PNG and WebP to WebP at every bucket, EXIF
   orientation and the EXIF thumbnail fast path, header checks before decoding (64 MiB, 24 MP),
-  `zune-jpeg` for JPEG, the crate `png`, Google's libwebp for WebP both ways, `fast_image_resize`. The JavaScript form:
-  `wasm-vips` with worker threads, else the Squoosh codecs (`@jsquash/*`).
+  `zune-jpeg` for JPEG, the crate `png`, Google's libwebp for WebP both ways, `fast_image_resize`.
 - **Web (feature module `thumbnails`, C-127).** The file lists' row decorator extension point
   (`FileListRow.leading`, the visible 50-row blocks of `useVisibleBlocks`) runs the module's
   `ThumbnailsDecorator`, which calls `useThumbnails`: with the module's device setting `shown` on,
