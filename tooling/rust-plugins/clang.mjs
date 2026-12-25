@@ -10,6 +10,8 @@ import { pipeline } from "node:stream/promises";
 
 const WINDOWS = process.platform === "win32";
 const VERSION = "35.0";
+/** Enough for the 674 MB of Windows at 4 Mbit/s. */
+const FETCH_MINUTES = 25;
 const RELEASE = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35";
 /** The digests GitHub gives for the files of the release. */
 const ARCHIVES = {
@@ -98,9 +100,17 @@ export async function fetchClang(cache) {
   await mkdir(cache, { recursive: true });
   if (!existsSync(archive)) {
     console.log(`Fetching ${RELEASE}/${name}.tar.gz`);
-    const response = await fetch(`${RELEASE}/${name}.tar.gz`);
-    if (!response.ok || response.body === null) throw new Error(`The server answered ${response.status}`);
-    await pipeline(Readable.fromWeb(response.body), createWriteStream(`${archive}.part`));
+    try {
+      const signal = AbortSignal.timeout(FETCH_MINUTES * 60_000);
+      const response = await fetch(`${RELEASE}/${name}.tar.gz`, { signal });
+      if (!response.ok || response.body === null) throw new Error(`the server answered ${response.status}`);
+      await pipeline(Readable.fromWeb(response.body), createWriteStream(`${archive}.part`));
+    } catch (error) {
+      // `fetch` says only "fetch failed" and has the reason as its cause.
+      const why = error.name === "TimeoutError" ? `not done in ${FETCH_MINUTES} minutes` : error.message;
+      throw new Error(`clang could not be fetched: ${why}${error.cause ? ` (${error.cause.message})` : ""}.
+Try again with a connection to github.com, or install clang 16 or newer with llvm-ar.`);
+    }
     await rename(`${archive}.part`, archive);
   }
   const found = await digest(archive);

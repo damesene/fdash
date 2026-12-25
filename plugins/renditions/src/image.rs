@@ -6,6 +6,8 @@ use crate::header::{self, Format, Header};
 const HEAD: u64 = 64 * 1024;
 const MAX_INPUT: u64 = 64 * 1024 * 1024;
 const MAX_PIXELS: u64 = 24_000_000;
+/// The core refuses the size of a larger picture; and one row of it could need all of the plugin's memory.
+pub const MAX_EDGE: u32 = 65_535;
 /// The most bytes of one read.
 const CHUNK: u64 = 4 * 1024 * 1024;
 
@@ -37,6 +39,8 @@ pub trait Source {
 pub struct Decode {
     pub input: Vec<u8>,
     pub format: Format,
+    /// What its header says. A decoder that reads another size must refuse it: only this one was checked.
+    pub size: (u32, u32),
     pub max_edge: u32,
     pub orientation: u16,
     /// The input is the EXIF thumbnail.
@@ -49,7 +53,8 @@ pub trait Codec {
 }
 
 fn over_cap(header: &Header) -> bool {
-    u64::from(header.width) * u64::from(header.height) > MAX_PIXELS
+    header.width.max(header.height) > MAX_EDGE
+        || u64::from(header.width) * u64::from(header.height) > MAX_PIXELS
 }
 
 /// The picture and the upright size of the photo it is of.
@@ -66,21 +71,27 @@ pub async fn render<S: Source, C: Codec>(
     }
     let mut input = Vec::new();
     source.read(0, HEAD.min(source.size()), &mut input).await?;
-    let header = header::read(&input).ok_or_else(|| {
+    let mut header = header::read(&input).ok_or_else(|| {
         Refusal::InvalidInput("Not a readable JPEG, PNG or WebP image".to_owned())
     })?;
     let thumbnail = embedded(source, &input, &header, max_edge).await?;
     let embedded = thumbnail.is_some();
-    if let Some(thumbnail) = thumbnail {
-        input = thumbnail;
+    let mut size = (header.width, header.height);
+    if let Some((thumbnail, its_size)) = thumbnail {
+        (input, size) = (thumbnail, its_size);
     } else if over_cap(&header) {
-        return Err(Refusal::Unsupported("The image has more than 24 megapixels").into());
+        let why = "The image has more than 24 megapixels or an edge over 65,535";
+        return Err(Refusal::Unsupported(why).into());
     } else {
         read_rest(source, &mut input).await?;
+        if let Some(orientation) = header::late_orientation(&input, header.format) {
+            header.orientation = orientation;
+        }
     }
     let decode = Decode {
         input,
         format: header.format,
+        size,
         max_edge,
         orientation: header.orientation,
         embedded,
@@ -98,13 +109,13 @@ pub async fn render<S: Source, C: Codec>(
     Ok((made, size))
 }
 
-/// The EXIF thumbnail when it can stand in for the image at the size asked for.
+/// The EXIF thumbnail and its size when it can stand in for the image at the size asked for.
 async fn embedded<S: Source>(
     source: &S,
     head: &[u8],
     header: &Header,
     max_edge: u32,
-) -> Result<Option<Vec<u8>>, S::Error> {
+) -> Result<Option<(Vec<u8>, (u32, u32))>, S::Error> {
     let Some((at, length)) = header.thumbnail else {
         return Ok(None);
     };
@@ -117,9 +128,8 @@ async fn embedded<S: Source>(
         .filter(|found| found.format == Format::Jpeg && !over_cap(found))
         .filter(|found| found.width.max(found.height) >= max_edge);
     let ratio = |header: &Header| f64::from(header.width) / f64::from(header.height);
-    let alike =
-        found.is_some_and(|found| (ratio(&found) - ratio(header)).abs() / ratio(header) <= 0.02);
-    Ok(alike.then_some(bytes))
+    let alike = found.filter(|found| (ratio(found) - ratio(header)).abs() / ratio(header) <= 0.02);
+    Ok(alike.map(|found| (bytes, (found.width, found.height))))
 }
 
 /// The whole file after what was read already.
