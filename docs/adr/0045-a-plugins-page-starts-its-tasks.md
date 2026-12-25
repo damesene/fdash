@@ -1,6 +1,6 @@
 # ADR-0045: A plugin's page starts its tasks, as quiet jobs
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner, 2026-12-25; part of 0.9.0)
 - **Date:** 2026-12-25
 
 ## Context

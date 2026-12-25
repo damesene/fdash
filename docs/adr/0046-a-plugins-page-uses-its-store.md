@@ -1,6 +1,6 @@
 # ADR-0046: A plugin's page uses the store of its plugin
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner, 2026-12-25; part of 0.9.0)
 - **Date:** 2026-12-25
 
 ## Context
