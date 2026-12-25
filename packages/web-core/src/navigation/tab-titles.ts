@@ -1,6 +1,6 @@
-import type { RootDto } from "@fdash-app/contracts";
-import type { TabLocation } from "../workspace/workspace-state.ts";
-import { crumbsOf } from "./crumbs.ts";
+import { kindOf } from "../tab-kinds/registry.ts";
+import type { TabNames } from "../tab-kinds/tab-kind.ts";
+import type { TabState } from "../workspace/workspace-state.ts";
 
 /** The separator of a tab's long form, as the path row draws it before every folder. */
 export const TAB_PATH_SEPARATOR = "/";
@@ -29,21 +29,18 @@ export interface TabTitle {
   readonly title: string;
 }
 
+/** A tab's name alone, whatever other tabs are open (the window's title, the tab menu). */
+export function tabName(tab: TabState, names: TabNames): string {
+  return kindOf(tab).namePath(tab, names).at(-1) ?? "";
+}
+
 /**
- * The titles of the tabs of one strip. The labels come from the path's crumbs (root label and
- * displayed segment names, inside an archive the archive's chain), so they read like the path
+ * The titles of the tabs of one strip. The labels come from the tabs' kinds (`namePath`: for a folder
+ * those of the path's crumbs, inside an archive the archive's chain), so they read like the path
  * row; the joined text is only for display. Tabs open on the same folder keep the short name.
  */
-export function tabTitles(
-  locations: readonly TabLocation[],
-  roots: readonly RootDto[],
-  rootsLabel: string,
-): readonly TabTitle[] {
-  // The crumbs after the roots overview's: the root, then each folder (the roots tab: its label).
-  const chains = locations.map((location) => {
-    const labels = crumbsOf(location, roots, rootsLabel).map((crumb) => crumb.label);
-    return labels.length > 1 ? labels.slice(1) : labels;
-  });
+export function tabTitles(tabs: readonly TabState[], names: TabNames): readonly TabTitle[] {
+  const chains = tabs.map((tab) => kindOf(tab).namePath(tab, names));
   return chains.map((chain, index) => {
     const name = chain.at(-1) ?? "";
     const rivals = chains.filter(

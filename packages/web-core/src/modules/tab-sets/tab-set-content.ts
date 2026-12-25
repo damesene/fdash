@@ -5,6 +5,7 @@
  * set appends its folders that the panel does not show yet.
  */
 import { MAX_TABS_PER_PANEL, type TabSetDto, type VfsPathDto } from "@fdash-app/contracts";
+import { kindOf } from "../../tab-kinds/registry.ts";
 import {
   type PanelIndex,
   sameLocation,
@@ -18,10 +19,14 @@ export interface TabSetContent {
   readonly panels: readonly [readonly VfsPathDto[], readonly VfsPathDto[]];
 }
 
+/** The folders a panel's tabs give a set, in tab order: only tabs of kinds a set may hold. */
+function savedFolders(workspace: WorkspaceState, panel: PanelIndex): VfsPathDto[] {
+  return tabFolders(workspace.panels[panel].tabs.filter((tab) => kindOf(tab).inTabSets));
+}
+
 /** The folders of the open tabs, per panel and in tab order. */
 export function tabSetOf(workspace: WorkspaceState): TabSetContent {
-  const folders = (index: 0 | 1) => tabFolders(workspace.panels[index].tabs);
-  return { panels: [folders(0), folders(1)] };
+  return { panels: [savedFolders(workspace, 0), savedFolders(workspace, 1)] };
 }
 
 /** The action that opens a saved set in place of the open tabs. */
@@ -51,7 +56,7 @@ export function addTabSet(
   defaults: TabDefaults,
 ): readonly WorkspaceAction[] {
   const add = (panel: PanelIndex): WorkspaceAction[] => {
-    const open: VfsPathDto[] = tabFolders(workspace.panels[panel].tabs);
+    const open = savedFolders(workspace, panel);
     const room = MAX_TABS_PER_PANEL - workspace.panels[panel].tabs.length;
     const added: VfsPathDto[] = [];
     for (const location of tabSet.panels[panel]) {

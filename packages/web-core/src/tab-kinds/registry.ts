@@ -1,0 +1,23 @@
+/**
+ * The one list of tab kinds (ADR-0038). A new kind is a folder next to `folder/` and its entry here.
+ */
+import { FOLDER_KIND } from "./folder/index.ts";
+import type { TabKind } from "./tab-kind.ts";
+
+export type TabKinds = ReadonlyMap<string, TabKind<unknown>>;
+
+/** The kinds by id; two kinds with one id are a bug. */
+export function tabKinds(kinds: readonly TabKind<unknown>[]): TabKinds {
+  const byId = new Map(kinds.map((kind) => [kind.id, kind]));
+  if (byId.size !== kinds.length) throw new Error("Two tab kinds have the same id");
+  return byId;
+}
+
+export const TAB_KINDS: TabKinds = tabKinds([FOLDER_KIND]);
+
+/** The kind of a tab. A tab of an unknown kind is a bug: a stored one is dropped when it is read. */
+export function kindOf(tab: { readonly kind: string }): TabKind<unknown> {
+  const kind = TAB_KINDS.get(tab.kind);
+  if (kind === undefined) throw new Error(`Unknown tab kind '${tab.kind}'`);
+  return kind;
+}

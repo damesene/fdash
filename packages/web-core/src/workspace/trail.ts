@@ -3,7 +3,7 @@
  * keeps the deeper folders in the path row, so the way back down stays one click away; opening a
  * folder off the trail starts a new trail there.
  */
-import { archiveHolder, sameLocation, type TabLocation } from "./workspace-state.ts";
+import { archiveHolder, sameLocation, type TabLocation } from "./tab-location.ts";
 
 /**
  * Whether `ancestor` is `location` or one of the folders above it: the roots overview, the root,

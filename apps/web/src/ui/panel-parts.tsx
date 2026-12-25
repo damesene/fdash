@@ -285,16 +285,6 @@ export function PanelCount({ tab, view, label, message, ...props }: PanelCountPr
   );
 }
 
-/** A tab's title: the folder's name, or "Roots" for the roots overview (its name; it shows an icon). */
-export function tabTitle(location: TabLocation, roots: readonly RootDto[], rootsLabel: string): string {
-  return crumbsOf(location, roots, rootsLabel).at(-1)?.label ?? "";
-}
-
-/** The icon a tab shows instead of its title: the roots overview's drive, so its tab is no `/`. */
-export function tabIcon(location: TabLocation): { readonly icon?: "root" } {
-  return location === null ? { icon: "root" } : {};
-}
-
 function textOf(location: TabLocation): string {
   return location === null ? ROOTS_TEXT : formatPathText(location);
 }

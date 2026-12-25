@@ -8,4 +8,4 @@ export {
   type BackEntries,
   NavigationController,
 } from "./navigation-controller.ts";
-export { TAB_PATH_ELLIPSIS, TAB_PATH_SEPARATOR, type TabTitle, tabTitles } from "./tab-titles.ts";
+export { TAB_PATH_ELLIPSIS, TAB_PATH_SEPARATOR, type TabTitle, tabName, tabTitles } from "./tab-titles.ts";

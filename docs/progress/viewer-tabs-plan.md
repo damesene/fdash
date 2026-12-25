@@ -24,22 +24,22 @@ Sizes are guesses of changed lines with tests: S under 300, M 300 to 1,000, L 1,
 
 ### 1.1 Where a tab is assumed to be a folder
 
-| Place (`packages/web-core/src` unless named)                   | What it assumes                                                                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `workspace/workspace-state.ts`                                 | `TabState` is flat: `location`, `history`, `selection`, `cursor`, `sort`, `viewMode`, `showHidden`, `trail`         |
-| `workspace/workspace.ts`                                       | One reducer for tabs and folders; `navigate`, `back`, `select`, `setSort` act on the active tab whatever it is      |
-| `workspace/tab-move.ts` (`copyTab`), `tab-replace.ts`          | A copy is made of the folder's fields; locked tabs are compared by `location`                                       |
-| `workspace/mounts.ts`                                          | `mountsInUse` and `leaveMounts` read `tab.location`                                                                 |
-| `workspace/single-layout.ts` (`snapToPage`)                    | A new tab starts at `activeTab(workspace).location`                                                                 |
-| `navigation/tab-titles.ts`, `all-tabs.ts`; apps/web `strip-tabs.ts` | Title and icon come from a folder                                                                              |
-| `navigation/navigation-controller.ts`, `replay.ts`             | Every tab has a folder for the address; a change of it is a history entry                                           |
-| `commands/browse-context.ts`, `cursor-commands.ts`, `browse-commands.ts`, `file-commands.ts`, `tab-strip-commands.ts`, `tab-commands.ts`, `navigation.ts` | The active tab has rows, a cursor and a folder to act in |
-| `commands/when-context.ts`                                     | Every key is computed from a folder tab                                                                             |
-| `targets/target-resolver.ts`, `drag-drop.ts`, `drop-verdict.ts`, `clipboard` | The other panel's tab is a target folder                                                              |
-| `listing/*` (`narrowing`, `pointer-policy`, `target-rows`, `touch-interaction`, `selection-info`) | A tab has a selection and a cursor                                               |
-| `modules/{bookmarks,filter,folder-download,tab-sets}`          | The folder, the cursor or `tabFolders` of a tab                                                                     |
-| apps/web `features/panel/use-panel-view.ts` (`usePanelViews`)  | Both active tabs are listed, always                                                                                 |
-| apps/web `ui/panel-parts.tsx`, `ui/layouts/dual/{dual-layout,panel}.tsx`, `ui/layouts/single/{single-layout,single-workspace,single-pages}.tsx` | A tab is a path bar, a file list and a count |
+| Place (`packages/web-core/src` unless named)                                                                                                              | What it assumes                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `workspace/workspace-state.ts`                                                                                                                            | `TabState` is flat: `location`, `history`, `selection`, `cursor`, `sort`, `viewMode`, `showHidden`, `trail`    |
+| `workspace/workspace.ts`                                                                                                                                  | One reducer for tabs and folders; `navigate`, `back`, `select`, `setSort` act on the active tab whatever it is |
+| `workspace/tab-move.ts` (`copyTab`), `tab-replace.ts`                                                                                                     | A copy is made of the folder's fields; locked tabs are compared by `location`                                  |
+| `workspace/mounts.ts`                                                                                                                                     | `mountsInUse` and `leaveMounts` read `tab.location`                                                            |
+| `workspace/single-layout.ts` (`snapToPage`)                                                                                                               | A new tab starts at `activeTab(workspace).location`                                                            |
+| `navigation/tab-titles.ts`, `all-tabs.ts`; apps/web `strip-tabs.ts`                                                                                       | Title and icon come from a folder                                                                              |
+| `navigation/navigation-controller.ts`, `replay.ts`                                                                                                        | Every tab has a folder for the address; a change of it is a history entry                                      |
+| `commands/browse-context.ts`, `cursor-commands.ts`, `browse-commands.ts`, `file-commands.ts`, `tab-strip-commands.ts`, `tab-commands.ts`, `navigation.ts` | The active tab has rows, a cursor and a folder to act in                                                       |
+| `commands/when-context.ts`                                                                                                                                | Every key is computed from a folder tab                                                                        |
+| `targets/target-resolver.ts`, `drag-drop.ts`, `drop-verdict.ts`, `clipboard`                                                                              | The other panel's tab is a target folder                                                                       |
+| `listing/*` (`narrowing`, `pointer-policy`, `target-rows`, `touch-interaction`, `selection-info`)                                                         | A tab has a selection and a cursor                                                                             |
+| `modules/{bookmarks,filter,folder-download,tab-sets}`                                                                                                     | The folder, the cursor or `tabFolders` of a tab                                                                |
+| apps/web `features/panel/use-panel-view.ts` (`usePanelViews`)                                                                                             | Both active tabs are listed, always                                                                            |
+| apps/web `ui/panel-parts.tsx`, `ui/layouts/dual/{dual-layout,panel}.tsx`, `ui/layouts/single/{single-layout,single-workspace,single-pages}.tsx`           | A tab is a path bar, a file list and a count                                                                   |
 
 `folderOf(tab)` is already the only way to a folder outside the model (`tooling/architecture/src/tab-folder.ts`). The
 other fields (`selection`, `cursor`, `sort`, `showHidden`, `viewMode`, `history`, `trail`) are read directly in about 20
@@ -156,8 +156,8 @@ the full shape; a field is added only in the step that first uses it.
 **Check.** `tab-kinds.test.ts` in `tooling/architecture`: no comparison of a `kind` of a tab with a literal, and no kind
 id written, outside `tab-kinds/<kind>/`. It is proven to fail on a sample.
 
-**Tests.** The registry refuses two kinds with one id; every kind's codec survives a round trip (one test that runs over
-the registry, so a new kind is covered at once).
+**Tests.** The registry refuses two kinds with one id. The codec and its round trip over the whole registry come with the
+stored form in step 2.
 
 ### Step 2: folder data moves into `data` (L, mechanical)
 
@@ -233,14 +233,29 @@ other panel asks for a target, typing opens no filter, drops are refused. This t
 
 ```ts
 // packages/web-core/src/frames/frame-keeper.ts: pure, clock injected
-export interface FrameKey { readonly tabId: string; readonly page: string } // page: plugin, version, page file
-export interface LiveFrame { readonly id: string; readonly key: FrameKey | null; readonly visible: boolean }
-export interface KeeperState { readonly frames: readonly LiveFrame[]; readonly wakeAt: number | null }
+export interface FrameKey {
+  readonly tabId: string;
+  readonly page: string;
+} // page: plugin, version, page file
+export interface LiveFrame {
+  readonly id: string;
+  readonly key: FrameKey | null;
+  readonly visible: boolean;
+}
+export interface KeeperState {
+  readonly frames: readonly LiveFrame[];
+  readonly wakeAt: number | null;
+}
 export type KeeperEvent =
   | { readonly type: "tabs"; readonly shown: readonly FrameKey[]; readonly open: readonly FrameKey[] }
   | { readonly type: "retry"; readonly tabId: string }
   | { readonly type: "tick" };
-export function keepFrames(state: KeeperState, event: KeeperEvent, now: number, limits: KeeperLimits): KeeperState;
+export function keepFrames(
+  state: KeeperState,
+  event: KeeperEvent,
+  now: number,
+  limits: KeeperLimits,
+): KeeperState;
 ```
 
 - `apps/web/src/features/frames/`: `frame-layer.tsx` (the only place with frames), `use-frame-host.ts` (moved here),
@@ -365,7 +380,12 @@ export interface WindowHost {
   onClosed(listener: (tabId: string) => void): () => void;
   onAttach(listener: (tab: DetachedTab) => void): () => void;
 }
-export interface DetachedTab { readonly id: string; readonly kind: string; readonly dataVersion: number; readonly data: JsonValue }
+export interface DetachedTab {
+  readonly id: string;
+  readonly kind: string;
+  readonly dataVersion: number;
+  readonly data: JsonValue;
+}
 ```
 
 A small entry `window.html` with the content of one tab, its own layer and keeper. The tab's codec carries it over, the
@@ -584,18 +604,18 @@ between staying at (b), (c) and (a). My expectation is that (c) gives the most f
 
 ### 5.2 Others
 
-| Risk                                                                        | Early check                                                                                                              |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Something moves an iframe after all, and the page reloads                   | Step 4: a test page with a counter; e2e checks it after every kind of tab action                                          |
-| The page lags behind its slot when the split or window is resized           | Step 4: try it first with the pdf viewer; if it shows, set the rectangle in the same frame as the split                   |
-| An iframe swallows a drag, or a menu does not close on a click into the page | Step 4: the shield; e2e: drag a tab across a viewer, open a menu and click the page                                       |
-| Hidden pages keep working and cost processor time or memory                 | Step 5: `pnpm bench` does not cover it; measure five hidden viewers in Chromium's task manager and set the limits        |
-| A file command hits an unseen row                                           | Step 3: closed before the second kind exists, with a test over all file commands                                          |
-| The big mechanical step 2 collides with other work                          | Start it when no other branch changes `web-core`; helper first, shape second; merge at once                               |
-| Safari and Firefox treat hidden or `inert` frames differently               | Step 4: one try by hand in each; the automatic tests run only in Chromium                                                 |
-| Two places for a kind (web-core and apps/web) drift apart                    | Step 3: the check that both lists hold the same ids                                                                       |
-| Contract changes reach the Rust core                                        | Steps 3, 6, 8 and 9: `pnpm gen:rust-contracts` in the same commit (`when_keys.rs`, `frame_protocol.rs`, `manifest.rs`); only step 8 needs written Rust code |
-| Branch `dev` moves on (removal of the Node core, 0.9.0)                      | Merge `dev` into this branch before each step; the removal does not touch `web-core` and `apps/web` but for a few texts   |
+| Risk                                                                         | Early check                                                                                                                                                 |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Something moves an iframe after all, and the page reloads                    | Step 4: a test page with a counter; e2e checks it after every kind of tab action                                                                            |
+| The page lags behind its slot when the split or window is resized            | Step 4: try it first with the pdf viewer; if it shows, set the rectangle in the same frame as the split                                                     |
+| An iframe swallows a drag, or a menu does not close on a click into the page | Step 4: the shield; e2e: drag a tab across a viewer, open a menu and click the page                                                                         |
+| Hidden pages keep working and cost processor time or memory                  | Step 5: `pnpm bench` does not cover it; measure five hidden viewers in Chromium's task manager and set the limits                                           |
+| A file command hits an unseen row                                            | Step 3: closed before the second kind exists, with a test over all file commands                                                                            |
+| The big mechanical step 2 collides with other work                           | Start it when no other branch changes `web-core`; helper first, shape second; merge at once                                                                 |
+| Safari and Firefox treat hidden or `inert` frames differently                | Step 4: one try by hand in each; the automatic tests run only in Chromium                                                                                   |
+| Two places for a kind (web-core and apps/web) drift apart                    | Step 3: the check that both lists hold the same ids                                                                                                         |
+| Contract changes reach the Rust core                                         | Steps 3, 6, 8 and 9: `pnpm gen:rust-contracts` in the same commit (`when_keys.rs`, `frame_protocol.rs`, `manifest.rs`); only step 8 needs written Rust code |
+| Branch `dev` moves on (removal of the Node core, 0.9.0)                      | Merge `dev` into this branch before each step; the removal does not touch `web-core` and `apps/web` but for a few texts                                     |
 
 ## 6. Wording for the brief
 

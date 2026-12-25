@@ -14,10 +14,10 @@ import ts from "typescript";
 const SCANNED = ["packages/web-core/src/", "apps/web/src/"];
 const MODEL = "packages/web-core/src/workspace/";
 
-function isScanned(file: string): boolean {
+/** Production code of the web client; tests may inspect a tab's insides. */
+export function isClientSource(file: string): boolean {
   return (
     SCANNED.some((root) => file.startsWith(root)) &&
-    !file.startsWith(MODEL) &&
     !/\.test\.tsx?$/.test(file) &&
     !/\/(?:test-support|testing)\//.test(file)
   );
@@ -31,7 +31,7 @@ function unwrap(node: ts.Expression): ts.Expression {
 }
 
 /** Whether an expression names a tab. */
-function namesTab(node: ts.Expression): boolean {
+export function namesTab(node: ts.Expression): boolean {
   const expression = unwrap(node);
   if (ts.isIdentifier(expression)) return /tab/i.test(expression.text);
   if (ts.isCallExpression(expression) && ts.isIdentifier(expression.expression)) {
@@ -46,7 +46,7 @@ function namesTab(node: ts.Expression): boolean {
 
 /** `file:line: ...` for each tab's `.location` read outside the workspace model. */
 export function tabFolderViolations(file: string, source: string): string[] {
-  if (!isScanned(file)) return [];
+  if (!isClientSource(file) || file.startsWith(MODEL)) return [];
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const violations: string[] = [];
