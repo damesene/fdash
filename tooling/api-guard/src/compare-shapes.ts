@@ -1,6 +1,7 @@
-import { SchemaComparison } from "./compare-schemas.ts";
+import { isSchema, SchemaComparison, typeName } from "./compare-schemas.ts";
 import { sameShape } from "./same-shape.ts";
 import type { ApiShape, Change, JsonSchema } from "./shape.ts";
+import { isWitType } from "./wit-shape.ts";
 
 /** Every change between two shapes of an API, the breaking ones first; one that no rule names is breaking as well. */
 export function compareShapes(before: ApiShape, after: ApiShape): readonly Change[] {
@@ -14,16 +15,39 @@ const UNCLASSIFIED =
 
 /** The changes that the rules find. */
 export function knownChanges(before: ApiShape, after: ApiShape): readonly Change[] {
-  const schemas = new SchemaComparison(before.types, after.types);
+  const schemas = new SchemaComparison(before.types, after.types, witTypesBothWays(before));
   const changes = [
     ...texts(before.facts, after.facts, "addition"),
     ...texts(before.demands, after.demands, "breaking"),
     ...taken(schemas, before, after),
-    ...given(schemas, before.gives, after.gives),
+    ...given(schemas, before, after),
     ...events(before, after),
     ...schemas.changes,
   ];
   return changes.sort((a, b) => Number(a.kind === "addition") - Number(b.kind === "addition"));
+}
+
+/**
+ * The types of the WIT that plugins sent and got before. They stay strict: such a type is in the hands of plugins on
+ * both sides. Taken from `before`, as a function that is new changes nothing for the plugins there are.
+ */
+function witTypesBothWays({ takes, gives, types }: ApiShape): ReadonlySet<string> {
+  const [taken, given] = [takes, gives].map((schemas) => {
+    const found = new Set<string>();
+    const visit = (value: unknown): void => {
+      if (typeof value !== "object" || value === null) return;
+      Object.values(value).forEach(visit);
+      if (!isSchema(value)) return;
+      const name = typeof value.$ref === "string" ? typeName(value.$ref) : undefined;
+      if (name !== undefined && isWitType(name) && !found.has(name)) {
+        found.add(name);
+        visit(types[name]);
+      }
+    };
+    visit(schemas);
+    return found;
+  });
+  return new Set([...(taken ?? [])].filter((name) => given?.has(name)));
 }
 
 type Texts = Readonly<Record<string, string>>;
@@ -44,14 +68,16 @@ const added = (before: object, after: object, kind: Change["kind"]): Change[] =>
     .map((name) => ({ kind, text: `${name}: is new` }));
 
 /** What an API gives by name; the schemas of a name are compared by `schemas`. */
-function given(schemas: SchemaComparison, before: ApiShape["gives"], after: ApiShape["gives"]): Change[] {
-  const gone: Change[] = [];
-  for (const [name, schema] of Object.entries(before)) {
-    const now = after[name];
-    if (now === undefined) gone.push({ kind: "breaking", text: `${name}: is gone` });
-    else schemas.compare(schema, now, "gives", name);
+function given(schemas: SchemaComparison, before: ApiShape, after: ApiShape): Change[] {
+  const changes: Change[] = [];
+  for (const name of new Set([...Object.keys(before.gives), ...Object.keys(after.gives)])) {
+    const [old, now] = [before.gives[name], after.gives[name]];
+    if (old !== undefined && now !== undefined) schemas.compare(old, now, "gives", name);
+    else if (hasOwnFact(before, name) !== hasOwnFact(after, name)) continue;
+    else if (now === undefined) changes.push({ kind: "breaking", text: `${name}: is gone` });
+    else changes.push({ kind: "addition", text: `${name}: is new` });
   }
-  return [...gone, ...added(before, after, "addition")];
+  return changes;
 }
 
 /**
@@ -65,16 +91,23 @@ function taken(schemas: SchemaComparison, before: ApiShape, after: ApiShape): Ch
     if (old !== undefined && now !== undefined) schemas.compare(old, now, "takes", name);
     else if (hasOwner(before, name) && hasOwner(after, name))
       schemas.compare(old ?? nothingLike(now), now ?? nothingLike(old), "takes", name);
+    else if (hasOwnFact(before, name) !== hasOwnFact(after, name)) continue;
     else if (now === undefined) changes.push({ kind: "breaking", text: `${name}: is gone` });
     else changes.push({ kind: "addition", text: `${name}: is new` });
   }
   return changes;
 }
 
+/** Whether a text of the shape is about the owner of the part. When the owner comes or goes, that text says so already. */
+function hasOwnFact({ facts, demands }: ApiShape, name: string): boolean {
+  const [owner = ""] = name.split(", ");
+  return owner in facts || owner in demands;
+}
+
 /** Whether the shape has what the part belongs to: a route, a call of pages, a key of the user data. */
-function hasOwner({ facts, takes }: ApiShape, name: string): boolean {
+function hasOwner({ facts, demands, takes }: ApiShape, name: string): boolean {
   const [owner = "", part] = name.split(", ");
-  return part !== undefined && (owner in facts || owner in takes);
+  return part !== undefined && (owner in facts || owner in demands || owner in takes);
 }
 
 /** What a part that is not there says: no field to send, or no limit. */
