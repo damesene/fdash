@@ -6,6 +6,7 @@ import {
   KeyboardSensor,
   type Modifier,
   PointerSensor,
+  type PointerSensorProps,
   type UniqueIdentifier,
   useSensor,
   useSensors,
@@ -17,6 +18,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { clicksAfterDrag } from "./clicks-after-drag.ts";
 import { cn } from "./cn.ts";
 import { FOCUS_RING } from "./focus-ring.ts";
 import { HIT_AREA } from "./hit-area.ts";
@@ -61,6 +63,15 @@ export interface SortableListProps {
   readonly divider?: { readonly index: number; readonly above: string; readonly below: string };
 }
 
+/** Drags a row by its handle; a click right after the drop counts. */
+class HandleSensor extends PointerSensor {
+  constructor(props: PointerSensorProps) {
+    const clicks = clicksAfterDrag(props);
+    super(clicks.props);
+    clicks.watch(this);
+  }
+}
+
 /** Items move up and down only. */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -77,7 +88,7 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
  */
 export function SortableList({ label, items, onMove, strings, divider }: SortableListProps) {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(HandleSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const ids = items.map((item) => item.id);

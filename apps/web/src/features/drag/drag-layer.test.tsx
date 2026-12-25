@@ -274,6 +274,36 @@ describe("DragLayer", () => {
   });
 });
 
+describe("DragLayer clicks after a drag", () => {
+  /** Presses and clicks `target`; answers whether the click got past the document. */
+  const clicked = (target: Element) => {
+    const click = vi.fn();
+    target.addEventListener("click", click);
+    fireEvent.pointerDown(target, { isPrimary: true, button: 0, pointerType: "mouse" });
+    fireEvent.click(target);
+    return click.mock.calls.length === 1;
+  };
+
+  it("takes a click right after a mouse drop, before any timer has run", () => {
+    const { startDrag, moveOver, drop, inbox } = setup();
+    startDrag(1);
+    moveOver(inbox());
+    drop(inbox());
+    expect(clicked(inbox())).toBe(true);
+  });
+
+  it("takes a tap on the drop menu right after a finger's drop, before any timer has run", () => {
+    vi.useFakeTimers();
+    const { touchStart, touchMove, inbox } = setup();
+    const row = touchStart(1);
+    touchMove(row, inbox());
+    fireEvent.touchEnd(row, { touches: [] });
+    const tapped = clicked(screen.getByRole("menuitem", { name: "Copy here" }));
+    vi.useRealTimers();
+    expect(tapped).toBe(true);
+  });
+});
+
 describe("DragLayer with a finger (owner decision 2026-12-21)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
