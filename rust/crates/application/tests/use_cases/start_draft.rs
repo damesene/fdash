@@ -1,4 +1,4 @@
-//! Counterpart of `start-draft.test.ts`.
+//! Starting a job that waits for it.
 
 use std::sync::Arc;
 

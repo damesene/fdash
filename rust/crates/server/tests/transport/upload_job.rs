@@ -1,5 +1,4 @@
-//! Counterpart of the uploads whose browser goes away in
-//! `apps/server/src/transport/http/routes/job-routes.test.ts`.
+//! Uploads whose browser goes away.
 
 use std::sync::Arc;
 use std::time::Duration;

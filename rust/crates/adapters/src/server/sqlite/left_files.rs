@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/left-files.ts`: the tables of
-//! temporary files that ended jobs could not remove yet.
+//! The tables of temporary files that ended jobs could not remove yet.
 
 use fdash_application::ports::LeftFiles;
 use fdash_domain::{JobId, VfsPath};

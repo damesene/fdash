@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage/json-user-settings-repository.test.ts`.
+//! The personal settings in JSON files.
 
 use fdash_adapters::server::JsonUserSettingsRepository;
 use fdash_application::ports::UserSettingsRepository;

@@ -1,5 +1,5 @@
-//! No counterpart: V8 returns the memory it no longer needs by itself. So does the allocator of Windows;
-//! the one of Linux (glibc) keeps what a very large answer needed, hundreds of megabytes, for good.
+//! Gives freed memory back to the system. The allocator of Windows does so by itself; the one of Linux
+//! (glibc) keeps what a very large answer needed, hundreds of megabytes, for good.
 
 /// More free memory than this at the end of a heap goes back to the system at once.
 #[cfg(target_env = "gnu")]

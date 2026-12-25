@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/done-steps.ts`.
+//! Checks that what earlier attempts recorded as done is still there, before a continued job relies on it.
 
 use std::collections::{HashMap, HashSet};
 use std::slice;

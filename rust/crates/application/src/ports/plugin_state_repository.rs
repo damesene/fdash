@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-state-repository.ts`.
+//! Port: stores which plugins are enabled.
 
 use std::fmt;
 

@@ -1,5 +1,4 @@
-//! Counterpart of the first part of `apps/worker/src/main.process.test.ts`: the executable reads what it is
-//! asked for and ends without a panic.
+//! The executable reads what it is asked for and ends without a panic.
 
 #![expect(
     clippy::disallowed_methods,

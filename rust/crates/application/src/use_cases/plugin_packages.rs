@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plugin-packages.ts`.
+//! Installs, upgrades and removes plugins, with the next start.
 
 use std::sync::Arc;
 

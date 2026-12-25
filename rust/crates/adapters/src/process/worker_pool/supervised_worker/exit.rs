@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/supervised-worker.ts`: what the end of a worker
-//! means for its job.
+//! What the end of a worker means for its job.
 
 use fdash_application::ports::{ExitStatus, WorkerEvent, WorkerExitReason};
 

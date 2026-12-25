@@ -1,4 +1,4 @@
-//! No counterpart: the files of compiled WebAssembly plugins (ADR-0042).
+//! The files of compiled WebAssembly plugins (ADR-0042).
 
 use std::io;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/http/fetch-http-client.ts`.
+//! Outgoing HTTP over `ureq`, without following redirects.
 
 use std::collections::BTreeMap;
 use std::io::Read as _;

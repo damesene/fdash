@@ -1,4 +1,4 @@
-//! Counterpart of `job-state-machine.test.ts`. That any walk keeps to the table is a property
+//! The changes of a job's status. That any walk keeps to the table is a property
 //! (`tests/properties/jobs.rs`).
 
 use std::sync::Arc;

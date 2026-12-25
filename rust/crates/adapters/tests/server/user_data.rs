@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage/json-user-data-store.test.ts`.
+//! The per-user data of features in JSON files.
 
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `RestartCoordinator` in `packages/application/src/restart-coordinator.ts`.
+//! Drives a controlled restart: waits for jobs or interrupts them, then ends the application (ADR-0012).
 
 use std::convert::Infallible;
 use std::fmt;

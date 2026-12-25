@@ -1,4 +1,4 @@
-//! No counterpart: the `Map` of `file-hints.ts` and `plugin-columns.ts` that forgets its oldest entries.
+//! A cache of a limited number of values that forgets its oldest entries.
 
 use std::collections::{HashMap, VecDeque};
 use std::fmt;

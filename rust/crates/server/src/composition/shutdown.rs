@@ -1,4 +1,4 @@
-//! Counterpart of `shutdown` in `apps/server/src/composition/start-core.ts`: the end of a core.
+//! The end of a core.
 
 use std::fmt;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};

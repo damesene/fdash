@@ -1,4 +1,4 @@
-//! No counterpart: the disks that a job on drives is for (ADR-0044). Its worker compares them.
+//! The disks that a job on drives is for (ADR-0044). Its worker compares them.
 
 use std::collections::HashSet;
 

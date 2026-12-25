@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/events.ts`.
+//! The events the core publishes and whom each is for.
 
 use std::sync::Arc;
 

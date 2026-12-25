@@ -1,5 +1,3 @@
-//! Counterpart of `packages/domain/src/content-probe.ts`.
-//!
 //! The content probe (ADR-0034, amendment "content probe"): declarative rules of file types,
 //! evaluated by the core on the first bytes of a file, for names whose extension is missing or
 //! claimed by several types (`.ts`: MPEG transport stream or TypeScript). No plugin code runs.

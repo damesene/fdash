@@ -1,4 +1,4 @@
-//! Counterpart of `withIcons` in `packages/adapters-node/src/plugins/fs-plugin-discovery.ts`.
+//! Reads the icons a manifest names and makes them safe.
 
 #![expect(
     clippy::disallowed_methods,

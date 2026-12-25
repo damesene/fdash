@@ -1,4 +1,4 @@
-//! Counterpart of `callExport` in `packages/adapters-node/src/plugins/fork-plugin-host-pool.ts`.
+//! Makes the calls of the core into a plugin process and maps their answers.
 
 use std::time::Duration;
 

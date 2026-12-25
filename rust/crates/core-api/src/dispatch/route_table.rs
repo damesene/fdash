@@ -1,5 +1,5 @@
-//! Counterpart of the router of Fastify (`find-my-way`), which the Node server registers the routes in. It
-//! has no limit of its own for the length of a parameter: the contract of the route refuses a long one.
+//! Which route a method and a path name. The length of a parameter has no limit here: the contract of the
+//! route refuses a long one.
 
 use std::cmp::Reverse;
 use std::sync::LazyLock;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/identity/allow-all-access-policy.ts`.
+//! The access policy of v1: everything is allowed.
 
 use async_trait::async_trait;
 use fdash_application::ports::{AccessAction, AccessPolicy, AccessResource};

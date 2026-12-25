@@ -1,5 +1,4 @@
-//! Counterpart of what `packages/job-runtime/src/worker-runtime.ts` gives a job: its reports, its
-//! questions and its streams.
+//! What a job has of its worker: its reports, its questions and its streams.
 
 use std::sync::Arc;
 

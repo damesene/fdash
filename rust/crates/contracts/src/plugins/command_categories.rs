@@ -1,5 +1,5 @@
-//! Counterpart of `packages/contracts/src/plugins/command-categories.ts`, for the warnings: titles
-//! and submenus are the web client's.
+//! What the log should say about the command categories of the plugins; titles and submenus are the web
+//! client's.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;

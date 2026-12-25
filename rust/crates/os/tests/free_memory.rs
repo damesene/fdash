@@ -1,5 +1,4 @@
-//! No counterpart: V8 returns the memory it no longer needs by itself. Alone in its program, so no other
-//! test allocates or frees meanwhile.
+//! Freed memory goes back to the system. Alone in its program, so no other test allocates or frees meanwhile.
 #![cfg(target_env = "gnu")]
 
 use fdash_os::process::{keep_little_free_memory, resident_bytes, return_free_memory};

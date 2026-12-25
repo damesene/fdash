@@ -1,5 +1,4 @@
-//! Counterpart of `apps/plugin-host/src/wasm/wasm-plugin.test.ts`: the committed test plugin in wasmtime, and a
-//! core played by the test.
+//! The committed test plugin in wasmtime, and a core played by the test.
 
 #![expect(
     clippy::panic,

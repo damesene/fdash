@@ -1,4 +1,4 @@
-//! No counterpart: a `Uint8Array` in TypeScript, whose digest `plan-dto.ts` keeps in a `WeakMap`.
+//! The content of a `WriteFile` operation, shared by the copies of a plan, with its digest made once.
 
 use std::fmt;
 use std::ops::Deref;

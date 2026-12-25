@@ -1,4 +1,4 @@
-//! Counterpart of the methods the TypeScript tests replace on a provider.
+//! Roots that ask the test around every call.
 
 use std::fmt;
 use std::sync::Arc;

@@ -1,6 +1,5 @@
-//! Counterpart of `packages/job-runtime/src/executor/killed-plan.test.ts` and `killed-plan-local.test.ts`.
-//! Workers killed around every single change they make: the resumed job must end as if it had never
-//! stopped, with the same files under the same names, and so must a retried one.
+//! Workers killed around every single change they make: the resumed job must end as if it had never stopped,
+//! with the same files under the same names, and so must a retried one.
 
 use fdash_domain::{ConflictPolicy, ConflictResolution};
 use fdash_job_runtime::executor::ExecutionStatus;
@@ -77,7 +76,7 @@ fn check_retried(setup: Setup, case: &KillCase, again: &[Option<Kill>]) {
     assert!(retried > 0, "{}", case.name);
 }
 
-/// Counterpart of `expectRetried`. Retries a job whose worker was killed at `kill` until one attempt
+/// Retries a job whose worker was killed at `kill` until one attempt
 /// ends (`again`: that one is killed too and retried once more) and checks what it leaves. The files
 /// are those of an undisturbed run, `expected`, whatever the conflict policy. Answers false when the
 /// plan cannot be retried from there.

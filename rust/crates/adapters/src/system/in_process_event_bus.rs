@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/events/in-process-event-bus.ts`.
+//! Hands the events of the core to its subscribers.
 
 use std::any::Any;
 use std::fmt;

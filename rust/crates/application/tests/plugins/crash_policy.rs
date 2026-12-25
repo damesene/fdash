@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/crash-policy.test.ts` (brief 8.10).
+//! When a crashed plugin starts again and when it is disabled (brief 8.10).
 
 use fdash_application::plugins::{CrashPolicy, CrashVerdict, record_failure};
 use proptest::prelude::*;

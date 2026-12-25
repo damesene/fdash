@@ -1,4 +1,4 @@
-//! No counterpart: Node gives the signals names of its own.
+//! The signals that end the process.
 
 use std::io;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/incompatible-protocol.ts`.
+//! What a worker answers a server of another protocol version.
 
 use fdash_contracts::{
     Json, WORKER_PROTOCOL_VERSION, WorkerToSupervisorResult, announced_worker_protocol_version,

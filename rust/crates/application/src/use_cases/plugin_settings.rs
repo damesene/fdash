@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plugin-settings.ts`.
+//! Shows and changes the settings of a plugin; a secret is only told to be set.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, FormCheck, FormSchema, FormValue, FormValues, UserIdentity,

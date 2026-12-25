@@ -1,4 +1,4 @@
-//! No counterpart: the system calls below `packages/adapters-node/src/vfs`.
+//! The system calls on files.
 //!
 //! Everything below a [`Root`] is reached through an open folder, by one name at a time and without
 //! following links, so nothing swapped in on disk can lead a call to another place.

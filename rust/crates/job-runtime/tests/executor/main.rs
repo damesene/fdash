@@ -1,4 +1,4 @@
-//! Counterpart of the tests in `packages/job-runtime/src/executor`.
+//! The executor on roots in memory and on disk.
 
 #![expect(
     clippy::disallowed_methods,

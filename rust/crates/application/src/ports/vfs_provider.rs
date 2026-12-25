@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/vfs-provider.ts`.
+//! Port: the files of one root.
 
 use std::fmt;
 

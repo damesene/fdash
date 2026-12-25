@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/repeated-creation-time.test.ts`. As
-//! `new_item_old_name`, but the new file under the old name got the creation time of the old one together
+//! As `new_item_old_name`, but the new file under the old name got the creation time of the old one together
 //! with its number: both were made in one step of the filesystem's clock, or it is FAT on Windows. Nothing
 //! tells the two apart, so what differs from the item that was taken is left alone.
 

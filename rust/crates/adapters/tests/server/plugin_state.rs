@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/json-plugin-state-repository.test.ts`.
+//! The stored state of plugins.
 
 use fdash_adapters::server::JsonPluginStateRepository;
 use fdash_application::Revisioned;

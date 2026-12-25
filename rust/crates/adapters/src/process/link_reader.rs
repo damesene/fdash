@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/pipe-read-stream.ts`.
+//! Reads a link in pieces that fit what is on it.
 
 use std::io;
 

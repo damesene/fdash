@@ -1,4 +1,4 @@
-//! No counterpart: `JSON.stringify`.
+//! Writes JSON, with the text `JSON.stringify` gives.
 
 use std::fmt::Write as _;
 

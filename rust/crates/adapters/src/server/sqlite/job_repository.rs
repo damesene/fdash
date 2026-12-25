@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/sqlite-job-repository.ts`.
+//! Jobs, their steps, logs and reports in SQLite.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};

@@ -1,5 +1,4 @@
-//! Counterpart of `partialFilePlaces`, `removePartialFiles` and `removeExactPartialFiles` in
-//! `packages/adapters-node/src/process/orphan-cleanup.ts`.
+//! Where a job may have left temporary files, and their removal.
 
 use std::collections::HashSet;
 

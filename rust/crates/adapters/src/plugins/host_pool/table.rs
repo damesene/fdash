@@ -1,5 +1,5 @@
-//! No counterpart: the running hosts of `ChildPluginHostPool`, whose activations overlap when one waits for a
-//! compiler (ADR-0042).
+//! The running hosts of `ChildPluginHostPool`, whose activations overlap when one waits for a compiler
+//! (ADR-0042).
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;

@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/plugins/plugin-dependencies.ts`: the adapters of the plugin ports.
+//! The adapters of the plugin ports.
 
 use std::path::Path;
 use std::sync::Arc;

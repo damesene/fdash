@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/identity-provider.ts`.
+//! Port: who performs a request.
 
 use std::fmt;
 

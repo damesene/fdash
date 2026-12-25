@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-sandbox`.
+//! Plugin code in the jobs of plans and downloads, run in sandbox processes (ADR-0013).
 
 mod call_router;
 mod download_job;

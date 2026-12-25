@@ -1,4 +1,4 @@
-//! Counterpart of zod's English messages (`zod/v4/locales/en.js`).
+//! The messages of issues, worded as zod words them in English.
 
 use fdash_json::{Json, JsonSink, TextSink, WireText};
 

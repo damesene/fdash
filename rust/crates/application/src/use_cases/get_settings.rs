@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/get-settings.ts`.
+//! The caller's personal settings.
 
 use fdash_domain::{DomainError, UserIdentity};
 

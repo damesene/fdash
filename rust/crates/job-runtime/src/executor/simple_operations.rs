@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/simple-operations.ts`.
+//! The operations on a single item, which need no walk through a folder.
 
 use fdash_application::ports::{BytesReader, RenameOptions, WriteOptions};
 use fdash_domain::{

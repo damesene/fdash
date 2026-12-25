@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-manifest.ts`.
+//! A plugin manifest as the core reads it, and the capabilities this fdash offers.
 
 use fdash_domain::{FormSchema, OutputKind, PluginId, text_enum};
 use fdash_json::{Json, WireText};

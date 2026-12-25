@@ -1,4 +1,4 @@
-//! Counterpart of `JobView` and `LiveJob` in `packages/application/src`: one type here.
+//! A job as clients see it: the stored record with its live progress and open question.
 
 use fdash_domain::Job;
 

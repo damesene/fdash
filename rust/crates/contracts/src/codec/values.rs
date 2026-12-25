@@ -1,4 +1,4 @@
-//! No counterpart: the plain types that fields of the generated types have.
+//! How the plain types that fields of the generated types have are read and written.
 
 use fdash_json::{Json, JsonSink, Record, WireText, to_integer};
 

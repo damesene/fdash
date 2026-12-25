@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/file-copy.ts`.
+//! Copies a file through a temporary one that is renamed to the target, and removes the source of a move.
 
 use fdash_application::ports::{RenameOptions, WriteOptions};
 use fdash_domain::{

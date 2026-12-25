@@ -1,5 +1,4 @@
-//! No counterpart: compiles one component for this machine, in a process of its own (ADR-0042). A plugin in
-//! JavaScript is compiled by V8 while it runs.
+//! Compiles one component for this machine, in a process of its own (ADR-0042).
 
 use std::hash::{Hash as _, Hasher};
 use std::thread;

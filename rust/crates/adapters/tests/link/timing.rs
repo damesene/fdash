@@ -1,5 +1,5 @@
-//! Counterpart of the timing tests in `stream-transport.perf.test.ts`: file content is not encoded on
-//! its way between processes. `pnpm test:perf` runs them, after everything else and alone.
+//! How fast file content goes through a link, which does not encode it. `pnpm test:perf` runs these tests,
+//! after everything else and alone.
 //!
 //! The limit is relative to a bare pipe, measured in the same run, so that it holds on slow machines
 //! too. The fastest of several alternating runs is the cost of each way without that of other programs.

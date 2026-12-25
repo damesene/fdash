@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/create-upload-job.ts`.
+//! Creates an upload job, after a look at names that exist and names the root cannot store (ADR-0029).
 
 use std::collections::HashSet;
 use std::sync::Arc;

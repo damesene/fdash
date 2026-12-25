@@ -1,6 +1,6 @@
-//! Counterpart of `packages/core-api/src/handlers/user-data-handlers.ts`: features' per-user data
-//! (ADR-0032), one set of routes for every declared key. A value is checked here, at the boundary, with
-//! its key's declaration (schema and size); the use cases check access, the key and its shape.
+//! Features' per-user data (ADR-0032), one set of routes for every declared key. A value is checked here, at
+//! the boundary, with its key's declaration (schema and size); the use cases check access, the key and its
+//! shape.
 
 use fdash_application::ports::UserDataItem;
 use fdash_application::use_cases::UserDataContent;

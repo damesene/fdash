@@ -1,6 +1,5 @@
-//! Counterpart of `packages/job-runtime/src/executor/replaced-copy.test.ts`. A worker was killed during a
-//! step, and before the job goes on the user puts a file of their own at the step's target, with the
-//! size and the time of the source: it must never pass for the copy.
+//! A worker was killed during a step, and before the job goes on the user puts a file of their own at the
+//! step's target, with the size and the time of the source: it must never pass for the copy.
 
 use std::sync::Arc;
 

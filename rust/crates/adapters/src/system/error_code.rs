@@ -1,4 +1,4 @@
-//! No counterpart: the `code` of a Node system error.
+//! The names of system errors as Node gives them (`ENOENT`).
 
 use std::io::{self, ErrorKind};
 

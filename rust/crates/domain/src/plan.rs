@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/plan.ts`.
+//! A plan: the operations a job executes, with a conflict policy and where the plan came from.
 
 use std::collections::BTreeSet;
 

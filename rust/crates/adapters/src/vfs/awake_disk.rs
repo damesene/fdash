@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/awake-disk.ts`.
+//! Whether the disk of a root is known to be awake: one that sleeps takes many seconds to answer.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

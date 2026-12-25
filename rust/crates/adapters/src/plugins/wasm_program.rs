@@ -1,5 +1,4 @@
-//! No counterpart: the former core ran WebAssembly plugins in its plugin host. How this one starts them: its own
-//! executable in another mode (ADR-0042).
+//! How WebAssembly plugins are started: with the core's own executable in another mode (ADR-0042).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

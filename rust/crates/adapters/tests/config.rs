@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/config/load-config.test.ts`.
+//! The configuration: the file, its defaults and the variables that override it.
 
 #![expect(
     clippy::disallowed_methods,

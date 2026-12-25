@@ -1,4 +1,5 @@
-//! Counterpart of `apps/server/src/transport/shared/started-source.ts`.
+//! Reads the first chunk of a file before any header is set, so that a file that cannot be read is still an
+//! error answer.
 
 use fdash_application::ports::ByteSource;
 use fdash_domain::DomainError;

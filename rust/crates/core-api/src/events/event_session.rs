@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/events/event-session.ts`.
+//! The event protocol of one client connection, for any transport (ADR-0015).
 
 use std::any::Any;
 use std::collections::HashSet;

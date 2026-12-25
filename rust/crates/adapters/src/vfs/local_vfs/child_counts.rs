@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/child-counts.ts`.
+//! Counts the items in the folders of a listing, within a limit of time.
 
 use std::ops::ControlFlow;
 

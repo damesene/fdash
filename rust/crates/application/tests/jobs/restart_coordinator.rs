@@ -1,4 +1,4 @@
-//! Counterpart of `restart-coordinator.test.ts`.
+//! The restart coordinator, with jobs and a lifecycle played by the test.
 
 use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/path-key.ts`.
+//! Keys that compare paths and names as a root does, with or without case.
 
 use unicode_normalization::UnicodeNormalization as _;
 

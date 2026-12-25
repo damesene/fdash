@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/runtime-peer.ts`, of the plugin's side only.
+//! The plugin's side of the JSON-RPC between the core and a plugin.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

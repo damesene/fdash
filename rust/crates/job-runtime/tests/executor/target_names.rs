@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/target-names.test.ts`: names the target root cannot
-//! store (G45).
+//! Names the target root cannot store (G45).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-package-manager.ts`.
+//! Port: takes uploaded plugin packages and applies them at the next start.
 
 use std::fmt;
 

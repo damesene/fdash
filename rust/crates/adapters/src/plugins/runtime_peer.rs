@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/runtime-peer.ts`, of the core's side only.
+//! The core's side of the JSON-RPC between the core and a plugin (ADR-0023).
 
 use std::collections::HashMap;
 use std::marker::PhantomData;

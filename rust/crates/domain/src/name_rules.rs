@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/name-rules.ts`.
+//! Which names a root's file system can store, why it refuses one, and a name that it takes instead.
 
 use std::borrow::Cow;
 

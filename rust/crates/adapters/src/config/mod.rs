@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/config`.
+//! The configuration of an instance.
 
 mod compact_roots;
 mod load_config;

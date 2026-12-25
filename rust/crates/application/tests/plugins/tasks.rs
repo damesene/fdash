@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-tasks.test.ts`, without the job coordinator
-//! that runs the tasks (`task_jobs.rs`).
+//! Plugin tasks without the job coordinator that runs them (`task_jobs.rs`).
 
 use std::sync::Arc;
 
@@ -246,7 +245,6 @@ fn copy(from: &str) -> Operation {
     Operation::Copy { from, to }
 }
 
-/// `plan-plugins.ts` has no tests of its own.
 #[test]
 fn launches_the_plugins_of_a_plans_mounts_and_operations() {
     let Setup { plugins, tasks, .. } = setup(PluginFileAccess::Read);

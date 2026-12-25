@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/root-registry.ts`.
+//! Port: the configured roots and how to reach their files.
 
 use std::fmt;
 use std::sync::Arc;

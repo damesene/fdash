@@ -1,4 +1,4 @@
-//! No counterpart: a core with real plugins, for the tests of the plugin use cases.
+//! A core with real plugins, for the tests of the plugin use cases.
 
 use std::sync::Arc;
 

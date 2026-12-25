@@ -1,5 +1,4 @@
-//! Counterpart of the `jobs` rows in `packages/adapters-node/src/persistence/sqlite/job-row.ts`: how jobs
-//! map to and from them (ADR-0018).
+//! How jobs map to and from the rows of `jobs` (ADR-0018).
 
 use std::sync::Arc;
 

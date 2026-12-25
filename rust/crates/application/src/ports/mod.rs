@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/index.ts`.
+//! The ports: what the application needs of the outside world.
 
 mod access_policy;
 mod application_lifecycle;

@@ -1,4 +1,4 @@
-//! No counterpart: the names in an open folder.
+//! The names in an open folder.
 
 use std::ffi::OsString;
 use std::io;

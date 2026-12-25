@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/job-recovery.ts`: startup recovery (brief 7.4).
+//! Startup recovery (brief 7.4): what becomes of the jobs a previous run left, and of their files.
 
 use std::sync::Arc;
 

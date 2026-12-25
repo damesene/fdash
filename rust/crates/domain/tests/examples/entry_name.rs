@@ -1,4 +1,4 @@
-//! Counterpart of `entry-name.test.ts`.
+//! Which names are accepted, how they are split and how bytes that are no UTF-8 are written.
 
 use fdash_domain::{DomainErrorCode, EntryName, decode_segment};
 use fdash_json::WireText;

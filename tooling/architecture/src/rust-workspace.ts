@@ -103,7 +103,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
 
 /** The one crate that may hold `unsafe` code, and so repeats the lint table (ADR-0040, 6). */
 const UNSAFE_CRATE = "os";
-/** Crates under Apache-2.0: `contracts` as its TypeScript counterpart, and what it needs (ADR-0030). */
+/** Crates under Apache-2.0: `contracts` as `packages/contracts`, and what it needs (ADR-0030). */
 const APACHE_CRATES = ["contracts", "json"];
 const MAX_LINES = 300;
 const EM_DASH = "\u2014";
@@ -219,8 +219,8 @@ export function sourceViolations(path: string, source: string): string[] {
   if (path.includes("/generated/")) return found;
   const lines = rustCodeLines(source);
   if (lines > MAX_LINES) found.push(`${path}: ${lines} lines of code, more than ${MAX_LINES}`);
-  if (!/^\/\/! (Counterpart of|No counterpart)/.test(source)) {
-    found.push(`${path}: the first line does not name its TypeScript counterpart`);
+  if (!/^\/\/! (?!Counterpart of|No counterpart)\S/.test(source)) {
+    found.push(`${path}: the first line does not say what the file is for`);
   }
   return found;
 }

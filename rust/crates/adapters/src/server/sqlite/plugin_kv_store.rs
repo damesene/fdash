@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/sqlite-plugin-kv-store.ts`.
+//! The key-value data of plugins in SQLite.
 
 use std::sync::Arc;
 

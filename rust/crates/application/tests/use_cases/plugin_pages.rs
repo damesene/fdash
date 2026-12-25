@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-pages.test.ts`.
+//! The files of plugin pages and the URLs for a user's file.
 
 use std::sync::Arc;
 

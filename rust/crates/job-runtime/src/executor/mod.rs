@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor`.
+//! Executes a plan on the files of its roots.
 
 mod byte_readers;
 mod conflict_resolver;

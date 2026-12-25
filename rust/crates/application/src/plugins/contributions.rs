@@ -1,5 +1,4 @@
-//! No counterpart: what `PluginManager` in `packages/application/src/plugins/plugin-manager.ts` reads
-//! from the manifests of enabled plugins.
+//! What the plugin manager reads from the manifests of enabled plugins.
 
 use fdash_domain::ProviderId;
 use fdash_json::{Json, JsonObject};

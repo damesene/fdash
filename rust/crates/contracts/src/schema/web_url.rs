@@ -1,4 +1,4 @@
-//! Counterpart of zod's `z.url()`: a WHATWG URL as text.
+//! A URL as text, accepted when zod's `z.url()` accepts it.
 
 use std::ops::Deref;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/fork-process-launcher.ts`.
+//! Starts child processes and connects them through their stdin and stdout.
 
 use std::ffi::OsString;
 use std::io;

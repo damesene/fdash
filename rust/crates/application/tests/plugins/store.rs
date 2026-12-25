@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-store.test.ts`.
+//! The stored data of plugins and its limits.
 
 use std::sync::Arc;
 

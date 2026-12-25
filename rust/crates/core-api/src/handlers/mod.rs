@@ -1,5 +1,5 @@
-//! Counterpart of `packages/core-api/src/handlers` and `dispatch/json-handlers.ts`: one function per
-//! JSON route. It reads the parts of the checked request, calls the use case and maps the result.
+//! One function per JSON route. It reads the parts of the checked request, calls the use case and maps the
+//! result.
 
 mod core;
 mod files;

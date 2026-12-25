@@ -1,5 +1,4 @@
-//! Counterpart of `PluginGuestCall` and `PluginGuestResults` in
-//! `packages/application/src/ports/plugin-host-pool.ts`.
+//! The calls into plugin code and what each answers (ADR-0023).
 
 use std::fmt;
 

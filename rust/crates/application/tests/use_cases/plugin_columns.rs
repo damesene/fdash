@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-columns.test.ts`.
+//! The columns of plugins and what is kept of their values.
 
 use fdash_application::plugins::{ColumnType, ManifestColumn};
 use fdash_application::ports::{ComputeColumn, PluginGuestAnswer, PluginGuestCall};

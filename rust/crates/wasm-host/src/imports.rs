@@ -1,5 +1,4 @@
-//! Counterpart of `componentImports` in `apps/plugin-host/src/wasm/wasm-plugin.ts`: what the core offers a
-//! component.
+//! What the core offers a component.
 
 use std::pin::Pin;
 use std::sync::Arc;

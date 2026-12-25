@@ -1,6 +1,5 @@
-//! Counterpart of `apps/server/src/composition/start-core.ts`: reads the configuration, chooses the
-//! adapters, wires the core and starts it. It opens no port: a transport is the caller's (the server's is
-//! HTTP).
+//! Reads the configuration, chooses the adapters, wires the core and starts it. It opens no port: a transport
+//! is the caller's (the server's is HTTP).
 
 use std::path::Path;
 use std::sync::Arc;

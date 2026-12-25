@@ -1,5 +1,5 @@
-//! No counterpart: in Node the host imports of a guest call may use what the call was given. Here they
-//! come on threads of the plugin's link, and what serves them lives only as long as the call.
+//! Brings the requests that a plugin makes during a call to whoever runs that call. They come on threads of
+//! the plugin's link, and what serves them lives only as long as the call.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};

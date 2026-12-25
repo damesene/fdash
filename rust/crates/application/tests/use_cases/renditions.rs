@@ -1,4 +1,4 @@
-//! Counterpart of `renditions.test.ts`.
+//! Hints and renditions of files.
 
 use std::sync::atomic::Ordering;
 
@@ -418,7 +418,7 @@ fn makes_a_rendition_once_and_serves_the_cache_afterwards() {
     assert_eq!(test.core.rendition_cache.reads.len(), 1);
 }
 
-/// No counterpart: a path below its root alone would give one root the images of another.
+/// A path below its root alone would give one root the images of another.
 #[test]
 fn keeps_equal_files_of_two_roots_apart() {
     let test = setup();
@@ -490,7 +490,7 @@ fn tries_again_after_an_unexpected_failure_before_the_file_was_read() {
     assert_eq!(test.calls.len(), 2);
 }
 
-/// No counterpart: a file that ends its plugin's process again and again would have the plugin disabled.
+/// A file that ends its plugin's process again and again would have the plugin disabled.
 #[test]
 fn does_not_try_a_file_again_that_ended_the_plugins_process_while_it_was_read() {
     for reason in ["crashed", "timeout"] {

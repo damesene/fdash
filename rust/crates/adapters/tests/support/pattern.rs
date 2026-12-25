@@ -1,6 +1,6 @@
-//! Counterpart of the content in `stream-transport.perf.test.ts`: segment n holds the byte n % 251.
-//! Every chunk is a part of one buffer made once, as a bare pipe sends one buffer, so that a timing
-//! measures the link and not the making of chunks.
+//! The content of the streams of tests: segment n holds the byte n % 251. Every chunk is a part of one buffer
+//! made once, as a bare pipe sends one buffer, so that a timing measures the link and not the making of
+//! chunks.
 
 use bytes::Bytes;
 

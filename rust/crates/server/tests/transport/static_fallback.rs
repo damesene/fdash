@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/static-fallback.test.ts`.
+//! The files of the web app, and its page for every other path.
 
 use std::fs;
 

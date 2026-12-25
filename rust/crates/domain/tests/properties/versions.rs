@@ -1,4 +1,4 @@
-//! Counterpart of the properties in `semver.test.ts`.
+//! Properties of versions and ranges.
 
 use fdash_domain::{SemanticVersion, satisfies_range};
 use proptest::prelude::*;

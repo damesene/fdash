@@ -1,4 +1,4 @@
-//! Counterpart of `job-retry.test.ts`. What a step's ref names is in `tests/properties/steps.rs`.
+//! The retry of a failed job. What a step's ref names is in `tests/properties/steps.rs`.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;

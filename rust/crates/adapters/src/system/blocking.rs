@@ -1,4 +1,4 @@
-//! No counterpart: Node's file calls are asynchronous by themselves.
+//! Runs work that waits for files on a thread for such work.
 
 use std::panic::resume_unwind;
 

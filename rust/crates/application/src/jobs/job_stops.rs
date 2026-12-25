@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/job-stops.ts`.
+//! How jobs are stopped: one by a cancel, all of them for a restart.
 
 use std::collections::HashSet;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `download-job.test.ts`.
+//! Downloads as jobs: what they accept, the name of the file, their plan and their failure.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, DownloadInterruption, DownloadRun, Job, JobKind, JobLabel,

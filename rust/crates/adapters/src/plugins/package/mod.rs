@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/package`.
+//! Installing, upgrading and removing plugin packages.
 
 mod error;
 mod manager;

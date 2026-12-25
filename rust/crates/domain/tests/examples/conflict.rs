@@ -1,4 +1,4 @@
-//! Counterpart of `conflict.test.ts`. A number below 2, which `numberedName` refuses there, cannot be asked for.
+//! The names tried for the conflict policy `rename`.
 
 use fdash_domain::{EntryName, numbered_names};
 

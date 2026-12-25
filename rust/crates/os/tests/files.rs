@@ -1,4 +1,4 @@
-//! No counterpart: `fdash_os::fs` on real folders.
+//! `fdash_os::fs` on real folders.
 
 #![expect(
     clippy::disallowed_methods,

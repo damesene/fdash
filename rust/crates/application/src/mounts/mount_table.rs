@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/mount-table.ts`.
+//! How long a mount stays open and who holds it.
 
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};

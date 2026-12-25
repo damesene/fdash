@@ -1,5 +1,4 @@
-//! Counterpart of `apps/desktop/src/core/desktop-config.ts`: the desktop app's `fdash.yaml` on its first
-//! start.
+//! The desktop app's `fdash.yaml` on its first start.
 
 use std::fs::{OpenOptions, create_dir_all};
 use std::io::{self, ErrorKind, Write as _};

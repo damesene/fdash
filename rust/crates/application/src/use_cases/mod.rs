@@ -1,5 +1,5 @@
-//! Counterpart of `packages/application/src/use-cases/`: one struct per use case, with `execute`.
-//! They share one `UseCaseDeps`. `GetRoot` and `StatEntry` show the form of a ported one.
+//! The use cases: one struct for each, with `execute`. They share one `UseCaseDeps`; `GetRoot` and
+//! `StatEntry` show the form.
 
 /// A use case that needs nothing but the shared dependencies: its struct and its constructor.
 macro_rules! use_case {

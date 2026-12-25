@@ -1,5 +1,4 @@
-//! Counterpart of `packages/core-api/src/handlers/transfer-handlers.ts`: starting upload jobs (ADR-0029)
-//! and download jobs (ADR-0033). Their bytes travel on stream routes.
+//! Starting upload jobs (ADR-0029) and download jobs (ADR-0033). Their bytes travel on stream routes.
 
 use fdash_application::JobView;
 use fdash_application::use_cases::{CreateUploadOutcome, DownloadRequest};

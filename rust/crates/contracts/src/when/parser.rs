@@ -1,5 +1,5 @@
-//! Counterpart of `packages/contracts/src/when/when-parser.ts`, which has the grammar. It keeps only the
-//! keys of a clause: nothing in the core evaluates one.
+//! Reads a `when` clause and keeps only its keys: nothing in the core evaluates one. The grammar is in
+//! `packages/contracts/src/when/when-parser.ts`.
 
 use super::WhenSyntaxError;
 use super::lexer::{Token, tokenize};

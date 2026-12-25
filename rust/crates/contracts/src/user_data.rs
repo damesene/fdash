@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/user-data`.
+//! Which per-user data the core stores for features, and how (ADR-0032).
 
 use fdash_json::Json;
 

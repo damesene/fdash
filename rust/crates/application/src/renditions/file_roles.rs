@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/renditions/file-roles.ts`.
+//! Which file types and roles of plugins apply to a file.
 
 use std::collections::HashSet;
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/crash-policy.ts`.
+//! When a crashed plugin host may start again, and when its plugin is disabled.
 
 /// When a crashed plugin host may start again and when the plugin is disabled (brief 8.10): two
 /// restarts, after 1 s and 5 s; the third failure within 10 minutes disables it (OQ-14 A). A failure is

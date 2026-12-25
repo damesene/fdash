@@ -1,5 +1,5 @@
-//! Counterpart of `packages/core-api/src/handlers/plugin-settings-handlers.ts`: plugin forms and settings
-//! (brief 8.6, 8.8, API 5.1.0), and the values of a plugin's column for listed entries.
+//! Plugin forms and settings (brief 8.6, 8.8, API 5.1.0), and the values of a plugin's column for listed
+//! entries.
 
 use fdash_application::use_cases::{PluginColumnValue, PluginSettingsPatch, PluginSettingsView};
 use fdash_contracts::{

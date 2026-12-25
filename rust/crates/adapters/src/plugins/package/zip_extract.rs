@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/package/zip-extract.ts`.
+//! Unpacks the ZIP file of a plugin package and refuses unsafe ones.
 
 #![expect(
     clippy::disallowed_methods,

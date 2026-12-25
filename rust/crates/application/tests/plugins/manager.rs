@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-manager.test.ts`.
+//! The plugin manager: loading, enabling and disabling, and the changes of the next start.
 
 use std::sync::Arc;
 

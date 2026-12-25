@@ -1,6 +1,5 @@
-//! Counterpart of `apps/plugin-host/src/wasm/component-values.ts`: values between their JSON form and
-//! wasmtime's. The component tells the types, the runtime's schemas tell which text is JSON (`type json =
-//! string` leaves no trace in a component); names follow ADR-0023.
+//! Values between their JSON form and wasmtime's. The component tells the types, the runtime's schemas tell
+//! which text is JSON (`type json = string` leaves no trace in a component); names follow ADR-0023.
 
 use fdash_contracts::{Literal, Schema};
 use fdash_json::{Json, JsonObject, WireText};

@@ -1,5 +1,4 @@
-//! Counterpart of `sqlite-database.perf.test.ts`, through the repository that jobs use. `pnpm test:perf`
-//! runs it, after everything else and alone.
+//! How fast the steps of a job are recorded. `pnpm test:perf` runs it, after everything else and alone.
 
 use std::time::{Duration, Instant};
 

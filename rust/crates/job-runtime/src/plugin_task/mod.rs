@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-task`.
+//! Plugin tasks: jobs whose whole work is plugin code (ADR-0024).
 
 mod runner;
 mod store_requests;

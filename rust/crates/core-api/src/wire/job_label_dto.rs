@@ -1,5 +1,4 @@
-//! Counterpart of `packages/core-api/src/wire/job-label-dto.ts`: a job's label between domain and wire
-//! form, which is also its stored form (`label_json`).
+//! A job's label between domain and wire form, which is also its stored form (`label_json`).
 
 use fdash_contracts as dto;
 use fdash_domain::{DomainError, DomainErrorCode, JobLabel, JobLabelItems, MAX_LABEL_NAMES};

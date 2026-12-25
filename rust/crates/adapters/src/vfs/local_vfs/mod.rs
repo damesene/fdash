@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-vfs-provider.ts`.
+//! A root on the local filesystem.
 
 mod child_counts;
 mod listing;

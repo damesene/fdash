@@ -1,4 +1,4 @@
-//! Counterpart of the timers in `packages/job-runtime/src/worker-runtime.ts`.
+//! The thread that says that the worker lives and sends ended steps in time.
 
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;

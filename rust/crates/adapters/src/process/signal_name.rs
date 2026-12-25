@@ -1,4 +1,4 @@
-//! No counterpart: the names Node gives the signals that end a process.
+//! The names of the signals that end a process, as Node gives them.
 
 /// Signals of Linux by number, from 1. Windows reports only those fdash sends.
 const NAMES: [&str; 31] = [

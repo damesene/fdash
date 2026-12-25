@@ -1,4 +1,4 @@
-//! No counterpart: the Node core has no limit for log lines that wait to be stored.
+//! The limit for log lines that wait to be stored.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

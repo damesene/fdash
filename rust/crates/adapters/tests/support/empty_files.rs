@@ -1,5 +1,4 @@
-//! Counterpart of `persistentEmptyFiles` in `packages/adapters-node/src/test-support/temp-dir.ts`. The tests
-//! of every crate read the same folders.
+//! Folders of many empty files, made once. The tests of every crate read the same folders.
 
 #![expect(clippy::expect_used, reason = "a test fails with a panic")]
 

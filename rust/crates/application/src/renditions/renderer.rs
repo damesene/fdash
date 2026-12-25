@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/renditions/rendition-renderer.ts`.
+//! Makes a rendition through a plugin and keeps it, or its failure, in the cache.
 
 use std::collections::HashMap;
 use std::fmt;

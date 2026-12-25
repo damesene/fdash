@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/transfer.ts`.
+//! Copies or moves what one operation names.
 
 use fdash_domain::{DomainError, Entry, EntryKind, VfsPath};
 

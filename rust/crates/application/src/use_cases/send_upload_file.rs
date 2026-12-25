@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/send-upload-file.ts`.
+//! Receives one file of an upload job.
 
 use std::pin::pin;
 use std::sync::Arc;

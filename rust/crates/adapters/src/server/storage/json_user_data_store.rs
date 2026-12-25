@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage/json-user-data-store.ts`.
+//! The per-user data of features as JSON files (ADR-0032).
 
 use std::path::PathBuf;
 use std::sync::Arc;

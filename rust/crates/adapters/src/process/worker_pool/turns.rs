@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/turns.ts`.
+//! Lets a limited number of tasks run at a time, and never two that use the same things.
 
 use std::sync::{Arc, Mutex, PoisonError};
 

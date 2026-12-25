@@ -1,5 +1,5 @@
-//! Counterpart of `apps/worker/src/test-support/disk-fixture.ts`: a disk that hangs, sleeps, is another
-//! device or stops at a rename, for the process tests. Only the feature `disk-faults` compiles it.
+//! A disk that hangs, sleeps, is another device or stops at a rename, for the process tests. Only the feature
+//! `disk-faults` compiles it.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! Counterpart of `upload-job.test.ts`. The limits are in `tests/limits.rs`.
+//! Uploads as jobs. The limits are in `tests/limits.rs`.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Job, JobKind, JobLabel, JobPhase, JobProgress, JobStatus,

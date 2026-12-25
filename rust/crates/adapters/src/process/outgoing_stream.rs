@@ -1,4 +1,4 @@
-//! Counterpart of `OutgoingStream` in `packages/adapters-node/src/process/framed-transport.ts`.
+//! A byte stream that this side sends on a link.
 
 use std::sync::Arc;
 

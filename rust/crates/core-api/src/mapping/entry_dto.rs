@@ -1,5 +1,4 @@
-//! Counterpart of `toRootDto`, `toEntryDto` and `toListingDto` in
-//! `packages/core-api/src/mapping/dto-mappers.ts`.
+//! Roots, entries and listings as the API answers them.
 
 use fdash_contracts::{DirectoryListingDto, EntryDto, EntrySymlink, RootDto};
 use fdash_domain::{DirectoryListing, Entry, Root, VfsPath};

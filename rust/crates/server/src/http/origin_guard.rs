@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/request-guard.ts`.
+//! The CSRF and Origin rules for changing requests.
 
 use fdash_application::ports::RequestMeta;
 use fdash_contracts::{CSRF_HEADER, CSRF_HEADER_VALUE};

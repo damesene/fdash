@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/jobs`: the job coordinator and the housekeeping.
+//! The job coordinator and the housekeeping.
 
 mod coordination;
 mod download_bytes;

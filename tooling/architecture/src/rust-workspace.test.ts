@@ -56,13 +56,15 @@ describe("the Rust workspace", () => {
     ]);
   });
 
-  it("finds a long file, a missing counterpart, an em dash and the job runtime using persistence", () => {
-    const head = "//! Counterpart of `x.ts`.\n";
+  it("finds a long file, a first line without its purpose, an em dash and the job runtime using persistence", () => {
+    const head = "//! What it is for.\n";
     const line = "const A: u8 = 1;\n";
     expect(sourceViolations("domain/src/a.rs", head + line.repeat(300))).toEqual([]);
     expect(sourceViolations("domain/src/a.rs", head + line.repeat(301))).toHaveLength(1);
     expect(sourceViolations("contracts/src/generated/a.rs", line.repeat(301))).toEqual([]);
-    expect(sourceViolations("domain/src/a.rs", line)).toHaveLength(1);
+    for (const first of ["", "//!\n", "//! Counterpart of `x.ts`.\n", "//! No counterpart: a reason.\n"]) {
+      expect(sourceViolations("domain/src/a.rs", first + line)).toHaveLength(1);
+    }
     expect(sourceViolations("domain/tests/a.rs", "// a \u2014 b\n")).toEqual(["domain/tests/a.rs: em dash"]);
     for (const use of ["use fdash_adapters::server::Db;", "use fdash_adapters::{vfs, server};"]) {
       expect(sourceViolations("job-runtime/src/a.rs", head + use)).toHaveLength(1);
@@ -72,7 +74,7 @@ describe("the Rust workspace", () => {
 
   it("counts neither blank lines, comments nor test modules", () => {
     const source = [
-      "//! Counterpart of `x.ts`.",
+      "//! What it is for.",
       "",
       "/* a",
       "   b */",

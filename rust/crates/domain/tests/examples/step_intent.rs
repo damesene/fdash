@@ -1,5 +1,5 @@
-//! Counterpart of `step-intent.test.ts`: the evidence that a step was done. Whether an item is the
-//! recorded one or another with its number is in `tests/step_intent.rs`.
+//! The evidence that a step was done. Whether an item is the recorded one or another with its number is in
+//! `tests/step_intent.rs`.
 
 use fdash_domain::{Entry, EntryKind, FolderAtSource, ItemMark, StepIntent};
 

@@ -1,4 +1,4 @@
-//! Counterpart of the choice of a target in `packages/application/src/use-cases/upload-file.ts`.
+//! Where an uploaded file goes when its name exists.
 
 use std::sync::Arc;
 

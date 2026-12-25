@@ -1,4 +1,5 @@
-//! Counterpart of `packages/application/src/jobs/prepared-retries.ts`.
+//! A retry while it gets the steps of the failed job, and what becomes of one that a stop of the server cut
+//! off.
 
 use fdash_domain::{DomainError, Job, JobStatus};
 

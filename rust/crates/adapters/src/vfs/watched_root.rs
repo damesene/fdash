@@ -1,4 +1,4 @@
-//! No counterpart: decides which calls to a root the heartbeat of a job watches (ADR-0040, 2).
+//! Decides which calls to a root the heartbeat of a job watches (ADR-0040, 2).
 
 use std::ffi::OsStr;
 use std::path::Path;

@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/{process-command-lines,process-resident-bytes}.ts`,
-//! which ask PowerShell and `tasklist`.
+//! The processes that run on Windows.
 
 use std::ffi::{OsString, c_void};
 use std::io;

@@ -1,5 +1,4 @@
-//! Counterpart of `packages/core-api/src/core/create-core.ts`: wires the application from its ports. It
-//! is cheap: no scanning, no plugin and no process starts here.
+//! Wires the application from its ports. It is cheap: no scanning, no plugin and no process starts here.
 
 use std::sync::{Arc, OnceLock};
 

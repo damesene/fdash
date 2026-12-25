@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-transport.ts`.
+//! The two ends of a process link in memory.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};

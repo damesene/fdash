@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/job-label.ts`.
+//! What a job does, as data that a client words in its own language.
 
 use fdash_json::WireText;
 

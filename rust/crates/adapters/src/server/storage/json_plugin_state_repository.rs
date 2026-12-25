@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/json-plugin-state-repository.ts`.
+//! The stored state of the plugins, in one JSON file.
 
 use std::path::{Path, PathBuf};
 

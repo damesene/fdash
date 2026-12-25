@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/dispatch`.
+//! From a request to its handler: checks, idempotency, errors.
 
 mod api_errors;
 mod context;

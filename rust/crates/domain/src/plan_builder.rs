@@ -1,5 +1,3 @@
-//! Counterpart of `packages/domain/src/plan-builder.ts`.
-//!
 //! Builders for the plans of core user actions. They only shape operations; checks that need no I/O
 //! are done by `validate_plan`, checks that need I/O by use cases and again by the worker.
 

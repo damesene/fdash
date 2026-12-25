@@ -1,5 +1,3 @@
-//! Counterpart of `packages/domain/src/plan-template.ts`.
-//!
 //! Plan templates (ADR-0027, owner decision 2026-12-21): a plugin's command creates a job that waits
 //! for Start, like a clipboard draft; Start runs its operations as a plan into the folder shown
 //! then. The template is general: any plugin, any of its operations, outputs named below the folder

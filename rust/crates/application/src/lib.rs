@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/index.ts`.
+//! Use cases, port interfaces and the job coordinator, without any I/O.
 
 mod bounded_cache;
 mod events;

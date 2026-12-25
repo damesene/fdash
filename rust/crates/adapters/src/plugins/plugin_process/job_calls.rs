@@ -1,4 +1,4 @@
-//! No counterpart: what the Node job runtime does with the parts of a plugin process it was given.
+//! What a job does with a plugin process: calls it, sends it streams and ends it.
 
 use std::time::Duration;
 

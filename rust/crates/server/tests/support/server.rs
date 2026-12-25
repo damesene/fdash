@@ -1,4 +1,4 @@
-//! No counterpart: the core API on in-memory adapters, served on a port of its own.
+//! The core API on in-memory adapters, served on a port of its own.
 
 use std::fmt;
 use std::net::SocketAddr;

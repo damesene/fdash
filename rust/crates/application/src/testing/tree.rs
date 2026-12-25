@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-vfs-nodes.ts`: the tree of `InMemoryVfs`.
+//! The tree of files behind `InMemoryVfs`.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};

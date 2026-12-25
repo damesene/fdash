@@ -1,4 +1,4 @@
-//! Counterpart of the types in `packages/application/src/use-cases/file-hints.ts`.
+//! What is asked about the files of a list and what is answered (`file_hints.rs`).
 
 use fdash_domain::{DomainErrorCode, PixelSize, VfsPath};
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/manifest-mapping.ts`.
+//! Reads a `manifest.json` and maps it to the core's form.
 
 use std::collections::HashSet;
 

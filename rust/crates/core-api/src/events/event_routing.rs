@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/events/event-routing.ts`.
+//! Which client gets a core event, and in which form.
 
 use std::collections::HashSet;
 

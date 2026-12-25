@@ -1,5 +1,4 @@
-//! Counterpart of `apps/server/src/main.ts` and `apps/worker/src/main.ts`: reads the arguments and the
-//! environment, the only place that does.
+//! Reads the arguments and the environment, the only place that does.
 
 use std::env;
 use std::process::ExitCode;

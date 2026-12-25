@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/ids.ts`.
+//! The ids of the domain (jobs, plans, roots, plugins, ...), a type for each, and which texts are valid.
 
 text_id! {
     /// Identifier of a configured root (`fdash.yaml`), for example `media`. A path inside a mounted

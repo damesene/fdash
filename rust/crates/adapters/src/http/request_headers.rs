@@ -1,4 +1,4 @@
-//! No counterpart: Node's `fetch` does this itself. What is said here was compared with it by a run.
+//! The headers of a request, as `fetch` of Node sends them. What is said here was compared with it by a run.
 
 use ureq::http::HeaderName;
 use ureq::http::header::{

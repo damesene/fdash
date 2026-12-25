@@ -1,4 +1,4 @@
-//! No counterpart: the unions of fixed texts are one type in TypeScript, here each side has its own.
+//! The fixed texts of the domain and those of the contracts, each from the other.
 
 use fdash_contracts as dto;
 use fdash_domain as domain;

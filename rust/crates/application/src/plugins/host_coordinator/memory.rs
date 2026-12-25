@@ -1,5 +1,4 @@
-//! No counterpart: how `PluginHostCoordinator` keeps the memory of its hosts bounded, in
-//! `packages/application/src/plugins/plugin-host-coordinator.ts`.
+//! How the host coordinator keeps the memory of its hosts bounded.
 
 use std::sync::Arc;
 

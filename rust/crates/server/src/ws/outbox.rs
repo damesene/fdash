@@ -1,4 +1,4 @@
-//! Counterpart of `#send` and `#close` in `apps/server/src/transport/ws/register-event-socket.ts`.
+//! The messages one connection still has to send, limited in size.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 

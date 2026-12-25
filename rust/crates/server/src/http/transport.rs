@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/create-http-server.ts` and `register-route.ts`.
+//! Answers the HTTP requests of the server.
 
 use std::net::SocketAddr;
 use std::sync::Arc;

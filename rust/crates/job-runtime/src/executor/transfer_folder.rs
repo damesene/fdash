@@ -1,4 +1,4 @@
-//! Counterpart of the folders in `packages/job-runtime/src/executor/transfer.ts`.
+//! Copies or moves a folder with everything in it.
 
 use std::slice;
 

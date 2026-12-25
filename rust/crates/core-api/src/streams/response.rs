@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/fetch/fetch-responses.ts` and `http/http-status.ts`.
+//! The answer of a stream route: status, headers and body.
 
 use std::borrow::Cow;
 use std::fmt;

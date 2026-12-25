@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plans/memory-plan-store.ts`.
+//! Pending plans in memory, limited in number and size.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

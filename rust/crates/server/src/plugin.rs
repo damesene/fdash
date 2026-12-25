@@ -1,5 +1,5 @@
-//! Counterpart of `apps/plugin-host/src/main.ts` for WebAssembly plugins: a plugin host of the server or a
-//! plugin sandbox of a job worker. It ends with its link, so it never outlives its parent.
+//! A process that runs a WebAssembly plugin: a plugin host of the server or a plugin sandbox of a job worker.
+//! It ends with its link, so it never outlives its parent.
 
 use std::process::ExitCode;
 use std::sync::Arc;

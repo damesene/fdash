@@ -1,4 +1,4 @@
-//! Counterpart of `setup` in the executor's tests.
+//! The roots of a test in memory.
 
 use std::sync::Arc;
 

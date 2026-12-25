@@ -1,4 +1,4 @@
-//! No counterpart: TypeScript passes an answer on as a value; here it is written once, as JSON text.
+//! The answer of a handler, written once as JSON text.
 
 use bytes::Bytes;
 use fdash_contracts::Wire;

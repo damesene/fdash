@@ -1,4 +1,4 @@
-//! Counterpart of the tests of `upload-jobs.test.ts` on uploads that do not come to their end.
+//! Uploads that do not come to their end.
 
 use std::sync::Arc;
 

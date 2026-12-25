@@ -1,4 +1,4 @@
-//! Counterpart of `name-rules.test.ts`. That a suggested name can always be stored is a property
+//! Which names a root refuses. That a suggested name can always be stored is a property
 //! (`tests/properties/names.rs`).
 
 use fdash_domain::{

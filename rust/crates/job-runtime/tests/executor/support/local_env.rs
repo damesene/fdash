@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/test-support/local-plan.ts`.
+//! The roots of a test as real folders.
 
 use std::fs::{self, File};
 use std::io::ErrorKind;

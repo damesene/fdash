@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage` and of the JSON files in `plugins`.
+//! The state that is kept in JSON files.
 
 #[macro_use]
 pub(in crate::server) mod stored;

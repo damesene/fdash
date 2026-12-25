@@ -1,4 +1,4 @@
-//! Counterpart of `partial-file.test.ts`.
+//! The names of temporary files and whose they are.
 
 use fdash_domain::{
     VfsPath, is_partial_file_for, is_upload_temp_file_name, partial_file_name,

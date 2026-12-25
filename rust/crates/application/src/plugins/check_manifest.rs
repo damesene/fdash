@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/check-manifest.ts`.
+//! The rules of a manifest that a schema cannot state.
 
 use std::collections::HashSet;
 

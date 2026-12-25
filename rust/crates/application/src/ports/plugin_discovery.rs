@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-discovery.ts`.
+//! Port: finds the plugin packages at startup.
 
 use std::fmt;
 

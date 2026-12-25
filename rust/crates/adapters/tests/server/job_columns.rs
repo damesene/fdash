@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/sqlite-job-repository.test.ts`: the
-//! versioned formats of the columns of a job.
+//! The versioned formats of the columns of a job.
 
 use fdash_application::ports::JobRepository;
 use fdash_domain::{

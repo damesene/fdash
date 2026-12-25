@@ -1,4 +1,4 @@
-//! Counterpart of `job-coordinator.test.ts`: the lanes, the ends and the order.
+//! The coordinator: the lanes, the ends and the order.
 
 use std::sync::atomic::Ordering;
 
@@ -250,7 +250,7 @@ fn refuses_to_submit_a_job_that_is_not_queued() {
     assert_eq!(code(refused), DomainErrorCode::InvalidTransition);
 }
 
-/// No counterpart: a promise cannot be dropped.
+/// The future of a request is dropped when its browser goes away.
 #[test]
 fn a_request_nobody_waits_for_any_more_still_ends() {
     let test = TestJobs::new(LIMITS);

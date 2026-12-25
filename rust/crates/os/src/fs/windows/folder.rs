@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/fs-calls.ts` on Windows.
+//! An open folder on Windows, and the calls on its items.
 
 use std::ffi::{OsStr, OsString};
 use std::io;

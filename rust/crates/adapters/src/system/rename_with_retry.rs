@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/system/rename-with-retry.ts`.
+//! Renames a file and tries again while another program on Windows holds it.
 
 use std::io;
 use std::path::Path;

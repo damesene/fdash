@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/plugin-host-process.ts`.
+//! One process that runs a plugin, a host of the server or a sandbox of a job, and its link.
 
 mod compiled;
 mod host_imports;

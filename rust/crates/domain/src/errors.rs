@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/errors.ts`.
+//! The expected failures of the domain, each with a code, a message and details.
 
 use fdash_json::{Json, JsonObject};
 

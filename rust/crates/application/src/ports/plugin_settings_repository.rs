@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-settings-repository.ts`.
+//! Port: stores the settings of plugins.
 
 use std::fmt;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/test-support/killed-plan.ts`.
+//! One job over several workers, each killed where the test says.
 
 use std::collections::HashMap;
 use std::fmt;

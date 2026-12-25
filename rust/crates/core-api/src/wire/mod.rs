@@ -1,6 +1,6 @@
-//! Counterpart of `packages/core-api/src/wire`: the one mapping between domain values and the types of
-//! the contracts, shared by every boundary that crosses it (the core API, worker messages, stored
-//! jobs). The adapters and the job runtime use only this module of the crate.
+//! The one mapping between domain values and the types of the contracts, shared by every boundary that
+//! crosses it (the core API, worker messages, stored jobs). The adapters and the job runtime use only this
+//! module of the crate.
 //!
 //! A value of the contracts has passed its schema, so a `from` function checks only what the domain
 //! adds. Texts that the domain keeps as `String` (ids, step refs) are refused when they hold a lone

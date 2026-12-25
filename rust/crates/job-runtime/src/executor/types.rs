@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/types.ts`.
+//! What the executor is given and what it answers.
 
 use std::collections::HashMap;
 use std::fmt;

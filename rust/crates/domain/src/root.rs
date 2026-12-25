@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/root.ts`.
+//! A root (a top-level location) and what its file system can do.
 
 use fdash_json::WireText;
 

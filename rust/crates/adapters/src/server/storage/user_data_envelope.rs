@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage/user-data-envelope.ts`.
+//! The stored form of one user's key: its version, revisions and values.
 
 use fdash_application::Revisioned;
 use fdash_application::ports::UserDataItem;

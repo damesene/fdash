@@ -1,5 +1,5 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/sqlite-job-repository.test.ts` without
-//! the formats of the columns (`job_columns.rs`) and the migrations (their unit tests).
+//! Jobs in SQLite, without the formats of the columns (`job_columns.rs`) and the migrations (their unit
+//! tests).
 
 use std::slice;
 

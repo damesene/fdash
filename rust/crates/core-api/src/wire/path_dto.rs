@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/wire/path-dto.ts`.
+//! Paths and names between domain and wire form (ADR-0004).
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;

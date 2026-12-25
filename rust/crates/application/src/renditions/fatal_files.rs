@@ -1,6 +1,5 @@
-//! No counterpart: files whose render ended their plugin's process (ADR-0040). Three of those within ten
-//! minutes disable the plugin, so one damaged file, asked for again and again, would take the pictures of
-//! all others away.
+//! Files whose render ended their plugin's process (ADR-0040). Three of those within ten minutes disable the
+//! plugin, so one damaged file, asked for again and again, would take the pictures of all others away.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/plugin-mount-factory.test.ts`.
+//! Mounts whose plugin the test plays.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};

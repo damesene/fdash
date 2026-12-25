@@ -1,4 +1,4 @@
-//! Counterpart of `job-label.test.ts`.
+//! The label each kind of job gets.
 
 use fdash_domain::{
     ClipboardMode, ConflictPolicy, JobLabel, MAX_LABEL_NAMES, Operation, Plan, PlanOrigin,

@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-package-fakes.ts`.
+//! Plugin packages played by the test.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;

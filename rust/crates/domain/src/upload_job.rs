@@ -1,5 +1,3 @@
-//! Counterpart of `packages/domain/src/upload-job.ts`.
-//!
 //! An upload as a job (owner decision 2026-12-21, ADR-0029): the files and folders of one user
 //! action (an Upload, a drop, a share) go into one target folder as one job. The server writes the
 //! bytes the browser streams; the job only describes what comes and how far it is.

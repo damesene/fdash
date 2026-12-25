@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/supervised-worker.ts`.
+//! One worker under supervision: its messages, its heartbeat and its end.
 
 use std::sync::Arc;
 

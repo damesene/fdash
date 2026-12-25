@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/transfer-item.ts`.
+//! One copy or move operation and the items it goes through.
 
 use fdash_domain::{DomainError, Entry, EntryName, IntendedStep, StepIntent, StepRef, VfsPath};
 

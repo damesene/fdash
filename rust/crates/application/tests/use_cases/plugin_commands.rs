@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-commands.test.ts`.
+//! The commands of plugins, one test for each kind of answer.
 
 use fdash_application::plugins::{
     ManifestCommand, ManifestOperation, MessageLevel, PluginAction, PluginCommandContext,

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/package/fs-plugin-package-manager.ts`.
+//! Uploaded plugin packages on disk, from the upload to the next start (ADR-0012).
 
 #![expect(
     clippy::disallowed_methods,

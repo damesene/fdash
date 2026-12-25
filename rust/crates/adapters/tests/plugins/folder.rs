@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/test-support/temp-dir.ts`.
+//! The folder of a test.
 
 use std::path::{Path, PathBuf};
 

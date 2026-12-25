@@ -1,4 +1,4 @@
-//! No counterpart. A test program of its own, because the limit is one of the whole process.
+//! The limit of open files. A test program of its own, because the limit is one of the whole process.
 
 #![cfg(unix)]
 #![expect(clippy::disallowed_methods, reason = "a test looks at its own process")]

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/handlers/settings-handlers.ts`: personal settings (brief 13).
+//! Personal settings (brief 13).
 
 use fdash_application::{Revisioned, UserSettings};
 

@@ -1,4 +1,4 @@
-//! No counterpart: Node reads a row whatever kind it names.
+//! Reads the rows of a list of jobs and passes over those of a kind or status this build does not know.
 
 use fdash_application::ports::{JobListFilter, JobOwner};
 use fdash_domain::{Job, JobKind, JobStatus};

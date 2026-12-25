@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/later-changes.ts`.
+//! What later operations of the plan did to a path, as their steps recorded it.
 
 use std::collections::{HashMap, HashSet};
 

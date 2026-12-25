@@ -1,4 +1,4 @@
-//! No counterpart: the drives of the machine as roots, in the desktop app (ADR-0044).
+//! Port: the drives of the machine as roots, in the desktop app (ADR-0044).
 
 use std::fmt;
 use std::path::{Path, PathBuf};

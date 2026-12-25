@@ -1,7 +1,6 @@
-//! Counterpart of `packages/application/src/jobs/job-saver.ts`: how the coordinator stores job
-//! states. Every state is saved before it is published. When saving a job that leaves memory fails,
-//! its new state is kept as unsaved: it is published anyway and later reads start from it, so the job
-//! is never stuck in a stored status that no longer holds. The next successful save clears it.
+//! How the coordinator stores job states. Every state is saved before it is published. When saving a job that
+//! leaves memory fails, its new state is kept as unsaved: it is published anyway and later reads start from
+//! it, so the job is never stuck in a stored status that no longer holds. The next successful save clears it.
 
 use fdash_domain::{DomainError, Job, JobId, JobStatus};
 

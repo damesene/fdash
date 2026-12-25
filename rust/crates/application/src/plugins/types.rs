@@ -1,5 +1,5 @@
-//! Counterpart of `packages/application/src/plugins.ts`: plugins as the core sees them. The adapters
-//! that cross the process boundary map the plugin runtime interface (ADR-0023) to these.
+//! Plugins as the core sees them. The adapters that cross the process boundary map the plugin runtime
+//! interface (ADR-0023) to these.
 
 use fdash_domain::{
     ConflictPolicy, DomainError, FormSchema, FormValues, Operation, OutputKind, Plugin, ProviderId,

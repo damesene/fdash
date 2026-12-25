@@ -1,4 +1,4 @@
-//! Counterpart of `sandboxes` in `apps/worker/src/main.ts`.
+//! Starts the plugin sandboxes of a worker and ends them with it.
 
 use std::sync::{Mutex, PoisonError};
 use std::{mem, process, sync::Arc};
@@ -8,7 +8,7 @@ use fdash_application::ports::{
 };
 use fdash_domain::{DomainError, DomainErrorCode, JobId};
 
-/// Counterpart of `sandboxArgument` in `packages/adapters-node/src/process/left-sandboxes.ts`.
+/// The argument of a sandbox that names the worker it belongs to.
 const SANDBOX_ARG: &str = "--fdash-sandbox-of=";
 
 /// Starts the plugin sandboxes of a worker and ends them with it. A sandbox ends when its link does, but
@@ -54,7 +54,7 @@ impl ProcessLauncher for Sandboxes {
             return Err(DomainError::new(DomainErrorCode::Cancelled, message));
         }
         let mut spec = spec.clone();
-        // A server in Node finds it by that when this worker is killed; the Rust core ends the group.
+        // Shows in a process list whose it is. When this worker is killed, the core ends the whole group.
         let owner = format!("{SANDBOX_ARG}{}:{}", self.job_id, process::id());
         spec.args.push(owner);
         let started = self.launcher.spawn(&spec)?;

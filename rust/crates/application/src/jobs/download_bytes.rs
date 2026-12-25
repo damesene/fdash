@@ -1,5 +1,4 @@
-//! Counterpart of `FileSlot` and `#bytes` in `packages/application/src/jobs/download-jobs.ts`: the
-//! way of a download's file from its worker to its browser.
+//! The way of a download's file from its worker to its browser.
 
 use std::sync::Arc;
 

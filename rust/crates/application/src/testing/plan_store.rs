@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-plan-store.ts`.
+//! Pending plans in memory.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

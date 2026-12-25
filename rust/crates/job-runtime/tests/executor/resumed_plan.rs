@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/resumed-plan.test.ts`. Jobs cut off at a chosen
-//! point and run again with what they had recorded.
+//! Jobs cut off at a chosen point and run again with what they had recorded.
 
 use fdash_domain::{
     ConflictPolicy, ConflictResolution, DomainErrorCode, IntendedStep, JobStep, JobStepStatus,

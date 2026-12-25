@@ -1,5 +1,4 @@
-//! No counterpart: calls that name an item by its open folder, which only the native interface of
-//! Windows has.
+//! Calls that name an item by its open folder, which only the native interface of Windows has.
 
 use std::ffi::OsStr;
 use std::io;

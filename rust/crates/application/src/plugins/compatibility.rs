@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-compatibility.ts`.
+//! Whether a plugin's answer to the handshake fits this fdash (ADR-0020).
 
 use fdash_domain::SemanticVersion;
 

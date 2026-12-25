@@ -1,4 +1,4 @@
-//! No counterpart: `JSON.stringify(value, null, 2)`.
+//! JSON text with an indentation of two spaces, the form of the state files.
 
 use fdash_json::Json;
 

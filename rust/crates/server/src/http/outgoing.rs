@@ -1,4 +1,4 @@
-//! No counterpart: turns the neutral answers of the core API into those of the HTTP library.
+//! Turns the neutral answers of the core API into those of the HTTP library.
 
 use std::io;
 

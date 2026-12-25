@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/plugin-data.test.ts`.
+//! The key-value data and the reports of plugins in SQLite.
 
 use fdash_adapters::server::SqlitePluginKvStore;
 use fdash_application::plugins::{ColumnType, ReportCell, ReportColumn, ReportTable};

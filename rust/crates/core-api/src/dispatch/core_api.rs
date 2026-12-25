@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/dispatch/core-api.ts`.
+//! The core API as a transport uses it: every route of the contracts, by name.
 
 use std::sync::Arc;
 

@@ -1,5 +1,5 @@
-//! Counterpart of `apps/server/src/test-support/built-entries.ts`: whether the Node code that a test starts is
-//! the one in the sources. A stale or broken build fails in ways that do not name their cause.
+//! Whether the Node code that a test starts is the one in the sources. A stale or broken build fails in ways
+//! that do not name their cause.
 
 use std::fs;
 use std::path::{Path, PathBuf};

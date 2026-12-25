@@ -1,4 +1,4 @@
-//! No counterpart: Node switches these dialogs off by itself.
+//! Switches off the dialogs that Windows shows for a drive with nothing in it.
 
 use windows_sys::Win32::System::Diagnostics::Debug::{
     GetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SEM_NOOPENFILEERRORBOX,

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plugin-pages.ts`.
+//! The files of plugin pages, and the URLs by which a page reads a user's file.
 
 use std::sync::Arc;
 

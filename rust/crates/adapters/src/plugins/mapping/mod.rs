@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/runtime-mapping.ts`: core values to and from the
-//! plugin runtime interface (ADR-0023).
+//! Core values to and from the plugin runtime interface (ADR-0023).
 //!
 //! Every adapter that talks to plugin code maps here, so the rules exist once: paths are checked with
 //! the domain rules, a plan's operations run as the plugin that proposed them, and domain errors

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/template-drafts.ts`.
+//! The draft job that a plugin's command creates from a plan template (ADR-0027).
 
 use std::collections::HashSet;
 

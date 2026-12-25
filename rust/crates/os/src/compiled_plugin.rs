@@ -1,5 +1,4 @@
-//! No counterpart: the compiled form of a WebAssembly plugin as a file, and what makes it safe to load
-//! (ADR-0042).
+//! The compiled form of a WebAssembly plugin as a file, and what makes it safe to load (ADR-0042).
 //!
 //! It is machine code: who writes the file runs code in the process that loads it. So the file starts with an
 //! HMAC-SHA256 of its bytes, with a key that only the running server has and gives to the plugin's process.

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/leftover-workers.ts`.
+//! Ends the workers of a previous run, and tries again while one stays.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

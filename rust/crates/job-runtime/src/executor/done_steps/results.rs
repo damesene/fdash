@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/done-steps.ts`: where the results of finished steps
-//! and what they were made of are now, wherever later steps took them.
+//! Where the results of finished steps and what they were made of are now, wherever later steps took them.
 
 use std::collections::HashMap;
 

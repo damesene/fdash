@@ -1,4 +1,4 @@
-//! Counterpart of the table in `name-filter.vectors.ts`, one test per rule of it.
+//! The rules of the name filter, one test per rule.
 
 use fdash_domain::NameFilter;
 

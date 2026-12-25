@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/jobs.ts`.
+//! The questions a running job asks its user, and the answers.
 
 use fdash_domain::{ConflictResolution, EntryName, NameProblem, VfsPath};
 use fdash_json::WireText;

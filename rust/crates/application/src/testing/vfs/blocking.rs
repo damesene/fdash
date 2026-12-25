@@ -1,4 +1,4 @@
-//! Counterpart of the methods of `in-memory-vfs.ts`, for blocking code.
+//! `InMemoryVfs` for blocking code.
 
 use std::sync::Arc;
 

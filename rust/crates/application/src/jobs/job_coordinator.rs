@@ -1,4 +1,5 @@
-//! Counterpart of `packages/application/src/jobs/job-coordinator.ts`.
+//! The coordinator of jobs as the rest of the core uses it (ADR-0007): queueing, starting, stopping and
+//! answering jobs.
 
 use std::fmt;
 use std::sync::Arc;

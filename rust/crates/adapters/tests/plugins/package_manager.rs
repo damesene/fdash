@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/package/fs-plugin-package-manager.test.ts`.
+//! Installing, upgrading and removing plugin packages on disk.
 
 use std::fmt::Debug;
 use std::sync::{Arc, Mutex, mpsc};

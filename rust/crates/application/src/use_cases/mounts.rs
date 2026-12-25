@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/mounts.ts`.
+//! Opens a file as a folder, and tells which plugins can.
 
 use std::sync::Arc;
 

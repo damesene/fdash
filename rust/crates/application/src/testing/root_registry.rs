@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-root-registry.ts`.
+//! Roots in memory.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};

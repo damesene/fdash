@@ -1,4 +1,4 @@
-//! Counterpart of what `#prepareTarget` of `in-memory-vfs.ts` answers.
+//! Where an item of the in-memory tree is to be made.
 
 use std::sync::{Arc, MutexGuard};
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-mutations.test.ts`: folders, files, removing.
+//! Folders and files made, written and removed.
 
 use std::sync::Arc;
 

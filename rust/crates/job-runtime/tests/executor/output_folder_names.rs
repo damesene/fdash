@@ -1,5 +1,4 @@
-//! No counterpart: the Node core fails such a folder (ADR-0040). Folders a plugin operation makes whose
-//! names the target root cannot store (G45), or that meet a file.
+//! Folders a plugin operation makes whose names the target root cannot store (G45), or that meet a file.
 
 use fdash_application::ports::BytesReader;
 use fdash_application::testing::test_path;

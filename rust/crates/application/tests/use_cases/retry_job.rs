@@ -1,4 +1,4 @@
-//! Counterpart of `retry-job.test.ts`.
+//! What the retry of a failed job does again and what it does not.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

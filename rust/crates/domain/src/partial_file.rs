@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/partial-file.ts`.
+//! The names of the temporary files of jobs and uploads, and where they may lie.
 
 use crate::entry_name::EntryName;
 use crate::ids::{JobId, is_opaque};

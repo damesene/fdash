@@ -1,4 +1,5 @@
-//! No counterpart: JavaScript has one event loop, a test here brings its own.
+//! Runs futures on the test's thread until nothing changes any more, so that a test hangs nowhere and waits
+//! for no time.
 
 use std::fmt;
 use std::future::poll_fn;

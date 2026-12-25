@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/cleanup-job.ts`.
+//! Runs a cleanup job: removes the temporary files of interrupted jobs.
 
 use fdash_adapters::process::{
     MAX_SEARCHED_ENTRIES, PartialFilePlace, remove_exact_partial_files, remove_partial_files,

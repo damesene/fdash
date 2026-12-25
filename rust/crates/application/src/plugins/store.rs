@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-store.ts`.
+//! The key-value data and settings that plugin code may read and write, with their limits.
 
 use std::sync::Arc;
 

@@ -1,5 +1,5 @@
-//! No counterpart: the process that compiles one WebAssembly plugin (ADR-0042). It ends with its link, so it
-//! never outlives the server.
+//! The process that compiles one WebAssembly plugin (ADR-0042). It ends with its link, so it never outlives
+//! the server.
 
 use std::io::{self, Write as _};
 use std::process::ExitCode;

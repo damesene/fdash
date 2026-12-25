@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/read-rendition.ts`.
+//! Reads the rendition that a token names (ADR-0034).
 
 use std::fmt;
 use std::sync::Arc;

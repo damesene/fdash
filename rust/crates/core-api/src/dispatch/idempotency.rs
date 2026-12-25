@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/dispatch/idempotency.ts`.
+//! The answers of changing requests, remembered by idempotency key (ADR-0017).
 
 use std::convert::Infallible;
 use std::sync::Arc;

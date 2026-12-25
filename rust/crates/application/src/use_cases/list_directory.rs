@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/list-directory.ts`.
+//! Lists a folder, page by page, filtered by name on request.
 
 use fdash_domain::{DirectoryListing, DomainError, Entry, NameFilter, UserIdentity, VfsPath};
 

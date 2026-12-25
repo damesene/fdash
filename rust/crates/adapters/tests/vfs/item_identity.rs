@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/item-identity.test.ts`.
+//! How an item is known again, and told from a new one with its number.
 
 use std::fs::{self, File};
 use std::io::Write as _;

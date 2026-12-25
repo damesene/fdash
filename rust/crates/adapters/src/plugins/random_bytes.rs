@@ -1,4 +1,4 @@
-//! No counterpart: `randomBytes` of `node:crypto`.
+//! Random bytes from the system.
 
 /// Bytes nobody can guess, for keys and tokens.
 #[expect(

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/migrations.ts`.
+//! The schema of `fdash.db`, as numbered migrations.
 
 use rusqlite::Connection;
 

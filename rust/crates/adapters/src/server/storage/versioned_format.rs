@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage/versioned-format.ts`.
+//! A stored JSON format with its version and migrations (ADR-0018).
 
 use fdash_contracts::{Issue, Schema, Wire};
 use fdash_json::{Json, JsonObject, to_integer};

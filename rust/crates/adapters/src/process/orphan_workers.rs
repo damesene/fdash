@@ -1,5 +1,4 @@
-//! Counterpart of `findWorkerOrphans` and `killProcessGroup` in
-//! `packages/adapters-node/src/process/orphan-cleanup.ts`.
+//! Finds the workers that a previous run of the server left behind.
 
 use std::collections::HashSet;
 use std::ffi::OsString;

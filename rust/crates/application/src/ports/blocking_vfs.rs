@@ -1,4 +1,4 @@
-//! No counterpart: the blocking form of `VfsProvider` and `RootRegistry` (ADR-0040, 1).
+//! Ports: the blocking form of `VfsProvider` and `RootRegistry`, for the job worker (ADR-0040, 1).
 
 use std::fmt;
 use std::sync::Arc;

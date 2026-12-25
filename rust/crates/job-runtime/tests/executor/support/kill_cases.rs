@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/test-support/killed-plan-cases.ts`.
+//! The plans whose workers are killed at every change, and the files they work on.
 
 use fdash_domain::{ConflictPolicy, ConflictResolution, Operation};
 

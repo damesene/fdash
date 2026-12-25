@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/read-content.ts`.
+//! Reads a file or a part of it.
 
 use std::fmt;
 

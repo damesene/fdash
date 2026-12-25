@@ -1,4 +1,4 @@
-//! No counterpart: the standard handles of this process, and of a child.
+//! The standard handles of this process, and of a child.
 
 use std::ffi::OsStr;
 use std::io;

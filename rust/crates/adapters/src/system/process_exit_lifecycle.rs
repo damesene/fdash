@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/system/process-exit-lifecycle.ts`.
+//! Restarts the server by ending its process with a certain exit code.
 
 use std::fmt;
 use std::pin::Pin;

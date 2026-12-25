@@ -1,4 +1,4 @@
-//! No counterpart: the Node core has no limit for what a process makes it keep.
+//! How much of what the other side of a link has sent may wait in memory.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

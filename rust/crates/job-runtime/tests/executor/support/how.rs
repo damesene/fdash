@@ -1,4 +1,4 @@
-//! No counterpart: what the tests of a job that goes on after its worker ended have in common.
+//! What the tests of a job that goes on after its worker ended have in common.
 
 use fdash_domain::JobResult;
 use fdash_job_runtime::executor::{ExecutionOutcome, ExecutionStatus};

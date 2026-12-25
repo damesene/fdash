@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/recorded-steps.ts`.
+//! The stored steps of a job, read page by page.
 
 use std::sync::Arc;
 

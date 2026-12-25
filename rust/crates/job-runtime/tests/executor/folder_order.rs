@@ -1,7 +1,6 @@
-//! Counterpart of `packages/job-runtime/src/executor/folder-order.test.ts`. Files wait in a group
-//! (`StepWindow`) while a later operation takes a folder on their way: they go first, under whatever
-//! path the folder is named. Plans across devices, where a moved file still has to leave its source after
-//! the copy; `killed_plan` has more of them, killed at every change.
+//! Files wait in a group (`StepWindow`) while a later operation takes a folder on their way: they go first,
+//! under whatever path the folder is named. Plans across devices, where a moved file still has to leave its
+//! source after the copy; `killed_plan` has more of them, killed at every change.
 
 use std::fs;
 use std::sync::{Arc, Mutex};

@@ -1,5 +1,4 @@
-//! Counterpart of the plan in `packages/adapters-node/src/persistence/sqlite/job-codec.ts`: the
-//! `plan_json` column of the `jobs` table.
+//! The `plan_json` column of the `jobs` table.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;

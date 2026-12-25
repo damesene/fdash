@@ -1,6 +1,4 @@
-//! Counterpart of `packages/core-api/src/streams` and of the stream routes of
-//! `apps/server/src/transport` (`http/routes`, `fetch/fetch-stream-routes.ts`): the routes whose bodies
-//! are raw bytes (F-19, ADR-0014), without a type of an HTTP library.
+//! The routes whose bodies are raw bytes (F-19, ADR-0014), without a type of an HTTP library.
 
 mod content_answer;
 mod content_headers;

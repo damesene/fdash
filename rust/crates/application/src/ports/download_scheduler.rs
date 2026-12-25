@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/download-scheduler.ts`.
+//! Port: the state of download jobs, for the use cases (ADR-0033).
 
 use std::fmt;
 

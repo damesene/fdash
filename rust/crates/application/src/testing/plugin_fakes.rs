@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-fakes.ts`; the plugin hosts are in `plugin_host_pool.rs`.
+//! Plugin packages, state and settings in memory; the plugin hosts are in `plugin_host_pool.rs`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;

@@ -1,4 +1,4 @@
-//! Counterpart of `job-coordinator.test.ts`: jobs that wait for an answer.
+//! Jobs that wait for an answer.
 
 use fdash_application::ports::{ExitStatus, JobScheduler, WorkerEvent, WorkerExitReason};
 use fdash_domain::{DomainErrorCode, JobStatus};

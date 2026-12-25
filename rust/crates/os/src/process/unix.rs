@@ -1,4 +1,4 @@
-//! No counterpart: starting a child with `posix_spawn`, and socket pairs as its pipes (as libuv makes them).
+//! Starting a child with `posix_spawn`, and socket pairs as its pipes (as libuv makes them).
 
 use std::ffi::{CString, OsStr, OsString};
 use std::io;

@@ -1,5 +1,4 @@
-//! Counterpart of `probe-name-rules.test.ts` and the probes in `local-mutations.test.ts` and
-//! `local-vfs-provider.test.ts` of `packages/adapters-node/src/vfs`.
+//! What a root finds out about its file system.
 
 use fdash_application::ports::RootRegistry as _;
 use fdash_application::testing::test_path;

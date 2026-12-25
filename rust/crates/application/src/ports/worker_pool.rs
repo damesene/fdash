@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/worker-pool.ts`.
+//! Port: starts the worker processes of jobs and tells what they report.
 
 use std::fmt;
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! No counterpart: jobs on drives whose disk is changed (ADR-0044). Their workers compare the disks.
+//! Jobs on drives whose disk is changed (ADR-0044). Their workers compare the disks.
 
 use fdash_application::ports::JobScheduler as _;
 use fdash_application::testing::test_path;

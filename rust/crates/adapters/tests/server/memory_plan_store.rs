@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plans/memory-plan-store.test.ts`.
+//! Pending plans: owners, expiry and limits.
 
 use std::sync::Arc;
 

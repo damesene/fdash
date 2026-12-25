@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/renditions/rendition-token.ts`.
+//! The signed tokens that name a rendition in a URL.
 
 use fdash_domain::{UserId, VfsPath};
 use fdash_json::{Json, JsonObject, from_integer, to_integer};

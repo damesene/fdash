@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-packages.test.ts`; what the next start does with pending changes is in
+//! Installing, upgrading and removing plugins; what the next start does with pending changes is in
 //! `plugins/manager.rs`.
 
 use std::sync::Arc;

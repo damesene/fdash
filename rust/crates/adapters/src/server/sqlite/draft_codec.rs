@@ -1,6 +1,5 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/draft-codec.ts`: the `draft_json` column
-//! of the `jobs` table (ADR-0018), what a job waiting for Start holds. A clipboard draft (`transfer`) or
-//! a plugin's plan template (`planTemplate`, ADR-0027).
+//! The `draft_json` column of the `jobs` table (ADR-0018), what a job waiting for Start holds. A clipboard
+//! draft (`transfer`) or a plugin's plan template (`planTemplate`, ADR-0027).
 
 use fdash_contracts::{
     Contract, JsonSink, Literal, PATH_SEGMENT_SCHEMA, PathSegmentDto, ReadError, Schema,

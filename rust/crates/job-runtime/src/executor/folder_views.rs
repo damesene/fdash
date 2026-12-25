@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/folder-views.ts`.
+//! Whether two paths lead to one folder, without trusting file numbers.
 
 use std::collections::HashMap;
 

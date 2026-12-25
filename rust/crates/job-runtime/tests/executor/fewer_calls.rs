@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/fewer-calls.test.ts`.
+//! How many file calls a small file takes, and that the job still notices what others change meanwhile.
 
 use std::fs;
 use std::sync::Arc;

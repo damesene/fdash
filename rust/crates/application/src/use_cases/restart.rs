@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/restart.ts`.
+//! Shows, asks for and cancels a restart.
 
 use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 

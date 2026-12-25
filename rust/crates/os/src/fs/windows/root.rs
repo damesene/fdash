@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-path-resolver.ts` on Windows.
+//! The folder of a root on Windows, and the way to a path below it.
 
 use std::ffi::OsString;
 use std::fs::OpenOptions;

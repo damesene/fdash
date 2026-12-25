@@ -1,4 +1,4 @@
-//! No counterpart: the keys of a JavaScript object, in the order JavaScript gives them.
+//! The keys of a JSON object, in the order JavaScript gives them.
 
 use std::collections::HashMap;
 

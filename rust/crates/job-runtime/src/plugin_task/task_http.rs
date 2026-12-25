@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-task/task-http.ts`.
+//! The HTTP requests of a plugin task.
 
 use std::thread;
 use std::time::Duration;

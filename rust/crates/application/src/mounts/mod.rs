@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/`.
+//! Files opened as folders by plugins (archives), and the way from a path to its root.
 
 mod detect;
 mod mount_calls;

@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/*.test.ts` and of `restart-coordinator.test.ts`; one
-//! module for each file.
+//! The job coordinator, the housekeeping and the controlled restart.
 
 #![expect(clippy::unwrap_used, reason = "a test ends where its setup is wrong")]
 

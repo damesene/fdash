@@ -1,4 +1,4 @@
-//! Counterpart of `job-coordinator-restart.test.ts`.
+//! What a restart does with queued and running jobs.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

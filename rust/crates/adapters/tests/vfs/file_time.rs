@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/file-time.process.test.ts`.
+//! The time of a file: the same however it is asked, and kept by a copy.
 
 use std::fs::File;
 use std::time::{Duration, UNIX_EPOCH};

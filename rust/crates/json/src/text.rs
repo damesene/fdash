@@ -1,4 +1,4 @@
-//! No counterpart: JavaScript strings are UTF-16 and may hold a surrogate without its partner.
+//! Text as JavaScript has it: UTF-16 that may hold a surrogate without its partner.
 
 use std::borrow::Cow;
 use std::cmp::Ordering;

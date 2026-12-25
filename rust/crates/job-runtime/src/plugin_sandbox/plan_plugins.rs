@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-sandbox/plan-plugins.ts`.
+//! Runs a job with the plugins it needs: its mounts opened and its sandboxes ready.
 
 use std::sync::Arc;
 

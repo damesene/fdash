@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/drain-body.ts`.
+//! The body of a request, and what becomes of one that nobody read.
 
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};

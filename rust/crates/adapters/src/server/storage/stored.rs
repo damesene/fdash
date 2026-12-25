@@ -1,6 +1,5 @@
-//! No counterpart: what the stored formats are written with. In TypeScript one zod schema gives both
-//! the check and the type; here `stored_object!` does. The shapes belong to the storage, not to the wire,
-//! so either can change without the other.
+//! What the stored formats are written with: `stored_object!` gives both the check and the type. The shapes
+//! belong to the storage, not to the wire, so either can change without the other.
 
 use fdash_contracts::{
     Bound, Field, JsonSink, LengthCheck, NumberCheck, OtherFields, ReadError, Schema, TextCheck,

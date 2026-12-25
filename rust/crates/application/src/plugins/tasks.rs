@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-tasks.ts`.
+//! Plugin tasks as jobs: what a task runs and what becomes of its output (ADR-0024).
 
 use std::sync::Arc;
 

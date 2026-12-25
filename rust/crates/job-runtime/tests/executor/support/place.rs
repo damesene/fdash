@@ -1,4 +1,4 @@
-//! Counterpart of `KillableEnv` in `packages/job-runtime/src/test-support/killed-plan.ts`.
+//! The roots of a test, in memory or on disk.
 
 use std::sync::Arc;
 

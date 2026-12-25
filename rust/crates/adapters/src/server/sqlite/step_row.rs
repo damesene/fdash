@@ -1,4 +1,4 @@
-//! Counterpart of the `job_steps` rows in `packages/adapters-node/src/persistence/sqlite/job-row.ts`.
+//! Reads the rows of `job_steps`.
 
 use fdash_domain::{
     DomainErrorCode, EntryKind, ItemMark, JobStep, JobStepStatus, Proof, RecordedOutcome,

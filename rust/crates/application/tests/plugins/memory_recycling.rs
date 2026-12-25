@@ -1,5 +1,4 @@
-//! Counterpart of "memory recycling" in `packages/application/src/plugins/plugin-host-coordinator.test.ts`
-//! (ADR-0034 follow-up d).
+//! Hosts that are started afresh because of their memory (ADR-0034 follow-up d).
 
 use fdash_application::plugins::PluginHosts as _;
 use fdash_application::ports::LogLevel;

@@ -1,5 +1,4 @@
-//! Counterpart of `ThrottledProgress` in
-//! `packages/job-runtime/src/plugin-task/plugin-task-runner.ts`.
+//! The progress of a plugin task, sent at most a few times a second.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;

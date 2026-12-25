@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/step-window.ts`.
+//! Runs the steps on files in groups.
 
 use std::collections::HashSet;
 use std::mem;

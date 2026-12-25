@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/builtin-manifests.test.ts`. What the when
-//! clauses of the commands answer is tested there: the core never evaluates one.
+//! What the manifests of the built-in plugins must keep: known context keys, safe icons, known categories.
 
 #![expect(clippy::disallowed_methods, reason = "a test reads the plugins")]
 

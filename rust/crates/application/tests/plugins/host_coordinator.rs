@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-host-coordinator.test.ts`.
+//! The host coordinator, with hosts played by the test.
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};

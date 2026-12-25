@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/platform.ts`.
+//! Port: what the host system offers besides files (desktop app).
 
 use std::fmt;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/routes/download-job-routes.ts`.
+//! Streams the file of a download job (ADR-0033).
 
 use fdash_contracts::IdParams;
 use fdash_domain::DomainError;

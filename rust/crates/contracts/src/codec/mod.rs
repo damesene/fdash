@@ -1,4 +1,4 @@
-//! No counterpart: reading and writing the generated types.
+//! Reading and writing the generated types.
 
 mod values;
 

@@ -1,4 +1,4 @@
-//! No counterpart: the Node core kept what a slow reader left unread without a limit.
+//! Limits how many answers of one plugin process are read at the same time.
 
 use std::sync::Arc;
 

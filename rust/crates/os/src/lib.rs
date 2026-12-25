@@ -1,4 +1,4 @@
-//! No counterpart (ADR-0040, 6): system calls and process starts behind a safe interface.
+//! System calls and process starts behind a safe interface: the one crate with `unsafe` code (ADR-0040, 6).
 
 #[cfg(not(any(target_os = "linux", windows)))]
 compile_error!(

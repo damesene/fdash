@@ -1,7 +1,6 @@
-//! No counterpart: the Node core lacks this protection (ADR-0040, 22). A folder was renamed as a whole and
-//! its worker killed before it said so; then the user makes a new folder under the old name, with a file of
-//! the same name. What the filesystem tells about the two folders differs, but nothing of the new one ever
-//! goes into the moved one.
+//! A folder was renamed as a whole and its worker killed before it said so; then the user makes a new folder
+//! under the old name, with a file of the same name (ADR-0040, 22). What the filesystem tells about the two
+//! folders differs, but nothing of the new one ever goes into the moved one.
 
 use std::fs;
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/execution-state.ts`.
+//! What all parts of one plan execution share: step numbers, progress, skips and warnings.
 
 use std::collections::HashSet;
 use std::sync::Arc;

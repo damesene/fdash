@@ -1,5 +1,4 @@
-//! Counterpart of the properties in `entry-name.test.ts`, `name-filter.test.ts` and
-//! `name-rules.test.ts`.
+//! Properties of names, the name filter and the name rules.
 
 use fdash_domain::{
     EntryName, NameCharset, NameFilter, NameRules, decode_segment, encode_segment,

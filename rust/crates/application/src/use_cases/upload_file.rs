@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/upload-file.ts`.
+//! Writes an uploaded file: into a temporary file, then renamed into place.
 
 use std::collections::HashSet;
 use std::fmt;

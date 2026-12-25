@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/recorded-steps.ts`.
+//! Reads the pages of steps that earlier attempts recorded.
 
 use fdash_contracts::WorkerRecordedStep;
 use fdash_core_api::wire::recorded_step_from_dto;

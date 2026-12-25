@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/hmac-url-signer.ts` and `rotating-url-signer.ts`.
+//! Signs capability URLs with a key that changes daily.
 
 use std::collections::BTreeMap;
 use std::fmt;

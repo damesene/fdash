@@ -1,4 +1,4 @@
-//! Counterpart of `#send` in `packages/job-runtime/src/worker-runtime.ts`.
+//! The messages of the worker to its supervisor.
 
 use std::sync::{Arc, Mutex, PoisonError};
 

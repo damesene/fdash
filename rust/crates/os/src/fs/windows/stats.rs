@@ -1,4 +1,4 @@
-//! No counterpart: what Windows tells about an item, as libuv reads it for Node.
+//! What Windows tells about an item, read as libuv (and so Node) reads it.
 
 use std::ffi::OsStr;
 use std::io;

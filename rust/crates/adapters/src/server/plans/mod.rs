@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plans`.
+//! Pending plans.
 
 mod memory_plan_store;
 

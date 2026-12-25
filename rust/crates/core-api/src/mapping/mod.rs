@@ -1,5 +1,4 @@
-//! Counterpart of `packages/core-api/src/mapping`: what only answers of the API and events need. The
-//! codecs that every boundary shares are in `wire`.
+//! What only answers of the API and events need. The codecs that every boundary shares are in `wire`.
 
 mod api_error;
 mod entry_dto;

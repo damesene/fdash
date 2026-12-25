@@ -1,4 +1,4 @@
-//! Counterpart of `job-coordinator.test.ts`: a store that fails.
+//! The coordinator with a store that fails.
 
 use fdash_application::ports::{JobScheduler, WorkerEvent};
 use fdash_application::testing::test_path;

@@ -1,5 +1,4 @@
-//! Counterpart of the setup in
-//! `packages/adapters-node/src/persistence/sqlite/sqlite-job-repository.test.ts`.
+//! Jobs for the tests of the job database.
 
 use std::sync::Arc;
 

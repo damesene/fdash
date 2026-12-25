@@ -1,4 +1,4 @@
-//! No counterpart: `CreateProcessW` with a list of inherited handles.
+//! `CreateProcessW` with a list of inherited handles.
 
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};

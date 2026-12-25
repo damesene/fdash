@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/ws/register-event-socket.test.ts`.
+//! The event protocol over a real WebSocket.
 
 use std::sync::Arc;
 use std::time::Duration;

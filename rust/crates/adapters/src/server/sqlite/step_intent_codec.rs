@@ -1,6 +1,5 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/step-intent-codec.ts`: the `intent_json`
-//! column of `job_steps` (schema 7), what a step was about to do, kept while its status is `started`,
-//! and after its end when a retry may need it.
+//! The `intent_json` column of `job_steps` (schema 7), what a step was about to do, kept while its status is
+//! `started`, and after its end when a retry may need it.
 
 use fdash_contracts::{Literal, Schema, WorkerRecordedStepStartedIntent};
 use fdash_core_api::wire::{intended_step_to_dto, recorded_intent_from_dto};

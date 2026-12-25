@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api`: the core API without a transport.
+//! The core API without a transport: routes by name, streams, events and the mapping to the contracts.
 
 mod dispatch;
 mod events;

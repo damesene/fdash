@@ -1,4 +1,4 @@
-//! No counterpart: the drives of the machine as roots (ADR-0044). The drives of these tests are folders.
+//! The drives of the machine as roots (ADR-0044). The drives of these tests are folders.
 
 use std::fs;
 use std::path::{Path, PathBuf};

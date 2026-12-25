@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/resumed-step.ts`.
+//! What is left of a step that an earlier attempt began and did not report.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Entry, EntryKind, FolderAtSource, StepIntent, StepRef, VfsPath,

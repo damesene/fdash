@@ -1,4 +1,4 @@
-//! No counterpart: the JSON values of JavaScript, which `serde_json` cannot hold (lone surrogates).
+//! A JSON value. `serde_json` cannot hold every one that JavaScript can (lone surrogates).
 
 use crate::object::JsonObject;
 use crate::parse::{self, JsonError};

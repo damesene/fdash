@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/identity.ts`.
+//! Who performs a request and owns the records made by it.
 
 use crate::ids::UserId;
 

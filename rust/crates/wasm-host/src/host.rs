@@ -1,4 +1,4 @@
-//! Counterpart of `apps/plugin-host/src/main.ts`, without the arguments and the exit code.
+//! Runs a plugin and says why its process ends.
 
 use std::io;
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/root-resolver.ts`.
+//! From a path to its root, a configured one or a mount that is opened on demand.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

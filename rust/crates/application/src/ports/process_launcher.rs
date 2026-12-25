@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/process-launcher.ts`.
+//! Port: starts processes that are reached by a link.
 
 use std::fmt;
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! Counterpart of `IncomingStreams` in `packages/adapters-node/src/process/framed-transport.ts`.
+//! The byte streams that arrive on a link, with the credit of their sender and the memory they may take.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

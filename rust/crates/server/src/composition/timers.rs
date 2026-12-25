@@ -1,5 +1,4 @@
-//! Counterpart of `apps/server/src/core/maintenance-schedule.ts` and of `startTimers` in
-//! `start-core.ts`: what the core does from time to time.
+//! What the core does from time to time.
 
 use std::sync::Arc;
 use std::time::Duration;

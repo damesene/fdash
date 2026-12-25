@@ -1,5 +1,3 @@
-//! Counterpart of `packages/domain/src/job-retry.ts`.
-//!
 //! Retrying a failed job (owner decision 2026-12-21): a NEW job runs the failed job's plan again;
 //! the failed job stays in the history with its error and points to its retry (`retried_as`), so
 //! the jobs bar shows the new job only. `Failed` stays terminal: no transition leaves it.

@@ -1,4 +1,4 @@
-//! No counterpart: what zod's schema objects hold, as static data. The tables are generated.
+//! What a zod schema demands, as static data. The tables are generated.
 
 mod check;
 mod checker;

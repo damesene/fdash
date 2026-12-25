@@ -1,4 +1,4 @@
-//! Counterpart of the probes of plugins in `PROBES` of `access.test.ts`.
+//! One request to each use case of plugins, for `access.rs`.
 
 use fdash_application::ports::{Clock as _, PluginPackageUpload, UrlSigner as _};
 use fdash_application::testing::{FakeClock, FakeUrlSigner, test_path};

@@ -1,5 +1,4 @@
-//! Counterpart of `handshake-refusal.ts` in `packages/job-runtime/src/plugin-sandbox` and of how that
-//! package starts its sandboxes.
+//! Starts the process of a plugin for a job and checks its handshake (ADR-0013).
 
 use std::sync::Arc;
 use std::time::Duration;

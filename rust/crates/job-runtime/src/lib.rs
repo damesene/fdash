@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime`: what runs inside a job worker process.
+//! What runs inside a job worker process.
 
 pub mod executor;
 pub mod plugin_sandbox;

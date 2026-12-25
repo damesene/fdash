@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/same-contents.ts`.
+//! Whether two items hold the same.
 
 use fdash_application::ports::{CancelSignal, ReadOptions};
 use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, FileContent, VfsPath};

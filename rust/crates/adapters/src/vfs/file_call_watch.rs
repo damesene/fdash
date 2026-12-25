@@ -1,4 +1,4 @@
-//! No counterpart: in Node a synchronous call that hangs stops the heartbeat by itself (ADR-0040, 2).
+//! Marks the file calls of a job, so that the heartbeat stops when one hangs (ADR-0040, 2).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/plugin-operation.test.ts`.
+//! Operations of a plugin that the test plays.
 
 use std::sync::Arc;
 

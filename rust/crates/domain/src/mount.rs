@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/mount.ts`.
+//! The mounts a path lies in and the paths above it, through the file each mount was opened from.
 
 use crate::vfs_path::{MountSpec, VfsPath};
 

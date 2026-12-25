@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/testing/fakes.test.ts` and `in-memory-vfs.test.ts`: the
-//! fakes keep what the ports promise.
+//! The fakes keep what the ports promise, and the mounts work on them.
 #![expect(
     clippy::unwrap_used,
     reason = "a test ends where its own setup is wrong"

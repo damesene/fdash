@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/create-http-server.ts`: its start and its end.
+//! Serves the core API on a listener until the server ends.
 
 use std::io;
 use std::pin::pin;

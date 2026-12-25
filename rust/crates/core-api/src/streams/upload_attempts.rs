@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/streams/upload-attempts.ts`.
+//! Runs an upload once per idempotency key, and again when the request it waited for failed.
 
 use fdash_domain::{DomainError, DomainErrorCode};
 

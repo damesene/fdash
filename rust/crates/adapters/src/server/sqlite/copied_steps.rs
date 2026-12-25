@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/copied-steps.ts`.
+//! Gives a retry the recorded steps of the failed job, part by part.
 
 use fdash_domain::JobId;
 use rusqlite::{Connection, OptionalExtension as _, params};

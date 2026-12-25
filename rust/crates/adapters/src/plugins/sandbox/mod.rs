@@ -1,5 +1,5 @@
-//! Counterpart of the parts of `packages/job-runtime/src/plugin-sandbox` that wait for plugin processes.
-//! They are async code, which the job runtime itself has none of (ADR-0040, 17).
+//! The plugin processes of a job. They are served by async code, which the job runtime itself has none of
+//! (ADR-0040, 17).
 
 mod mounted_vfs;
 mod mounts;

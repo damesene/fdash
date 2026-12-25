@@ -1,5 +1,4 @@
-//! Counterpart of `process-resident-bytes.test.ts`, and of what the worker pool's tests ask of
-//! `process-command-lines.ts`.
+//! Processes that run: listed with their arguments, killed with their group, their memory read.
 
 use std::ffi::OsString;
 

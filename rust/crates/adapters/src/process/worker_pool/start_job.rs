@@ -1,5 +1,4 @@
-//! Counterpart of what `packages/adapters-node/src/process/fork-worker-pool.ts` and
-//! `supervised-worker.ts` make of a job before its worker gets it.
+//! What is made of a job before its worker gets it: its roots and what it runs.
 
 use std::collections::HashSet;
 

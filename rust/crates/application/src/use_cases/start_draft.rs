@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/start-draft.ts`.
+//! Starts a job that waits for it: a clipboard draft or a plugin's plan template (ADR-0027).
 
 use fdash_domain::{
     ConflictPolicy, DomainError, JobDraft, JobId, UserIdentity, VfsPath, materialize_template,

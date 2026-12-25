@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-settings.test.ts`.
+//! The settings of plugins, secrets among them.
 
 use fdash_application::plugins::PluginManifestInfo;
 use fdash_application::ports::PluginSettingsRepository as _;

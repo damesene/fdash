@@ -1,4 +1,4 @@
-//! Counterpart of the reports in `packages/adapters-node/src/plugins/runtime-mapping.ts`.
+//! Reports that plugin tasks return, checked row by row.
 
 use fdash_application::plugins::{ColumnType, ReportCell, ReportColumn, ReportTable};
 use fdash_contracts::plugin_runtime::{ColumnKind, Report};

@@ -1,7 +1,6 @@
-//! Counterpart of `packages/application/src/use-cases/drafts.ts`: clipboard drafts (brief 11.5). Copy or
-//! Cut stores the selection as a draft job, so it survives reloads and other devices see it through
-//! job events. A draft becomes the job of its first paste, with its id (owner decision 2026-12-21).
-//! Clearing a draft is `DiscardJob`.
+//! Clipboard drafts (brief 11.5). Copy or Cut stores the selection as a draft job, so it survives reloads and
+//! other devices see it through job events. A draft becomes the job of its first paste, with its id (owner
+//! decision 2026-12-21). Clearing a draft is `DiscardJob`.
 
 use std::collections::HashMap;
 use std::sync::Arc;

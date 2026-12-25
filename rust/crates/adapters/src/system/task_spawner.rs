@@ -1,4 +1,4 @@
-//! No counterpart: a promise nobody waits for runs by itself in JavaScript (ADR-0040).
+//! Starts work in the background on the server's runtime (ADR-0040).
 
 use std::pin::Pin;
 use std::sync::Arc;

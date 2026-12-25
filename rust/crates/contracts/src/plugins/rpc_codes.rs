@@ -1,4 +1,4 @@
-//! Counterpart of `PLUGIN_RPC_ERRORS` in `packages/contracts/src/plugins/runtime-envelope.ts`, by name.
+//! The error codes of the plugin runtime's JSON-RPC, by name.
 
 pub const INVALID_REQUEST: i64 = -32_600;
 pub const METHOD_NOT_FOUND: i64 = -32_601;

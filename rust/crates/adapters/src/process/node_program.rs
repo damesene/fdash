@@ -1,4 +1,4 @@
-//! Counterpart of `permissionArgs` in `packages/adapters-node/src/process/fork-process-launcher.ts`.
+//! The arguments of Node for a module, with its permission model.
 
 use std::ffi::OsString;
 

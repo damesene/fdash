@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/target-names.ts`.
+//! Names that the target root cannot store: the question and its answer.
 
 use std::collections::HashMap;
 

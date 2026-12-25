@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/http/query-string.ts`: the strict reading of a query.
+//! The strict reading of a query.
 
 use std::collections::HashSet;
 

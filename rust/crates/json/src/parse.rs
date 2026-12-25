@@ -1,4 +1,4 @@
-//! No counterpart: `JSON.parse`.
+//! Reads JSON text, with the results of `JSON.parse`.
 
 use std::fmt;
 

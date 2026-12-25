@@ -1,6 +1,5 @@
-//! Counterpart of `packages/application/src/jobs/download-jobs.ts`: the download jobs of the
-//! coordinator (ADR-0033). A new download waits, unclaimed and without a worker, until its browser
-//! fetches it; then it is queued and runs in a worker like a plan job.
+//! The download jobs of the coordinator (ADR-0033). A new download waits, unclaimed and without a worker,
+//! until its browser fetches it; then it is queued and runs in a worker like a plan job.
 
 use std::sync::Arc;
 

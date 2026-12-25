@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/` and `plugins.ts`.
+//! The plugin services: manifests, status, hosts, stored data, tasks and forms.
 
 mod admin;
 mod applied_changes;

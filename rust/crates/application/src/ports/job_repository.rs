@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/job-repository.ts`.
+//! Port: stores jobs, their steps, logs and reports.
 
 use std::fmt;
 

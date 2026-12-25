@@ -1,5 +1,4 @@
-//! Counterpart of `plan-validator.test.ts`; its part about mounts and plugin operations is in
-//! `validate_mounts.rs`.
+//! The checks of a plan; those about mounts and plugin operations are in `validate_mounts.rs`.
 
 use std::collections::HashMap;
 

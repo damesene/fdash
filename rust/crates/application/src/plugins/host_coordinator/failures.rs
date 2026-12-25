@@ -1,5 +1,4 @@
-//! No counterpart: what `PluginHostCoordinator` does when a host fails, in
-//! `packages/application/src/plugins/plugin-host-coordinator.ts`.
+//! What the host coordinator does when a host fails.
 
 use std::sync::Arc;
 

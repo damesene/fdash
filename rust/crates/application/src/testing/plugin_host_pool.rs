@@ -1,4 +1,4 @@
-//! Counterpart of `FakePluginHostPool` in `plugin-fakes.ts`.
+//! Plugin hosts played by the test.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;

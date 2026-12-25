@@ -1,4 +1,5 @@
-//! Counterpart of `packages/contracts/src/ipc/link-frames.ts`, which describes the format and its rules.
+//! The frames of a process link, written and read. `packages/contracts/src/ipc/link-frames.ts` describes the
+//! format and its rules.
 
 use crate::generated::{
     LINK_ABORT, LINK_CLOSE, LINK_CREDIT, LINK_DATA, LINK_END, LINK_FRAME_HEADER_BYTES,

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/user-data-store.ts`.
+//! Port: stores the per-user data of features (ADR-0032).
 
 use std::fmt;
 

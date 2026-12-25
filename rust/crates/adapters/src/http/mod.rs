@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/http`.
+//! Outgoing HTTP requests of plugins.
 
 mod request_headers;
 mod ureq_http_client;

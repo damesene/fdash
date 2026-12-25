@@ -1,5 +1,4 @@
-//! Counterpart of `apps/desktop/src/core/scheme-server.ts` and
-//! `apps/server/src/transport/fetch/create-fetch-handler.ts`: requests of the `fdash:` scheme.
+//! Requests of the `fdash:` scheme.
 
 use std::sync::Arc;
 
@@ -145,7 +144,7 @@ impl Scheme {
     }
 }
 
-/// Counterpart of `apps/server/src/transport/fetch/app-request-guard.ts`: a changing request needs the CSRF
+/// A changing request needs the CSRF
 /// header, and an `Origin` must be the app's own. That of a plugin page is opaque (`null`). It is compared as
 /// text, since the URL of a scheme like this has no origin.
 fn check_change(request: &RequestMeta) -> Result<(), DomainError> {

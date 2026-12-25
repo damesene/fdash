@@ -1,6 +1,4 @@
-//! Counterpart of `fork-process-launcher.process.test.ts` and of the functional part of
-//! `stream-transport.perf.test.ts` in `packages/adapters-node/src/process`: links between real
-//! processes. Each case runs with a child in Node and one in Rust where both can do it.
+//! Links between real processes. Each case runs with a child in Node and one in Rust where both can do it.
 //!
 //! The Node children are the fixtures, which run from the sources, and today's plugin host, as `tsc -b` built it.
 

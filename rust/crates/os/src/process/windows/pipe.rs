@@ -1,4 +1,4 @@
-//! No counterpart: named pipes as the pipes of a link, as libuv makes them.
+//! Named pipes as the pipes of a link, as libuv makes them.
 
 use std::ffi::OsString;
 use std::hash::{BuildHasher, Hasher, RandomState};

@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/http-range.ts`.
+//! Reads a `Range` header.
 
 use fdash_application::use_cases::ContentRange;
 

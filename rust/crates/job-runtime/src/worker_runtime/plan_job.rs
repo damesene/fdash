@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plan-job.ts`.
+//! Runs a plan job: receives the plan and executes it with its plugins.
 
 use std::collections::HashMap;
 use std::sync::Arc;

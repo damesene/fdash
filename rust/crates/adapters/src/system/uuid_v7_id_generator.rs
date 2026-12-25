@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/system/uuid-v7-id-generator.ts`.
+//! Ids that sort by time (UUID version 7).
 
 use fdash_application::ports::IdGenerator;
 use uuid::Uuid;

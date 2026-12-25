@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/dispatch/dispatcher.test.ts`.
+//! What every route must do: refuse without access, and check each part of a request.
 
 use fdash_application::ports::{LogLevel, RequestMeta};
 use fdash_application::testing::FixedAccessPolicy;

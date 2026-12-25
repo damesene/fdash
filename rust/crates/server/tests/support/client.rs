@@ -1,5 +1,4 @@
-//! No counterpart: a client on a plain TCP connection, so a test sends and sees exactly what is on the
-//! wire. The Node tests use the client of Fastify.
+//! A client on a plain TCP connection, so a test sends and sees exactly what is on the wire.
 
 use std::fmt::Write as _;
 use std::net::SocketAddr;

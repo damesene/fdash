@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/recorded-step-pager.ts`.
+//! Pages of the steps a job recorded in earlier attempts, for its worker.
 
 use std::sync::Arc;
 

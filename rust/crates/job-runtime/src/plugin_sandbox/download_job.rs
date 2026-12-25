@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/download-job.ts`.
+//! Runs a download job: a plugin operation whose one output goes to the browser (ADR-0033).
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

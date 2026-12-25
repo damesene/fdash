@@ -1,4 +1,4 @@
-//! Counterpart of `vfs-path.test.ts`. That any path survives its text form is a property
+//! Paths and their text form. That any path survives its text form is a property
 //! (`tests/properties/paths.rs`).
 
 use fdash_domain::{DomainErrorCode, VfsPath};

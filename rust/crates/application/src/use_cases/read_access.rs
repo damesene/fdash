@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/read-access.ts`.
+//! The check of access that the reading use cases share.
 
 use std::sync::Arc;
 

@@ -1,5 +1,4 @@
-//! No counterpart: the Node tests use a real `PluginManager`; here tests that do not look at it need
-//! none.
+//! Plugins as a test sets them up, for tests that need no real `PluginManager`.
 
 use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};

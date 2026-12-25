@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/test-support/scripted-sandbox.ts`: plugin processes whose
-//! plugin is a closure of the test.
+//! Plugin processes whose plugin is a closure of the test.
 
 use std::collections::HashMap;
 use std::fmt;

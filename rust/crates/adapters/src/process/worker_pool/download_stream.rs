@@ -1,4 +1,4 @@
-//! Counterpart of the download stream in `packages/adapters-node/src/process/supervised-worker.ts`.
+//! The file of a download job, on its way from the worker.
 
 use fdash_application::ports::IncomingStream;
 use fdash_domain::{DomainError, JobKind};

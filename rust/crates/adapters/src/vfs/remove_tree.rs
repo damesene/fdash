@@ -1,4 +1,4 @@
-//! Counterpart of `removeTree` in `packages/adapters-node/src/vfs/local-mutations.ts`.
+//! Removes a folder with everything in it, never through a link.
 
 use std::ffi::{OsStr, OsString};
 use std::io;

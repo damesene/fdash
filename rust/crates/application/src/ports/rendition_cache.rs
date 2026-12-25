@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/rendition-cache.ts`.
+//! Port: keeps the renditions of files (ADR-0034).
 
 use std::collections::HashMap;
 use std::fmt;

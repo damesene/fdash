@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/detect-vfs-providers.ts`.
+//! Which plugins can open a file as a folder, by its name and first bytes.
 
 use fdash_domain::EntryName;
 

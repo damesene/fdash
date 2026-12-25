@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/mount-calls.ts`.
+//! The calls of a mounted root into its plugin, and what they answer.
 
 use std::fmt;
 use std::sync::Arc;

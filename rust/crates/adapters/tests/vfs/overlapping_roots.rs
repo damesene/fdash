@@ -1,6 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/overlapping-roots.test.ts` and of the changes across
-//! roots in `local-mutations.test.ts`. One root shows a folder of the other, so every file below it has
-//! two paths.
+//! One root shows a folder of the other, so every file below it has two paths.
 
 use std::fs;
 

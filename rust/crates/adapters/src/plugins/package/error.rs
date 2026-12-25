@@ -1,4 +1,4 @@
-//! No counterpart: Node throws the errors of the disk past the refusals.
+//! Why a plugin package could not be taken: a refusal of the package, or an error of the disk.
 
 use std::io;
 

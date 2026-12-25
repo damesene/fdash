@@ -1,5 +1,3 @@
-//! Counterpart of `packages/domain/src/download-job.ts`.
-//!
 //! A download as a job (owner decision 2026-12-21, ADR-0033): a folder, or several items of one
 //! folder, packed by a plugin operation of the `download` role into one file that the server
 //! streams to the browser. Nothing is written to disk; the job cannot be resumed.

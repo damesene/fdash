@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/framed-transport.ts`.
+//! One side of a link between two processes: messages and byte streams over two pipes.
 //!
 //! The pipes of a link block, so each has a thread of its own: one reads, one writes. The same code
 //! serves the server and the worker, whose job threads wait blocking. Only what is named after waiting waits

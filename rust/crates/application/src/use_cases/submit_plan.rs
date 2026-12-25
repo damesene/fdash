@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/submit-plan.ts`.
+//! Turns a pending plan into a queued job.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, JobId, NewJob, PlanId, UserIdentity, create_plan_job,

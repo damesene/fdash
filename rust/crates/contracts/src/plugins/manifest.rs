@@ -1,4 +1,4 @@
-//! Counterpart of the functions in `packages/contracts/src/plugins/manifest.ts`.
+//! The check of a plugin's manifest and the version it was written for.
 
 use fdash_json::Json;
 

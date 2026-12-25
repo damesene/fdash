@@ -1,4 +1,4 @@
-//! No counterpart. A program of its own: the limit stays for the whole process.
+//! The memory limit of a process. A program of its own: the limit stays for the whole process.
 
 use fdash_os::process::limit_memory;
 

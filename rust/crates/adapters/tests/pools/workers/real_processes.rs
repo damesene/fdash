@@ -1,4 +1,4 @@
-//! The pool and the search for orphans with processes in Node, as the TypeScript tests use them.
+//! The pool and the search for orphans with processes in Node.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/name-filter.ts`.
+//! The name filter of listings: which names a typed text matches, by parts or by word starts.
 
 use fdash_json::is_space;
 use unicode_normalization::char::{decompose_canonical, is_combining_mark};

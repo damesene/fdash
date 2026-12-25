@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/user-settings-repository.ts`.
+//! Port: stores the personal settings of users.
 
 use std::fmt;
 

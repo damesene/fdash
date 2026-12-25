@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/plugin-output.ts`.
+//! Writes one output file of a plugin operation.
 
 use fdash_application::ports::{ByteReader, RenameOptions, WriteOptions};
 use fdash_domain::{DomainError, Entry, IntendedStep, StepIntent, StepRef, VfsPath};

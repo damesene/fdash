@@ -1,7 +1,5 @@
-//! Counterpart of the upload parts of `packages/core-api/src/streams/stream-handlers.ts`,
-//! `apps/server/src/transport/http/routes/upload-route.ts`, `upload-job-routes.ts` and
-//! `plugin-package-routes.ts`. Each upload runs in a task of its own; a browser that goes away mid-file
-//! ends it, because the bytes fail then.
+//! Uploads: a file, a file of an upload job, a plugin package. Each runs in a task of its own; a browser that
+//! goes away mid-file ends it, because the bytes fail then.
 
 use std::sync::{Arc, Mutex, PoisonError};
 

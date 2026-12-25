@@ -1,4 +1,4 @@
-//! No counterpart: compiles components for the tests, over a link as the core does.
+//! Compiles components for the tests, over a link as the core does.
 
 use std::sync::OnceLock;
 use std::thread;

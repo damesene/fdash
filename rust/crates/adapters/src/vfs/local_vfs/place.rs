@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/location.ts`: finding the folder of an item.
+//! Finds the folder of an item, inside its root.
 
 use std::ffi::{OsStr, OsString};
 use std::io;

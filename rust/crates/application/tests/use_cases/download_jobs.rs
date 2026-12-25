@@ -1,4 +1,4 @@
-//! Counterpart of `download-jobs.test.ts`.
+//! Creating and opening downloads.
 
 use std::sync::Arc;
 

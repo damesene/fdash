@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-root-registry.ts`.
+//! The roots on the local filesystem, for the server.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

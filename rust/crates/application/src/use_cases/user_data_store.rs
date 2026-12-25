@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/user-data-store.ts`: features' per-user data
-//! (ADR-0032).
+//! Reads and changes the per-user data of features (ADR-0032).
 
 use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 use fdash_json::Json;

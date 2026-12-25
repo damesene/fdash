@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/sqlite-database.ts`.
+//! The connection to a SQLite database, on a thread of its own.
 
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};

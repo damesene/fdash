@@ -1,4 +1,4 @@
-//! Counterpart of the form schemas that TypeScript shares between the contracts and the domain.
+//! The form schemas of plugins, from the contract to the domain.
 
 use fdash_contracts::{
     self as dto, FormSchemaPropertiesValue, FormSchemaPropertiesValueNumberOrIntegerType,

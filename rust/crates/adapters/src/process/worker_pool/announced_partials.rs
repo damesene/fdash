@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/announced-partials.ts`.
+//! The temporary files a worker has announced, and their removal when it ends.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/into-itself.ts`.
+//! Refuses a folder that would be copied or moved into itself.
 
 use std::collections::HashSet;
 

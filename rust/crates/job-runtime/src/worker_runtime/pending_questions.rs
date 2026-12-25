@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/pending-questions.ts`.
+//! The questions of a job that wait for an answer.
 
 use std::sync::Arc;
 
