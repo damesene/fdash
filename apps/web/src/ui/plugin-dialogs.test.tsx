@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import type { PlanDto } from "@fdash-app/contracts";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../test-support/render.tsx";
-import { PlanPreviewDialog, ReportDialog } from "./plugin-dialogs.tsx";
+import { PlanPreviewDialog, ReportDialog, UNASKED_PAUSE_MS } from "./plugin-dialogs.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const plan: PlanDto = {
   id: "plan-1",
@@ -81,6 +84,35 @@ describe("plan preview", () => {
     fireEvent.click(mkdir);
     fireEvent.click(run);
     expect(onDecide).toHaveBeenLastCalledWith(true, []);
+  });
+
+  it("that opened by itself has the focus on no control, and runs only by a press after a quiet moment", () => {
+    vi.useFakeTimers();
+    const onDecide = vi.fn();
+    renderWithApp(<PlanPreviewDialog shown={{ ...shown, unasked: true }} onDecide={onDecide} />);
+    const dialog = screen.getByRole("dialog", { name: "Plan: Organize" });
+    const run = within(dialog).getByRole("button", { name: "Run" });
+    const waits = () => run.getAttribute("aria-disabled") === "true";
+    const pass = (time: number) =>
+      act(() => {
+        vi.advanceTimersByTime(time);
+      });
+    expect(dialog.ownerDocument.activeElement).toBe(dialog);
+    pass(UNASKED_PAUSE_MS - 1);
+    expect(waits()).toBe(true);
+    // Quick clicks at one spot: each starts the pause again.
+    for (let click = 0; click < 5; click += 1) {
+      fireEvent.click(run);
+      pass(UNASKED_PAUSE_MS - 1);
+    }
+    expect([waits(), onDecide.mock.calls.length]).toEqual([true, 0]);
+    expect(run.ownerDocument.activeElement).toBe(dialog);
+    pass(1);
+    expect(waits()).toBe(false);
+    fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(run);
+    expect(onDecide.mock.calls).toEqual([[true, []]]);
   });
 
   it("draws only the operations near the ones in view and counts them all", () => {

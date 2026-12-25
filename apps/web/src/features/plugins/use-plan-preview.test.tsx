@@ -33,7 +33,7 @@ function setup() {
   const discardJob = vi.fn(async () => ({ ok: true, value: null }));
   const client = { submitJob, discardPlan, discardJob } as unknown as Partial<CoreClient>;
   const { result } = renderHookWithApp(() => usePlanPreview(t, notice), client);
-  act(() => result.current.showPlan(plan));
+  act(() => void result.current.showPlan(plan));
   const decide = (run: boolean, excluded?: readonly number[]) =>
     act(() => result.current.decide(run, excluded));
   const answer = (value: object) => act(async () => answers.shift()?.(value));
@@ -61,14 +61,15 @@ describe("usePlanPreview", () => {
 
   it("ends the page's task once its plan runs or is discarded, not while it is refused", async () => {
     const { result, discardJob, decide, answer } = setup();
-    act(() => result.current.showPlan(plan, "task-1"));
+    decide(false);
+    act(() => void result.current.showPlan(plan, { pageTaskId: "task-1" }));
     decide(true);
     await answer(refused);
     expect(discardJob).not.toHaveBeenCalled();
     decide(true);
     await answer(started);
     expect(discardJob.mock.calls).toEqual([[{ params: { id: "task-1" } }]]);
-    act(() => result.current.showPlan({ ...plan, id: "plan-2" }, "task-2"));
+    act(() => void result.current.showPlan({ ...plan, id: "plan-2" }, { pageTaskId: "task-2" }));
     decide(false);
     expect(discardJob).toHaveBeenLastCalledWith({ params: { id: "task-2" } });
   });
@@ -90,15 +91,14 @@ describe("usePlanPreview", () => {
     }
   });
 
-  it("says that a plan was refused when another one is shown by then", async () => {
-    const { result, notice, decide, answer } = setup();
-    decide(true);
-    const next = { ...plan, id: "plan-2" };
-    act(() => result.current.showPlan(next));
-    await answer(refused);
-    expect(result.current.preview).toEqual({ plan: next, sending: false, refusal: null });
-    const text = "Organize did not start: /media/Movies: The item does not exist (any more).";
-    expect(notice).toHaveBeenCalledExactlyOnceWith(text, "error");
+  it("is not replaced by another plan while it is open, not even between two renders", () => {
+    const { result } = setup();
+    const show = (id: string) => result.current.showPlan({ ...plan, id });
+    act(() => expect(show("plan-2")).toBe(false));
+    expect(result.current.preview?.plan.id).toBe("plan-1");
+    act(() => result.current.decide(false));
+    act(() => expect([show("plan-3"), show("plan-4")]).toEqual([true, false]));
+    expect(result.current.preview?.plan.id).toBe("plan-3");
   });
 
   it("closes while the core answers, and leaves a plan shown meanwhile alone", async () => {
@@ -108,7 +108,7 @@ describe("usePlanPreview", () => {
     expect(result.current.preview).toBeNull();
     expect(discardPlan).toHaveBeenCalledOnce();
     const next = { ...plan, id: "plan-2" };
-    act(() => result.current.showPlan(next));
+    act(() => void result.current.showPlan(next));
     await answer(refused);
     expect(result.current.preview).toEqual({ plan: next, sending: false, refusal: null });
     expect(notice).not.toHaveBeenCalled();

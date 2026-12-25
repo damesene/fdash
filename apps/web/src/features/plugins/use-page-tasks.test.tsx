@@ -20,11 +20,11 @@ type Options = Parameters<typeof usePageTasks>[0];
 
 function setup() {
   const startPluginTask = vi.fn(async () => ({ ok: true as const, value: job("j1", "queued") }));
-  const reviewPlan = vi.fn(async () => undefined);
+  const reviewPlan = vi.fn<Options["plugins"]["reviewPlan"]>(async () => true);
   const dismissCard = vi.fn();
   const base: Options = {
     jobs: [],
-    shown: [{ id: "tab" }],
+    isAttended: (tabId) => tabId === "tab",
     plugins: { preview: null, reviewPlan },
     dismissCard,
   };
@@ -54,18 +54,45 @@ describe("usePageTasks (ADR-0045)", () => {
     show({ jobs: [job("j1", "running")] });
     expect(reviewPlan).not.toHaveBeenCalled();
     show({ jobs: [job("j1", "succeeded", "p1")] });
-    await waitFor(() => expect(reviewPlan).toHaveBeenCalledWith("p1", "j1"));
+    await waitFor(() => expect(reviewPlan).toHaveBeenCalledWith("p1", "j1", expect.any(Function)));
     show({ jobs: [job("j1", "succeeded", "p1")] });
     expect(reviewPlan).toHaveBeenCalledTimes(1);
-    expect(dismissCard).toHaveBeenCalledWith("j1");
+    await waitFor(() => expect(dismissCard).toHaveBeenCalledWith("j1"));
   });
 
-  it("leaves a plan on its card when the page is not on screen, or another window started the task", async () => {
+  it("leaves a plan on its card when the user is elsewhere, or another window started the task", async () => {
     const { show, start, reviewPlan } = setup();
     show({ jobs: [job("j2", "succeeded", "p2")] });
     await start();
-    show({ shown: [], jobs: [job("j1", "succeeded", "p1")] });
+    show({ isAttended: () => false, jobs: [job("j1", "succeeded", "p1")] });
     show({ jobs: [job("j1", "succeeded", "p1")] });
     expect(reviewPlan).not.toHaveBeenCalled();
+  });
+
+  it("asks again where the user is once the plan is here, and keeps the card of a plan not shown", async () => {
+    const { show, start, reviewPlan, dismissCard } = setup();
+    let answer: (shown: boolean) => void = () => undefined;
+    reviewPlan.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await start();
+    show({ jobs: [job("j1", "succeeded", "p1")] });
+    const mayOpen = reviewPlan.mock.calls[0]?.[2];
+    expect(mayOpen?.()).toBe(true);
+    show({ isAttended: () => false, jobs: [job("j1", "succeeded", "p1")] });
+    expect(mayOpen?.()).toBe(false);
+    await act(async () => answer(false));
+    expect(dismissCard).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing in the place of a preview: a plan that comes meanwhile stays on its card", async () => {
+    const { show, start, startPluginTask, reviewPlan } = setup();
+    await start();
+    startPluginTask.mockResolvedValue({ ok: true, value: job("j2", "queued") });
+    await start();
+    show({ jobs: [job("j1", "succeeded", "p1"), job("j2", "running")] });
+    const preview = {} as Options["plugins"]["preview"];
+    const jobs = [job("j1", "succeeded", "p1"), job("j2", "succeeded", "p2")];
+    show({ jobs, plugins: { preview, reviewPlan } });
+    show({ jobs });
+    await waitFor(() => expect(reviewPlan).toHaveBeenCalledOnce());
   });
 });

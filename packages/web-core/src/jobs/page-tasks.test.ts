@@ -43,7 +43,7 @@ describe("listedJobs", () => {
 
 describe("pageTaskStep", () => {
   const started = new Map([["a", "tab-1"]]);
-  const looking = { isShown: () => true, previewOpen: false };
+  const looking = () => true;
 
   it("waits for a task that runs or is not known yet", () => {
     for (const jobs of [[], [task("a", "running")]]) {
@@ -51,7 +51,7 @@ describe("pageTaskStep", () => {
     }
   });
 
-  it("previews the plan of a task that ended while its page is on screen", () => {
+  it("previews the plan of a task that ended while the user is in its page", () => {
     const preview = { jobId: "a", planId: "plan-1" };
     expect(pageTaskStep([task("a", "succeeded", PLAN)], started, looking)).toEqual({
       preview,
@@ -59,16 +59,16 @@ describe("pageTaskStep", () => {
     });
   });
 
-  it("leaves the plan on the job's card when the page is not on screen", () => {
+  it("leaves the plan on the job's card when the user is elsewhere", () => {
     const jobs = [task("a", "succeeded", PLAN)];
-    expect(pageTaskStep(jobs, started, { ...looking, isShown: () => false })).toEqual({ settled: ["a"] });
+    expect(pageTaskStep(jobs, started, () => false)).toEqual({ settled: ["a"] });
   });
 
-  it("waits while another preview is open, and opens one at a time", () => {
+  it("opens one preview and leaves the other plans on their cards", () => {
     const jobs = [task("a", "succeeded", PLAN), task("b", "succeeded", { result: { planId: "plan-2" } })];
     const both = new Map([...started, ["b", "tab-1"]]);
-    expect(pageTaskStep(jobs, both, { ...looking, previewOpen: true })).toEqual({ settled: [] });
-    expect(pageTaskStep(jobs, both, looking).settled).toEqual(["a"]);
+    const preview = { jobId: "a", planId: "plan-1" };
+    expect(pageTaskStep(jobs, both, looking)).toEqual({ preview, settled: ["a", "b"] });
   });
 
   it("is done with a task that left no plan or did not end well", () => {

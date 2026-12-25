@@ -53,12 +53,22 @@ export class BoardPage {
   /** Asks for the content of its first file; fdash answers with `code`. */
   async expectReadRefused(code: string): Promise<void> {
     await this.#content.getByRole("button", { name: "Read" }).click();
-    await expect(this.#content.getByRole("note")).toHaveText(code);
+    await this.expectCallRefused(code);
   }
 
   /** Starts a task of its plugin: one that proposes a folder beside its first file, or one that fails. */
   async startTask(task: "Propose" | "Fail"): Promise<void> {
     await this.#content.getByRole("button", { name: task }).click();
+  }
+
+  /** Runs a command of its plugin that opens a form: at once, or by itself when a task has ended. */
+  async ask(when: "Ask" | "Ask later" = "Ask"): Promise<void> {
+    await this.#content.getByRole("button", { name: when, exact: true }).click();
+  }
+
+  /** fdash refused its last call with `code`. */
+  async expectCallRefused(code: string): Promise<void> {
+    await expect(this.#content.getByRole("note")).toHaveText(code);
   }
 
   /** The jobs of its plugin it heard of, in the order they came, each with its last state. */

@@ -3,6 +3,7 @@ import {
   allTabs,
   frameJobs,
   type Keymap,
+  NOT_IN_PAGE,
   PANEL_FULL,
   pageKeys,
   type Row,
@@ -33,16 +34,20 @@ export interface TabPagesDeps {
   readonly fullWindow: boolean;
   readonly runOnTab: ViewersView["run"];
   /** The folders, dialogs and jobs around the pages; `null` in a window of its own, which has none. */
-  readonly shell:
-    | (Pick<FrameShellCalls, "runOnFile"> & {
-        /** Answers whether the folder is shown; a full panel is told to the user. */
-        readonly openFolder: (path: VfsPathDto) => boolean;
-        readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
-        readonly startTask: StartPageTask;
-        /** Every job the core has told of. */
-        readonly jobs: readonly JobDto[];
-      })
-    | null;
+  readonly shell: {
+    /** `mayOpen`: whether a dialog the command leads to may open when it comes. */
+    readonly runOnFile: (
+      ...call: [...Parameters<FrameShellCalls["runOnFile"]>, mayOpen: () => boolean]
+    ) => ReturnType<FrameShellCalls["runOnFile"]>;
+    /** Whether the user is in the page of a tab now (ADR-0045). */
+    readonly isAttended: (tabId: string) => boolean;
+    /** Answers whether the folder is shown; a full panel is told to the user. */
+    readonly openFolder: (path: VfsPathDto) => boolean;
+    readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
+    readonly startTask: StartPageTask;
+    /** Every job the core has told of. */
+    readonly jobs: readonly JobDto[];
+  } | null;
   readonly onNotice: PostMessage;
 }
 
@@ -114,7 +119,11 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
             shell === null
               ? { refusal: t("viewers.needsMainWindow") }
               : {
-                  runOnFile: (...call) => latest.current.shell?.runOnFile(...call) ?? null,
+                  runOnFile: (...call) => {
+                    const inPage = () => latest.current.shell?.isAttended(tabId) === true;
+                    if (!inPage()) return NOT_IN_PAGE;
+                    return latest.current.shell?.runOnFile(...call, inPage) ?? null;
+                  },
                   openFolder: (path) => {
                     if (makeWay !== undefined) latest.current.runOnTab(tabId, makeWay);
                     else store.dispatch({ type: "activateTab", tabId });

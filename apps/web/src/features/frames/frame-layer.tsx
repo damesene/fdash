@@ -121,6 +121,20 @@ function DrawnFrame({ frame, page, desk, rects, cover, dropOver, platform, theme
     };
     return desk.onFocusPage(tabId, () => element.current?.focus(), mayTake);
   }, [desk, tabId, enterable]);
+  useEffect(
+    () =>
+      desk.onHasUser(tabId, () => {
+        const frame = element.current;
+        // An open dialog or menu hides everything else, also from a page that took the focus by itself. While
+        // the user is in another window, the page keeps the focus of this one.
+        return (
+          frame?.ownerDocument.hasFocus() === true &&
+          frame.ownerDocument.activeElement === frame &&
+          frame.closest("[inert], [aria-hidden=true]") === null
+        );
+      }),
+    [desk, tabId],
+  );
   const takeFiles = useRef(page.onFiles);
   takeFiles.current = page.onFiles;
   useEffect(

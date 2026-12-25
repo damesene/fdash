@@ -27,26 +27,25 @@ export interface PageTaskStep {
 
 /**
  * The plan of a page's task opens its preview as soon as the task ended (`started`: job id to the tab of its
- * page), while the user still looks at that page. When they went elsewhere it waits on the job's card, as any
- * plugin's plan does, and never covers what they do now. A preview that is open is not replaced.
+ * page), while the user is in that page (`isAttended`) and no preview is open or opening. Any other plan waits
+ * on its job's card, as any plugin's plan does: it never opens over what the user does now, nor in the place of
+ * a preview they have just answered.
  */
 export function pageTaskStep(
   jobs: readonly JobDto[],
   started: ReadonlyMap<string, string>,
-  { isShown, previewOpen }: { readonly isShown: (tabId: string) => boolean; readonly previewOpen: boolean },
+  isAttended: (tabId: string) => boolean,
 ): PageTaskStep {
   const settled: string[] = [];
+  let preview: PageTaskStep["preview"];
   for (const [jobId, tabId] of started) {
     const job = jobs.find((known) => known.id === jobId);
     if (job === undefined || !ENDED.has(job.status)) continue;
-    const planId = job.status === "succeeded" ? job.result?.planId : undefined;
-    if (planId !== undefined && isShown(tabId)) {
-      if (previewOpen) continue;
-      return { preview: { jobId, planId }, settled: [...settled, jobId] };
-    }
     settled.push(jobId);
+    const planId = job.status === "succeeded" ? job.result?.planId : undefined;
+    if (preview === undefined && planId !== undefined && isAttended(tabId)) preview = { jobId, planId };
   }
-  return { settled };
+  return preview === undefined ? { settled } : { preview, settled };
 }
 
 const ENDED: ReadonlySet<JobDto["status"]> = new Set(["succeeded", "failed", "cancelled", "interrupted"]);

@@ -42,6 +42,7 @@ export class FrameDesk {
   readonly #listeners = new Set<() => void>();
   readonly #focusLeave = new Map<string, () => void>();
   readonly #focusPage = new Map<string, () => void>();
+  readonly #hasUser = new Map<string, () => boolean>();
   readonly #takeFiles = new Map<string, (files: readonly PageFile[]) => void>();
   readonly #covers = new Map<object, FrameCover>();
   /** The tab whose page gets the focus once it can take it, and what had the focus when it was asked for. */
@@ -128,6 +129,19 @@ export class FrameDesk {
   /** The page of a tab got the focus: the user is there now, so no other page takes it from them later. */
   pageFocused(tabId: string): void {
     if (this.#focusWanted?.tabId !== tabId) this.#focusWanted = null;
+  }
+
+  /** How to ask whether the focus is in the page of a tab and nothing keeps it out, set by its frame. */
+  onHasUser(tabId: string, ask: () => boolean): () => void {
+    this.#hasUser.set(tabId, ask);
+    return () => {
+      if (this.#hasUser.get(tabId) === ask) this.#hasUser.delete(tabId);
+    };
+  }
+
+  /** Whether the user is in the page of a tab now: the focus is in it and nothing lies over the pages. */
+  hasUser(tabId: string): boolean {
+    return this.#state.cover === null && this.#hasUser.get(tabId)?.() === true;
   }
 
   /** Whether the page of a tab is what a drag would drop its files on, told by the view that shows it. */

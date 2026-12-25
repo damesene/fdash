@@ -16,6 +16,11 @@ export interface DialogSlots {
    * the primary action, form or not (`dialog-primary.ts`).
    */
   readonly onSubmit?: () => void;
+  /**
+   * The view opened without the user asking for it, perhaps while they typed: the focus starts on the view
+   * itself, not on a control, and Enter runs the primary action only on its button.
+   */
+  readonly unasked?: boolean;
   /** Marks the form busy (`aria-busy`) while an answer is on its way. */
   readonly busy?: boolean;
 }

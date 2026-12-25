@@ -28,7 +28,13 @@ export {
   type FileTypeViewer,
   fileTypesOverview,
 } from "./file-types-overview.ts";
-export { type FrameCallResult, type FrameCalls, type FrameTask, PANEL_FULL } from "./frame-calls.ts";
+export {
+  type FrameCallResult,
+  type FrameCalls,
+  type FrameTask,
+  NOT_IN_PAGE,
+  PANEL_FULL,
+} from "./frame-calls.ts";
 export { FrameHost } from "./frame-host.ts";
 export type { FrameContext, FrameHostDeps, FrameStart } from "./frame-host-deps.ts";
 export { frameJobs } from "./frame-jobs.ts";

@@ -45,9 +45,10 @@ interface AutoFocusHandlers {
  * else took focus meanwhile (a menu item that starts editing the path focuses the path field;
  * Radix returns focus a task after the overlay closed). Radix would focus its trigger, which
  * these overlays do not have. An overlay opened from another one as it closes (a menu item that
- * opens a dialog) returns focus to where the first one would have (the menu's button).
+ * opens a dialog) returns focus to where the first one would have (the menu's button). In an overlay that
+ * opened `unasked` the focus starts on the overlay itself, so a key meant for something else presses nothing.
  */
-export function useFocusReturn(): AutoFocusHandlers {
+export function useFocusReturn(unasked = false): AutoFocusHandlers {
   const previous = useRef<Element | null>(null);
   // An overlay that goes away hands its return target to one that opens in the same render (a
   // menu item that opens a dialog): React runs the unmount cleanups before the new overlay's
@@ -62,6 +63,11 @@ export function useFocusReturn(): AutoFocusHandlers {
       const active = content.ownerDocument.activeElement;
       const usable = active !== null && active !== content.ownerDocument.body && active.isConnected;
       previous.current = usable ? active : (handedOver ?? active);
+      if (unasked) {
+        event.preventDefault();
+        content.focus();
+        return;
+      }
       const start = content.querySelector<HTMLElement>("[data-autofocus]") ?? startOnPrimary(content);
       if (start !== null) {
         event.preventDefault();

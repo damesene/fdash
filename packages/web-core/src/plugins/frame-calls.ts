@@ -9,6 +9,13 @@ export const PANEL_FULL: ErrorBody = {
   code: "CONFLICT",
   message: "The panel holds the most tabs it may: close one first",
 };
+
+/** Why a page's command did not run: a page the user is not in must not open dialogs (ADR-0045). */
+export const NOT_IN_PAGE: ErrorBody = {
+  code: "CONFLICT",
+  message: "The user is not in this page now: run the command when they press something in it",
+};
+
 /** A task a page starts, and what its job is called. */
 export interface FrameTask {
   readonly taskId: string;
