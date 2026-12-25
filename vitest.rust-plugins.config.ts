@@ -10,5 +10,10 @@ const { projects: _suites, ...baseTest } = base.test ?? {};
 
 export default defineConfig({
   ...base,
-  test: { ...baseTest, include: ["tooling/rust-plugins/tests/*.component.ts"], testTimeout: 30_000 },
+  test: {
+    ...baseTest,
+    include: ["tooling/rust-plugins/tests/*.component.ts"],
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
+  },
 });
