@@ -1,6 +1,6 @@
 # ADR-0038: Tab kinds, a frame layer and detachable windows
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner's go of 2026-12-24), with the amendment of 2026-12-25
 - **Date:** 2026-12-22
 
 ## Context
@@ -187,3 +187,30 @@ Each concern lives in one place, and checks keep it there, each proven to fail o
 - Order of work after v0.9.0: tab kind registry with `folder` (no behaviour change), frame layer
   and keeper, `viewer` kind with view state and the warm page setting, then the plugin page kind
   with file hand-over and drops (Shelve its first user), then `WindowHost` and detaching.
+
+## Amendment 2026-12-25: what reading the code changed
+
+The plan of the work is `docs/progress/viewer-tabs-plan.md`. Where this amendment and the text above differ, the
+amendment holds.
+
+1. **The warm page is a fresh page.** A page takes one `init` (the SDK ignores a second one), fdash cannot clear a page,
+   and a page reads settings and language only when it starts. So nothing is handed to a used page. When the last viewer
+   tab of a viewer page closes, the keeper loads that page again, hidden; it says `ready` and waits for its first `init`,
+   which the next opened file gives it. No plugin has to support this, and nothing of the last file is left in it. While
+   a viewer of the page is still open, no warm page is prepared, as the owner decided.
+2. **`FrameHost` gets its file when it starts the page**, not when it is made.
+3. **The rectangle of a frame** is not tracked by a `ResizeObserver` alone, which does not see a box that only moves. The
+   slot reports it again when the window or the layout changes. On the phone a frame is hidden while the pager moves.
+   Frames take no pointer events while something is dragged or a menu is open.
+4. **When clauses do not name kinds.** Context keys are plain names, and commands that list kinds are what the registry
+   avoids. The key is `hasListing`: the active tab lists entries. A kind's `parts` say so (`listing`). `bookmarks` is not
+   a part: it is a feature module at the end of the path row.
+5. **A kind also says** which folder a tab belongs to, which archives it needs open and which keys mean something else
+   while its tab is active.
+6. **Stored data may be less than the live data**: the folder kind's codec leaves out history and selection, as before.
+7. **Order of work.** The viewer over the whole window stops being a modal dialog before the frame layer comes, since a
+   modal dialog makes everything outside it unreachable. The view state comes after the viewer kind.
+8. **Live moves between Electron windows are open.** The spike moved a `WebContentsView`, but plugin pages in the app are
+   iframes, which cannot become views without a reload, and a view lies above everything the window's page draws.
+   Detaching is first built with a reload and the restored view state. A spike on Windows and the owner decide about
+   live moves after that; the owner's requirement of a move without a reload stands until then.
