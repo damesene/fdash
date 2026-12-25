@@ -52,13 +52,14 @@ The three forms of the same plugins are compared by the benchmark (docs/benchmar
 ## Measuring
 
 Only on an idle machine. The core is the finished build of 2c384b34 in every form, so only the plugins differ. On
-Linux from the image `fdash-bench` built at that commit (`checksum` and `renditions` ship in Rust, so their `dist` holds the component):
+Linux from the image `fdash-bench` built at that commit (the plugins ship in Rust now, so their `dist` holds the component):
 
 ```sh
-node tooling/rust-plugins/build-plugins.mjs checksum renditions
-for id in checksum renditions; do
+node tooling/rust-plugins/build-plugins.mjs
+for id in archive-zip checksum renditions; do
   mkdir -p .test-tmp/wasmtime-trial/plugins/$id
   cp -r plugins/$id/manifest.json plugins/$id/dist .test-tmp/wasmtime-trial/plugins/$id/
+  if [ -d plugins/$id/icons ]; then cp -r plugins/$id/icons .test-tmp/wasmtime-trial/plugins/$id/; fi
 done
 tar -c spikes/wasmtime/Dockerfile spikes/wasmtime/measure.sh spikes/wasmtime/host/Cargo.* spikes/wasmtime/host/src \
   spikes/wasmtime/host/tests tooling/wasm-test-plugin/plugin.wasm tooling/bench/src .test-tmp/wasmtime-trial/plugins |
@@ -67,5 +68,4 @@ docker run --rm --init -v fdash-bench-wasm:/bench fdash-bench-wasm --smoke    # 
 docker run --rm --init -v fdash-bench-wasm:/bench fdash-bench-wasm            # the comparison, /bench/out
 ```
 
-`measure.sh` runs what exists in all three forms first, then the ZIP plugin, which exists only as JavaScript: its
-figures are the "before" of its rewrite.
+The JavaScript forms are the built-in plugins of that image. Not run since `archive-zip` was added to it.

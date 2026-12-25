@@ -171,6 +171,8 @@ Besides the decisions above:
 - `renditions` ships in Rust since the same day (`plugins/renditions` 1.2.0, 1.27 MB). It needs no worker threads, so no
   plugin that ships is started with `--allow-worker` any more, and it holds no LGPL component. wasm-vips and the
   Squoosh codecs are in its JavaScript form only.
+- `archive-zip` ships in Rust since the same day (`plugins/archive-zip` 1.5.0, 0.46 MB), so no built-in plugin runs in Node any
+  more. Node stays for plugins in JavaScript.
 - The executable as shipped grew from 17.3 to 30.6 MB on Windows (17,336,320 to 30,594,560 bytes) and has 28.0 MB on Linux
   (27,951,744 bytes). `tooling/release` refuses one above 33 MB. The whole staged runtime with the Windows executable has
   58.8 MB, of 62 MB allowed.

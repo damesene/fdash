@@ -258,10 +258,10 @@ rewrite gives, the last two what the runtime gives. They run only when `--cores`
 
 ```sh
 pnpm bench:core --matrix --cores rust,rust-wasm-node,rust-wasm-host --wasm-plugins <dir> \
-  --javascript-plugins <dir> --wasm-host <file> --wasm-cache <dir> --only checksum-big-file,thumbnails,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
+  --javascript-plugins <dir> --wasm-host <file> --wasm-cache <dir> --only checksum-big-file,thumbnails,zip-list,zip-pack,zip-unpack,plugin-start-archive-zip,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
 ```
 
-`checksum` and `renditions` ship in Rust. `node tooling/rust-plugins/build-javascript.mjs` builds their JavaScript forms, kept until this
+`archive-zip`, `checksum` and `renditions` ship in Rust. `node tooling/rust-plugins/build-javascript.mjs` builds their JavaScript forms, kept until this
 comparison is done, into `node_modules/.cache/fdash-plugins/javascript`: give that folder as `--javascript-plugins`.
 The cores with WebAssembly plugins take the built-in one, or the one of `--wasm-plugins`. The Rust core runs a
 WebAssembly plugin in wasmtime by itself, so `rust-wasm-node` and `--wasm-host` need an older one with `--rust-binary`

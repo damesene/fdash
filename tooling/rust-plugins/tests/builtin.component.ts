@@ -33,7 +33,7 @@ const inRust = manifests.filter(({ entry }) => entry.runtime === "wasm");
 afterAll(endProcesses);
 
 it("covers the plugins in Rust", () => {
-  expect(inRust.map(({ id }) => id)).toEqual(["checksum", "renditions"]);
+  expect(inRust.map(({ id }) => id)).toEqual(["archive-zip", "checksum", "renditions"]);
 });
 
 describe.each(inRust)("$id", ({ id, activation, capabilities }) => {

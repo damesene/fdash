@@ -128,8 +128,7 @@ file calls.
 
 `pnpm test:rust-plugins [plugin...]` (`tooling/rust-plugins/check.mjs`) checks the built-in plugins in Rust: format,
 clippy and tests of their crates and of `packages/fdash-plugin-sdk`, then it builds them and the core and runs
-`tooling/rust-plugins/tests/*.component.ts`. Without names it lints all of them, also one that still ships in JavaScript
-(`archive-zip`). It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
+`tooling/rust-plugins/tests/*.component.ts`. Without names it checks all of them. It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
 for `renditions` clang 16 or newer (`apt install clang llvm` on Debian 13 and Ubuntu 24.04, or `node tooling/rust-plugins/build-plugins.mjs --fetch-clang`).
 `pnpm check` does not run it: run it after a change of a plugin in Rust, its SDK or the WebAssembly host. CI has the job
 "Plugins in Rust".
@@ -173,16 +172,17 @@ proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
-| Cases                | What they prove                                                                                                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
-| `plugin-tasks`       | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
-| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
-| `builtin-renditions` | The renditions plugin in both forms; worker threads for the JavaScript one alone, and only while its package is unchanged                                                                                |
-| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
-| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
-| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
-| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
+| Cases                 | What they prove                                                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intruder`            | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
+| `plugin-tasks`        | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
+| `plugin-isolation`    | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
+| `builtin-archive-zip` | The zip plugin in both forms: an archive in an archive, read whole, in part and copied out by a job; unpacked                                                                                            |
+| `builtin-renditions`  | The renditions plugin in both forms; worker threads for the JavaScript one alone, and only while its package is unchanged                                                                                |
+| `plugin-package`      | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
+| `bundled-host`        | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
+| `movie-organizer`     | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `plugin-pages`        | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
@@ -371,7 +371,7 @@ finding the cause. The 10,000 empty files are built once under `.test-tmp/startu
 `pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, Linux only,
 after `tsc -b`; not a CI job) starts built plugin hosts as the server does and prints each host's
 RSS, PSS and private memory from `/proc` (ADR-0003 "Memory per plugin host": about 44 MiB PSS per
-active plugin). Build `plugins/checksum` and `plugins/archive-zip` first to include their bundles.
+active plugin). The built-in plugins run in the core, not in such a host.
 
 `pnpm bench:core` (`tooling/bench/`, not a CI job) is the black-box core benchmark: listings,
 copies, moves, deletes, checksums, downloads, uploads and many jobs through the HTTP and WebSocket

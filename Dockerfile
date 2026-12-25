@@ -38,7 +38,7 @@ COPY tooling/rust ./tooling/rust
 COPY tooling/rust-plugins ./tooling/rust-plugins
 COPY plugins ./plugins
 RUN --mount=type=cache,id=fdash-cargo-registry,target=/usr/local/cargo/registry \
-    node tooling/rust-plugins/build-plugins.mjs checksum renditions \
+    node tooling/rust-plugins/build-plugins.mjs \
  && node tooling/rust-plugins/licence-texts.mjs
 
 # ---- build: install everything, compile, then stage the runtime files ----
@@ -65,7 +65,9 @@ RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
 # but those in Rust, which come from their own stage.
 RUN pnpm exec tsc -b apps/plugin-host \
  && pnpm exec turbo run build --filter=@fdash-app/web --filter='./plugins/*' \
-      --filter='!@fdash-app/plugin-checksum' --filter='!@fdash-app/plugin-renditions'
+      --filter='!@fdash-app/plugin-archive-zip' --filter='!@fdash-app/plugin-checksum' \
+      --filter='!@fdash-app/plugin-renditions'
+COPY --from=plugins-build /app/plugins/archive-zip/dist ./plugins/archive-zip/dist
 COPY --from=plugins-build /app/plugins/checksum/dist ./plugins/checksum/dist
 COPY --from=plugins-build /app/plugins/renditions/dist ./plugins/renditions/dist
 # The core, the bundled plugin host, the web bundle, the plugins and the licence texts; no node_modules.

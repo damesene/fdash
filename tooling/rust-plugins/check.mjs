@@ -1,6 +1,5 @@
 // `pnpm test:rust-plugins [plugin...]`: format, lints and tests of the plugins in Rust and their SDK, and the
-// tests that run the built components in the core's executable (docs/testing.md "Plugins in Rust"), of those too whose
-// JavaScript form still ships. Not part of `pnpm check`, because one of them needs clang.
+// tests that run the built components in the core's executable (docs/testing.md "Plugins in Rust"). Not part of `pnpm check`, because one of them needs clang.
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { buildDebug } from "../rust/cargo.mjs";

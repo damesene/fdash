@@ -16,7 +16,7 @@ external plugins (brief section 8.3). They may import `@fdash-app/plugin-sdk` on
 They are built with Vite like every plugin (ADR-0035, `docs/plugins.md`): `src/server.ts` into
 `dist/server.js`, pages from `ui/` into `dist/ui/`; the image ships the folders, not packages.
 
-`checksum` and `renditions` are written in Rust (ADR-0042) with `packages/fdash-plugin-sdk` and built into the WebAssembly components
+`archive-zip`, `checksum` and `renditions` are written in Rust (ADR-0042) with `packages/fdash-plugin-sdk` and built into the WebAssembly components
 `dist/server.wasm` by `tooling/rust-plugins/build-plugins.mjs`, which `pnpm build` calls. That needs Rust with the target
 `wasm32-unknown-unknown`, and clang 16 or newer for `renditions` (docs/testing.md "Plugins in Rust"). `Cargo.toml` here is the workspace of these plugins, with the versions of their crates;
 `pnpm test:rust-plugins` checks and tests them. `src/server.ts` beside `src/lib.rs` is the form before, kept until both
