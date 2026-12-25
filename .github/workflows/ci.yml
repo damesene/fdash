@@ -353,6 +353,18 @@ jobs:
             rust/target
           key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock', 'plugins/Cargo.lock', 'tooling/rust-plugins/component/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
+      - name: "Diagnosis: a held file in Git Bash"
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          /c/Windows/System32/whoami.exe //priv | grep -iE 'backup|restore'
+          cargo test --locked --manifest-path rust/Cargo.toml -p fdash-adapters --test vfs a_plugin_that_reads -- --nocapture
+      - name: "Diagnosis: a held file in PowerShell"
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          whoami /priv | Select-String -Pattern 'backup|restore'
+          cargo test --locked --manifest-path rust/Cargo.toml -p fdash-adapters --test vfs a_plugin_that_reads -- --nocapture
       - name: Format, lints and tests
         # Not Git Bash: see the step "Tests (node)". With the backup privilege Windows also lets a file be read
         # that a program shares with nobody (held_files.rs).

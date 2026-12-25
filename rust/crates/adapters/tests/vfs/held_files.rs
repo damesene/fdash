@@ -95,6 +95,9 @@ fn a_plugin_that_reads_a_file_held_alone_hears_that_it_is_busy() {
     let mut backup = File::options();
     backup.read(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
     let is_privileged = backup.open(&file).is_ok();
+    let mut plain = File::options();
+    let plain = plain.read(true).open(&file).err();
+    println!("DIAGNOSIS backup semantics opens it: {is_privileged}, a plain open fails with: {plain:?}");
     let read = read(&folder.root(), "/media/docs/a.txt");
     if is_privileged {
         assert_eq!(read.unwrap(), "a");
