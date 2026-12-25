@@ -8,6 +8,8 @@ import { lineOf } from "./versions.ts";
 
 /** Holds a folder for each API, in it one for each supported line of versions (`plugin/0.6`), in it a file for each version. */
 const API_FOLDER = "packages/contracts/api";
+/** Those of the plugin API. */
+export const PLUGIN_VERSIONS = `${API_FOLDER}/plugin`;
 
 /** Every guarded API, by the name of its folder. */
 export const readApis = async (): Promise<Readonly<Record<string, CurrentApi>>> => ({

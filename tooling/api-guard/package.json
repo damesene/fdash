@@ -5,6 +5,9 @@
   "private": true,
   "description": "Fingerprints of the plugin API and the HTTP and WebSocket API: a change without a new version fails (ADR-0048).",
   "type": "module",
+  "scripts": {
+    "seal-component": "node --conditions=@fdash-app/source src/seal-component.ts"
+  },
   "dependencies": {
     "@fdash-app/contracts": "workspace:*",
     "@fdash-app/release": "workspace:*",

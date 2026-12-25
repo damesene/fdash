@@ -5,13 +5,13 @@ The Rust twin of the JavaScript plugin `tasks` of the conformance suite
 `packages/contracts/wit` ([ADR-0037](../../docs/adr/0037-wasm-component-loader.md)). The cases of
 `plugin-isolation.conformance.ts` and `plugin-tasks.conformance.ts` and the tests in
 `rust/crates/wasm-host/tests/` run it through the same assertions as the JavaScript plugin: commands
-`echo`, `log`, `plan`, `crash` (a panic, so a trap), `hang`, `hog` (memory until there is none left) and
+`echo`, `log`, `plan`, `crash` (a panic, so a trap), `hang`, `hog` (memory until there is none left),
+`make` (a plan with the operation of the plugin) and
 `task-<name>` (also as `start-<name>`); tasks `hash` (file streams and progress, also as `sizes`),
-`folders`, `plan`, `ask`, `kv`, `log`, `functions` (every function fdash offers), `crash`, `hang`, `hog`, `escape` and `foreign` (paths outside of the roots).
+`folders`, `codes` (the error each file ends with), `reread` (a file that changes meanwhile), `plan`, `ask`, `kv`, `log`, `functions` (every function fdash offers), `crash`, `hang`, `hog`, `escape` and `foreign` (paths outside of the roots).
 
 `plugin.wasm` is committed because CI has neither the wasm target nor `wasm-tools`. Rebuild it after
-changing `src/lib.rs` or the WIT (a test of `tooling/api-guard` fails while it is built for another version of the
-API). `pnpm api:update --release` keeps a copy for each released version (docs/testing.md "Fingerprints of the APIs"):
+changing `src/lib.rs` or the WIT (a test of `tooling/api-guard` fails until then: `plugin.wasm.json` has the hashes of what it was built from). `pnpm api:update --release` keeps a copy for each released version (docs/testing.md "Fingerprints of the APIs"):
 
 ```sh
 rustup target add wasm32-unknown-unknown   # once
