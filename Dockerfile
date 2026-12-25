@@ -28,6 +28,8 @@ FROM rust-tools AS plugins-build
 # The toolchain of the image, without the components plugins/rust-toolchain.toml adds for development.
 ENV RUSTUP_TOOLCHAIN=$RUST_VERSION
 RUN rustup target add wasm32-unknown-unknown
+# For the C in `renditions`: clang compiles it for WebAssembly, llvm-ar archives it.
+RUN apt-get update && apt-get install -y --no-install-recommends clang llvm && rm -rf /var/lib/apt/lists/*
 COPY --from=node:26-trixie-slim /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 COPY packages/contracts/wit ./packages/contracts/wit
@@ -36,7 +38,7 @@ COPY tooling/rust ./tooling/rust
 COPY tooling/rust-plugins ./tooling/rust-plugins
 COPY plugins ./plugins
 RUN --mount=type=cache,id=fdash-cargo-registry,target=/usr/local/cargo/registry \
-    node tooling/rust-plugins/build-plugins.mjs checksum \
+    node tooling/rust-plugins/build-plugins.mjs checksum renditions \
  && node tooling/rust-plugins/licence-texts.mjs
 
 # ---- build: install everything, compile, then stage the runtime files ----
@@ -63,8 +65,9 @@ RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
 # but those in Rust, which come from their own stage.
 RUN pnpm exec tsc -b apps/plugin-host \
  && pnpm exec turbo run build --filter=@fdash-app/web --filter='./plugins/*' \
-      --filter='!@fdash-app/plugin-checksum'
+      --filter='!@fdash-app/plugin-checksum' --filter='!@fdash-app/plugin-renditions'
 COPY --from=plugins-build /app/plugins/checksum/dist ./plugins/checksum/dist
+COPY --from=plugins-build /app/plugins/renditions/dist ./plugins/renditions/dist
 # The core, the bundled plugin host, the web bundle, the plugins and the licence texts; no node_modules.
 COPY --from=rust-build /rust-core /rust-core
 RUN node tooling/docker/stage-runtime.mjs /runtime --rust-core /rust-core --core-version "$FDASH_VERSION" \

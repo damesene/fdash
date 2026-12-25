@@ -168,6 +168,9 @@ Besides the decisions above:
 
 - `checksum` ships in Rust since 2026-12-25 (`plugins/checksum`, 0.22 MB). Its JavaScript form stays buildable until the
   measurement (`tooling/rust-plugins/build-javascript.mjs`).
+- `renditions` ships in Rust since the same day (`plugins/renditions` 1.2.0, 1.27 MB). It needs no worker threads, so no
+  plugin that ships is started with `--allow-worker` any more, and it holds no LGPL component. wasm-vips and the
+  Squoosh codecs are in its JavaScript form only.
 - The executable as shipped grew from 17.3 to 30.6 MB on Windows (17,336,320 to 30,594,560 bytes) and has 28.0 MB on Linux
   (27,951,744 bytes). `tooling/release` refuses one above 33 MB. The whole staged runtime with the Windows executable has
   58.8 MB, of 62 MB allowed.
@@ -235,7 +238,7 @@ Besides the decisions above:
   code is 0.19 MB of it and gives the same files. It decodes WebP too, at a reduced size, which saves the most memory.
   - Licences: libwebp BSD-3-Clause with a patent grant. The crate declares MIT but ships no licence text, neither in
     the package nor in its repository. The owner accepts the declaration: our notices name the crate and its authors with
-    the standard MIT text and say that the package ships none (`spikes/wasmtime/renditions/THIRD-PARTY-NOTICES.md`).
+    the standard MIT text and say that the package ships none (`plugins/renditions/THIRD-PARTY-NOTICES.md`).
     Nothing is vendored. `libwebp-sys2` (BSD-3-Clause, with its text, libwebp 1.5.0) stays the way out.
     The two headers that turn SSE2 into WebAssembly SIMD are Emscripten's (MIT or NCSA).
   - Building needs `clang` with the WebAssembly target and `llvm-ar`, no C library and no WASI: six small headers and 80 lines

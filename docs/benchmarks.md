@@ -261,7 +261,7 @@ pnpm bench:core --matrix --cores rust,rust-wasm-node,rust-wasm-host --wasm-plugi
   --javascript-plugins <dir> --wasm-host <file> --wasm-cache <dir> --only checksum-big-file,thumbnails,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
 ```
 
-`checksum` ships in Rust. `node tooling/rust-plugins/build-javascript.mjs` builds its JavaScript form, kept until this
+`checksum` and `renditions` ship in Rust. `node tooling/rust-plugins/build-javascript.mjs` builds their JavaScript forms, kept until this
 comparison is done, into `node_modules/.cache/fdash-plugins/javascript`: give that folder as `--javascript-plugins`.
 The cores with WebAssembly plugins take the built-in one, or the one of `--wasm-plugins`. The Rust core runs a
 WebAssembly plugin in wasmtime by itself, so `rust-wasm-node` and `--wasm-host` need an older one with `--rust-binary`

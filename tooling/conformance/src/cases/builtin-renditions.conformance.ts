@@ -23,42 +23,46 @@ async function rendered(core: TestedCore, name: string, edge: number) {
 
 const WEBP = { type: "image/webp", signature: "WEBP" };
 
-describe("the renditions plugin of fdash", { timeout: 60_000 }, () => {
-  const core = useTestedCore({
-    plugins: true,
-    shipped: true,
-    async prepare({ plugins, media }) {
-      await addRenditionsPlugin(plugins);
-      const photo = await makePicture(1600, 1200, ".jpg");
-      await writeFile(join(media, "photo.jpg"), photo);
-      await writeFile(join(media, "drawing.png"), await makePicture(300, 600, ".png"));
-      // The header of the photo up to its scan, then garbage: the header reads, decoding fails.
-      const scan = photo.findIndex((byte, at) => byte === 0xff && photo[at + 1] === 0xda);
-      await writeFile(join(media, "broken.jpg"), photo.slice(0, scan + 2_000).fill(0x55, scan));
-    },
-  });
-
-  it("makes small pictures with a placeholder and the size of the original", async () => {
-    const photo = await rendered(core(), "photo.jpg", 256);
-    expect(photo).toMatchObject({ ...WEBP, size: "256x192" });
-    expect(photo.hint).toMatchObject({
-      state: "ready",
-      placeholder: { format: "thumbhash" },
-      pixelSize: { width: 1600, height: 1200 },
+describe.each(["Rust", "JavaScript"] as const)(
+  "the renditions plugin of fdash in %s",
+  { timeout: 60_000 },
+  (form) => {
+    const core = useTestedCore({
+      plugins: true,
+      shipped: true,
+      async prepare({ plugins, media }) {
+        await addRenditionsPlugin(plugins, form);
+        const photo = await makePicture(1600, 1200, ".jpg");
+        await writeFile(join(media, "photo.jpg"), photo);
+        await writeFile(join(media, "drawing.png"), await makePicture(300, 600, ".png"));
+        // The header of the photo up to its scan, then garbage: the header reads, decoding fails.
+        const scan = photo.findIndex((byte, at) => byte === 0xff && photo[at + 1] === 0xda);
+        await writeFile(join(media, "broken.jpg"), photo.slice(0, scan + 2_000).fill(0x55, scan));
+      },
     });
-    const drawing = await rendered(core(), "drawing.png", 128);
-    expect(drawing).toMatchObject({ ...WEBP, size: "64x128" });
-    expect(drawing.hint).toMatchObject({ pixelSize: { width: 300, height: 600 } });
-    expect((await rendered(core(), "photo.jpg", 256)).bytes.equals(photo.bytes)).toBe(true);
-  });
 
-  it("remembers a picture it cannot decode and makes the next one", async () => {
-    const { token } = (await hintOf(core(), "broken.jpg", { edge: 256 })) ?? {};
-    await refusal(await readRendition(core(), token), 501, "UNSUPPORTED");
-    expect((await hintOf(core(), "broken.jpg", { edge: 256 }))?.state).toBe("failed");
-    expect(await rendered(core(), "photo.jpg", 128)).toMatchObject({ ...WEBP, size: "128x96" });
-  });
-});
+    it("makes small pictures with a placeholder and the size of the original", async () => {
+      const photo = await rendered(core(), "photo.jpg", 256);
+      expect(photo).toMatchObject({ ...WEBP, size: "256x192" });
+      expect(photo.hint).toMatchObject({
+        state: "ready",
+        placeholder: { format: "thumbhash" },
+        pixelSize: { width: 1600, height: 1200 },
+      });
+      const drawing = await rendered(core(), "drawing.png", 128);
+      expect(drawing).toMatchObject({ ...WEBP, size: "64x128" });
+      expect(drawing.hint).toMatchObject({ pixelSize: { width: 300, height: 600 } });
+      expect((await rendered(core(), "photo.jpg", 256)).bytes.equals(photo.bytes)).toBe(true);
+    });
+
+    it("remembers a picture it cannot decode and makes the next one", async () => {
+      const { token } = (await hintOf(core(), "broken.jpg", { edge: 256 })) ?? {};
+      await refusal(await readRendition(core(), token), 501, "UNSUPPORTED");
+      expect((await hintOf(core(), "broken.jpg", { edge: 256 }))?.state).toBe("failed");
+      expect(await rendered(core(), "photo.jpg", 128)).toMatchObject({ ...WEBP, size: "128x96" });
+    });
+  },
+);
 
 /**
  * Worker threads leave Node's permission model, so only the plugin `renditions` as it was when the core
@@ -109,14 +113,14 @@ describe("worker threads", { timeout: 60_000 }, () => {
     const core = useTestedCore({
       plugins: true,
       async prepare({ plugins, media }) {
-        await addRenditionsPlugin(plugins);
+        await addRenditionsPlugin(plugins, "JavaScript");
         await writeFile(join(media, "photo.jpg"), await makePicture(1600, 1200, ".jpg"));
         folder = join(plugins, "renditions");
       },
     });
     beforeAll(() => appendFile(join(folder, "dist/server.js"), "\n// changed\n"));
 
-    it("the plugin of fdash makes small pictures too", async () => {
+    it("the plugin of fdash in JavaScript makes small pictures too", async () => {
       expect(await rendered(core(), "photo.jpg", 128)).toMatchObject({ ...WEBP, size: "128x96" });
     });
   });

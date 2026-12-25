@@ -13,6 +13,8 @@ COPY --from=rust /usr/local/cargo /usr/local/cargo
 COPY --from=rust /usr/local/rustup /usr/local/rustup
 # RUSTUP_TOOLCHAIN: this one as it is; plugins/rust-toolchain.toml asks for more, which the user cannot install.
 ENV RUSTUP_HOME=/usr/local/rustup RUSTUP_TOOLCHAIN=1.100.1 CARGO_HOME=/home/node/.cargo PATH=/usr/local/cargo/bin:$PATH
+# For the C in `renditions`.
+RUN apt-get update && apt-get install -y --no-install-recommends clang llvm && rm -rf /var/lib/apt/lists/*
 RUN npm install --global pnpm@12.29.0 \
  && mkdir -p /app /bench && chown node:node /app /bench
 # Data and results: a volume, because the container's own layers are slower than a disk.

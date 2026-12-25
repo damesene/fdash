@@ -95,8 +95,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
+      # Plugins are in Rust too, whatever the core.
       - uses: ./.github/actions/rust
-        if: matrix.core == 'rust' || matrix.worker == 'rust'
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       - name: Get the oldest Node for plugins
         if: matrix.oldest
         run: |
@@ -190,6 +192,8 @@ jobs:
       - uses: ./.github/actions/chromium
       # Plugins are in Rust too, whatever the core.
       - uses: ./.github/actions/rust
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       # In a step of its own, so a build without a cache does not count as the start of the server.
       - name: Build the Rust core
         if: matrix.core == 'rust'
@@ -290,6 +294,9 @@ jobs:
         run: pnpm exec vitest run --project process $VITEST_REPORTERS
       - uses: ./.github/actions/rust
         if: ${{ !cancelled() }}
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        if: ${{ !cancelled() }}
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       # Smoke start of the desktop app built from the repository: Electron starts
       # the core in a process of its own, the page lists a folder and a copy job runs in a worker
       # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so
@@ -382,8 +389,8 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/rust
       - run: rustup component add clippy rustfmt
-      # For the C in `renditions` (docs/testing.md "Plugins in Rust").
-      - run: sudo apt-get update && sudo apt-get install --yes clang llvm
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       - run: pnpm run test:rust-plugins
       - name: Licences, advisories and sources of the crates
         run: |

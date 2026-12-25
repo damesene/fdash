@@ -76,38 +76,27 @@ publish.
    does not run `ci.yml`).
 2. Update the README where it describes the state of the project (it becomes the Docker Hub
    overview).
-3. Check that the LGPL source links still answer (GPLv3 section 6(d), which LGPL-3.0 applies to the
-   wasm-vips binaries the renditions plugin ships, requires them while the release is offered):
-
-   ```sh
-   curl -sfIL https://github.com/kleisauke/wasm-vips/releases/tag/v0.0.20 >/dev/null && echo ok
-   curl -sfIL https://github.com/kleisauke/wasm-vips/tree/43f66c1e5a2f1dba561bc1aec558cb79ebf0045e >/dev/null && echo ok
-   ```
-
-   When wasm-vips is upgraded, update the version, tag and commit in `THIRD-PARTY-NOTICES.md` and
-   `plugins/renditions/THIRD-PARTY-NOTICES.md` (`tooling/release/src/staged-tree.test.ts` fails
-   while the release link names another version than `plugins/renditions/package.json`).
-4. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
+3. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
    pre-release) and commit: `chore: release 0.9.0`.
-5. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
-6. Tag and push the tag:
+4. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
+5. Tag and push the tag:
 
    ```sh
    git tag -a v0.9.0 -m "fdash 0.9.0"
    git push origin v0.9.0
    ```
 
-7. The **Release** workflow builds the image for amd64 and arm64, runs `tooling/docker/check-image.sh` on both
+6. The **Release** workflow builds the image for amd64 and arm64, runs `tooling/docker/check-image.sh` on both
    (size budget, licence texts, hardened start, jobs, a plugin, PUID/PGID, `--user`, clean stop; the image's
    staging already checked the build id and the licence texts with `release check-stage`) and then creates a **draft**
    release `fdash 0.9.0` (marked pre-release when the version has a `-`). If the image check
    fails, no draft appears: fix, delete the tag (`git push origin :v0.9.0`, `git tag -d v0.9.0`)
    and tag again.
-8. Review the draft on GitHub (Releases). Its notes list the commits since the previous tag of the
+7. Review the draft on GitHub (Releases). Its notes list the commits since the previous tag of the
    same line (a final release skips pre-releases, so `v0.9.0` lists everything since `v0.8.0`)
    grouped into Features, Fixes and Other changes, then the API version and the image names. Edit
    them: they are a draft written from commit subjects.
-9. **Publish** the release. That starts the `publish-image` job: it checks the tag against
+8. **Publish** the release. That starts the `publish-image` job: it checks the tag against
    `package.json` again, builds and checks amd64 and arm64 again, publishes them in both registries with the
    tags above and syncs the Docker Hub overview. When one platform fails, no tag appears: run the failed jobs again.
 

@@ -36,25 +36,23 @@ describe("staged runtime tree", () => {
   it("names every missing or wrong licence text", async () => {
     const files = completeTree("dev");
     files.delete("LICENSE");
-    files.delete("plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt");
+    files.delete("plugins/renditions/dist/licenses/libwebp-COPYING");
     files.set("apps/web/dist/THIRD-PARTY-LICENSES.md", "# Licenses\n");
     expect(await stagedTreeProblems(reader(files), "dev")).toEqual([
       "LICENSE is missing",
       'apps/web/dist/THIRD-PARTY-LICENSES.md does not contain "## react - "',
-      "plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt is missing",
+      "plugins/renditions/dist/licenses/libwebp-COPYING is missing",
     ]);
   });
 
-  it("requires the AGPL text, the LGPL and GPL texts of wasm-vips' parts and the web bundle's notices", () => {
+  it("requires the AGPL text, the texts of the plugins in Rust and the web bundle's notices", () => {
     const paths = REQUIRED_TEXTS.map(({ path }) => path);
     expect(paths).toEqual(
       expect.arrayContaining([
         "LICENSE",
         "apps/web/dist/THIRD-PARTY-LICENSES.md",
-        "plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt",
-        "plugins/renditions/dist/licenses/wasm-vips/GPL-3.0.txt",
-        "plugins/renditions/dist/licenses/wasm-feature-detect/LICENSE",
-        "plugins/renditions/dist/licenses/thumbhash/LICENSE",
+        "plugins/renditions/dist/licenses/libwebp-COPYING",
+        "plugins/renditions/dist/licenses/libwebp-PATENTS",
       ]),
     );
   });
@@ -67,17 +65,17 @@ describe("staged runtime tree", () => {
   });
 });
 
-describe("the LGPL source offer of the renditions plugin", () => {
-  it("links the upstream release of the wasm-vips version the plugin ships", async () => {
+describe("the notices of the renditions plugin", () => {
+  it("name the versions of libwebp's crate and texts that are built", async () => {
     const root = new URL("../../../", import.meta.url);
-    const manifest = JSON.parse(await readFile(new URL("plugins/renditions/package.json", root), "utf8")) as {
-      dependencies: Record<string, string>;
-    };
-    const link = `https://github.com/kleisauke/wasm-vips/releases/tag/v${manifest.dependencies["wasm-vips"]}`;
-    const notice = REQUIRED_TEXTS.find(({ path }) => path === "plugins/renditions/THIRD-PARTY-NOTICES.md");
-    expect(notice?.contains).toBe(link);
-    for (const file of ["plugins/renditions/THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES.md"]) {
-      expect(await readFile(new URL(file, root), "utf8")).toContain(link);
-    }
+    const notices = await readFile(new URL("plugins/renditions/THIRD-PARTY-NOTICES.md", root), "utf8");
+    const locked = await readFile(new URL("plugins/Cargo.lock", root), "utf8");
+    const version = /name = "libwebp-sys"\nversion = "([^"]+)"/.exec(locked.replaceAll("\r", ""))?.[1];
+    expect(version).toMatch(/^\d/);
+    expect(notices).toMatch(new RegExp(`libwebp-sys.* \\| ${version} `));
+    // The texts of the crates are made by the build (tooling/rust-plugins/licence-texts.mjs).
+    const texts = [...notices.matchAll(/`dist\/(licenses\/[^`]+)`/g)].map(([, text]) => text);
+    for (const text of texts.filter((name) => name !== "licenses/rust-crates.md"))
+      expect(await readFile(new URL(`plugins/renditions/${text}`, root), "utf8")).not.toBe("");
   });
 });
