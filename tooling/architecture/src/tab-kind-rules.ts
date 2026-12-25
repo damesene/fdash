@@ -6,7 +6,7 @@ export const TAB_KIND_RULES: readonly IForbiddenRuleType[] = [
     name: "tab-kinds-entry-only",
     comment: "Code outside tab-kinds/ asks tabs (tab-questions.ts) or uses a kind's entries (ADR-0038)",
     severity: "error",
-    from: { path: "^packages/web-core/src/", pathNot: "^packages/web-core/src/tab-kinds/" },
+    from: { path: "^packages/web-core/src/", pathNot: "^packages/web-core/src/(tab-kinds|testing)/" },
     to: {
       path: "^packages/web-core/src/tab-kinds/",
       pathNot: [

@@ -6,7 +6,7 @@
  * module defines the stored shape and reads it back.
  */
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
-import { decodeTabDefaults, storedBeforeKinds } from "../tab-kinds/folder/index.ts";
+import { decodeTabDefaults } from "../tab-kinds/folder/index.ts";
 import { decodeKind, encodeKind, type StoredKind } from "../tab-kinds/tab-questions.ts";
 import { isRecord } from "./is-record.ts";
 import {
@@ -21,8 +21,8 @@ import {
 
 /**
  * Version of the stored form; a change adds a step to {@link MIGRATIONS} that turns the previous
- * version into the next. 1: every tab a folder, its fields beside `locked`. 2: tabs have a kind, which
- * versions its own `data` (ADR-0038).
+ * version into the next, except until the v1 release: an older layout is not used, and the workspace
+ * starts fresh. 2: tabs have a kind, which versions its own `data` (ADR-0038).
  */
 export const WORKSPACE_LAYOUT_SCHEMA_VERSION = 2;
 
@@ -82,22 +82,7 @@ type WorkspaceLayoutMigrations = Readonly<
 >;
 
 /** Steps from each older version to the next. */
-const MIGRATIONS: WorkspaceLayoutMigrations = { 1: withKinds };
-
-/** 1 to 2: every tab was a folder, stored as the first version of the folder kind's data. */
-function withKinds(stored: Record<string, unknown>): Record<string, unknown> {
-  const tab = (raw: unknown) => ({
-    ...storedBeforeKinds(raw),
-    locked: isRecord(raw) && raw.locked === true,
-  });
-  const panel = (raw: unknown) =>
-    isRecord(raw) && Array.isArray(raw.tabs) ? { ...raw, tabs: raw.tabs.map(tab) } : raw;
-  return {
-    ...stored,
-    schemaVersion: 2,
-    panels: Array.isArray(stored.panels) ? stored.panels.map(panel) : stored.panels,
-  };
-}
+const MIGRATIONS: WorkspaceLayoutMigrations = {};
 
 /**
  * Brings a stored value to the current version; `undefined` when it is not one this code reads.

@@ -131,41 +131,12 @@ describe("the stored workspace", () => {
       "text",
       42,
       [],
-      { schemaVersion: 1 },
-      { schemaVersion: 1, panels: "x" },
+      { schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION },
+      { schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION, panels: "x" },
+      { schemaVersion: 1, panels: [] },
     ]) {
       expect(restoreWorkspace(value, ids())).toBeUndefined();
     }
-  });
-
-  it("reads version 1, where every tab was a folder without a kind", () => {
-    const tab = { location: path("a"), cursor: "x.txt", locked: true, ...defaults };
-    const restored = restoreWorkspace(
-      {
-        schemaVersion: 1,
-        activePanel: 1,
-        tabDefaults: defaults,
-        panels: [
-          { activeTab: 0, tabs: [tab] },
-          {
-            activeTab: 1,
-            tabs: [
-              { ...tab, locked: false },
-              { ...tab, location: null },
-            ],
-          },
-        ],
-      },
-      ids(),
-    );
-    const [left, right] = restored?.workspace.panels ?? [];
-    expect(left?.tabs[0]?.locked).toBe(true);
-    expect(folderIn(left?.tabs[0])).toMatchObject({ location: path("a"), cursor: "x.txt", ...defaults });
-    expect(right?.tabs.map((shown) => [folderIn(shown).location, shown.locked])).toEqual([
-      [path("a"), false],
-      [null, true],
-    ]);
-    expect(right?.activeTabId).toBe("t3");
   });
 
   it("drops a tab of a kind this version does not have", () => {
@@ -181,17 +152,23 @@ describe("the stored workspace", () => {
   });
 
   it("mends damaged parts: bad tabs are dropped, empty panels show the roots, fields take defaults", () => {
+    const folder = (data: object) => ({ kind: "folder", dataVersion: 1, data });
     const restored = restoreWorkspace(
       {
-        schemaVersion: 1,
+        schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION,
         activePanel: 7,
         tabDefaults: "broken",
         panels: [
           {
             activeTab: 1,
             tabs: [
-              { location: { rootId: 5 } },
-              { location: path("ok"), sort: { key: "colour", dir: "up" }, viewMode: "huge", cursor: 3 },
+              folder({ location: { rootId: 5 } }),
+              folder({
+                location: path("ok"),
+                sort: { key: "colour", dir: "up" },
+                viewMode: "huge",
+                cursor: 3,
+              }),
             ],
           },
           { activeTab: 9, tabs: "none" },

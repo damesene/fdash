@@ -5,7 +5,7 @@
  * filters and the input.
  */
 import type { BrowseCommand, BrowseContext } from "../../commands/browse-context.ts";
-import { activeTab } from "../../workspace/workspace-state.ts";
+import { activeTab, findTab, folderData } from "../../workspace/workspace-state.ts";
 
 /** What the filter's commands need from the app. */
 export interface FilterControls {
@@ -25,6 +25,11 @@ export function filterCommands(controls: FilterControls): readonly BrowseCommand
       id: "filter.open",
       titleKey: "commands.filter.open",
       icon: "filter",
+      // Only a listing can be filtered.
+      isEnabled: (context) => {
+        const tab = findTab(context.workspace, tabIdOf(context));
+        return tab !== undefined && folderData(tab) !== undefined;
+      },
       run: (context) => controls.open(tabIdOf(context)),
     },
     {

@@ -82,9 +82,10 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
     return this.#narrowings.get(filter.query) ?? null;
   };
 
-  /** A character typed in a file list goes to the active tab's filter, whose input takes the focus. */
+  /** A character typed in a file list (in no other tab) goes to the active tab's filter, whose input takes the focus. */
   readonly type = (text: string): boolean => {
     const tab = activeTab(this.#host.store.getState());
+    if (folderData(tab) === undefined) return false;
     this.#queryTo(tab, typeInFilter(this.#snapshot.filters, tab, text), tab.id);
     return true;
   };

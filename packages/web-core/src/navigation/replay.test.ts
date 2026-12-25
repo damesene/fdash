@@ -10,7 +10,7 @@ import { folderChanges, replayActions } from "./replay.ts";
 
 const work = { rootId: "work", segments: [] };
 const src = { rootId: "work", segments: ["src"] };
-const context = { loadId: "load-1", newTabId: () => "new" };
+const context = { loadId: "load-1", newTabId: () => "new", tabDefaults: DEFAULT_TAB_DEFAULTS };
 
 function apply(state: WorkspaceState, ...actions: WorkspaceAction[]): WorkspaceState {
   return actions.reduce(workspaceReducer, state);

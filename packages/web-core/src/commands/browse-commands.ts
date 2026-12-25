@@ -7,7 +7,14 @@
 import { isFolder, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { activeFolder, activeTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
-import { type BrowseCommand, type BrowseContext, cursorRow, rows } from "./browse-context.ts";
+import {
+  type BrowseCommand,
+  type BrowseContext,
+  cursorRow,
+  listsEntries,
+  listsFolder,
+  rows,
+} from "./browse-context.ts";
 import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
 import { go, goParent, navigateIn } from "./navigation.ts";
@@ -88,14 +95,14 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "entry.contextMenu",
     titleKey: "commands.entry.contextMenu",
     icon: "contextMenu",
-    isEnabled: (context) => context.openContextMenu !== undefined,
+    isEnabled: (context) => listsEntries(context) && context.openContextMenu !== undefined,
     run: (context) => context.openContextMenu?.(),
   },
   {
     id: "view.sortMenu",
     titleKey: "commands.view.sortMenu",
     icon: "sort",
-    isEnabled: (context) => context.openSortMenu !== undefined,
+    isEnabled: (context) => listsEntries(context) && context.openSortMenu !== undefined,
     run: (context) => context.openSortMenu?.(),
   },
   {
@@ -112,7 +119,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "navigate.parent",
     titleKey: "commands.navigate.parent",
     icon: "parent",
-    isEnabled: ({ workspace }) => folderOf(activeTab(workspace)) !== null,
+    isEnabled: listsFolder,
     run: goParent,
   },
   {
@@ -152,12 +159,14 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "path.edit",
     titleKey: "commands.path.edit",
     icon: "editPath",
+    isEnabled: listsEntries,
     run: ({ workspace, editPath }) => editPath(workspace.activePanel),
   },
   {
     id: "view.refresh",
     titleKey: "commands.view.refresh",
     icon: "refresh",
+    isEnabled: listsEntries,
     // An explicit reload (the key, the action bar, a menu, pull to refresh) says so when it is done.
     run: async ({ workspace, refresh, reloaded }) => {
       const panel = workspace.activePanel;
@@ -169,6 +178,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "view.toggleHidden",
     titleKey: "commands.view.toggleHidden",
     icon: "showHidden",
+    isEnabled: listsEntries,
     // "Show hidden files" while they are hidden, "Hide hidden files" while they are shown.
     variants: [variant("showHidden", { titleKey: "commands.view.hideHidden", icon: "hideHidden" })],
     run: ({ workspace, dispatch }) => {
@@ -181,6 +191,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
       id: `view.sortBy.${key}`,
       titleKey: `commands.view.sortBy.${key}`,
       icon: SORT_ICONS[key],
+      isEnabled: listsEntries,
       // Choosing the current key again reverses the direction.
       run: ({ workspace, dispatch }) => {
         const sort = activeFolder(workspace)?.sort;

@@ -40,6 +40,7 @@ function store(initial: WorkspaceState = createWorkspace({ panels: ["l", "r"], t
       nextId += 1;
       return `new-${nextId}`;
     },
+    tabDefaults: DEFAULT_TAB_DEFAULTS,
   };
 }
 

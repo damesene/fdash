@@ -42,8 +42,3 @@ export function folderData(tab: KindTab): FolderData | undefined {
 export function listedFolder(tab: KindTab): TabLocation {
   return folderData(tab)?.location ?? null;
 }
-
-/** A tab stored before tabs had kinds: it was a folder, in the form this kind's version 1 kept. */
-export function storedBeforeKinds(tab: unknown) {
-  return { kind: FOLDER_KIND.id, dataVersion: 1, data: tab };
-}

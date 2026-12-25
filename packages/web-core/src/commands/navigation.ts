@@ -2,9 +2,8 @@ import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   archiveHolder,
-  DEFAULT_TAB_DEFAULTS,
   type EntryNameDto,
-  folderOf,
+  listedFolder,
   type PanelIndex,
   type TabLocation,
 } from "../workspace/workspace-state.ts";
@@ -12,13 +11,13 @@ import type { BrowseContext } from "./browse-context.ts";
 
 /**
  * Shows `location` in a panel's active tab, or in a new tab of that panel when the active one is
- * locked; the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
+ * locked or lists no folder (a tab of another kind stays what it is); the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
  * through here, so locks behave the same everywhere. `freshTrail` drops the deeper folders of the
  * breadcrumb trail when the folder changes (a typed path or a loaded address, owner decision
  * 2026-12-21).
  */
 export function navigateIn(
-  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId">,
+  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId" | "tabDefaults">,
   panel: PanelIndex,
   location: TabLocation,
   cursor: EntryNameDto | null = null,
@@ -33,7 +32,7 @@ export function navigateIn(
       panel,
       id: context.newTabId(),
       location,
-      defaults: folder === undefined ? DEFAULT_TAB_DEFAULTS : viewOptions(folder),
+      defaults: folder === undefined ? context.tabDefaults : viewOptions(folder),
       cursor,
     });
     return;
@@ -56,7 +55,7 @@ export function go(context: BrowseContext, location: TabLocation, cursor: EntryN
  * parent row).
  */
 export function goParent(context: BrowseContext): void {
-  const parent = parentOf(folderOf(activeTab(context.workspace)));
+  const parent = parentOf(listedFolder(activeTab(context.workspace)));
   if (parent !== undefined) go(context, parent.location, parent.cursor);
 }
 

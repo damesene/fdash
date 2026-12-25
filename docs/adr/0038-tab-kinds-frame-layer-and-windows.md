@@ -203,8 +203,9 @@ amendment holds.
    slot reports it again when the window or the layout changes. On the phone a frame is hidden while the pager moves.
    Frames take no pointer events while something is dragged or a menu is open.
 4. **When clauses do not name kinds.** Context keys are plain names, and commands that list kinds are what the registry
-   avoids. The key is `hasListing`: the active tab lists entries. A kind's `parts` say so (`listing`). `bookmarks` is not
-   a part: it is a feature module at the end of the path row.
+   avoids. The key is `hasListing`: the active tab lists entries. It is true when the tab has a folder's data, and is no
+   flag in `parts`, which could then disagree with the data. The other `parts` come with the first kind that needs them.
+   `bookmarks` is not a part: it is a feature module at the end of the path row.
 5. **A kind also says** which folder a tab belongs to, which archives it needs open and which keys mean something else
    while its tab is active.
 6. **Stored data may be less than the live data**: the folder kind's codec leaves out history and selection, as before.

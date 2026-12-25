@@ -12,6 +12,7 @@ import {
   activeTab,
   folderOf,
   sameLocation,
+  type TabDefaults,
   type TabLocation,
   type WorkspaceAction,
   type WorkspaceState,
@@ -37,6 +38,8 @@ export interface WorkspaceAccess {
   dispatch(action: WorkspaceAction): void;
   subscribe(listener: () => void): () => void;
   newTabId(): string;
+  /** View options of a new tab (the user's settings). */
+  readonly tabDefaults: TabDefaults;
 }
 
 /** Adds entries that let the environment's Back close something before it changes folders. */
@@ -160,7 +163,12 @@ export class NavigationController implements BackEntries {
       const state = workspace.getState();
       if (sameLocation(folderOf(activeTab(state)), location)) return;
       navigateIn(
-        { workspace: state, dispatch: (action) => workspace.dispatch(action), newTabId: workspace.newTabId },
+        {
+          workspace: state,
+          dispatch: (action) => workspace.dispatch(action),
+          newTabId: workspace.newTabId,
+          tabDefaults: workspace.tabDefaults,
+        },
         state.activePanel,
         location,
         null,
@@ -217,7 +225,8 @@ export class NavigationController implements BackEntries {
         case "undo":
         case "redo":
           this.#replay(() => {
-            const context = { loadId: this.#history.loadId, newTabId: this.#workspace.newTabId };
+            const { newTabId, tabDefaults } = this.#workspace;
+            const context = { loadId: this.#history.loadId, newTabId, tabDefaults };
             const state = this.#workspace.getState();
             for (const action of replayActions(state, effect.navigation, effect.kind, context)) {
               this.#workspace.dispatch(action);

@@ -260,7 +260,8 @@ the page opens. It resolves `undefined` on an fdash without the capability.
 A small expression language over context keys, evaluated by fdash: `&& || !`, `== != < <= > >=`,
 parentheses, strings, numbers, `true`, `false`, and `key in ['a', 'b']`. A comparison with an
 unknown key is false. Keys (`WHEN_CONTEXT_KEYS`): `selectionCount`, `targetCount`, `targetKinds`,
-`allFiles`, `allFolders`, `targetExtensions` (`.zip`; `""` for none), `inFolder`, `inMount`,
+`allFiles`, `allFolders`, `targetExtensions` (`.zip`; `""` for none), `hasListing` (the active
+tab lists entries), `inFolder` (it lists a folder, not the roots), `inMount`,
 `rootWritable`, `folderWritable`, `showHidden`, `sortKey`, `sortDescending`, `viewMode`,
 `tabLocked`, `selectionMode`, `layout` (`dual`, `single`), `input` (`fine`, `coarse`), `host`
 (`server`, `desktop`), `canOpenWithSystem`, `canRevealInOs`, `canDragOut`, `canUseSystemTrash`

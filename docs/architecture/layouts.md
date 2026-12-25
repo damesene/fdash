@@ -55,20 +55,25 @@ apps/web/src/ui/
     status-line-slot.tsx     PanelStatusLine (ui-kit StatusLine with a panel's count),
                              statusLineMessages, JobsLineButton (ui-kit JobsButton)
     dual/                    DualLayout = DesktopHeader (the app menu and both PanelTabs in the
-                             panels' columns, split-columns.ts) + two Panels (path bar and list)
+                             panels' columns, split-columns.ts) + two Panels (the frame around the content of the tab)
                              with a Splitter (use-split.ts: the ratio per device) + JobsCorner (the jobs row across both panels
                              over the two status lines, the JobsListPanel rising from their
                              top with the pin, JobCards) + FunctionKeys; the status lines sit in
                              STATUS_COLUMNS (split-columns.ts: All jobs in a fourth column, the
                              message band an absolute child over columns one to three)
     single/                  SingleLayout = PhoneHeader (the app menu and PhoneTabs, one row) +
-                             SingleWorkspace (path bar, Pager with single-pages.tsx) + JobsPanel
+                             SingleWorkspace (the path row and Pager, filled by the tab's kind) + JobsPanel
                              (the jobs row and the status line with the Jobs button, the
                              JobsListPanel rising from their top, Back closes it) + PhoneActionBar,
                              all below the header inside PlacesDrawer (places-drawer.tsx, the
                              finger's store in drawer-finger.ts)
                              (action-bar-buttons.ts: actionBarItems with icons)
 ```
+
+What a tab draws is its kind's (ADR-0038): `apps/web/src/tab-kinds/tab-contents.ts` lists a `TabContent` per kind
+(`Panel` for the dual layout, `PathRow`, `Page` and `Neighbour` for the single one), under the ids of web-core's
+`TAB_KINDS` (`tab-contents.test.ts`). The layouts keep the frame: the panel and its outline, the module's footer, the
+pager, the strip. `folder/` draws the path bar and the file list.
 
 What a bar or menu offers is data from web-core (`functionKeyItems`, `actionBarItems`,
 `menuEntries`), and clicks run commands by id. The header holds no commands of its own (owner

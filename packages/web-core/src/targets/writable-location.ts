@@ -4,7 +4,7 @@
  * folder picker and the share target all ask this.
  */
 import type { RootDto, VfsPathDto } from "@fdash-app/contracts";
-import { activeTab, folderOf, type WorkspaceState } from "../workspace/workspace-state.ts";
+import { activeTab, listedFolder, type WorkspaceState } from "../workspace/workspace-state.ts";
 
 export function isWritableLocation(roots: readonly RootDto[], path: VfsPathDto): boolean {
   return (
@@ -22,6 +22,6 @@ export function writableActiveFolder(context: {
   readonly workspace: WorkspaceState;
   readonly isWritable: (path: VfsPathDto) => boolean;
 }): VfsPathDto | null {
-  const location = folderOf(activeTab(context.workspace));
+  const location = listedFolder(activeTab(context.workspace));
   return location !== null && context.isWritable(location) ? location : null;
 }

@@ -84,7 +84,12 @@ export function useShellContext(deps: ShellContextDeps) {
     (path: VfsPathDto) => {
       const workspace = store.getState();
       navigateIn(
-        { workspace, dispatch: store.dispatch, newTabId: store.newTabId },
+        {
+          workspace,
+          dispatch: store.dispatch,
+          newTabId: store.newTabId,
+          tabDefaults: store.tabDefaults,
+        },
         workspace.activePanel,
         path,
       );

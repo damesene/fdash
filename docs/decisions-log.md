@@ -928,5 +928,7 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: `pnpm test:conformance` builds the built-in plugins itself before its first case. Reason: the first build in a fresh checkout ran inside a test hook and passed its time limit.
 - 2026-12-25: The SDK's test harness refuses the keys and values fdash's store refuses (256 UTF-16 units, 64 KiB). Reason: a plugin that stores too much passed its tests and failed in fdash.
 - 2026-12-25: A tab's name comes from its kind as the labels from the root to the name (`namePath`), not as a finished title. Reason: a strip can then tell tabs of the same name apart whatever kinds they are (ADR-0038).
-- 2026-12-25: The stored workspace layout has version 2 (a tab's kind with its own data version) and a migration from version 1. Reason: it is a few lines, and nobody loses their open tabs, although the rule until v1 would allow it (ADR-0038).
+- 2026-12-25: The stored workspace layout has version 2 (a tab's kind with its own data version); an older layout is discarded and the workspace starts fresh. Reason: until the v1 release no code is kept only to migrate (AGENTS.md, ADR-0038).
 - 2026-12-25: A tab's kind and data are the fields `kindId` and `kindData`. Reason: with names used for nothing else a check by name finds every read outside `tab-kinds/`, without type information (ADR-0038).
+- 2026-12-25: A tab opened beside a tab that lists no folder (a typed path, Go home, Back) takes the view options of the settings. Reason: there is no folder tab to copy them from (ADR-0038).
+- 2026-12-25: `hasListing` and the commands ask whether a tab has the data of a folder; a kind has no separate flag for it. Reason: a flag could say something else than the data (ADR-0038).

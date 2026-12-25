@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";
-import { fakeBrowseContext } from "../../testing/index.ts";
+import { addKindWithoutListing, fakeBrowseContext, tabWithoutListing } from "../../testing/index.ts";
 import { filterCommands } from "./filter-commands.ts";
 
 describe("the filter's commands", () => {
@@ -23,5 +23,23 @@ describe("the filter's commands", () => {
     await registry.execute("filter.open", { ...context, targetTabId: "r1" });
     await registry.execute("filter.close", context);
     expect([...open]).toEqual(["r1"]);
+  });
+
+  it("open nothing in a tab that lists nothing", () => {
+    const removeKind = addKindWithoutListing();
+    try {
+      const [open] = filterCommands({ open: () => undefined, close: () => undefined, isOpen: () => false });
+      const context = fakeBrowseContext({ newTabId: () => "new", pageSize: 1 });
+      const [left, right] = context.workspace.panels;
+      const page = tabWithoutListing("page", { rootId: "media", segments: ["docs"] });
+      const workspace = {
+        ...context.workspace,
+        panels: [{ ...left, tabs: [page], activeTabId: page.id }, right] as const,
+      };
+      expect(open?.isEnabled?.(context)).toBe(true);
+      expect(open?.isEnabled?.({ ...context, workspace })).toBe(false);
+    } finally {
+      removeKind();
+    }
   });
 });
