@@ -105,6 +105,7 @@ pub(crate) async fn start_core(
         launcher: Arc::clone(&launcher),
         kv: Arc::new(SqlitePluginKvStore::new(Arc::clone(&database))),
         settings: Arc::new(JsonPluginSettingsRepository::new(state_dir)),
+        test_repository: environment.test_repository()?,
         clock: Arc::clone(&clock),
         logger: Arc::clone(&logger),
     });

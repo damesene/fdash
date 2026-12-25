@@ -28,6 +28,8 @@ use crate::run;
 use crate::user_data::store_in;
 
 const STATE: &str = include_str!("node_state.snap");
+const VERSION_1: &str = r#""schemaVersion": 1"#;
+const VERSION_2: &str = r#""schemaVersion": 2"#;
 
 fn part(name: &str) -> Json {
     json(STATE).as_object().unwrap().get(name).unwrap().clone()
@@ -273,7 +275,12 @@ fn reads_the_files_of_the_node_core_and_writes_them_the_same_way() {
     });
     for (name, content) in files.as_object().unwrap() {
         let name = name.as_str().unwrap();
-        assert_eq!(own.read(name), text(content), "{name}");
+        // Version 2 of this one also says where a plugin came from (ADR-0047); none of these came from a repository.
+        let expected = match name {
+            "plugins/state.json" => text(content).replacen(VERSION_1, VERSION_2, 1),
+            _ => text(content).to_owned(),
+        };
+        assert_eq!(own.read(name), expected, "{name}");
     }
     assert_eq!(files.as_object().unwrap().len(), 5);
 }

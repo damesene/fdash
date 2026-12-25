@@ -6,6 +6,7 @@ mod files;
 mod jobs;
 mod plans;
 mod plugin_data;
+mod plugin_repositories;
 mod plugin_settings;
 mod plugins;
 mod renditions;
@@ -90,6 +91,10 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         RouteName::SubmitPluginForm => plugin_settings::submit_form(api, input).boxed(),
         RouteName::CancelPluginForm => plugin_settings::cancel_form(api, input).boxed(),
         RouteName::ComputePluginColumn => plugin_settings::compute_column(api, input).boxed(),
+
+        RouteName::ListPluginRepositories => plugin_repositories::list(api, input).boxed(),
+        RouteName::RefreshPluginRepository => plugin_repositories::refresh(api, input).boxed(),
+        RouteName::DownloadPlugin => plugin_repositories::download(api, input).boxed(),
 
         RouteName::GetRestartState => system::restart_state(api, input).boxed(),
         RouteName::RequestRestart => system::request_restart(api, input).boxed(),

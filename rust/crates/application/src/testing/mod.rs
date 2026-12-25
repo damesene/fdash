@@ -14,6 +14,7 @@ mod plan_store;
 mod plugin_admin;
 mod plugin_fakes;
 mod plugin_host_pool;
+mod plugin_repositories;
 mod recorded_steps;
 mod recording;
 mod rendition_cache;
@@ -44,6 +45,10 @@ pub use plugin_fakes::{
     InMemoryPluginStateRepository, discovered, test_manifest,
 };
 pub use plugin_host_pool::{FakePluginHostPool, default_answer, timed_out};
+pub use plugin_repositories::{
+    FakeRepositoryClient, InMemoryPluginIndexStore, TEST_REPOSITORY_URL, indexed_plugin,
+    offered_version, plugin_index, withdrawn_version,
+};
 pub use recorded_steps::recorded_steps_of;
 pub use recording::{LogRecord, Recording, RecordingEventPublisher, RecordingLogger};
 pub use rendition_cache::InMemoryRenditionCache;

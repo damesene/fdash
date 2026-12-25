@@ -12,6 +12,6 @@ pub use sqlite::{
 };
 pub(crate) use storage::StateFile;
 pub use storage::{
-    JsonPluginSettingsRepository, JsonPluginStateRepository, JsonUserDataStore,
-    JsonUserDataStoreOptions, JsonUserSettingsRepository,
+    JsonPluginIndexStore, JsonPluginSettingsRepository, JsonPluginStateRepository,
+    JsonUserDataStore, JsonUserDataStoreOptions, JsonUserSettingsRepository,
 };

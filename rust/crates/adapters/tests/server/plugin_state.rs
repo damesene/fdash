@@ -19,6 +19,7 @@ fn record(id: &str) -> PluginStateRecord {
         reason: None,
         crash_count: 0,
         installed_version: None,
+        repository: None,
     }
 }
 
@@ -39,6 +40,7 @@ fn it_starts_empty_and_stores_records_with_the_version_and_the_next_revision() {
             reason: Some("3 crashes".to_owned()),
             crash_count: 3,
             installed_version: Some("1.2.0".to_owned()),
+            repository: Some("fdash".to_owned()),
             ..record("zip")
         },
     ];
@@ -47,14 +49,37 @@ fn it_starts_empty_and_stores_records_with_the_version_and_the_next_revision() {
     assert_eq!(
         folder.json(FILE),
         concat!(
-            r#"{"schemaVersion":1,"revision":1,"plugins":["#,
+            r#"{"schemaVersion":2,"revision":1,"plugins":["#,
             r#"{"id":"checksum","enabled":false,"crashCount":0,"disabledBy":"owner"},"#,
             r#"{"id":"zip","enabled":false,"crashCount":3,"disabledBy":"crashes","reason":"3 crashes","#,
-            r#""installedVersion":"1.2.0"}]}"#
+            r#""installedVersion":"1.2.0","repository":"fdash"}]}"#
         )
     );
     let reread = run(JsonPluginStateRepository::new(folder.path()).load()).unwrap();
     assert_eq!((reread.value, reread.revision), (records, 1));
+}
+
+/// What 0.9 stored stays: a plugin the owner disabled does not come back.
+#[test]
+fn a_file_of_the_first_version_is_read_and_its_plugins_were_uploaded() {
+    let folder = ConfigFolder::new();
+    let repository = JsonPluginStateRepository::new(folder.path());
+    let stored = r#"{"schemaVersion":1,"revision":4,"plugins":[{"id":"zip","enabled":false,"crashCount":0,"disabledBy":"owner","installedVersion":"1.0.0"}]}"#;
+    folder.write(FILE, stored);
+    let read = run(repository.load()).unwrap();
+    let expected = PluginStateRecord {
+        enabled: false,
+        disabled_by: Some(DisabledBy::Owner),
+        installed_version: Some("1.0.0".to_owned()),
+        ..record("zip")
+    };
+    assert_eq!((read.value, read.revision), (vec![expected.clone()], 4));
+    run(repository.replace(vec![expected], 4)).unwrap();
+    assert!(
+        folder
+            .json(FILE)
+            .starts_with(r#"{"schemaVersion":2,"revision":5"#)
+    );
 }
 
 #[test]
@@ -77,7 +102,7 @@ fn an_invalid_or_newer_file_is_reported_and_never_overwritten() {
     assert_eq!(detail(&broken, "file"), r#""plugins/state.json""#);
     assert!(run(repository.replace(Vec::new(), 0)).is_err());
     assert_eq!(folder.read(FILE), "{ not json");
-    folder.write(FILE, r#"{"schemaVersion":2,"revision":1,"plugins":[]}"#);
+    folder.write(FILE, r#"{"schemaVersion":3,"revision":1,"plugins":[]}"#);
     let newer = detail(&run(repository.load()), "reason");
     assert!(
         newer.contains("newer than this fdash build reads"),

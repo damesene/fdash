@@ -58,6 +58,7 @@ pub(crate) fn plugin_to_dto(view: &PluginView, os_paths: &OsPaths) -> PluginDto 
         description: view.description.clone(),
         version: plugin.version.as_str().into(),
         source: source_to_dto(plugin.source),
+        repository: text(view.repository.as_ref()),
         status: status_to_dto(plugin.status),
         reason: text(plugin.reason.as_ref()),
         permissions: PluginPermissions {
@@ -233,6 +234,8 @@ pub(crate) fn staged_to_dto(staged: &StagedPluginPackage) -> StagedPluginDto {
             },
         },
         upgrade_from: text(staged.upgrade_from.as_ref()),
+        downgrade: staged.is_downgrade.then_some(true),
+        other_source: staged.is_other_source.then_some(true),
         expires_at: timestamp(staged.expires_at),
     }
 }

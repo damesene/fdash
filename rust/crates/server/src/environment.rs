@@ -7,10 +7,23 @@ use std::{env, io, path};
 /// The variable that names the Node executable, also for a job worker.
 pub(crate) const NODE_VARIABLE: &str = "FDASH_NODE";
 
+/// The full link of the index that takes the place of the standard plugin repository in the tests of fdash. Only
+/// `http:` on this machine itself: it does not weaken the rule that everything else is `https:` (ADR-0047).
+const TEST_REPOSITORY_VARIABLE: &str = "FDASH_TEST_PLUGIN_REPOSITORY";
+
 /// The environment variables of the process, read once at startup. `fdash.yaml` can be overridden by
 /// more of them, which its loader reads.
 #[derive(Debug, Clone)]
 pub struct Environment(Vec<(OsString, OsString)>);
+
+/// See `FDASH_TEST_PLUGIN_REPOSITORY`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TestRepository {
+    /// The full link of its index.
+    pub(crate) url: String,
+    /// The only origin that may be asked without `https:`.
+    pub(crate) origin: String,
+}
 
 /// Where the parts of the installation are.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +91,26 @@ impl Environment {
             || self
                 .get("FDASH_VALIDATE_RESPONSES")
                 .is_some_and(|value| value == "1")
+    }
+
+    /// The plugin repository of a test. Any other address than one of this machine is refused.
+    pub(crate) fn test_repository(&self) -> Result<Option<TestRepository>, String> {
+        let Some(url) = self.get(TEST_REPOSITORY_VARIABLE) else {
+            return Ok(None);
+        };
+        let url = url.to_string_lossy().into_owned();
+        let origin = || {
+            let (host, _) = url.strip_prefix("http://")?.split_once('/')?;
+            let (name, port) = host.split_once(':')?;
+            port.parse::<u16>().ok()?;
+            matches!(name, "127.0.0.1" | "localhost").then(|| format!("http://{host}"))
+        };
+        let origin = origin().ok_or_else(|| {
+            format!(
+                "{TEST_REPOSITORY_VARIABLE} is for tests of fdash and takes only http://127.0.0.1:<port>/<file>"
+            )
+        })?;
+        Ok(Some(TestRepository { url, origin }))
     }
 
     /// The name of the machine, for the log.
@@ -217,6 +250,28 @@ mod tests {
         let path = join_paths([Path::new("/none"), folder.path()]).unwrap();
         let environment = Environment::new([("PATH".into(), path)]);
         assert_eq!(environment.node(), node);
+    }
+
+    #[test]
+    fn a_test_repository_is_on_this_machine() {
+        let repository =
+            |url| environment(&[("FDASH_TEST_PLUGIN_REPOSITORY", url)]).test_repository();
+        assert_eq!(environment(&[]).test_repository(), Ok(None));
+        let read = repository("http://127.0.0.1:4711/a/index.json")
+            .unwrap()
+            .unwrap();
+        assert_eq!(read.origin, "http://127.0.0.1:4711");
+        assert_eq!(read.url, "http://127.0.0.1:4711/a/index.json");
+        for refused in [
+            "http://plugins.example:80/index.json",
+            "https://plugins.example/index.json",
+            "http://127.0.0.1/index.json",
+            "http://127.0.0.1:80@plugins.example/index.json",
+            "http://127.0.0.1:4711",
+            "",
+        ] {
+            assert!(repository(refused).is_err(), "{refused}");
+        }
     }
 
     #[test]

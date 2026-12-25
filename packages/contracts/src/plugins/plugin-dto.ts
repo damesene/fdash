@@ -163,6 +163,8 @@ export const PluginSchema = z.object({
   reason: z.string().optional(),
   /** What the plugin may do (brief 8.8), shown before it is installed and in the list. */
   permissions: z.object({ fs: z.enum(["none", "read"]), network: z.array(z.string()) }),
+  /** The plugin repository it was installed from (API 6.2, ADR-0047); absent for an uploaded package. */
+  repository: z.string().min(1).optional(),
   pending: PluginPendingChangeSchema.optional(),
   /** Applying the pending change at the last start failed. */
   pendingError: ErrorBodySchema.optional(),
@@ -225,6 +227,13 @@ export const StagedPluginSchema = z.object({
   }),
   /** The installed version this package replaces at the next start; absent for a new plugin. */
   upgradeFrom: z.string().min(1).optional(),
+  /** Set when that version is newer: data it wrote may be unreadable for this one (API 6.2). */
+  downgrade: z.boolean().optional(),
+  /**
+   * Set when fdash knows a plugin of this id from another source (ADR-0047, API 6.2): its settings and data are
+   * deleted with the installation unless `keepData` is confirmed.
+   */
+  otherSource: z.boolean().optional(),
   expiresAt: TimestampSchema,
 });
 
@@ -233,6 +242,12 @@ export const InstallPluginQuery = z.object({ name: z.string().min(1).max(255) })
 
 /** `:token` of `POST /plugins/staged/:token/confirm`. */
 export const StagedPluginParams = z.object({ token: StagingTokenSchema });
+
+/**
+ * `POST /plugins/staged/:token/confirm?keepData=true` (API 6.2) keeps the settings and data of a plugin of the same
+ * id from another source (`otherSource`). Without another source they always stay.
+ */
+export const ConfirmPluginInstallQuery = z.object({ keepData: z.enum(["true", "false"]).optional() });
 
 /** `DELETE /plugins/:id?deleteData=true` also deletes the plugin's settings and stored data. */
 export const RemovePluginQuery = z.object({ deleteData: z.enum(["true", "false"]).optional() });

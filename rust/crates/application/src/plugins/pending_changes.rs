@@ -31,7 +31,10 @@ pub(super) fn with_pending_changes(
         let is_listed = result.iter().any(|entry| entry.id() == change.plugin_id);
         if let Some(manifest) = change.manifest.as_ref().filter(|_| !is_listed) {
             let mut entry = CatalogEntry {
-                view: Arc::new(staged_view(manifest)),
+                view: Arc::new(PluginView {
+                    repository: change.repository.clone(),
+                    ..staged_view(manifest)
+                }),
                 manifest: None,
                 location: String::new(),
                 staged: true,

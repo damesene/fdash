@@ -25,6 +25,7 @@ mod types;
 pub use admin::{PluginAdmin, PluginHosts, PluginLease};
 pub use api_version::{ComponentApi, ComponentInterfaces};
 pub use check_manifest::check_manifest;
+pub(crate) use check_manifest::missing_capability_names;
 pub use compatibility::incompatibility;
 pub use crash_policy::{CrashPolicy, CrashVerdict, record_failure};
 pub use host_coordinator::{PluginHostCoordinator, PluginHostCoordinatorDeps, PluginHostLimits};
@@ -52,7 +53,7 @@ pub use types::{
     MessageLevel, PluginAction, PluginCategoryDeclaration, PluginColumnDeclaration,
     PluginCommandContext, PluginCommandDeclaration, PluginCommandVariant, PluginDownloadFormat,
     PluginFileTypeDeclaration, PluginFormRequest, PluginOperationDeclaration, PluginPages,
-    PluginPendingChange, PluginPlanDraft, PluginPlanTemplate, PluginTaskOutput,
+    PluginPendingChange, PluginPlanDraft, PluginPlanTemplate, PluginSourceKnown, PluginTaskOutput,
     PluginVfsProviderSummary, PluginView, ReportCell, ReportColumn, ReportTable,
     VfsProviderDeclaration,
 };

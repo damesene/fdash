@@ -3,9 +3,10 @@
 
 use fdash_application::plugins::PluginCommandContext;
 use fdash_contracts::{
-    InvokePluginCommandRequestDto, ListPluginsResponse, PluginCommandParams, PluginFileUrlQuery,
-    PluginFileUrlResponse, PluginIdParams, PluginTaskParams, RemovePluginQuery,
-    RemovePluginQueryDeleteData, StagedPluginParams, StartPluginTaskRequest,
+    ConfirmPluginInstallQuery, ConfirmPluginInstallQueryKeepData, InvokePluginCommandRequestDto,
+    ListPluginsResponse, PluginCommandParams, PluginFileUrlQuery, PluginFileUrlResponse,
+    PluginIdParams, PluginTaskParams, RemovePluginQuery, RemovePluginQueryDeleteData,
+    StagedPluginParams, StartPluginTaskRequest,
 };
 
 use super::{Handled, name};
@@ -68,9 +69,11 @@ pub(super) async fn start_task(api: &Context, mut input: Input) -> Handled {
 }
 
 pub(super) async fn confirm_install(api: &Context, mut input: Input) -> Handled {
+    let query: ConfirmPluginInstallQuery = input.query()?;
+    let keep_data = query.keep_data == Some(ConfirmPluginInstallQueryKeepData::True);
     let token = input.params::<StagedPluginParams>()?.token;
     let packages = &api.use_cases.confirm_plugin_install;
-    let change = packages.execute(input.caller()?, &token).await?;
+    let change = packages.execute(input.caller()?, &token, keep_data).await?;
     Ok(Reply::new(change_to_dto(&change, &api.errors.os_paths)))
 }
 

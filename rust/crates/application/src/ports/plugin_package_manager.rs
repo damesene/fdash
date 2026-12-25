@@ -23,6 +23,18 @@ pub struct PluginPackageUpload {
     /// The size the client announced (`Content-Length`); the adapter still counts what arrives.
     pub size_bytes: Option<u64>,
     pub data: ByteSource,
+    /// The repository it was downloaded from; absent for a package the owner uploads.
+    pub origin: Option<PackageOrigin>,
+}
+
+/// What a plugin repository says a package is (ADR-0047). A package that is another plugin or version is refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageOrigin {
+    pub repository: String,
+    pub plugin_id: String,
+    pub version: String,
+    /// The installed version may have the same number: it came from elsewhere.
+    pub replaces_same_version: bool,
 }
 
 impl fmt::Debug for PluginPackageUpload {
@@ -47,6 +59,11 @@ pub struct StagedPluginPackage {
     pub permissions: PluginPermissions,
     /// The installed version it replaces; absent for a new plugin.
     pub upgrade_from: Option<String>,
+    /// That version is newer.
+    pub is_downgrade: bool,
+    /// fdash knows a plugin of this id from another source, whose settings and data go unless the owner keeps
+    /// them. The use case says so; an adapter answers false.
+    pub is_other_source: bool,
     /// When the staged package is discarded unless confirmed (milliseconds since the epoch).
     pub expires_at: i64,
 }
@@ -60,6 +77,10 @@ pub struct PendingPluginChange {
     pub manifest: Option<PluginManifestInfo>,
     /// A removal also deletes the plugin's settings and stored data.
     pub delete_data: bool,
+    /// The repository the staged package came from.
+    pub repository: Option<String>,
+    /// The owner keeps the settings and data of a plugin of the same id from another source.
+    pub keep_data: bool,
 }
 
 /// What applying one pending change at startup did.
@@ -85,7 +106,7 @@ pub struct AppliedPluginChange {
 /// Promises:
 /// - `stage_install` unpacks to a temporary location, validates the manifest and the range of plugin API versions,
 ///   rejects ids of built-in plugins (`CONFLICT`), the version already installed (`CONFLICT`) and
-///   packages over the size limits (`VALIDATION_ERROR`), and never activates anything. The
+///   packages over the size limits (`VALIDATION_ERROR`), and one that is not what its origin says, and never activates anything. The
 ///   permissions the package requests are returned so the use case can ask the owner to confirm
 ///   before `commit`. A staged package is discarded when it expires unconfirmed.
 /// - A plugin has at most one pending change; a new one replaces the previous one.
@@ -105,8 +126,13 @@ pub trait PluginPackageManager: fmt::Debug + Send + Sync {
         upload: PluginPackageUpload,
     ) -> Result<StagedPluginPackage, DomainError>;
 
-    /// Confirms a staged install or upgrade after the owner accepted its permissions.
-    async fn commit(&self, token: &str) -> Result<PendingPluginChange, DomainError>;
+    /// Confirms a staged install or upgrade after the owner accepted its permissions. `keep_data` is remembered
+    /// with the change.
+    async fn commit(
+        &self,
+        token: &str,
+        keep_data: bool,
+    ) -> Result<PendingPluginChange, DomainError>;
 
     /// Marks an installed plugin for removal; built-in plugins cannot be removed (`CONFLICT`).
     async fn stage_remove(
@@ -119,6 +145,9 @@ pub trait PluginPackageManager: fmt::Debug + Send + Sync {
     async fn cancel_pending(&self, plugin_id: &str) -> Result<(), DomainError>;
 
     async fn list_pending(&self) -> Result<Vec<PendingPluginChange>, DomainError>;
+
+    /// Deletes the settings and the data folder of a plugin. Only while it does not run: at the start.
+    async fn delete_data(&self, plugin_id: &str) -> Result<(), DomainError>;
 
     /// Applies pending changes (remove, upgrade, install) and discards staged packages that were never
     /// confirmed. Called once at startup before plugins load. A failing change is reported per plugin,

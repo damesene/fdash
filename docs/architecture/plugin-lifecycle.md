@@ -48,6 +48,15 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   container again (`tooling/docker/check-image.sh` checks it); in development and e2e the
   supervisor `tooling/dev/src/supervise.ts` starts the server again on exit code 75 (`pnpm dev`
   also builds the core on a source change and restarts it after a good build).
+- **Plugin repositories** (ADR-0047). `fdash-application` `repositories/` holds the rules: the sources (today the standard
+  repository alone), the index, which version fits and what is offered. The use cases are in
+  `use_cases/plugin_repositories.rs`; the ports are `PluginRepositoryClient` (network) and `PluginIndexStore` (the last
+  index). `GET /plugin-repositories` asks nobody, `POST /plugin-repositories/:id/refresh` reads the index again, and
+  `POST /plugin-repositories/:id/packages` downloads a version and stages it exactly like an upload, so the confirmation is the same
+  one. `ProcessRepositoryClient` (`fdash-adapters` `repositories/`) starts one process for each request
+  ([Processes](rust-processes.md)). A staged package keeps its source (`.pending/<id>/source.json`), which moves to the plugin's
+  record at the restart. The staged answer says `downgrade` and `otherSource`; without `?keepData=true` a plugin from another source
+  loses its settings and data at the restart.
 - **File types page** (OQ-11, owner decision 2026-12-22). "File types…" next to "Plugins…" in
   the settings opens a read-only page (`ui/file-types-dialog.tsx`, same give-way-and-come-back
   pattern as the plugins page): every file type of the enabled plugins as a ui-kit `InfoCard`
@@ -56,6 +65,10 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   .log" when it opens only some of the type's extensions) is exactly what opening a file would
   choose, the user's "Always use" choices and this device's input included. Modules add sections
   through `fileTypesSection()`. Editing the choice among plugins that disagree is deferred (OQ-11).
+- **Repositories in the UI.** The module `plugin-repositories` ([Features are modules](modules.md)) adds "Available" to the plugins page and
+  the updates to "Installed". Its downloads run one at a time in `PluginDownloads`, outside the components. A downloaded package goes to
+  the page's own confirmation (`usePluginAdmin` `ask`), which names the permissions an update adds
+  (`newPermissionTexts`), warns of an older version and asks about the data of another source.
 - **In the UI** (brief 11.11). The plugins page is a page of the settings (`ui/plugins-dialog.tsx`,
   `plugin-list-item.tsx`, `plugin-change-dialogs.tsx`; data and actions in
   `features/plugins/use-plugin-admin.ts`, texts and rules in web-core `plugins/plugin-admin.ts`):

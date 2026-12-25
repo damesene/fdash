@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 
 use fdash_adapters::plugins::{COMPILER_ARGUMENT, WasmPluginArgs};
+use fdash_adapters::repositories::FETCHER_ARGUMENT;
 use fdash_domain::JobId;
 
 /// What the process is.
@@ -19,6 +20,8 @@ pub enum Mode {
     Plugin(WasmPluginArgs),
     /// With `--fdash-compile-plugin` alone, as the core starts the compiler of one WebAssembly plugin.
     Compiler,
+    /// With `--fdash-fetch-plugin` alone, as the core starts the process that asks a plugin repository (ADR-0047).
+    Fetcher,
 }
 
 const JOB_ARGUMENT: &str = "--fdash-job=";
@@ -46,6 +49,7 @@ impl Mode {
             [] => Ok(Self::Server),
             [argument] if argument == DESKTOP_ARGUMENT => Ok(Self::Desktop),
             [argument] if argument == COMPILER_ARGUMENT => Ok(Self::Compiler),
+            [argument] if argument == FETCHER_ARGUMENT => Ok(Self::Fetcher),
             [argument] => {
                 let id = argument
                     .to_str()
@@ -76,6 +80,7 @@ mod tests {
         assert_eq!(mode(&[]), Some(Mode::Server));
         assert_eq!(mode(&["desktop"]), Some(Mode::Desktop));
         assert_eq!(mode(&["--fdash-compile-plugin"]), Some(Mode::Compiler));
+        assert_eq!(mode(&["--fdash-fetch-plugin"]), Some(Mode::Fetcher));
         let job_id = JobId::parse("job-1").unwrap();
         assert_eq!(mode(&["--fdash-job=job-1"]), Some(Mode::Worker { job_id }));
     }
@@ -88,6 +93,7 @@ mod tests {
             &["worker"],
             &["desktop", "more"],
             &["--fdash-compile-plugin", "more"],
+            &["--fdash-fetch-plugin", "more"],
             &["--fdash-job=job-1", "more"],
             &["--fdash-plugin=p"],
             &[

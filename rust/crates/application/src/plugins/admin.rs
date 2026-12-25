@@ -6,7 +6,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use fdash_domain::{DomainError, UserIdentity};
 
-use super::{PluginPages, PluginView};
+use super::{PluginPages, PluginSourceKnown, PluginView};
 use crate::ports::{GuestExport, PluginGuestAnswer, PluginGuestCall, PluginRegistry};
 
 /// Changes plugins; implemented by `PluginManager`. Errors: `NOT_FOUND` for an unknown plugin.
@@ -19,6 +19,9 @@ pub trait PluginAdmin: PluginRegistry {
 
     /// Where an enabled plugin's pages are (brief 8.7); `NOT_FOUND` when it has none or is not enabled.
     async fn pages(&self, id: &str) -> Result<PluginPages, DomainError>;
+
+    /// Where the plugin of this id came from, as far as fdash knows.
+    fn source_of(&self, id: &str) -> PluginSourceKnown;
 
     /// Reads the staged changes again and announces the plugins, after one was staged or cancelled.
     async fn refresh_pending(&self);

@@ -13,7 +13,7 @@ use super::pending_changes::with_pending_changes;
 use super::state_records::StateRecords;
 use super::{
     PluginAdmin, PluginDirectory, PluginFileAccess, PluginHostOffer, PluginManifestInfo,
-    PluginOperationDeclaration, PluginPages, PluginView, VfsProviderDeclaration,
+    PluginOperationDeclaration, PluginPages, PluginSourceKnown, PluginView, VfsProviderDeclaration,
 };
 use crate::CoreEvent;
 use crate::ports::{
@@ -145,6 +145,8 @@ impl PluginManager {
             self.records
                 .put(PluginStateRecord {
                     installed_version,
+                    // A choice about a plugin does not change where it came from.
+                    repository: self.records.of(id).and_then(|known| known.repository),
                     ..record
                 })
                 .await?;
@@ -257,6 +259,20 @@ impl PluginAdmin for PluginManager {
         })
     }
 
+    fn source_of(&self, id: &str) -> PluginSourceKnown {
+        let from = |repository: Option<String>| {
+            repository.map_or(PluginSourceKnown::Upload, PluginSourceKnown::Repository)
+        };
+        if let Some(record) = self.records.of(id) {
+            return from(record.repository);
+        }
+        // Installed before fdash wrote down where from, which was by an upload.
+        match self.entry(id) {
+            Ok(entry) if !entry.staged => from(None),
+            _ => PluginSourceKnown::Nothing,
+        }
+    }
+
     async fn refresh_pending(&self) {
         let _turn = self.changing.lock().await;
         self.read_pending().await;
@@ -320,6 +336,7 @@ fn disabled_by(by: DisabledBy, id: &str) -> PluginStateRecord {
         reason: None,
         crash_count: 0,
         installed_version: None,
+        repository: None,
     }
 }
 

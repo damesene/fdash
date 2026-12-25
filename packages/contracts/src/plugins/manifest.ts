@@ -36,7 +36,7 @@ export const PluginVersionSchema = z
   .regex(new RegExp(`^${VERSION}(?:\\+[0-9A-Za-z.-]+)?$`), "Semantic version expected");
 
 /** A capability name (ADR-0020): `kv.user`, `vfs.provider`. Unknown names count as missing. */
-const CapabilityNameSchema = z.string().regex(/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*$/);
+export const CapabilityNameSchema = z.string().regex(/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*$/);
 
 /**
  * When the core starts the plugin's host: on the first call of a command, column or VFS provider.

@@ -1,10 +1,11 @@
 //! One executable with a mode for each process: the server, the core of the desktop app, a job worker, and
-//! the processes that compile and run WebAssembly plugins.
+//! the processes that compile and run WebAssembly plugins and that ask plugin repositories.
 
 mod compiler;
 mod composition;
 mod desktop;
 mod environment;
+mod fetcher;
 mod http;
 mod mode;
 mod plugin;
@@ -33,6 +34,7 @@ pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {
         Ok(Mode::Worker { job_id }) => worker::run_worker(environment, job_id),
         Ok(Mode::Plugin(plugin)) => plugin::run_plugin(&plugin),
         Ok(Mode::Compiler) => compiler::run(),
+        Ok(Mode::Fetcher) => fetcher::run(),
         Err(error) => fail(EXIT_USAGE, &error),
     }
 }

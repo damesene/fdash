@@ -4,8 +4,8 @@ Part of the [architecture overview](../architecture.md). The rules are in ADR-00
 and ADR-0040; the format in `packages/contracts/src/ipc/link-frames.ts`.
 
 A child is linked to the process that started it by its stdin (from the parent) and its stdout (to the parent).
-Its stderr is the log. Job workers, plugin hosts, the plugin sandboxes of a worker, and the core of the desktop app
-under Electron all have this link.
+Its stderr is the log. Job workers, plugin hosts, the plugin sandboxes of a worker, the process that asks a plugin repository
+(`ipc/repository-protocol.ts`: one request, one answer, then it ends) and the core of the desktop app under Electron all have this link.
 
 | Part                                            | What it does                                                                                                                                                                                                                                                                                                       |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

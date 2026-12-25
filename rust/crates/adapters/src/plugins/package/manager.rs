@@ -18,15 +18,15 @@ use fdash_application::ports::{
     PluginPackageManager, PluginPackageUpload, StagedPluginPackage,
 };
 use fdash_domain::{DomainError, DomainErrorCode, PluginId};
-use fdash_json::{Json, WireText};
+use fdash_json::Json;
 use tokio::runtime::Handle;
 
-use super::error::{PackageError, io_error, storing_failed};
-use super::pending_area::PendingArea;
-use super::staged_record::StagedRecord;
+use super::acceptance::{check_installed, check_origin, is_older};
+use super::error::{PackageError, conflict, io_error, not_found, storing_failed};
+use super::pending_area::{PendingArea, PendingSource};
+use super::staged_record::{StagedRecord, discard_expired};
 use super::staging::{PluginPackageLimits, receive_package, remove_all, unpack_package};
 use crate::plugins::random_bytes::random_bytes;
-use crate::server::StateFile;
 use crate::system::{rename_with_retry, run_blocking};
 
 #[derive(Debug, Clone)]
@@ -98,9 +98,14 @@ impl PluginPackageManager for FsPluginPackageManager {
             .await
     }
 
-    async fn commit(&self, token: &str) -> Result<PendingPluginChange, DomainError> {
+    async fn commit(
+        &self,
+        token: &str,
+        keep_data: bool,
+    ) -> Result<PendingPluginChange, DomainError> {
         let token = token.to_owned();
-        self.run(move |packages| packages.commit(&token)).await
+        self.run(move |packages| packages.commit(&token, keep_data))
+            .await
     }
 
     async fn stage_remove(
@@ -124,6 +129,11 @@ impl PluginPackageManager for FsPluginPackageManager {
             Ok(packages.pending.changes())
         })
         .await
+    }
+
+    async fn delete_data(&self, plugin_id: &str) -> Result<(), DomainError> {
+        let id = plugin_id.to_owned();
+        self.run(move |packages| packages.delete_data(&id)).await
     }
 
     async fn apply_pending(&self) -> Vec<AppliedPluginChange> {
@@ -186,6 +196,7 @@ impl Packages {
         runtime: &Handle,
     ) -> Result<StagedPluginPackage, PackageError> {
         let options = &self.options;
+        let origin = upload.origin.clone();
         let archive = folder.join("upload.zip");
         receive_package(upload, &archive, options.limits.max_package_bytes, runtime)?;
         let unpacked = folder.join("unpacked");
@@ -193,15 +204,13 @@ impl Packages {
         fs::remove_file(archive)?;
         let manifest = unpacked.manifest;
         let id = &manifest.id;
+        let installed = self.pending.installed_version(id);
+        let version = manifest.version;
         if self.is_builtin(id) {
             return Err(conflict(format!("'{id}' is a built-in plugin"), id).into());
         }
-        let installed = self.pending.installed_version(id);
-        let version = manifest.version;
-        if installed.as_ref() == Some(&version) {
-            let message = format!("Version {version} of '{id}' is installed already");
-            return Err(conflict(message, id).into());
-        }
+        check_origin(id, &version, origin.as_ref())?;
+        check_installed(id, &version, installed.as_deref(), origin.as_ref())?;
         let ttl = i64::try_from(options.limits.staged_ttl.as_millis()).unwrap_or(i64::MAX);
         let record = StagedRecord {
             id: manifest.id.clone(),
@@ -211,6 +220,7 @@ impl Packages {
                 .chain(unpacked.sub_folder)
                 .collect(),
             expires_at: options.clock.now().saturating_add(ttl),
+            repository: origin.map(|origin| origin.repository),
         };
         record.write(folder)?;
         self.info("Plugin package staged", id, &[("version", &version)]);
@@ -219,33 +229,45 @@ impl Packages {
             plugin_id: id.as_str().to_owned(),
             name: manifest.name,
             description: manifest.description,
-            version,
             permissions: manifest.permissions,
+            is_downgrade: installed
+                .as_ref()
+                .is_some_and(|installed| is_older(&version, installed)),
+            is_other_source: false,
+            version,
             upgrade_from: installed,
             expires_at: record.expires_at,
         })
     }
 
-    fn commit(&self, token: &str) -> Result<PendingPluginChange, DomainError> {
+    fn commit(&self, token: &str, keep_data: bool) -> Result<PendingPluginChange, DomainError> {
         let _alone = self.alone();
-        let folder = self.staging_dir().join(token);
-        let record = is_token(token)
-            .then(|| StagedRecord::read(&folder))
-            .flatten()
-            .filter(|record| record.expires_at >= self.options.clock.now());
-        let record = record.ok_or_else(|| {
+        let found = StagedRecord::find(&self.staging_dir(), token, self.options.clock.now());
+        let (folder, record) = found.ok_or_else(|| {
             let message = "No staged plugin package with this token";
             DomainError::new(DomainErrorCode::NotFound, message)
         })?;
-        let StagedRecord { id, version, .. } = record;
-        let package = record
-            .root
-            .iter()
-            .fold(folder.clone(), |at, name| at.join(name));
-        let moved = self.pending.begin(&id).and_then(|target| {
-            rename_with_retry(&package, &target.join("package"))?;
-            remove_all(&folder)
-        });
+        let StagedRecord {
+            id,
+            version,
+            root,
+            repository,
+            ..
+        } = record;
+        let package = root.iter().fold(folder.clone(), |at, name| at.join(name));
+        let source = PendingSource {
+            repository,
+            keep_data,
+        };
+        let begun = self.pending.begin(&id);
+        let target = begun.map_err(|error| io_error("The package could not be staged", &error))?;
+        // First: a package that is there without it would count as an upload.
+        source
+            .write(&target)
+            .map_err(|reason| storing_failed("The package could not be staged", reason))?;
+        let moved = {
+            rename_with_retry(&package, &target.join("package")).and_then(|()| remove_all(&folder))
+        };
         moved.map_err(|error| io_error("The package could not be staged", &error))?;
         let is_new = self.pending.installed_version(&id).is_none();
         let kind = if is_new { "install" } else { "upgrade" };
@@ -261,6 +283,8 @@ impl Packages {
             },
             manifest: None,
             delete_data: false,
+            repository: source.repository,
+            keep_data,
         }))
     }
 
@@ -280,20 +304,16 @@ impl Packages {
             return Err(not_installed());
         }
         let _alone = self.alone();
-        let message = "The removal could not be staged";
-        let target = self.pending.begin(&id);
-        let target = target.map_err(|error| io_error(message, &error))?;
-        let removal = [(WireText::from("deleteData"), Json::Bool(delete_data))];
-        StateFile::new(target.join("remove.json"))
-            .write(&Json::Object(removal.into_iter().collect()))
-            .map_err(|reason| storing_failed(message, reason))?;
+        let change = self.pending.stage_removal(&id, delete_data)?;
         self.info("Plugin change staged", &id, &[("change", "remove")]);
-        Ok(PendingPluginChange {
-            plugin_id: plugin_id.to_owned(),
-            change: PluginPendingChange::Remove,
-            manifest: None,
-            delete_data,
-        })
+        Ok(change)
+    }
+
+    fn delete_data(&self, plugin_id: &str) -> Result<(), DomainError> {
+        let id = PluginId::parse(plugin_id)
+            .map_err(|_| not_found(format!("No plugin '{plugin_id}'"), plugin_id))?;
+        remove_all(&self.options.data_dir.join(id.as_str()))
+            .map_err(|error| io_error("The data of the plugin could not be deleted", &error))
     }
 
     fn cancel_pending(&self, plugin_id: &str) -> Result<(), DomainError> {
@@ -312,32 +332,6 @@ impl Packages {
     /// in progress (or one that failed); it is removed at the next start by `apply_pending`.
     fn sweep_expired(&self) {
         let _alone = self.alone();
-        let now = self.options.clock.now();
-        let entries = fs::read_dir(self.staging_dir());
-        for entry in entries.into_iter().flatten().flatten() {
-            let folder = entry.path();
-            if StagedRecord::read(&folder).is_some_and(|record| record.expires_at < now) {
-                // One that stays is swept again, and never committed.
-                drop(remove_all(&folder));
-            }
-        }
+        discard_expired(&self.staging_dir(), self.options.clock.now());
     }
-}
-
-fn conflict(message: impl Into<String>, id: &PluginId) -> DomainError {
-    about(DomainErrorCode::Conflict, message, id.as_str())
-}
-
-fn not_found(message: String, id: &str) -> DomainError {
-    about(DomainErrorCode::NotFound, message, id)
-}
-
-fn about(code: DomainErrorCode, message: impl Into<String>, id: &str) -> DomainError {
-    DomainError::new(code, message).with_details([("pluginId", id.into())])
-}
-
-/// `^[A-Za-z0-9_-]{16,64}$`: a token names a folder.
-fn is_token(token: &str) -> bool {
-    let is_allowed = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-');
-    (16..=64).contains(&token.len()) && token.bytes().all(is_allowed)
 }

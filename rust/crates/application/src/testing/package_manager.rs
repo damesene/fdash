@@ -24,12 +24,15 @@ pub struct InMemoryPluginPackageManager {
     pub installed: Mutex<HashMap<String, String>>,
     pub builtin: HashSet<String>,
     pub failing: HashSet<String>,
+    /// The plugins whose data was deleted without removing them.
+    pub data_deleted: Mutex<Vec<String>>,
     state: Mutex<Packages>,
 }
 
 #[derive(Debug, Default)]
 struct Packages {
-    staged: HashMap<String, PluginManifestInfo>,
+    /// With the repository each came from.
+    staged: HashMap<String, (PluginManifestInfo, Option<String>)>,
     pending: BTreeMap<String, PendingPluginChange>,
     tokens: u32,
 }
@@ -57,6 +60,7 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
         &self,
         upload: PluginPackageUpload,
     ) -> Result<StagedPluginPackage, DomainError> {
+        let origin = upload.origin;
         // Read to the end, as the file adapter does.
         upload.data.try_for_each(|_| async { Ok(()) }).await?;
         let manifest = self.packages.get(&upload.file_name).ok_or_else(|| {
@@ -69,13 +73,24 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
             return conflict("This is a built-in plugin");
         }
         let current = lock(&self.installed).get(id).cloned();
-        if current.as_ref() == Some(&manifest.version) {
+        if let Some(origin) = &origin
+            && (origin.plugin_id != id || origin.version != manifest.version)
+        {
+            let message = "The package is another one";
+            return Err(error(DomainErrorCode::ValidationError, message, id));
+        }
+        let replaces = origin
+            .as_ref()
+            .is_some_and(|from| from.replaces_same_version);
+        if current.as_ref() == Some(&manifest.version) && !replaces {
             return conflict("This version is installed already");
         }
         let mut state = lock(&self.state);
         state.tokens += 1;
         let token = format!("staged-token-{:04}", state.tokens);
-        state.staged.insert(token.clone(), manifest.clone());
+        let repository = origin.map(|from| from.repository);
+        let staged = (manifest.clone(), repository);
+        state.staged.insert(token.clone(), staged);
         Ok(StagedPluginPackage {
             token,
             plugin_id: id.to_owned(),
@@ -84,12 +99,18 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
             version: manifest.version.clone(),
             permissions: manifest.permissions.clone(),
             upgrade_from: current,
+            is_downgrade: false,
+            is_other_source: false,
             expires_at: 15 * 60_000,
         })
     }
 
-    async fn commit(&self, token: &str) -> Result<PendingPluginChange, DomainError> {
-        let manifest = lock(&self.state).staged.remove(token).ok_or_else(|| {
+    async fn commit(
+        &self,
+        token: &str,
+        keep_data: bool,
+    ) -> Result<PendingPluginChange, DomainError> {
+        let (manifest, repository) = lock(&self.state).staged.remove(token).ok_or_else(|| {
             let message = "No staged package with this token";
             DomainError::new(DomainErrorCode::NotFound, message)
         })?;
@@ -104,6 +125,8 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
             change,
             manifest: Some(manifest),
             delete_data: false,
+            repository,
+            keep_data,
         }))
     }
 
@@ -128,6 +151,8 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
             change: PluginPendingChange::Remove,
             manifest: None,
             delete_data,
+            repository: None,
+            keep_data: false,
         }))
     }
 
@@ -139,6 +164,11 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
 
     async fn list_pending(&self) -> Result<Vec<PendingPluginChange>, DomainError> {
         Ok(lock(&self.state).pending.values().cloned().collect())
+    }
+
+    async fn delete_data(&self, plugin_id: &str) -> Result<(), DomainError> {
+        lock(&self.data_deleted).push(plugin_id.to_owned());
+        Ok(())
     }
 
     async fn apply_pending(&self) -> Vec<AppliedPluginChange> {

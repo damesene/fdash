@@ -63,7 +63,11 @@ pub(super) fn build_catalog(
         } else {
             check_manifest(&manifest, offer).into_iter().next()
         };
-        let (status, reason) = stored_status(records.get(id.as_str()).copied());
+        let record = records.get(id.as_str()).copied();
+        let (status, reason) = stored_status(record);
+        let repository = record
+            .filter(|_| source == PluginSource::Installed)
+            .and_then(|record| record.repository.clone());
         let version = manifest.version.clone();
         let plugin = Plugin {
             id,
@@ -77,7 +81,10 @@ pub(super) fn build_catalog(
             None => plugin,
         };
         CatalogEntry {
-            view: Arc::new(full_view(plugin, &manifest)),
+            view: Arc::new(PluginView {
+                repository,
+                ..full_view(plugin, &manifest)
+            }),
             manifest: Some(Arc::new(manifest)),
             location: found.location,
             staged: false,
@@ -177,6 +184,7 @@ pub(super) fn bare_view(plugin: Plugin, permissions: PluginPermissions) -> Plugi
         plugin,
         description: None,
         permissions,
+        repository: None,
         pending: None,
         pending_error: None,
         commands: Vec::new(),
@@ -326,6 +334,7 @@ mod tests {
             reason: reason.map(str::to_owned),
             crash_count,
             installed_version: None,
+            repository: None,
         }
     }
 

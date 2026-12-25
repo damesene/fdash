@@ -7,10 +7,10 @@ use bytes::Bytes;
 use fdash_application::plugins::{
     ManifestOperation, ManifestPage, ManifestVfsProvider, ManifestViewer, PluginAdmin as _,
     PluginDirectory as _, PluginFileAccess, PluginManager, PluginManagerDeps, PluginPages,
-    PluginPendingChange, PluginRuntime, PluginVfsProviderSummary,
+    PluginPendingChange, PluginRuntime, PluginSourceKnown, PluginVfsProviderSummary,
 };
 use fdash_application::ports::{
-    DisabledBy, DiscoveredPlugin, PluginHostSpec, PluginKvScope, PluginKvStore as _,
+    DisabledBy, DiscoveredPlugin, PackageOrigin, PluginHostSpec, PluginKvScope, PluginKvStore as _,
     PluginPackageManager as _, PluginPackageUpload, PluginRegistry as _, PluginStateRecord,
     PluginStateRepository, byte_source,
 };
@@ -70,6 +70,7 @@ fn enabled(id: &str) -> PluginStateRecord {
         reason: None,
         crash_count: 0,
         installed_version: None,
+        repository: None,
     }
 }
 
@@ -351,9 +352,10 @@ fn lists_pending_changes_and_applies_them_at_the_next_start() {
         file_name: "staged.tgz".to_owned(),
         size_bytes: None,
         data: byte_source(Bytes::new()),
+        origin: None,
     };
     let token = run(packages.stage_install(upload)).unwrap().token;
-    run(packages.commit(&token)).unwrap();
+    run(packages.commit(&token, false)).unwrap();
     let version = "1.0.0".to_owned();
     let viewer = ("viewer".to_owned(), version.clone());
     packages.installed.lock().unwrap().extend([viewer]);
@@ -377,4 +379,107 @@ fn lists_pending_changes_and_applies_them_at_the_next_start() {
     assert_eq!(staged.pending, Some(install));
     let error = staged.pending_error.as_ref().unwrap();
     assert_eq!(error.code, DomainErrorCode::IoError);
+}
+
+/// Installs `tidy` 1.0.0 from `repository` and starts again.
+struct Sources {
+    packages: Arc<InMemoryPluginPackageManager>,
+    kv: Arc<InMemoryPluginKvStore>,
+    state: Arc<InMemoryPluginStateRepository>,
+}
+
+impl Sources {
+    fn new() -> Self {
+        let mut packages = InMemoryPluginPackageManager::default();
+        let manifest = test_manifest("tidy");
+        packages.packages.insert("tidy".to_owned(), manifest);
+        Self {
+            packages: Arc::new(packages),
+            kv: Arc::default(),
+            state: Arc::default(),
+        }
+    }
+
+    fn start(&self) -> PluginManager {
+        let manager = PluginManager::new(PluginManagerDeps {
+            packages: Some(self.packages.clone()),
+            kv: Some(self.kv.clone()),
+            ..manager_deps(self.state.clone())
+        });
+        run(manager.load()).unwrap();
+        manager
+    }
+
+    /// The manager after the installation, and whether the plugin still finds what it stored before.
+    fn install(&self, repository: Option<&str>, keep_data: bool) -> (PluginManager, bool) {
+        let (scope, key) = (PluginKvScope::Global, "k".into());
+        run(self.kv.set("tidy", &scope, &key, Json::Null, 100)).unwrap();
+        let origin = repository.map(|repository| PackageOrigin {
+            repository: repository.to_owned(),
+            plugin_id: "tidy".to_owned(),
+            version: "1.0.0".to_owned(),
+            replaces_same_version: true,
+        });
+        self.packages.installed.lock().unwrap().remove("tidy");
+        let upload = PluginPackageUpload {
+            file_name: "tidy".to_owned(),
+            size_bytes: None,
+            data: byte_source(Bytes::new()),
+            origin,
+        };
+        let token = run(self.packages.stage_install(upload)).unwrap().token;
+        run(self.packages.commit(&token, keep_data)).unwrap();
+        let manager = self.start();
+        let kept = run(self.kv.get("tidy", &scope, &key)).unwrap().is_some();
+        (manager, kept)
+    }
+}
+
+#[test]
+fn a_plugin_from_another_source_starts_without_the_data_of_the_first() {
+    let test = Sources::new();
+    let (manager, kept) = test.install(None, false);
+    assert!(kept, "nothing was known of the id before");
+    assert_eq!(manager.source_of("tidy"), PluginSourceKnown::Upload);
+    let (manager, kept) = test.install(Some("fdash"), false);
+    assert!(!kept);
+    assert_eq!(*test.packages.data_deleted.lock().unwrap(), ["tidy"]);
+    let source = PluginSourceKnown::Repository("fdash".to_owned());
+    assert_eq!(manager.source_of("tidy"), source);
+    // An update from the same source keeps everything.
+    assert!(test.install(Some("fdash"), false).1);
+    // The owner may keep the data on purpose.
+    let (manager, kept) = test.install(None, true);
+    assert!(kept);
+    assert_eq!(manager.source_of("tidy"), PluginSourceKnown::Upload);
+    assert_eq!(manager.source_of("unknown"), PluginSourceKnown::Nothing);
+}
+
+#[test]
+fn the_source_outlives_a_removal_that_keeps_the_data() {
+    let test = Sources::new();
+    test.install(Some("fdash"), false);
+    run(test.packages.stage_remove("tidy", false)).unwrap();
+    let manager = test.start();
+    let source = PluginSourceKnown::Repository("fdash".to_owned());
+    assert_eq!(manager.source_of("tidy"), source);
+    assert!(!test.install(None, false).1);
+    run(test.packages.stage_remove("tidy", true)).unwrap();
+    let manager = test.start();
+    assert_eq!(manager.source_of("tidy"), PluginSourceKnown::Nothing);
+}
+
+#[test]
+fn switching_a_plugin_off_does_not_change_where_it_came_from() {
+    let from_fdash = PluginStateRecord {
+        repository: Some("fdash".to_owned()),
+        ..enabled("tidy")
+    };
+    let state = Arc::new(InMemoryPluginStateRepository::new(vec![from_fdash]));
+    let packages = [discovered(test_manifest("tidy"), PluginSource::Installed)];
+    let Plugins { manager, .. } = Plugins::with_state(packages, state);
+    let disabled = run(manager.disable("tidy")).unwrap();
+    assert_eq!(disabled.repository.as_deref(), Some("fdash"));
+    let source = PluginSourceKnown::Repository("fdash".to_owned());
+    assert_eq!(manager.source_of("tidy"), source);
 }

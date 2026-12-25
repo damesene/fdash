@@ -11,7 +11,7 @@ use fdash_adapters::plugins::package::{
 };
 use fdash_application::plugins::{PluginHostOffer, PluginPendingChange};
 use fdash_application::ports::{
-    Clock, PluginDiscovery as _, PluginPackageManager as _, PluginPackageUpload,
+    Clock, PackageOrigin, PluginDiscovery as _, PluginPackageManager as _, PluginPackageUpload,
     StagedPluginPackage, byte_source,
 };
 use fdash_application::testing::{FakeClock, RecordingLogger};
@@ -108,6 +108,7 @@ fn package(entries: &[Entry]) -> PluginPackageUpload {
         file_name: "plugin.fdplug".to_owned(),
         size_bytes: bytes.len().try_into().ok(),
         data: byte_source(bytes),
+        origin: None,
     }
 }
 
@@ -135,7 +136,7 @@ impl Setup {
 
     async fn confirm(&self, id: &str, version: &str) {
         let staged = self.stage(id, version).await;
-        self.manager.commit(&staged.token).await.unwrap();
+        self.manager.commit(&staged.token, false).await.unwrap();
     }
 
     async fn install(&self, id: &str, version: &str) {
@@ -187,7 +188,7 @@ fn stages_a_package_confirms_it_and_installs_it_at_the_next_start() {
         assert_eq!(staged.token.len(), 32);
         assert_eq!(setup.pending().await, []);
 
-        let pending = setup.manager.commit(&staged.token).await.unwrap();
+        let pending = setup.manager.commit(&staged.token, false).await.unwrap();
         assert_eq!(
             (&*pending.plugin_id, pending.change),
             ("movies", install("1.0.0"))
@@ -210,7 +211,7 @@ fn upgrades_an_installed_plugin_replacing_its_version_folder() {
         setup.install("movies", "1.0.0").await;
         let second = setup.stage("movies", "1.2.0").await;
         assert_eq!(second.upgrade_from.as_deref(), Some("1.0.0"));
-        let pending = setup.manager.commit(&second.token).await.unwrap();
+        let pending = setup.manager.commit(&second.token, false).await.unwrap();
         let version = "1.2.0".to_owned();
         assert_eq!(pending.change, PluginPendingChange::Upgrade { version });
         setup.apply().await;
@@ -335,6 +336,7 @@ fn a_package_is_judged_by_its_content_and_not_by_its_name() {
         file_name: "movies.fdplug".to_owned(),
         size_bytes: None,
         data: byte_source(b"no zip".to_vec()),
+        origin: None,
     };
     let refused = run(setup.manager.stage_install(upload));
     assert_eq!(code(refused), DomainErrorCode::ValidationError);
@@ -432,11 +434,102 @@ fn an_upload_that_breaks_off_leaves_nothing_staged() {
         file_name: "plugin.zip".to_owned(),
         size_bytes: None,
         data: stream::iter([Ok("PK".into()), Err(lost)]).boxed(),
+        origin: None,
     };
     let error = run(setup.manager.stage_install(upload)).unwrap_err();
     assert_eq!(error.code, DomainErrorCode::IoError);
     assert_eq!(error.message, "The package could not be stored");
     assert_eq!(setup.folder.names("plugins/.staging"), [""; 0]);
+}
+
+/// The package of a plugin as a repository offers it under this name and version.
+fn downloaded(upload: PluginPackageUpload, id: &str, version: &str) -> PluginPackageUpload {
+    PluginPackageUpload {
+        origin: Some(PackageOrigin {
+            repository: "fdash".to_owned(),
+            plugin_id: id.to_owned(),
+            version: version.to_owned(),
+            replaces_same_version: false,
+        }),
+        ..upload
+    }
+}
+
+#[test]
+fn remembers_where_a_package_came_from_and_whether_its_data_stays() {
+    let setup = setup();
+    run(async {
+        let upload = downloaded(plugin("movies", "1.0.0"), "movies", "1.0.0");
+        let staged = setup.manager.stage_install(upload).await.unwrap();
+        setup.manager.commit(&staged.token, true).await.unwrap();
+        setup.confirm("other", "1.0.0").await;
+        let pending = setup.manager.list_pending().await.unwrap().into_iter();
+        let sources: Vec<_> = pending
+            .map(|change| (change.repository, change.keep_data))
+            .collect();
+        assert_eq!(sources, [(Some("fdash".to_owned()), true), (None, false)]);
+        let applied = setup.manager.apply_pending().await;
+        assert_eq!(applied[0].change.repository.as_deref(), Some("fdash"));
+    });
+    assert_eq!(setup.folder.names("plugins/movies"), ["1.0.0"]);
+}
+
+#[test]
+fn refuses_a_package_that_is_not_what_the_repository_names() {
+    let setup = setup();
+    for (id, version) in [("films", "1.0.0"), ("movies", "1.0.1")] {
+        let upload = downloaded(plugin("movies", "1.0.0"), id, version);
+        let error = run(setup.manager.stage_install(upload)).unwrap_err();
+        assert_eq!(error.code, DomainErrorCode::ValidationError);
+        assert!(error.message.contains("movies 1.0.0"), "{}", error.message);
+    }
+    assert_eq!(setup.folder.names("plugins/.staging"), [""; 0]);
+}
+
+#[test]
+fn a_download_that_fails_says_why() {
+    let setup = setup();
+    let why = DomainError::new(DomainErrorCode::ValidationError, "wrong checksum");
+    let upload = PluginPackageUpload {
+        data: stream::iter([Ok("PK".into()), Err(why.clone())]).boxed(),
+        ..downloaded(plugin("movies", "1.0.0"), "movies", "1.0.0")
+    };
+    assert_eq!(run(setup.manager.stage_install(upload)), Err(why));
+    assert_eq!(setup.folder.names("plugins/.staging"), [""; 0]);
+}
+
+#[test]
+fn says_when_the_installed_version_is_newer_and_replaces_the_same_one_only_from_elsewhere() {
+    let setup = setup();
+    run(async {
+        setup.install("movies", "1.10.0").await;
+        assert!(setup.stage("movies", "1.9.0").await.is_downgrade);
+        assert!(setup.stage("movies", "1.10.0-beta.1").await.is_downgrade);
+        assert!(!setup.stage("movies", "1.11.0").await.is_downgrade);
+        let mut same = downloaded(plugin("movies", "1.10.0"), "movies", "1.10.0");
+        if let Some(origin) = &mut same.origin {
+            origin.replaces_same_version = true;
+        }
+        let staged = setup.manager.stage_install(same).await.unwrap();
+        assert!(!staged.is_downgrade);
+        setup.manager.commit(&staged.token, false).await.unwrap();
+        assert_eq!(setup.apply().await, [("movies".to_owned(), None)]);
+        assert_eq!(setup.installed().await, ["movies@1.10.0"]);
+    });
+}
+
+#[test]
+fn deletes_the_data_folder_of_one_plugin() {
+    let setup = setup();
+    for id in ["movies", "other"] {
+        let file = format!("plugin-data/{id}/settings.json");
+        setup.folder.write(&file, "{}");
+    }
+    run(setup.manager.delete_data("movies")).unwrap();
+    run(setup.manager.delete_data("movies")).unwrap();
+    assert_eq!(setup.folder.names("plugin-data"), ["other"]);
+    let refused = run(setup.manager.delete_data("../plugin-data"));
+    assert_eq!(code(refused), DomainErrorCode::NotFound);
 }
 
 #[test]
@@ -446,14 +539,14 @@ fn forgets_a_staged_package_that_expired_or_was_never_confirmed_before_a_restart
     run(async {
         let staged = setup.stage("movies", "1.0.0").await;
         clock.advance(30 * 60_000 + 1);
-        let late = setup.manager.commit(&staged.token).await;
+        let late = setup.manager.commit(&staged.token, false).await;
         assert_eq!(code(late), DomainErrorCode::NotFound);
         // The next upload discards it.
         let other = setup.stage("other", "1.0.0").await;
         assert_eq!(setup.folder.names("plugins/.staging"), [&*other.token]);
         setup.apply().await;
         for token in [&*other.token, "../../plugins", ""] {
-            let gone = setup.manager.commit(token).await;
+            let gone = setup.manager.commit(token, false).await;
             assert_eq!(code(gone), DomainErrorCode::NotFound, "{token}");
         }
     });
@@ -469,7 +562,7 @@ fn of_two_confirmations_at_once_one_stages_the_package_and_one_finds_nothing() {
     let (come, has_come) = mpsc::channel();
     let (release, released) = mpsc::channel();
     *clock.hold.lock().unwrap() = Some((come, released));
-    let confirm = || run(setup.manager.commit(&staged.token)).map(|pending| pending.change);
+    let confirm = || run(setup.manager.commit(&staged.token, false)).map(|pending| pending.change);
     let mut confirmed = std::thread::scope(|scope| {
         let held = scope.spawn(confirm);
         has_come.recv().unwrap();

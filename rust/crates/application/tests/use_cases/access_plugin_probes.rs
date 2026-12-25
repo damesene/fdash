@@ -29,11 +29,12 @@ probe!(StagePluginInstall, |it, owner| {
         file_name: NEW_PACKAGE.to_owned(),
         size_bytes: None,
         data: bytes(&["p"]),
+        origin: None,
     };
     Seen::of(it.execute(owner, upload).await)
 });
 probe!(ConfirmPluginInstall, |it, owner| {
-    Seen::of(it.execute(owner, STAGED_TOKEN).await)
+    Seen::of(it.execute(owner, STAGED_TOKEN, false).await)
 });
 probe!(RemovePlugin, |it, owner| Seen::of(
     it.execute(owner, PLUGIN, false).await
@@ -41,6 +42,15 @@ probe!(RemovePlugin, |it, owner| Seen::of(
 probe!(CancelPluginChange, |it, owner| Seen::of(
     it.execute(owner, PLUGIN).await
 ));
+probe!(ListPluginRepositories, |it, owner| {
+    Seen::count(it.execute(owner).await, Vec::len)
+});
+probe!(RefreshPluginRepository, |it, owner| Seen::of(
+    it.execute(owner, "fdash", false).await
+));
+probe!(DownloadPlugin, |it, owner| {
+    Seen::of(it.execute(owner, "fdash", "tidy", "1.0.0").await)
+});
 probe!(InvokePluginCommand, |it, owner| {
     Seen::of(it.execute(owner, PLUGIN, COMMAND, command_context()).await)
 });

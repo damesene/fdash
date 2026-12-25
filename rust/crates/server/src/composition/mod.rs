@@ -4,6 +4,7 @@
 mod core;
 mod event_bus;
 mod plugin_adapters;
+mod plugin_repositories;
 mod run_async;
 mod run_server;
 mod shutdown;

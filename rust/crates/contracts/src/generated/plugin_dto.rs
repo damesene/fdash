@@ -23,6 +23,28 @@ pub static CAPABILITY_QUERY: Schema = Schema::Object { others: OtherFields::Drop
     Field { name: "token", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }, TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 65_536, message: None })] } },
 ] };
 
+/// `ConfirmPluginInstallQuery`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConfirmPluginInstallQuery {
+    pub keep_data: Option<ConfirmPluginInstallQueryKeepData>,
+}
+
+wire_object!(ConfirmPluginInstallQuery = CONFIRM_PLUGIN_INSTALL_QUERY, [], {
+    optional keep_data "keepData",
+});
+
+pub static CONFIRM_PLUGIN_INSTALL_QUERY: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "keepData", required: false, schema: &CONFIRM_PLUGIN_INSTALL_QUERY_KEEP_DATA_SCHEMA },
+] };
+
+wire_values!(
+ConfirmPluginInstallQueryKeepData = CONFIRM_PLUGIN_INSTALL_QUERY_KEEP_DATA_SCHEMA {
+    True = "true",
+    False = "false",
+});
+
+pub static CONFIRM_PLUGIN_INSTALL_QUERY_KEEP_DATA_SCHEMA: Schema = Schema::Values(&[Literal::Text("true"), Literal::Text("false")]);
+
 /// `InstallPluginQuery`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InstallPluginQuery {
@@ -794,6 +816,7 @@ pub struct PluginDto {
     pub status: PluginStatus,
     pub reason: Option<WireText>,
     pub permissions: PluginPermissions,
+    pub repository: Option<WireText>,
     pub pending: Option<PluginPendingChangeDto>,
     pub pending_error: Option<common::ErrorBody>,
     pub commands: Vec<PluginCommandDto>,
@@ -818,6 +841,7 @@ wire_object!(PluginDto = PLUGIN_SCHEMA, [], {
     required status "status",
     optional reason "reason",
     required permissions "permissions",
+    optional repository "repository",
     optional pending "pending",
     optional pending_error "pendingError",
     required commands "commands",
@@ -842,6 +866,7 @@ pub static PLUGIN_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped
     Field { name: "status", required: true, schema: &PLUGIN_STATUS_SCHEMA },
     Field { name: "reason", required: false, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "permissions", required: true, schema: &PLUGIN_PERMISSIONS_SCHEMA },
+    Field { name: "repository", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "pending", required: false, schema: &PLUGIN_PENDING_CHANGE_SCHEMA },
     Field { name: "pendingError", required: false, schema: &common::ERROR_BODY_SCHEMA },
     Field { name: "commands", required: true, schema: &Schema::List { item: &PLUGIN_COMMAND_SCHEMA, checks: &[] } },
@@ -1028,6 +1053,8 @@ pub struct StagedPluginDto {
     pub token: String,
     pub plugin: StagedPluginPlugin,
     pub upgrade_from: Option<WireText>,
+    pub downgrade: Option<bool>,
+    pub other_source: Option<bool>,
     pub expires_at: common::Timestamp,
 }
 
@@ -1035,6 +1062,8 @@ wire_object!(StagedPluginDto = STAGED_PLUGIN_SCHEMA, [], {
     required token "token",
     required plugin "plugin",
     optional upgrade_from "upgradeFrom",
+    optional downgrade "downgrade",
+    optional other_source "otherSource",
     required expires_at "expiresAt",
 });
 
@@ -1042,6 +1071,8 @@ pub static STAGED_PLUGIN_SCHEMA: Schema = Schema::Object { others: OtherFields::
     Field { name: "token", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
     Field { name: "plugin", required: true, schema: &STAGED_PLUGIN_PLUGIN_SCHEMA },
     Field { name: "upgradeFrom", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "downgrade", required: false, schema: &Schema::Bool },
+    Field { name: "otherSource", required: false, schema: &Schema::Bool },
     Field { name: "expiresAt", required: true, schema: &common::TIMESTAMP_SCHEMA },
 ] };
 

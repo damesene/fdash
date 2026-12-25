@@ -148,6 +148,7 @@ impl Core {
             plugins: plugins.clone(),
             plugin_hosts: Arc::new(plugin_hosts.clone()),
             packages: Some(deps.plugins.packages),
+            repositories: Some(deps.plugins.repositories),
             plugin_store: deps.plugins.store,
             plugin_settings: deps.plugins.settings,
             plugin_assets: deps.plugins.assets,

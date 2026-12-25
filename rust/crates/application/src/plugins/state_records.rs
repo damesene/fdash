@@ -27,6 +27,12 @@ impl StateRecords {
         Ok(())
     }
 
+    pub(super) fn of(&self, plugin_id: &str) -> Option<PluginStateRecord> {
+        let stored = self.stored();
+        let mut records = stored.value.iter();
+        records.find(|record| record.id == plugin_id).cloned()
+    }
+
     pub(super) fn all(&self) -> Vec<PluginStateRecord> {
         self.stored().value.clone()
     }

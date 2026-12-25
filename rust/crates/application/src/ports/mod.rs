@@ -22,9 +22,11 @@ mod plugin_asset_reader;
 mod plugin_discovery;
 mod plugin_guest;
 mod plugin_host_pool;
+mod plugin_index_store;
 mod plugin_kv_store;
 mod plugin_package_manager;
 mod plugin_registry;
+mod plugin_repository_client;
 mod plugin_settings_repository;
 mod plugin_state_repository;
 mod plugin_vfs_provider_factory;
@@ -75,12 +77,14 @@ pub use plugin_host_pool::{
     HOST_UNAVAILABLE, PluginHelloAnswer, PluginHostCall, PluginHostEvent, PluginHostExitReason,
     PluginHostListener, PluginHostPool, PluginHostSpec,
 };
+pub use plugin_index_store::{PluginIndexStore, StoredIndex};
 pub use plugin_kv_store::{PluginKvScope, PluginKvStore};
 pub use plugin_package_manager::{
-    AppliedPluginChange, PendingPluginChange, PluginChangeEffect, PluginPackageManager,
-    PluginPackageUpload, StagedPluginPackage,
+    AppliedPluginChange, PackageOrigin, PendingPluginChange, PluginChangeEffect,
+    PluginPackageManager, PluginPackageUpload, StagedPluginPackage,
 };
 pub use plugin_registry::PluginRegistry;
+pub use plugin_repository_client::{IndexAnswer, PluginRepositoryClient, RepositoryProblem};
 pub use plugin_settings_repository::{
     PluginSettingsChange, PluginSettingsRepository, PluginSettingsValues,
 };

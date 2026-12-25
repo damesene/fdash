@@ -14,7 +14,7 @@ use super::recording::lock;
 use super::tasks::others_first;
 use crate::plugins::{
     PluginAdmin, PluginHosts, PluginLease, PluginManifestInfo, PluginOperationDeclaration,
-    PluginPages, PluginView, VfsProviderDeclaration,
+    PluginPages, PluginSourceKnown, PluginView, VfsProviderDeclaration,
 };
 use crate::ports::{PluginGuestAnswer, PluginGuestCall, PluginRegistry};
 
@@ -35,6 +35,7 @@ pub fn test_plugin(manifest: PluginManifestInfo) -> PluginView {
         name: manifest.name,
         description: manifest.description,
         permissions: manifest.permissions,
+        repository: None,
         pending: None,
         pending_error: None,
         commands: Vec::new(),
@@ -112,6 +113,15 @@ impl PluginAdmin for FakePluginAdmin {
         found
             .cloned()
             .ok_or_else(|| error(DomainErrorCode::NotFound, "No pages", id))
+    }
+
+    fn source_of(&self, id: &str) -> PluginSourceKnown {
+        let plugins = lock(&self.plugins);
+        let found = plugins.iter().find(|view| view.plugin.id.as_str() == id);
+        found.map_or(PluginSourceKnown::Nothing, |view| match &view.repository {
+            Some(repository) => PluginSourceKnown::Repository(repository.clone()),
+            None => PluginSourceKnown::Upload,
+        })
     }
 
     async fn refresh_pending(&self) {}

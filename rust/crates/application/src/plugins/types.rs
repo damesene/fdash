@@ -20,6 +20,15 @@ pub enum PluginPendingChange {
     Remove,
 }
 
+/// What fdash remembers of where a plugin came from (ADR-0047, 4), also after it was removed without its data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PluginSourceKnown {
+    Nothing,
+    Upload,
+    /// The id of the repository.
+    Repository(String),
+}
+
 /// A plugin as listed to the owner: its status plus what the manifest says about it. A plugin with an
 /// invalid manifest contributes nothing.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +37,8 @@ pub struct PluginView {
     pub name: WireText,
     pub description: Option<WireText>,
     pub permissions: PluginPermissions,
+    /// The plugin repository it was installed from; absent for a built-in plugin and an uploaded package.
+    pub repository: Option<String>,
     pub pending: Option<PluginPendingChange>,
     /// Set when applying the pending change at the last start failed.
     pub pending_error: Option<DomainError>,

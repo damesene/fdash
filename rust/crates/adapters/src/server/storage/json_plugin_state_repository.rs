@@ -11,7 +11,7 @@ use fdash_domain::{DomainError, DomainErrorCode};
 use super::revision_conflict;
 use super::state_file::{StateFile, StateFiles};
 use super::stored::{NOT_EMPTY, Named, POSITIVE, StoredName, TEXT, WHOLE};
-use super::versioned_format::VersionedFormat;
+use super::versioned_format::{Migration, VersionedFormat};
 
 stored_names!(DisabledBy);
 
@@ -23,6 +23,7 @@ stored_object! {
         optional disabled_by "disabledBy": Named<DisabledBy> = DisabledBy::SCHEMA,
         optional reason "reason": String = &TEXT,
         optional installed_version "installedVersion": String = &NOT_EMPTY,
+        optional repository "repository": String = &NOT_EMPTY,
     }
 }
 
@@ -40,8 +41,12 @@ stored_object! {
 static FORMAT: VersionedFormat = VersionedFormat {
     name: "plugin state",
     schema: StoredPluginState::SCHEMA,
-    current_version: 1,
-    migrations: &[],
+    current_version: 2,
+    // Version 1 did not say where a plugin came from, which was always an upload.
+    migrations: &[Migration {
+        from: 1,
+        migrate: |document| document,
+    }],
 };
 
 type Records = Revisioned<Vec<PluginStateRecord>>;
@@ -130,6 +135,7 @@ fn from_stored(stored: StoredPlugin) -> PluginStateRecord {
         reason: stored.reason,
         crash_count: u32::try_from(stored.crash_count).unwrap_or(u32::MAX),
         installed_version: stored.installed_version,
+        repository: stored.repository,
     }
 }
 
@@ -141,5 +147,6 @@ fn to_stored(record: &PluginStateRecord) -> StoredPlugin {
         reason: record.reason.clone(),
         crash_count: record.crash_count.into(),
         installed_version: record.installed_version.clone(),
+        repository: record.repository.clone(),
     }
 }

@@ -73,8 +73,11 @@ pub(super) fn receive_package(
     let mut data = upload.data;
     let mut left = max_bytes;
     while let Some(chunk) = runtime.block_on(data.next()) {
-        let chunk =
-            chunk.map_err(|_| storing_failed("The package could not be stored", "unknown"))?;
+        let chunk = chunk.map_err(|error| match &upload.origin {
+            // It says why the download failed.
+            Some(_) => error,
+            None => storing_failed("The package could not be stored", "unknown"),
+        })?;
         let length = u64::try_from(chunk.len()).unwrap_or(u64::MAX);
         left = left.checked_sub(length).ok_or_else(too_large)?;
         file.write_all(&chunk)?;

@@ -1,6 +1,7 @@
 import { JobSchema } from "../jobs.ts";
 import {
   CapabilityQuery,
+  ConfirmPluginInstallQuery,
   InstallPluginQuery,
   InvokePluginCommandRequestSchema,
   ListPluginsResponseSchema,
@@ -73,6 +74,7 @@ export const pluginRoutes = {
     method: "POST",
     path: "/plugins/staged/:token/confirm",
     params: StagedPluginParams,
+    query: ConfirmPluginInstallQuery,
     response: PluginChangeResponseSchema,
     mutating: true,
   },

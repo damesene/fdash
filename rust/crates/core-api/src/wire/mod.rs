@@ -11,6 +11,7 @@ mod job_label_dto;
 mod numbers;
 mod path_dto;
 mod plan_dto;
+mod plugin_index_dto;
 mod step_record_dto;
 mod values;
 
@@ -27,6 +28,10 @@ pub use path_dto::{
 pub use plan_dto::{
     WriteFileContents, operation_from_dto, operation_to_dto, plan_from_dto, plan_to_dto,
     write_file_digest,
+};
+pub use plugin_index_dto::{
+    index_package_to_dto, plugin_index_from_dto, plugin_index_to_dto, repository_problem_from_dto,
+    repository_problem_to_dto,
 };
 pub use step_record_dto::{
     intended_step_from_dto, intended_step_to_dto, recorded_intent_from_dto, recorded_step_from_dto,

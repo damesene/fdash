@@ -4,7 +4,7 @@
 use crate::http::{HttpMethod, RevisionRule, Route, Streaming};
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TextCheck};
 use fdash_json::WireText;
-use super::{common, entries, jobs, plans, plugin_dto, plugin_settings_dto, rendition_routes, route, settings, system, user_data_wire};
+use super::{common, entries, jobs, plans, plugin_dto, plugin_repository_dto, plugin_settings_dto, rendition_routes, route, settings, system, user_data_wire};
 
 text_enum!(
 /// The name of a route.
@@ -72,6 +72,9 @@ RouteName {
     PluginAsset = "pluginAsset",
     PluginFileUrl = "pluginFileUrl",
     CapabilityContent = "capabilityContent",
+    ListPluginRepositories = "listPluginRepositories",
+    RefreshPluginRepository = "refreshPluginRepository",
+    DownloadPlugin = "downloadPlugin",
     FileHints = "fileHints",
     RenditionContent = "renditionContent",
     GetRestartState = "getRestartState",
@@ -730,7 +733,7 @@ pub static ROUTES: &[Route] = &[
         method: HttpMethod::Post,
         path: "/plugins/staged/:token/confirm",
         params: Some(&plugin_dto::STAGED_PLUGIN_PARAMS),
-        query: None,
+        query: Some(&plugin_dto::CONFIRM_PLUGIN_INSTALL_QUERY),
         body: None,
         response: Some(&plugin_dto::PLUGIN_CHANGE_RESPONSE_SCHEMA),
         streaming: None,
@@ -960,6 +963,48 @@ pub static ROUTES: &[Route] = &[
         streaming: Some(Streaming::Response),
         mutating: false,
         needs_identity: false,
+        revision: None,
+        body_limit_bytes: None,
+    },
+    Route {
+        name: RouteName::ListPluginRepositories,
+        method: HttpMethod::Get,
+        path: "/plugin-repositories",
+        params: None,
+        query: None,
+        body: None,
+        response: Some(&plugin_repository_dto::LIST_PLUGIN_REPOSITORIES_RESPONSE_SCHEMA),
+        streaming: None,
+        mutating: false,
+        needs_identity: true,
+        revision: None,
+        body_limit_bytes: None,
+    },
+    Route {
+        name: RouteName::RefreshPluginRepository,
+        method: HttpMethod::Post,
+        path: "/plugin-repositories/:id/refresh",
+        params: Some(&plugin_repository_dto::PLUGIN_REPOSITORY_PARAMS),
+        query: None,
+        body: Some(&plugin_repository_dto::REFRESH_PLUGIN_REPOSITORY_REQUEST_SCHEMA),
+        response: Some(&plugin_repository_dto::PLUGIN_REPOSITORY_SCHEMA),
+        streaming: None,
+        mutating: true,
+        needs_identity: true,
+        revision: None,
+        body_limit_bytes: None,
+    },
+    Route {
+        name: RouteName::DownloadPlugin,
+        method: HttpMethod::Post,
+        path: "/plugin-repositories/:id/packages",
+        params: Some(&plugin_repository_dto::PLUGIN_REPOSITORY_PARAMS),
+        query: None,
+        body: Some(&plugin_repository_dto::DOWNLOAD_PLUGIN_REQUEST_SCHEMA),
+        response: Some(&plugin_dto::STAGED_PLUGIN_SCHEMA),
+        streaming: None,
+        mutating: true,
+        needs_identity: true,
         revision: None,
         body_limit_bytes: None,
     },

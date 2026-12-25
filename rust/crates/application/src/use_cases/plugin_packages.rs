@@ -19,7 +19,7 @@ pub struct PluginChange {
 }
 
 impl UseCaseDeps {
-    fn packages(&self) -> Result<&dyn PluginPackageManager, DomainError> {
+    pub(super) fn packages(&self) -> Result<&dyn PluginPackageManager, DomainError> {
         self.packages.as_deref().ok_or_else(|| {
             let message = "Plugins cannot be installed or removed here";
             DomainError::new(DomainErrorCode::Unsupported, message)
@@ -27,7 +27,7 @@ impl UseCaseDeps {
     }
 
     /// Asks the access policy for changing the instance.
-    async fn check_manage(&self, identity: &UserIdentity) -> Result<(), DomainError> {
+    pub(super) async fn check_manage(&self, identity: &UserIdentity) -> Result<(), DomainError> {
         let (action, resource) = (AccessAction::Manage, AccessResource::System);
         self.access.check(identity, action, resource).await
     }
@@ -60,14 +60,20 @@ impl StagePluginInstall {
     ) -> Result<StagedPluginPackage, DomainError> {
         let deps = &self.deps;
         deps.check_manage(identity).await?;
-        deps.packages()?.stage_install(upload).await
+        let staged = deps.packages()?.stage_install(upload).await?;
+        let known = deps.plugins.source_of(&staged.plugin_id);
+        Ok(StagedPluginPackage {
+            is_other_source: known.is_other_than(None),
+            ..staged
+        })
     }
 }
 
 use_case! {
     /// Installs or upgrades a staged package after the owner accepted its permissions (OQ-4). With the
     /// v1 adapter it becomes active at the next start; the plugin lists the pending change at once and
-    /// every client hears `plugins.changed`.
+    /// every client hears `plugins.changed`. `keep_data` keeps the settings and data of a plugin of the same id
+    /// from another source (ADR-0047, 4).
     ConfirmPluginInstall
 }
 
@@ -76,11 +82,12 @@ impl ConfirmPluginInstall {
         &self,
         identity: &UserIdentity,
         token: &str,
+        keep_data: bool,
     ) -> Result<PluginChange, DomainError> {
         let deps = &self.deps;
         deps.check_manage(identity).await?;
         let packages = deps.packages()?;
-        let committed = packages.commit(token).await?;
+        let committed = packages.commit(token, keep_data).await?;
         deps.staged(packages.change_effect(), &committed.plugin_id)
             .await
     }

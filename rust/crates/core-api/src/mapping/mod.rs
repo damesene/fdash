@@ -7,6 +7,7 @@ mod job_dto;
 mod path_query;
 mod plugin_dto;
 mod plugin_outcome_dto;
+mod plugin_repository_dto;
 mod restart_dto;
 mod settings_dto;
 mod values;
@@ -18,6 +19,7 @@ pub(crate) use job_dto::{draft_mode_from_dto, report_to_dto, to_job_dto, view_to
 pub(crate) use path_query::path_from_query;
 pub(crate) use plugin_dto::{change_to_dto, plugin_to_dto, staged_to_dto};
 pub(crate) use plugin_outcome_dto::command_result_to_dto;
+pub(crate) use plugin_repository_dto::repository_to_dto;
 pub(crate) use restart_dto::restart_to_dto;
 pub(crate) use settings_dto::{to_settings_patch, to_settings_response};
 pub(crate) use values::{map_values, timestamp};

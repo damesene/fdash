@@ -2,7 +2,7 @@
 
 use std::io;
 
-use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_domain::{DomainError, DomainErrorCode, PluginId};
 
 use crate::system::error_code;
 
@@ -44,4 +44,17 @@ pub(super) fn io_error(message: &str, error: &io::Error) -> DomainError {
 /// `reason` is a code: a text of the system may name OS paths.
 pub(super) fn storing_failed(message: &str, reason: &str) -> DomainError {
     DomainError::new(DomainErrorCode::IoError, message).with_details([("reason", reason.into())])
+}
+
+pub(super) fn conflict(message: impl Into<String>, id: &PluginId) -> DomainError {
+    about(DomainErrorCode::Conflict, message, id.as_str())
+}
+
+pub(super) fn not_found(message: String, id: &str) -> DomainError {
+    about(DomainErrorCode::NotFound, message, id)
+}
+
+/// A refusal that names the plugin.
+pub(super) fn about(code: DomainErrorCode, message: impl Into<String>, id: &str) -> DomainError {
+    DomainError::new(code, message).with_details([("pluginId", id.into())])
 }

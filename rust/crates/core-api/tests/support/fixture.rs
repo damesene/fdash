@@ -162,6 +162,7 @@ async fn seed(core: &TestCore) {
         file_name: NEW_PACKAGE.into(),
         data: byte_source("1"),
         size_bytes: Some(1),
+        origin: None,
     };
     let staged = core.packages.stage_install(upload).await.unwrap();
     assert_eq!(staged.token, STAGED_TOKEN);

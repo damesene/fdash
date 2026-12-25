@@ -40,13 +40,19 @@ pub fn check_manifest(manifest: &PluginManifestInfo, offer: &PluginHostOffer) ->
     problems
 }
 
+pub(crate) fn missing_capability_names<'a>(
+    requires: &'a [String],
+    offer: &PluginHostOffer,
+) -> impl Iterator<Item = &'a str> {
+    let missing = requires
+        .iter()
+        .filter(|name| !offer.capabilities.contains(name));
+    missing.map(String::as_str)
+}
+
 /// The required capabilities this fdash does not offer, as a list for the owner.
 pub(super) fn missing_capabilities(requires: &[String], offer: &PluginHostOffer) -> Option<String> {
-    let missing: Vec<_> = requires
-        .iter()
-        .filter(|name| !offer.capabilities.contains(name))
-        .map(String::as_str)
-        .collect();
+    let missing: Vec<_> = missing_capability_names(requires, offer).collect();
     (!missing.is_empty()).then(|| missing.join(", "))
 }
 

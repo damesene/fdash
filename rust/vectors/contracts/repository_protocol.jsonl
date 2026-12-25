@@ -1,0 +1,52 @@
+["RepositoryAnswerSchema",{"type":"index","index":{"name":"/","plugins":[],"skipped":[]},"etag":"Z  Z"}]
+["RepositoryAnswerSchema",{"type":"package","stream":2462630639}]
+["RepositoryAnswerSchema",{"type":"index","index":{"name":"","homepage":"http://4KnQ]h","plugins":false,"skipped":[""]}},null,[["index.name","Too small: expected string to have >=1 characters"],["index.plugins","Invalid input: expected array, received boolean"]]]
+["RepositoryAnswerSchema",{"type":"unchanged"}]
+["RepositoryAnswerSchema",{"type":"index","index":{"name":"éa\udcff\udc80","plugins":[{"versions":[],"description":"\udc80","name":"\udc80Z","id":"1km01"}],"skipped":["\udc80\\\ud800"," ZZ0 Z Z0a00a /-ZaZZa/-/ /a --ZaZ/ZZZ//0/Z00a- a/Z/a ///Z0aa/0ZZ /-0a0aZ aZ Z ZZ//-/ Z--0-/a/00/Z0/   a/ /0 / / / Z-00Z0 a0Za00/-Z-Z- a a0 /0 a aaZ0Z/-/0- -0/0 0 aa/-a/0/0a  a--a0 a aa-0/aZ 0000Z00 / --0 0 aZ-0Z 0a 0- /Z///-  Z-/- -aa/a/0a/---0 0Z -Z-/- 0 /-/0aZZ---/-Z00 Z0-Z0 Z 0 //Z/0-Z//-/0  0a-/"," é﻿éa"]},"etag":" \udcff"},{"type":"index","index":{"name":"éa\udcff\udc80","plugins":[{"id":"1km01","name":"\udc80Z","description":"\udc80","versions":[]}],"skipped":["\udc80\\\ud800"," ZZ0 Z Z0a00a /-ZaZZa/-/ /a --ZaZ/ZZZ//0/Z00a- a/Z/a ///Z0aa/0ZZ /-0a0aZ aZ Z ZZ//-/ Z--0-/a/00/Z0/   a/ /0 / / / Z-00Z0 a0Za00/-Z-Z- a a0 /0 a aaZ0Z/-/0- -0/0 0 aa/-a/0/0a  a--a0 a aa-0/aZ 0000Z00 / --0 0 aZ-0Z 0a 0- /Z///-  Z-/- -aa/a/0a/---0 0Z -Z-/- 0 /-/0aZZ---/-Z00 Z0-Z0 Z 0 //Z/0-Z//-/0  0a-/"," é﻿éa"]},"etag":" \udcff"}]
+["RepositoryAnswerSchema",1.5,null,[["","Invalid input: expected object, received number"]]]
+["RepositoryAnswerSchema",{"type":"package"},null,[["stream","Invalid input: expected number, received undefined"]]]
+["RepositoryAnswerSchema",{"type":"failed","problem":null,"detail":"  ","another":1},null,[["problem","Invalid option: expected one of \"notAvailable\"|\"unreachable\"|\"serverError\"|\"refusedAddress\"|\"invalidIndex\"|\"unknownFormat\"|\"tooLarge\"|\"wrongSize\"|\"wrongChecksum\"|\"interrupted\""]]]
+["RepositoryAnswerSchema",{"type":"index","index":{"name":" \n中/0","plugins":[],"skipped":["é\\/\udc80 "],"x-other":-1}},{"type":"index","index":{"name":" \n中/0","plugins":[],"skipped":["é\\/\udc80 "]}}]
+["RepositoryAnswerSchema",null,null,[["","Invalid input: expected object, received null"]]]
+["RepositoryAnswerSchema",{"stream":3442531875,"type":"package"},{"type":"package","stream":3442531875}]
+["RepositoryAnswerSchema","7",null,[["","Invalid input: expected object, received string"]]]
+["RepositoryAnswerSchema",{"type":"package","stream":1628708839}]
+["RepositoryAnswerSchema",{"type":"package","stream":4294967294}]
+["RepositoryAnswerSchema",{"type":-9007199254740992,"index":{"name":"Z","homepage":"http:/😀/~\"P*3","plugins":[{"id":"6-0-","name":" \u0000\"\udc80\n\ud800\"0\"-中\u0000\udc80\udc80\udc80中-\n\udcff\\😀é \\\u0000\" é/Zé﻿﻿\"😀éé😀 \"﻿aé﻿-a\\\u0000a\udc80\udcfféé\u0000é\udc80😀\"﻿\udc80é中é 中中\udcff😀﻿é😀/\"é0 中﻿Zé  \udcff\u0000﻿é\"é\u0000/é\n\"\ud800éZ\"😀中\"é \udc80中\udc80\"中0﻿\n\"中😀Z \"😀\\ 😀\\ 😀 ﻿\udc80Z﻿\nZ\n0 ﻿\n\udc80\nZ--\\😀/a\u0000😀 \"\u0000\\😀é\n\né\udc80é\udcff\udcff中\\😀中😀\udcff \u0000\udc80 \u0000中a é\"\u0000\\\udcff\u0000\udc80\ud800\\ 中/\udc80é😀é-/\udcff","versions":[{"package":{"url":"ttp://Zalp","size":0,"sha256":"02ff9cad34acf3834cb9162c37d3c72aa81fbd5f6c7ebae1aade11dc9a6ad200","another":1},"notes":"http://Z:a,@epMHuN~","requires":[],"api":null,"published":"6322-11-37T37:49:01Z","version":"41.243.0--W..8-Mb-"},-1]},{"id":"6-0-","name":"Z","description":"- ZZ","versions":[{"version":"353498.0.60379484-Y5-a-.5","api":"*         ||          *       ||       *    ||      *   ||  *        ||   *   ||    >0.706252113.0-8--5..Q.408  ||    =0.0.9-0P6-.s..j     ||      ^0.1607725.0-FV6NP   89.71059447.71445303","requires":[],"notes":"http://4KnQ]h","package":{"url":"http:/😀/~\"P*3","size":237740480256,"sha256":"aebe052b99420e3cb9d917a20f2bb2aca989067f82bd68b5e60b276e83c25ebb","another":1}},{"version":"0.0.873---0Xg1.","published":"","api":"*          ||    0.0.332264-f..cQ-. ||   <=819.0.8       ~0.0.6874764        ||   *         ||         ~0.991.273643318          0.2203.30487 0.5.0","requires":[],"package":{"size":0,"sha256":""}}]},{"id":-9007199254740992,"description":"😀","versions":[{"version":"95.2.0-o","published":"2875-85-15T11:66:25Z","requires":[],"package":{"url":"http://7","size":2498342,"sha256":"46fa132c6cd1adecf6fbaa3889f93bd61eeacfcfd85dcedf2fc813ba12d13cec\udc80"}},{"version":"0.0.0+itg8x.-3-","api":"978.0.695          ~0.0.0-.C2           <=722.0.0          ||   *       || *||   *","package":{"sha256":"de8a683ec8b3110c231c03b9f1a1ced7c8e258167faedcb2cce9dc1f9aea9e37","size":53261425840,"url":"http://Pyy"}}]}],"skipped":1e+300}},null,[["type","Invalid discriminator value. Expected 'index' | 'unchanged' | 'package' | 'failed'"]]]
+["RepositoryAnswerSchema",{"type":"failed","problem":"serverError","detail":{"x":1}},null,[["detail","Invalid input: expected string, received object"]]]
+["RepositoryAnswerSchema",{"type":"package","stream":1837635004}]
+["RepositoryAnswerSchema","x",null,[["","Invalid input: expected object, received string"]]]
+["RepositoryAnswerSchema",1e+300,null,[["","Invalid input: expected object, received number"]]]
+["RepositoryProblemSchema","wrongChecksum"]
+["RepositoryProblemSchema","wrongSize"]
+["RepositoryProblemSchema","invalidIndex"]
+["RepositoryProblemSchema","notAvailable"]
+["RepositoryProblemSchema","refusedAddress"]
+["RepositoryProblemSchema","tooLarge"]
+["RepositoryProblemSchema","serverError"]
+["RepositoryProblemSchema","interrupted"]
+["RepositoryProblemSchema","unreachable"]
+["RepositoryProblemSchema","unknownFormat"]
+["RepositoryRequestSchema",{"type":"readIndex","url":" ﻿Z éZ\n"}]
+["RepositoryRequestSchema",{"7":-9007199254740992,"type":"readIndex","url":"é \ud800"},{"type":"readIndex","url":"é \ud800"}]
+["RepositoryRequestSchema",{"type":"download","package":{"url":"http://Zalp\udc80","size":3616},"testOrigin":"http://localhost:26","another":1},null,[["package.sha256","Invalid input: expected string, received undefined"]]]
+["RepositoryRequestSchema",{"x":1},null,[["type","Invalid discriminator value. Expected 'readIndex' | 'download'"]]]
+["RepositoryRequestSchema",{"type":"readIndex","url":" /aZ"}]
+["RepositoryRequestSchema",{"type":"download","package":{"url":"https://*+Ddd\\","size":331368111104,"sha256":"2befd539a18ea7b5bb1aed818e0331d80c1208bdeb63a5aabac9d66ddf487fc9"},"testOrigin":"http://localhost:26"}]
+["RepositoryRequestSchema",{"type":null,"url":[null],"etag":"😀é \n "},null,[["type","Invalid discriminator value. Expected 'readIndex' | 'download'"]]]
+["RepositoryRequestSchema",[null],null,[["","Invalid input: expected object, received array"]]]
+["RepositoryRequestSchema",{"type":"download","package":{"sha256":"aebe052b99420e3cb9d917a20f2bb2aca989067f82bd68b5e60b276e83c25ebb","size":245793593984,"url":"http://callcon"},"testOrigin":"http://127.0.0.1:29023"},{"type":"download","package":{"url":"http://callcon","size":245793593984,"sha256":"aebe052b99420e3cb9d917a20f2bb2aca989067f82bd68b5e60b276e83c25ebb"},"testOrigin":"http://127.0.0.1:29023"}]
+["RepositoryRequestSchema",{"type":"readIndex","url":"𐃿éa","etag":"\ud800Z/","testOrigin":"http://127.0.0.1:72841"}]
+["RepositoryRequestSchema",true,null,[["","Invalid input: expected object, received boolean"]]]
+["RepositoryRequestSchema",{"testOrigin":"http://localhost:51","package":{"sha256":"de8a683ec8b3110c231c03b9f1a1ced7c8e258167faedcb2cce9dc1f9aea9e37","size":0,"url":"http://Pyy"},"type":"download"},null,[["package.size","Too small: expected number to be >0"]]]
+["RepositoryRequestSchema",{"type":[null],"package":{"url":"http://@","sha256":"28ca667dade5ae7cf9ce0d76aaf0fd0991b7f8da530ab1af9b200e323e0da0d3"},"testOrigin":"http://localhost:29511"},null,[["type","Invalid discriminator value. Expected 'readIndex' | 'download'"]]]
+["RepositoryRequestSchema",{"type":"readIndex","url":"-"}]
+["RepositoryRequestSchema",{"type":"download","package":{"x":1},"testOrigin":"http://loca😀lhost:64923","another":1},null,[["package.url","Invalid input: expected string, received undefined"],["package.size","Invalid input: expected number, received undefined"],["package.sha256","Invalid input: expected string, received undefined"],["testOrigin","Invalid string: must match pattern /^http:\\/\\/(?:127\\.0\\.0\\.1|localhost):\\d{1,5}$/"]]]
+["RepositoryRequestSchema",{"testOrigin":"http://localhost:27","package":{"url":"https://|d","size":0,"sha256":"cba2b2e0a2c0c1270fdeddafc6bb102e66b662c1283c7ffc7a34331890f1a9e2"},"type":"download"},null,[["package.size","Too small: expected number to be >0"]]]
+["RepositoryRequestSchema",{"type":"download","package":{"url":"http://Pyy","size":81817840}},null,[["package.sha256","Invalid input: expected string, received undefined"]]]
+["RepositoryRequestSchema",{"url":"Z 0 /","type":"readIndex"},{"type":"readIndex","url":"Z 0 /"}]
+["RepositoryRequestSchema",{"type":"download","package":{"sha256":"aebe052b99420e3cb9d917a20f2bb2aca989067f82bd68b5e60b276e83c25ebb","size":7083891,"url":"http:/😀/~\"P*3"}},null,[["package.url","Invalid string: must match pattern /^https?:\\/\\/[^\\s]+$/"]]]
+["RepositoryRequestSchema",{"type":"download","package":{"url":"http://Z:a,@epMHuN~","size":1581903,"sha256":"d9085beeac5e73ff2d98cb9ef41cb64b19da4d777aaee950f6449cc55cc3aadd"},"testOrigin":"http://localhost:27"}]
+["RepositoryRequestSchema",{"package":false,"testOrigin":"http://localhost:63563"},null,[["type","Invalid discriminator value. Expected 'readIndex' | 'download'"]]]
+["RepositoryRequestSchema",{"type":"download","package":{"url":"http://Pyy","size":3179815641088},"testOrigin":"http://localhost:662"},null,[["package.sha256","Invalid input: expected string, received undefined"]]]
+["RepositoryRequestSchema",{"url":"\udc80","testOrigin":"http://12😀7.0.0.1:27"},null,[["type","Invalid discriminator value. Expected 'readIndex' | 'download'"]]]

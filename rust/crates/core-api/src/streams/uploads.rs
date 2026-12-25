@@ -183,6 +183,7 @@ pub(super) async fn plugin_package(api: &Arc<Context>, request: StreamRequest) -
             file_name: name.to_string_lossy().into_owned(),
             size_bytes: upload.length,
             data: upload.data,
+            origin: None,
         };
         let packages = &api.use_cases.stage_plugin_install;
         let staged = packages.execute(input.caller()?, package).await?;

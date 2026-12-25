@@ -59,6 +59,7 @@ impl PluginCore {
             file_name: file_name.to_owned(),
             size_bytes: None,
             data: byte_source("PK"),
+            origin: None,
         };
         let stage = &self.use_cases.stage_plugin_install;
         self.run(stage.execute(&self.owner, upload))
@@ -66,7 +67,7 @@ impl PluginCore {
 
     fn confirm(&self, token: &str) -> Result<PluginChange, DomainError> {
         let confirm = &self.use_cases.confirm_plugin_install;
-        self.run(confirm.execute(&self.owner, token))
+        self.run(confirm.execute(&self.owner, token, false))
     }
 
     fn remove(&self, plugin_id: &str) -> Result<PluginChange, DomainError> {

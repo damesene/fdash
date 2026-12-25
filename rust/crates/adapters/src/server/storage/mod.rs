@@ -3,6 +3,7 @@
 #[macro_use]
 pub(in crate::server) mod stored;
 
+mod json_plugin_index_store;
 mod json_plugin_settings_repository;
 mod json_plugin_state_repository;
 mod json_user_data_store;
@@ -14,6 +15,7 @@ mod user_data_file;
 mod user_folders;
 pub(in crate::server) mod versioned_format;
 
+pub use json_plugin_index_store::JsonPluginIndexStore;
 pub use json_plugin_settings_repository::JsonPluginSettingsRepository;
 pub use json_plugin_state_repository::JsonPluginStateRepository;
 pub use json_user_data_store::{JsonUserDataStore, JsonUserDataStoreOptions};

@@ -28,10 +28,13 @@ pub struct PluginStateRecord {
     pub crash_count: u32,
     /// For installed plugins: the version folder in use (`plugins/<id>/<version>/`).
     pub installed_version: Option<String>,
+    /// The plugin repository it was installed from; absent for an uploaded package (ADR-0047, 4).
+    pub repository: Option<String>,
 }
 
 /// Global plugin state, one document with one revision (`plugins/state.json`, ADR-0018, ADR-0019).
-/// Records of plugins that are gone are kept until their data is deleted.
+/// Records of plugins that are gone are kept until their data is deleted, so
+/// that data is never given to a plugin of the same id from elsewhere.
 ///
 /// Errors: `CONFLICT` (`details.currentRevision`) when `base_revision` is stale; `IO_ERROR` when the
 /// file cannot be read, is invalid or cannot be written (the server never overwrites an invalid

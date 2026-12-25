@@ -12,8 +12,9 @@ use std::{fs, io};
 use fdash_application::plugins::PluginPendingChange;
 use fdash_application::ports::{AppliedPluginChange, Logger, PendingPluginChange};
 use fdash_domain::{DomainError, DomainErrorCode, PluginId};
-use fdash_json::Json;
+use fdash_json::{Json, WireText};
 
+use super::error::{io_error, storing_failed};
 use super::staging::remove_all;
 use crate::plugins::discovery::{newest_first, sub_folders};
 use crate::plugins::manifest::manifest_from_json;
@@ -21,12 +22,46 @@ use crate::server::StateFile;
 use crate::system::{error_code, rename_with_retry};
 
 /// The changes that wait for the next start, `<plugins_dir>/.pending`: one folder per plugin with
-/// `package/` or `remove.json`.
+/// `package/` (and `source.json`) or `remove.json`.
 #[derive(Debug, Clone)]
 pub(super) struct PendingArea {
     pub(super) plugins_dir: PathBuf,
     pub(super) data_dir: PathBuf,
     pub(super) logger: Arc<dyn Logger>,
+}
+
+/// What `source.json` says of the package beside it.
+#[derive(Debug, Default)]
+pub(super) struct PendingSource {
+    /// The repository it came from; absent for an upload.
+    pub(super) repository: Option<String>,
+    pub(super) keep_data: bool,
+}
+
+impl PendingSource {
+    /// Without the file it was staged by an fdash that knew only uploads.
+    fn read(folder: &Path) -> Option<Self> {
+        let Some(source) = StateFile::new(folder.join("source.json")).read().ok()? else {
+            return Some(Self::default());
+        };
+        let source = source.as_object()?;
+        let repository = match source.get("repository") {
+            Some(from) => Some(from.as_text()?.as_str()?.to_owned()),
+            None => None,
+        };
+        Some(Self {
+            repository,
+            keep_data: source.get("keepData") == Some(&Json::Bool(true)),
+        })
+    }
+
+    pub(super) fn write(&self, folder: &Path) -> Result<(), &'static str> {
+        let repository = self.repository.as_deref();
+        let repository = repository.map(|from| (WireText::from("repository"), from.into()));
+        let keep_data = ("keepData".into(), Json::Bool(self.keep_data));
+        let source = repository.into_iter().chain([keep_data]).collect();
+        StateFile::new(folder.join("source.json")).write(&Json::Object(source))
+    }
 }
 
 impl PendingArea {
@@ -88,24 +123,35 @@ impl PendingArea {
         changes
     }
 
+    /// Has the plugin removed at the next start, instead of any other change of it.
+    pub(super) fn stage_removal(
+        &self,
+        id: &PluginId,
+        delete_data: bool,
+    ) -> Result<PendingPluginChange, DomainError> {
+        let message = "The removal could not be staged";
+        let folder = self.begin(id).map_err(|error| io_error(message, &error))?;
+        let removal = [(WireText::from("deleteData"), Json::Bool(delete_data))];
+        StateFile::new(folder.join("remove.json"))
+            .write(&Json::Object(removal.into_iter().collect()))
+            .map_err(|reason| storing_failed(message, reason))?;
+        Ok(removal_of(id, delete_data))
+    }
+
     pub(super) fn change_of(&self, id: &PluginId) -> Option<PendingPluginChange> {
         let folder = self.folder_of(id);
         if let Ok(Some(removal)) = StateFile::new(folder.join("remove.json")).read() {
             let &Json::Bool(delete_data) = removal.as_object()?.get("deleteData")? else {
                 return None;
             };
-            return Some(PendingPluginChange {
-                plugin_id: id.as_str().to_owned(),
-                change: PluginPendingChange::Remove,
-                manifest: None,
-                delete_data,
-            });
+            return Some(removal_of(id, delete_data));
         }
         let raw = StateFile::new(folder.join("package").join("manifest.json")).read();
         let manifest = manifest_from_json(raw.ok()??).ok()?;
         if manifest.id != *id {
             return None;
         }
+        let source = PendingSource::read(&folder)?;
         let version = manifest.version.clone();
         Some(PendingPluginChange {
             plugin_id: id.as_str().to_owned(),
@@ -115,6 +161,8 @@ impl PendingArea {
             },
             manifest: Some(manifest),
             delete_data: false,
+            repository: source.repository,
+            keep_data: source.keep_data,
         })
     }
 
@@ -187,6 +235,17 @@ impl PendingArea {
                 })
             }
         }
+    }
+}
+
+fn removal_of(id: &PluginId, delete_data: bool) -> PendingPluginChange {
+    PendingPluginChange {
+        plugin_id: id.as_str().to_owned(),
+        change: PluginPendingChange::Remove,
+        manifest: None,
+        delete_data,
+        repository: None,
+        keep_data: false,
     }
 }
 

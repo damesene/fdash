@@ -41,6 +41,7 @@ mod plugin_data;
 mod plugin_forms;
 mod plugin_packages;
 mod plugin_pages;
+mod plugin_repositories;
 mod plugin_settings;
 mod plugin_tasks;
 mod plugins;
@@ -88,6 +89,9 @@ pub use plugin_packages::{
 };
 pub use plugin_pages::{
     CreateFileUrl, FILE_URL_SECONDS, FileUrlGrant, ReadContentByCapability, ReadPluginAsset,
+};
+pub use plugin_repositories::{
+    DownloadPlugin, ListPluginRepositories, RefreshPluginRepository, RepositoryListing,
 };
 pub use plugin_settings::{
     GetPluginSettings, PluginSettingsPatch, PluginSettingsView, UpdatePluginSettings,
