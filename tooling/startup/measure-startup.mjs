@@ -2,8 +2,7 @@
 // listing) so regressions are visible"; docs/testing.md "Startup measurement").
 //
 // Starts the core several times, each time with a fresh configuration folder as on a first start: the
-// release build of the Rust core, which it makes first, or with `--core node` the built Node server
-// (`apps/server/dist/main.js`). Both need `tsc -b` and the built web app
+// release build, which it makes first. It needs `tsc -b` and the built web app
 // (`pnpm --filter @fdash-app/web build`). It measures:
 //   - health: from spawning the process to the first `GET /api/v1/health` answering 200;
 //   - first listing: from spawning to the first complete listing of a 10,000-entry folder;
@@ -17,13 +16,12 @@
 // the GitHub job summary when GITHUB_STEP_SUMMARY is set, and fails when a median exceeds its
 // budget.
 //
-// Usage: pnpm measure:startup [--core rust|node] [runs]
+// Usage: pnpm measure:startup [runs]
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
-import { parseArgs } from "node:util";
-import { coreKind, repositoryServer } from "../dev/src/repository-core.ts";
+import { repositoryServer } from "../dev/src/repository-core.ts";
 import { buildRelease } from "../rust/build-release.mjs";
 import { openWebMeter } from "./measure-web.mjs";
 
@@ -42,11 +40,9 @@ const TIMEOUT_MS = 30_000;
 const STOPS_ON_SIGTERM = process.platform !== "win32";
 
 const repo = resolve(".");
-const { values, positionals } = parseArgs({ options: { core: { type: "string" } }, allowPositionals: true });
-const core = coreKind("--core", values.core);
-const runs = Number(positionals[0] ?? 5);
-// The entry a start needs from `tsc -b`: the plugin host of either core, or the Node server itself.
-const builtEntry = join(repo, core === "rust" ? "apps/plugin-host/dist/main.js" : "apps/server/dist/main.js");
+const runs = Number(process.argv[2] ?? 5);
+// What a start needs from `tsc -b`.
+const builtEntry = join(repo, "apps/plugin-host/dist/main.js");
 const workDir = join(repo, ".test-tmp/startup");
 const mediaDir = join(workDir, "media");
 const folderName = `listing-${ENTRIES}`;
@@ -61,10 +57,7 @@ if (!existsSync(join(webDir, "index.html"))) {
   process.exit(2);
 }
 
-const { command, env } =
-  core === "rust"
-    ? repositoryServer("rust", repo, await buildRelease(repo))
-    : { command: [process.execPath, builtEntry], env: {} };
+const { command, env } = repositoryServer(repo, await buildRelease(repo));
 
 /** The 10,000 empty files, built once and reused by later runs (like the timing tests' fixtures). */
 function prepareFolder() {
@@ -172,7 +165,7 @@ const rows = [
 });
 
 const table = [
-  `### Startup of the ${core === "rust" ? "Rust" : "Node"} core (median of ${runs} runs)`,
+  `### Startup of the core (median of ${runs} runs)`,
   "",
   "| Measure | Median | Budget | Runs |",
   "| --- | --- | --- | --- |",

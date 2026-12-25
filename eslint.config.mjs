@@ -22,12 +22,6 @@ const SYNC_MODULE_REGEX = "/^(node:)?(fs|child_process|zlib|crypto)$/";
 const SYNC_MESSAGE =
   "Synchronous calls block every request and job: use the asynchronous API (startup code goes in main.ts).";
 
-/**
- * The one file that calls the filesystem synchronously, for the job worker only (ADR-0039). Proven by
- * tooling/architecture/src/synchronous-calls.test.ts, also that nothing but the worker uses it.
- */
-const SYNCHRONOUS_FS = "packages/adapters-node/src/vfs/synchronous-fs.ts";
-
 /** Lines of code per file (blank lines and comments not counted). */
 const MAX_LINES = { max: 300, skipBlankLines: true, skipComments: true };
 /**
@@ -181,22 +175,12 @@ export default tseslint.config(
     rules: { "no-restricted-syntax": ["error", ...literalTestIds] },
   },
   {
-    // Code that serves requests or runs jobs never blocks the event loop with synchronous calls, by
+    // The plugin host and the desktop app never block the event loop with synchronous calls, by
     // name, through a namespace or default import, or on any object. Startup in the entry points and
-    // tests may (they run before or outside request handling). `new DatabaseSync()` stays allowed:
-    // node:sqlite has no asynchronous API (single writer, short transactions). The job worker calls
-    // the filesystem synchronously through `SYNCHRONOUS_FS` alone (ADR-0039). Placed after the
-    // data-testid block because a later `no-restricted-syntax` replaces an earlier one.
-    files: [
-      "apps/server/src/**/*.ts",
-      "apps/worker/src/**/*.ts",
-      "apps/plugin-host/src/**/*.ts",
-      "apps/desktop/src/**/*.ts",
-      "packages/core-api/src/**/*.ts",
-      "packages/adapters-node/src/**/*.ts",
-      "packages/job-runtime/src/**/*.ts",
-    ],
-    ignores: ["**/*.test.ts", "**/test-support/**", "apps/*/src/main.ts", SYNCHRONOUS_FS],
+    // tests may (they run before or outside request handling). Placed after the data-testid block
+    // because a later `no-restricted-syntax` replaces an earlier one.
+    files: ["apps/plugin-host/src/**/*.ts", "apps/desktop/src/**/*.ts"],
+    ignores: ["**/*.test.ts", "**/test-support/**", "apps/*/src/main.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

@@ -7,10 +7,7 @@ import { repoPath } from "./repo-path.ts";
 import {
   BUILT_IN_MODULES,
   buildForbiddenRules,
-  ENTRY_ONLY,
-  entryOnlyRuleName,
   NO_NODE_BUILTINS,
-  NO_THIRD_PARTY,
   PACKAGE_KEYS,
   PACKAGE_RULES,
   type PackageKey,
@@ -42,11 +39,6 @@ function importFrom(fromFile: string, targetFile: string): string {
   return `import { marker } from "${specifier.startsWith(".") ? specifier : `./${specifier}`}";\nexport const used = marker;\n`;
 }
 
-/** The entry point `from` imports `target` through: its index, or the one `ENTRY_ONLY` allows. */
-function entryOf(from: PackageKey, target: PackageKey): string {
-  return ENTRY_ONLY.find((rule) => rule.to === target && rule.from.includes(from))?.entry ?? "src/index.ts";
-}
-
 function buildCases(): Case[] {
   const cases: Case[] = [];
   for (const from of PACKAGE_KEYS) {
@@ -56,7 +48,7 @@ function buildCases(): Case[] {
       const allowed = PACKAGE_RULES[from].allowed.includes(target);
       cases.push({
         file,
-        content: importFrom(file, `${dirOf(target)}/${entryOf(from, target)}`),
+        content: importFrom(file, `${dirOf(target)}/src/index.ts`),
         rule: allowed ? undefined : workspaceRuleName(from),
       });
     }
@@ -68,36 +60,6 @@ function buildCases(): Case[] {
       rule: "no-node-builtins",
     });
   }
-  for (const { from, to, entry } of ENTRY_ONLY) {
-    for (const key of from) {
-      const file = `${dirOf(key)}/src/entry/whole-${to}.ts`;
-      cases.push({
-        file,
-        content: importFrom(file, `${dirOf(to)}/src/index.ts`),
-        rule: entryOnlyRuleName(to),
-      });
-      const allowedFile = `${dirOf(key)}/src/entry/narrow-${to}.ts`;
-      cases.push({
-        file: allowedFile,
-        content: importFrom(allowedFile, `${dirOf(to)}/${entry}`),
-        rule: undefined,
-      });
-    }
-  }
-  for (const key of NO_THIRD_PARTY) {
-    cases.push(
-      {
-        file: `${dirOf(key)}/src/library.ts`,
-        content: `import pad from "left-pad";\nexport const used = pad;\n`,
-        rule: "no-third-party-in-core",
-      },
-      {
-        file: `${dirOf(key)}/src/library.test.ts`,
-        content: `import pad from "left-pad";\nexport const used = pad;\n`,
-        rule: undefined,
-      },
-    );
-  }
   cases.push(
     {
       file: "packages/contracts/src/library.ts",
@@ -107,21 +69,6 @@ function buildCases(): Case[] {
     {
       file: "packages/contracts/src/schema.ts",
       content: `import { z } from "zod";\nexport const used = z;\n`,
-      rule: undefined,
-    },
-    {
-      file: "packages/core-api/src/library.ts",
-      content: `import pad from "left-pad";\nexport const used = pad;\n`,
-      rule: "core-api-only-zod",
-    },
-    {
-      file: "packages/core-api/src/schema.ts",
-      content: `import type { z } from "zod";\nexport type Used = z.ZodType;\n`,
-      rule: undefined,
-    },
-    {
-      file: "packages/core-api/src/digest.ts",
-      content: `import { createHash } from "node:crypto";\nexport const used = createHash;\n`,
       rule: undefined,
     },
     {
@@ -160,14 +107,9 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
-      file: "apps/server/src/deep.ts",
-      content: importFrom("apps/server/src/deep.ts", "packages/domain/src/internal.ts"),
+      file: "packages/web-core/src/deep.ts",
+      content: importFrom("packages/web-core/src/deep.ts", "packages/contracts/src/internal.ts"),
       rule: "no-deep-imports",
-    },
-    {
-      file: "apps/server/src/testing-entry.ts",
-      content: importFrom("apps/server/src/testing-entry.ts", "packages/application/src/testing/index.ts"),
-      rule: undefined,
     },
     {
       file: "apps/web/src/test-support/web-testing-entry.ts",
@@ -183,47 +125,27 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
-      file: "apps/worker/src/persist.ts",
-      content: importFrom("apps/worker/src/persist.ts", "packages/adapters-node/src/server.ts"),
-      rule: "single-writer",
-    },
-    {
-      file: "packages/job-runtime/src/persist.ts",
-      content: importFrom("packages/job-runtime/src/persist.ts", "packages/adapters-node/src/server.ts"),
-      rule: "single-writer",
-    },
-    {
-      file: "packages/job-runtime/src/sqlite.ts",
+      file: "apps/plugin-host/src/sqlite.ts",
       content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
       rule: "single-writer-sqlite",
     },
     {
-      file: "packages/adapters-node/src/native.ts",
+      file: "apps/plugin-host/src/native.ts",
       content: `import { dlopen } from "node:ffi";\nexport const used = dlopen;\n`,
       rule: "ffi-only-in-test-fixtures",
     },
     {
-      file: "packages/adapters-node/test-fixtures/native.mjs",
+      file: "apps/plugin-host/test-fixtures/native.mjs",
       content: `import { dlopen } from "node:ffi";\nexport const used = dlopen;\n`,
       rule: undefined,
     },
     {
-      file: "packages/adapters-node/src/sqlite.ts",
-      content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
-      rule: undefined,
-    },
-    {
-      file: "apps/server/src/persist.ts",
-      content: importFrom("apps/server/src/persist.ts", "packages/adapters-node/src/server.ts"),
-      rule: undefined,
-    },
-    {
-      file: "packages/domain/src/cycle-a.ts",
+      file: "packages/contracts/src/cycle-a.ts",
       content: `import { b } from "./cycle-b.ts";\nexport const a = () => b;\n`,
       rule: "no-circular",
     },
     {
-      file: "packages/domain/src/cycle-b.ts",
+      file: "packages/contracts/src/cycle-b.ts",
       content: `import { a } from "./cycle-a.ts";\nexport const b = () => a;\n`,
       rule: null,
     },
@@ -265,18 +187,11 @@ function buildCases(): Case[] {
       rule: "modules-isolated",
     },
     {
-      file: "packages/domain/src/unresolvable.ts",
+      file: "packages/contracts/src/unresolvable.ts",
       content: `import { gone } from "./missing.ts";\nexport const used = gone;\n`,
       rule: "not-to-unresolvable",
     },
   );
-  for (const builtin of PLUGIN_FORBIDDEN_BUILTINS) {
-    cases.push({
-      file: `packages/core-api/src/io/${builtin.replace("/", "-")}.ts`,
-      content: `import * as io from "node:${builtin}";\nexport const used = io;\n`,
-      rule: "core-api-no-io-builtins",
-    });
-  }
   for (const key of ["plugins", "plugin-template"] as const) {
     for (const builtin of PLUGIN_FORBIDDEN_BUILTINS) {
       cases.push({
@@ -305,10 +220,7 @@ function scaffold(root: string, cases: readonly Case[]): void {
     write(root, `${dirOf(key)}/src/index.ts`, "export const marker = 1;\n");
   }
   write(root, "plugins/beta/src/index.ts", "export const marker = 1;\n");
-  write(root, "packages/domain/src/internal.ts", "export const marker = 1;\n");
-  write(root, "packages/adapters-node/src/server.ts", "export const marker = 1;\n");
-  for (const { to, entry } of ENTRY_ONLY) write(root, `${dirOf(to)}/${entry}`, "export const marker = 1;\n");
-  write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
+  write(root, "packages/contracts/src/internal.ts", "export const marker = 1;\n");
   write(root, "packages/web-core/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/ui-kit/src/theme.css", '@import "tailwindcss";\n');
   for (const dir of ["apps/web", "packages/web-core", "packages/contracts"]) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Builds the Rust guest against packages/contracts/wit and checks the WIT with the reference tools
 # (ADR-0023). Local only: needs ~/.cargo/bin with the wasm32-unknown-unknown target and
-# `cargo install wasm-tools`. CI has no Rust; `pnpm check` covers the WIT with Node only.
+# `cargo install wasm-tools`. CI has neither; `pnpm check` covers the WIT with Node only.
 set -eu
 cd "$(dirname "$0")"
 export PATH="$HOME/.cargo/bin:$PATH"

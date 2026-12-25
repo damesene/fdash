@@ -60,7 +60,11 @@ const code = (lines: number) =>
 
 describe("the file-size rule", () => {
   it("fails on a production file or page object over 300 lines of code", () => {
-    for (const file of ["packages/domain/src/probe.ts", "apps/web/src/ui/probe.tsx", "e2e/pages/probe.ts"]) {
+    for (const file of [
+      "packages/contracts/src/probe.ts",
+      "apps/web/src/ui/probe.tsx",
+      "e2e/pages/probe.ts",
+    ]) {
       expect(lint(file, code(301)), file).toEqual([
         "max-lines: File has too many lines (301). Maximum allowed is 300.",
       ]);
@@ -82,16 +86,16 @@ describe("the file-size rule", () => {
 
   it("counts neither blank lines nor comments", () => {
     const padded = `${code(300)}\n\n\n// a comment\n/* another\n   one */\n`;
-    expect(lint("packages/domain/src/probe.ts", padded)).toEqual([]);
+    expect(lint("packages/contracts/src/probe.ts", padded)).toEqual([]);
   });
 
   it("exempts tests, test support, in-memory fakes and the i18n dictionaries", () => {
     for (const file of [
-      "packages/domain/src/probe.test.ts",
+      "packages/contracts/src/probe.test.ts",
       "apps/web/src/ui/probe.test.tsx",
       "e2e/probe.spec.ts",
       "apps/web/src/test-support/probe.tsx",
-      "packages/application/src/testing/probe.ts",
+      "packages/web-core/src/testing/probe.ts",
       "apps/web/src/i18n/en.ts",
     ]) {
       expect(lint(file, code(400)), file).toEqual([]);

@@ -202,31 +202,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["packages/domain/src/**", "packages/application/src/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "paths": {
-                  "zod": "zod belongs at boundaries (contracts and adapters), not in the core.",
-                  "react": "The core has no UI framework.",
-                  "react-dom": "The core has no UI framework."
-                },
-                "patterns": [
-                  {
-                    "group": ["node:*"],
-                    "message": "The core reaches the outside world only through ports."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
     }
   ]
 }

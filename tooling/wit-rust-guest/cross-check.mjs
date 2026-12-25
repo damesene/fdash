@@ -1,5 +1,5 @@
 // Local cross-check (ADR-0023): the model the Node-only generator reads from the WIT equals what
-// the reference parser (`wasm-tools component wit --json`, Rust) reads. Not run in CI (no Rust).
+// the reference parser (`wasm-tools component wit --json`, Rust) reads. Not run in CI (it has no `wasm-tools`).
 // Usage: wasm-tools component wit --json packages/contracts/wit | node tooling/wit-rust-guest/cross-check.mjs
 import { readFileSync } from "node:fs";
 import { loadModel } from "../wit-codegen/src/generate.ts";

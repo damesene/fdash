@@ -5,7 +5,7 @@ import { MAX_STREAM_ID } from "./link-frames.ts";
  * The link between the Rust core and the process that compiles one WebAssembly plugin for this machine
  * (ADR-0042): one request, one answer, then the process ends. The compiler reads and writes no files. The
  * component and its compiled form travel as byte streams, which a message names before or after their first
- * frame. The Node core has no such process.
+ * frame.
  */
 
 const StreamIdSchema = z.number().int().min(1).max(MAX_STREAM_ID);

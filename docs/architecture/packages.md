@@ -1,26 +1,82 @@
 # Packages: what each contains
 
-Part of the [architecture overview](../architecture.md): the detailed contents of each package. Each package's public API is its `src/index.ts`.
+Part of the [architecture overview](../architecture.md): the detailed contents of each crate of the core (`rust/crates/`) and of each package. A package's public API is its `src/index.ts`.
 
-## `domain`
+## `fdash-json`
 
-`Result`, `DomainError` codes, ids, `EntryName` (surrogate escape for invalid UTF-8), structured `VfsPath` with text form and `RootKey` (also in nested mounted roots), mount helpers (`mount.ts`), case-aware `pathKey` and `pathContains`, partial file names, `Root`, `Entry`, `Operation`, `Plan`, `PlanBuilder`, `PlanValidator`, `Job` and its state machine, `StepRef`, identity
+JSON values, parser and writer with the results of JavaScript: numbers written as JavaScript writes them, text in UTF-16 order, the order of object keys
 
-## `application`
+## `fdash-domain`
 
-All ports (`src/ports/`, TSDoc with promises, errors and invariants, including `ApplicationLifecycle`, `PluginPackageManager`, `PluginHostPool`, `AccessPolicy`, `MessageTransport`), `createUseCases` with `ListRoots`, clipboard drafts (`use-cases/drafts.ts`: create, add, paste; a copy draft pastes as a new job each time, a cut draft becomes the job of its first paste), jobs that wait for Start (`use-cases/start-draft.ts`, `template-drafts.ts`; ADR-0027), the per-user data store of feature modules (`use-cases/user-data-store.ts`, announced as `userData.changed`), the `JobCoordinator` (all job status changes, including submission, drafts, resume and removal; pure rules in `jobs/job-rules.ts`; upload jobs, which have no worker, through `jobs/upload-jobs.ts` behind the `UploadScheduler` port, ADR-0029), upload use cases (`use-cases/create-upload-job.ts`, `send-upload-file.ts`), `Maintenance` (plan sweep, job pruning and failing stalled uploads), `IdempotencyCache`, `Revisioned` user data, the restart state model (`restart.ts`), the mount lifetime model and `RootResolver` (`mounts/`), provider detection, settings, job and plugin types; `testing` entry with in-memory fakes (VFS, root registry, repositories, plan store, worker pool, clock, ids, logger, identity, access policy, transport pair)
+`DomainError` codes, ids, `EntryName` (surrogate escape for invalid UTF-8), structured `VfsPath` with text form and `RootKey` (also in nested mounted roots), mount helpers (`mount.rs`), case-aware `path_key`, partial file names, `Root`, `Entry`, name rules, `Operation`, `Plan` with its builder and validation, `Job` and its state machine, steps and their intents, job labels, retries and plan templates, identity. No I/O and no async code
+
+## `fdash-contracts`
+
+`generated/` (wire types and schema tables from the zod schemas of `packages/contracts`, `pnpm gen:rust-contracts`), `schema/` (the checks those tables describe), `codec/` (`Wire`: messages read and written), `http/`, `plugins/` (manifest rules, `when` expressions in `when/`), `ipc/link_frames.rs` (the frames of process links). The vectors in `rust/vectors/` hold it to the TypeScript schemas
+
+## `fdash-application`
+
+All ports (`src/ports/`, traits with promises, errors and invariants, including `ApplicationLifecycle`, `PluginPackageManager`, `PluginHostPool`, `AccessPolicy`, `MessageTransport`), the use cases (`use_cases/`) with clipboard drafts (`drafts.rs`: create, add, paste; a copy draft pastes as a new job each time, a cut draft becomes the job of its first paste), jobs that wait for Start (`start_draft.rs`, `template_drafts.rs`; ADR-0027) and the per-user data store of feature modules (`user_data_store.rs`, announced as `userData.changed`), the `JobCoordinator` (all job status changes, including submission, drafts, resume and removal; pure rules in `jobs/job_rules.rs`; upload jobs, which have no worker, through `jobs/upload_jobs.rs` behind the `UploadScheduler` port, ADR-0029), `Maintenance` (plan sweep, job pruning and failing stalled uploads), idempotency, the restart state model (`restart.rs`), the mount lifetime model and `RootResolver` (`mounts/`), provider detection, settings, plugin coordination (`plugins/`); `testing` with in-memory fakes of the ports
+
+## `fdash-core-api`
+
+The transport-neutral core API (OQ-3 A): `dispatch/` (`match_route` and `CoreApi`: request validation against the contracts in a fixed order, identity through `IdentityProvider`, idempotency keys, `ApiErrors` with OS path redaction), `handlers/` (one handler per JSON route), `streams/` (the byte routes: file content with `Range`, uploads, downloads, renditions, plugin pages; they take a `StreamRequest` and answer a `StreamResponse` of status, headers and a body of bytes, with every `Content-Security-Policy` and the one error-code-to-status table), `events/` (`EventSession`, the event protocol without its framing), `mapping/` (domain to DTO mapping, error bodies) and `wire/` (domain to wire codecs for paths, plans, labels, progress and errors, which the adapters and the job runtime use too)
+
+## `fdash-os`
+
+The calls of the operating system, with the same types for Linux and Windows and all `unsafe` code. `fs/`: a `Root` is opened by path; from there a `Folder` is reached by names (`openat2` with `RESOLVE_BENEATH`, on Windows calls relative to an open folder), and its items by their own name, never through a link. `process/`: children with exactly their handles, waiting and killing, running processes and their memory, the limits of open files and of free memory. On Windows the core needs Windows 10 version 1709 or Windows Server 2019: listings ask [`NtQueryInformationByName`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntqueryinformationbyname) for `FileStatInformation`, which exists since then
+
+## `fdash-adapters`
+
+- `system/`: clock, UUID version 7 ids, `SingleUserIdentityProvider`, `AllowAllAccessPolicy`, `InProcessEventBus`, `JsonLogger`, `ProcessExitLifecycle` (restart is exit code 75).
+- `vfs/`: `LocalRootRegistry` with `LocalVfs`, a root that blocks (writable roots are probed for case, symlinks and modes at startup; moves between roots on one device are one rename). The server uses it through `PooledVfs` (at most 16 calls of a root at once, each on a thread), a job directly.
+- `process/`: `ChildProcessLauncher`, the link ([Processes](rust-processes.md)) and `ProcessWorkerPool`, one worker per job: heartbeat interval derived from the timeout, cancel escalation, partial files tracked per step and removed when a worker ends unfinished, recorded steps paged on request, an incompatible protocol reported as `UNSUPPORTED`. At startup orphans found by the `--fdash-job=<id>` marker are killed, partial files of interrupted jobs are removed by a `cleanup` worker in the background, and a resumed job waits for it and for its killed worker to be gone.
+- `plugins/`: discovery, packages, `ChildPluginHostPool`, plugin processes and sandboxes, runtime peer, icons, signed URLs. `http/`: `UreqHttpClient`, the requests of plugins. `renditions/`: `FsRenditionCache`. `config/`: `fdash.yaml` and the `FDASH_*` overrides.
+- `server/`: what only the server may use, so that one process writes the state (principle 5): per-user JSON files, `SqliteDatabase`, `SqliteJobRepository` with numbered schema migrations, `MemoryPlanStore`.
+
+## `fdash-job-runtime`
+
+`worker_runtime/` (over `MessageTransport`: ready, validation, heartbeat, exit on disconnect, steps in batches, questions and answers, cancel; one thread reads the link, one runs the job, one sends heartbeats), `executor/` (a plan on the `RootRegistry` and VFS ports: scan phase, free-space check, copy and move with partial files, merge into folders, one rename on one device, copy-sync-verify-delete across devices, delete, mkdir, rename, writeFile, conflict policies, resume by recorded steps; [File jobs](file-jobs.md)), `plugin_task/` and `plugin_sandbox/` (plugin tasks, plugin operations and downloads in plugin sandboxes); a `cleanup` job removes partial files of interrupted jobs
+
+## `fdash-wasm-host`
+
+WebAssembly plugins in wasmtime: the process of one plugin and the compiler ([WebAssembly plugins](wasm-plugins.md))
+
+## `fdash-server`
+
+The executable. `mode.rs` chooses what it is: the server, a worker (`--fdash-job=<id>`, `worker/`), the core of the desktop app (`desktop`, [Desktop app](desktop.md)), a WebAssembly plugin (`--fdash-plugin=<id>`) or the compiler of one (`--fdash-compile-plugin`, [WebAssembly plugins](wasm-plugins.md)).
+
+**Start.** `start_core` (`composition/start_core.rs`) reads the configuration, chooses the adapters (`stores.rs`, `workers.rs`, `plugin_adapters.rs`), wires the core (`core.rs`) and starts it. It takes the environment, the installation and what ends the process from its caller, and opens no port, so the desktop app uses it with a transport of its own. An operator's mistake is answered as a text. `run_server` adds the HTTP transport, the signals and the exit code (0 after a signal, 75 for a restart, 1 for a failed start or end). A worker inherits no environment, so it is told as `FDASH_NODE` which Node runs plugin sandboxes; the server looks that up in `PATH` once at its start.
+
+**Timers.** `timers.rs` runs maintenance at the start and every 10 minutes, and looks for idle plugin hosts (30 s) and mounts (15 s). A run never overlaps the one before; one that fails is logged and the next one comes. On Linux it also gives freed memory back to the system: glibc keeps what a very large answer needed. It limits what stays at the end of a heap once at the start (`keep_little_free_memory`) and returns the rest every 10 seconds (`return_free_memory`). The allocator of Windows needs neither.
+
+**The end.** `Shutdown` runs once, whoever asks: a signal, a restart or a failed start. Later callers wait for the same end.
+
+1. The timers stop.
+2. Queued jobs are held and running ones interrupted; their last steps are saved.
+3. The transports close, for at most 5 seconds. Meanwhile the mounts close and then the plugin hosts.
+4. The database and the cache of renditions close.
+
+The process then ends without waiting for threads that hang in a file call. A second signal ends it at once.
+
+**HTTP.** `http/` is all that is HTTP, and the only place besides `ws/` and `static_files/` with types of `axum` or `hyper`: the CSRF and Origin rules (`origin_guard.rs`), JSON bodies and their limits, and what is left of a refused body (`incoming_body.rs`: up to 1 MiB is read, for more the connection is closed). `ws/` gives each client of `WS /api/v1/events` an `EventSession` and an outbox (Origin check before the upgrade). Publishers never wait for a client: one that is more than 1 MiB behind is closed with 1013 and reloads its state when it reconnects. `static_files/` holds the built web app in memory, read once at the start, so no path of a request reaches the file system.
+
+When a browser goes away, the future of its request is dropped. Work that must not stop half way therefore runs in a task of its own (`core-api/src/dispatch/own_task.rs`). A panic in a request becomes an `IO_ERROR` answer.
+
+`serve.rs` accepts connections itself and serves each with `hyper` in a task (`connection.rs`), because `axum::serve` has no time limits (`HttpOptions`):
+
+| Waiting for                           | Limit |
+| ------------------------------------- | ----- |
+| all headers of a request              | 60 s  |
+| the next request on a kept connection | 72 s  |
+| the `hello` of a WebSocket client     | 10 s  |
+| the pong of a ping, sent every 30 s   | 30 s  |
+
+A request whose headers have come is never cut, however long its body, its answer or its WebSocket lasts. A connection over a limit is closed without an answer. At its end the server takes no more connections, closes the event connections and those that wait for a request, and waits for the requests that still run; the caller limits how long.
 
 ## `contracts`
 
 zod schemas (all convertible to JSON Schema, tested): structured paths and their text form, versions (`versioning.ts`), common types and error codes, entries, plans, jobs, settings, restart state (`system.ts`), HTTP route table (`routes`) (per-route body limit for plan and draft routes), WebSocket messages (including `job.removed`, `userData.changed`), the per-user data store (`defineUserData`, `modules/<name>/` declarations in `USER_DATA_REGISTRY`), worker protocol, `fdash.yaml`; plugin manifest, handshake and capabilities, RPC, runtime interfaces, per-method iframe RPC (`FRAME_RPC`) and plugin DTOs as M5 drafts
-
-## `adapters-node`
-
-`SystemClock`, `UuidV7IdGenerator`, `SingleUserIdentityProvider`, `InProcessEventBus`, `LocalRootRegistry` with `LocalVfsProvider` (reads, and changes through `LocalMutations`; writable roots are probed for case, symlinks and modes at startup; moves between roots on one device are one rename), `ForkProcessLauncher`, `StreamTransport` and `connectToParent` (closing waits until queued messages are written), `ForkWorkerPool` (one worker per job; `SupervisedWorker`: heartbeat interval derived from the timeout, cancel escalation, partial files tracked per step and removed when a worker ends unfinished, recorded steps paged on request, incompatible protocol reported as `UNSUPPORTED`; startup: orphans found through `/proc/<pid>/cmdline` and the `--fdash-job=<id>` marker are killed, partial files of interrupted jobs are removed by a `cleanup` worker in the background, and a resumed job waits through `GatedWorker` for it and for its killed worker to be gone, `LeftoverWorkers`), plan and job event DTO mappers (`wire/`), `AllowAllAccessPolicy`, path DTO mapping (`wire/path-dto.ts`), `defineVersionedFormat`, `ProcessExitLifecycle` (restart is exit code 75); the `./server` entry (`loadConfig` (yaml plus `FDASH_*` overrides), `PinoLogger`, per-user JSON state files through `PerUserJsonFile` (`JsonUserSettingsRepository`: `users/<userId>/settings.json`), `JsonUserDataStore` (`users/<userId>/<key>.json`), `SqliteDatabase`, `SqliteJobRepository` with numbered schema migrations, `MemoryPlanStore`) is importable only by `apps/server` (rule `single-writer`), so the libraries it brings (yaml, pino) stay out of the worker and the plugin host
-
-## `job-runtime`
-
-`WorkerRuntime` over `MessageTransport`: ready, validation, heartbeat, exit on disconnect, steps in batches, questions and answers, cancel; `executePlan` on the `RootRegistry` and `VfsProvider` ports: scan phase, free-space check, copy and move (partial files, merge into folders, one rename on one device, copy-sync-verify-delete across devices; [File jobs](file-jobs.md)), delete, mkdir, rename, writeFile, conflict policies, resume by recorded steps, which arrive page by page before execution; a `cleanup` job removes partial files of interrupted jobs. Plugin tasks, plugin operations and paths inside archives answer `UNSUPPORTED` until M5
 
 ## `plugin-sdk`
 
@@ -34,21 +90,13 @@ Pure frontend logic: `workspace/` (`workspace-state.ts`: state, actions and cons
 
 Presentational components, props in and events out: `FileList` (virtualised listbox with `aria-activedescendant`; reports mouse and pen buttons with the row under the pointer, `ListPointerEvent`), `TabStrip` with `StripTab` (browser tabs with a mouse, pills with a finger; press, right-click menu at the pointer, middle-click close, a close button, element refs for drop targets), `Splitter` (the panels' separator), `Menu` (a popup at the pointer or its anchor on fine input, a sheet on coarse unless `popupOnTouch` asks for the popup at its anchor (the drop menu); shortcut hints, separators, a `preferred` item drawn in the accent colour that takes focus; an item with `children` opens a submenu, a flyout on fine input and a drill-down with a back row in the sheet; an item's `action` is a trailing icon button on its row, a menu item of its own reported to `onAction(actionId, itemId)`), `PathBar` (with an `end` slot for what modules put there), `FunctionKeyBar` (each key with the command's icon and title), `LeadingIcon` (a command's decorative icon before a text label, also in the desktop header), `Glyph` (every command icon: a name, or a plugin's SVG as a CSS mask, with the plugin badge for a plugin's command; ADR-0026), `ActionBar` (measures how many `--fd-hit-area` slots fit and reports them), `SortableList` (dnd-kit: a list put in order by the handle before each row, dragged with mouse, pen or finger or moved with the keyboard, announced to screen readers; rows named after their items; an optional marker line; the bookmarks and the action bar settings use it), `edgeScrollStep` (`edge-scroll.ts`, the phone drag's edge scrolling), `AddList` (items to add to a list, an Add button each), `Banner`, `StatusMessage`, `StatusLine` and `StatusBand` (a note's optional `action`: a button after its text), `JobsDrawer`, `JobsIndicator`, `ProgressRing`, `ProgressBar`, `ProgressStrip`, `JobCards`, `CornerPanel` (a non-modal popover rising from a control in the bottom-right corner, at most `min(60dvh, the space above)` high and up to `--fd-panel-width` (40rem) wide (a phone's full width less the collision padding), pinnable, optionally closed by Back with `closeOnBack`; it does not scroll, its content does); `FileList` has a compact variant (two-line rows) and reports the pointer type of clicks; component tests with Testing Library by role
 
-## `core-api`
+## `apps/plugin-host`
 
-The transport-neutral core API (OQ-3 A): `core/create-core.ts` (`createCore`, builds the `JobCoordinator`, `Maintenance`, plugin coordination and the use cases from ports), `dispatch/` (`createCoreApi`: `handle(routeName, request, meta)` for every JSON route, `prepare` and `streams` for the stream routes, `identify`, `errorBody`; request validation against the contracts in a fixed order, identity through `IdentityProvider`, idempotency keys, response validation, `ApiErrors` with OS path redaction), `handlers/` (one handler per JSON route, keyed by name; a route without a handler does not compile), `streams/` (the core side of the byte routes: access checks and use case calls, the transport moves the bytes), `events/` (`routeEvent` and `EventSession`, the event protocol without its framing), `mapping/` (domain to DTO mapping, error bodies) and `wire/` (domain to wire codecs for paths, plans, labels, progress and errors; the only entry the Node adapters and the job runtime may import, `@fdash-app/core-api/wire`)
-
-## `apps/server`
-
-`core/maintenance-schedule.ts` (maintenance at startup and every 10 minutes), `transport/http`: only the Fastify glue over `@fdash-app/core-api` (`registerRoute` registers every JSON route of the contracts by name and maps an outcome to a status, an `ETag` and a body; `http-status.ts`, the one error-code-to-status table; CSRF header and Origin check; `If-Match` and `Idempotency-Key` read from headers; SPA fallback; the stream routes registered by hand: file content with `Range`, `PUT /fs/upload` and `PUT /jobs/:id/files/:index` in their own Fastify scopes, `POST /plugins`, `GET /jobs/:id/download`, plugin assets and capability content), `transport/ws` (`WS /api/v1/events`: Origin check before the upgrade, then the core API's `EventSession` over WebSocket frames, with the hello timeout, pings and the back-pressure limit), `composition/start-core.ts` (`startCore`: wires SQLite, the plan store, the forked worker pool, plugins and the per-user state files, each checked at startup), `main.ts` (`startCore` plus Fastify)
-
-## `apps/worker`, `apps/plugin-host`
-
-Process entry points. The plugin host imports only `contracts`: `runtime-peer.ts` (its side of the runtime interface) and `link/` (its side of the process link; `link/fork/` is the link of the Node core) are its own. Until `adapters-node` goes they are copies of files there, kept equal by `plugin-host-copies.test.ts`
+Entry point of the plugin hosts and plugin sandboxes. It imports only `contracts`: `runtime-peer.ts` (its side of the runtime interface) and `link/` (its side of the process link) are its own
 
 ## `apps/desktop`
 
-Electron app (desktop-v0.1.0, [Desktop app](desktop.md)): `src/main` (window, `fdash:` scheme, core process supervision, permission policy `permission-policy.ts` granting only `clipboard-sanitized-write` to the app page, title bar colours), `src/preload` (the window bridge), `electron-builder.config.cjs`
+Electron app (desktop-v0.1.0, [Desktop app](desktop.md)): `src/main` (window, `fdash:` scheme, core process supervision and the relay to it (`main/core/`), permission policy `permission-policy.ts` granting only `clipboard-sanitized-write` to the app page, title bar colours), `src/preload` (the window bridge), `electron-builder.config.cjs`
 
 ## `apps/web`
 

@@ -9,7 +9,7 @@ Part of the [architecture overview](../architecture.md).
   must confirm), a folder to open, or a form (SDK 0.5, capability `forms`). The form waits in
   the application's `PendingForms` (in memory, 30 minutes, at most 20 per user) with the plugin's
   `submit-command` and `context`, which never reach the browser; `SubmitPluginForm` checks the
-  answer with the domain's `checkFormValues` and runs that command where the form was opened,
+  answer with the domain's `plugin_form.rs` and runs that command where the form was opened,
   with `formValues` and `formContext`. The web app shows it in `PluginFormDialog` (ui-kit `Modal`
   and `FormFields`). Routes `POST /plugins/:id/commands/:commandId`,
   `POST`/`DELETE /plugins/:id/forms/:formId`.
@@ -27,10 +27,10 @@ Part of the [architecture overview](../architecture.md).
   `<config>/plugin-data/<id>/settings.json`, format 2 with a revision); the worker forwards them
   (`storeRequest`). The owner edits the settings through `GetPluginSettings` and
   `UpdatePluginSettings` (`GET`/`PATCH /plugins/:id/settings`, API 5.1.0): the manifest's form
-  schema is checked by the domain (`checkFormValues`), a change is partial and based on a revision
+  schema is checked by the domain (`plugin_form.rs`), a change is partial and based on a revision
   (ADR-0019), and `secret` fields are answered only as set or not. The web app draws the form with
   the ui-kit `FormFields` from web-core's `formFields`/`formAnswer`. Every host
-  capability is in `OFFERED_CAPABILITIES`; a context that cannot serve an import answers
+  capability is one the core offers; a context that cannot serve an import answers
   `unsupported`.
 - **Tasks** (ADR-0024). The `JobCoordinator` asks `PluginTasks` before starting a task: the plugin's
   location, the readable roots (manifest `fs: "read"` and `AccessPolicy`) and the caller; a changed
@@ -43,11 +43,11 @@ Part of the [architecture overview](../architecture.md).
   `GET /jobs/:id/report`). Recovery marks tasks of removed plugins `notResumable`; disabling a
   plugin cancels its tasks.
 - **HTTP in tasks** (brief 8.8). A task's `http.fetch` is made by the worker, never by the sandbox
-  (which has no network): `PluginTasks.prepare` passes the manifest's `permissions.network` in the
-  `pluginTask` start (`network`, worker protocol 7 and later), job-runtime `serveHttpFetch` checks the URL
-  (`networkAllows`: `http:` or `https:`, no credentials, a listed host on the scheme's default port
+  (which has no network): `PluginTasks` passes the manifest's `permissions.network` in the
+  `pluginTask` start (`network`, worker protocol 7 and later), `fdash-job-runtime` `task_http.rs` checks the URL
+  (`http:` or `https:`, no credentials, a listed host on the scheme's default port
   or on its listed port, `*.domain` for subdomains) and calls the `HttpClient` port
-  (`FetchHttpClient` in adapters-node, wired by `apps/worker`; no redirects followed, 30 s default
+  (`UreqHttpClient` in `fdash-adapters`; no redirects followed, 30 s default
   and 120 s maximum timeout, aborted with the job). The body goes to the plugin on a binary
   stream. A request body is text only; the plugin host context answers `unsupported`.
 - **Web.** The enabled plugins' commands are registered as `plugin.<command id>` (their own titles
@@ -65,7 +65,7 @@ Part of the [architecture overview](../architecture.md).
   a command's title and icon now: the first of its `variants` whose clause holds, else its own;
   `MenuState.lookOf` and apps/web `commandView` feed menus, More, the action bar, the header and
   the function-key bar from it. A plugin command's `iconSvg` (sanitised at discovery by
-  `adapters-node/src/plugins/svg-icon.ts`, carried by `GET /plugins`) and its plugin badge are
+  `fdash-adapters` `plugins/svg_icon.rs`, carried by `GET /plugins`) and its plugin badge are
   drawn by ui-kit `Glyph` (a CSS mask from a `data:` URL, never inline markup).
 - **Command categories** (owner decision 2026-12-21). A command may name a shared `category` and a
   plugin may declare categories (`contributes.categories`, `{ id, title, icon? }`); both optional.

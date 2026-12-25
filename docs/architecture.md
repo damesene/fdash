@@ -12,114 +12,85 @@ file, not here.
 ## Processes
 
 ```
-browser ──HTTP /api/v1──▶ server (apps/server)        one process, the only writer of SQLite and JSON state
-                            │  createCore()  ◀── ports, wired in main.ts (composition root)
-                            │  createCoreApi() (packages/core-api): validation, identity, DTOs, errors
-                            │  Fastify transport (thin): headers, CSRF, statuses, streams, WebSocket
-                            ├─MessageTransport──▶ worker (apps/worker)        one per running job (M3)
-                            │                       └─MessageTransport──▶ plugin sandbox  only when the plan needs plugin code (M5)
-                            └─MessageTransport──▶ plugin host (apps/plugin-host) one per plugin, --permission (M5)
+browser ──HTTP /api/v1──▶ server (fdash-server)       one process, the only writer of SQLite and JSON state
+                            │  composition/: configuration, adapters, wiring, timers, the end
+                            │  CoreApi (fdash-core-api): validation, identity, DTOs, errors, event protocol
+                            │  HTTP and WebSocket transport (thin, axum and hyper): headers, CSRF, statuses, frames
+                            ├─MessageTransport──▶ worker (fdash-server --fdash-job=<id>)  one per running job
+                            │                       └─MessageTransport──▶ plugin sandbox  only when the plan needs plugin code
+                            └─MessageTransport──▶ plugin host (apps/plugin-host, Node, --permission)  one per plugin
 ```
 
-- The desktop app runs the same core as a child process and talks to it over the framed link of the Rust core
-  instead of HTTP ([Desktop app](architecture/desktop.md)). Only the links between its main process and its windows
-  are Electron message ports behind `ChannelPort`, the one decided exception to the next point
-  (C-135, ADR-0014 amendment).
-- Every process link of the server's core is a `MessageTransport` (ADR-0014): zod-validated JSON messages over fork IPC
-  (`serialization: "json"`) plus raw binary streams on two extra pipes (fd 4 parent to child, fd 5
-  child to parent), framed as "Binary stream framing" below describes. `StreamTransport` implements
-  it on both sides; the child connects with `connectToParent`. An architecture test
-  (`ipc-boundary.test.ts`) forbids direct `process.send` and similar elsewhere, and Electron IPC
-  (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) outside the
-  desktop files that implement `ChannelPort`.
-- The Rust core has the same port over the stdin and stdout of its children, in the frames of
-  `ipc/link-frames.ts` ([Rust processes](architecture/rust-processes.md)); this section describes the Node core.
-- Children are started by `ForkProcessLauncher`: own process group on POSIX, killed with
-  `kill(-pid)`, explicit environment. `ManagedProcess` is a `MessageTransport` plus `pid`, `onExit`
-  and `kill`. A worker exits when its link disconnects (ADR-0002).
+- The core is one Rust executable (ADR-0021, ADR-0040): server, job worker and the core of the desktop app are
+  modes of it. Plugin hosts and plugin sandboxes run `apps/plugin-host` in Node.
+- The desktop app runs the same core as a child process of Electron's main process and opens no port
+  ([Desktop app](architecture/desktop.md)). Between the main process and its windows it uses Electron message
+  ports behind `ChannelPort`, the one decided exception to the next point (ADR-0014 amendment).
+- Every process link is a `MessageTransport` (ADR-0014): the child's stdin and stdout carry JSON messages,
+  validated on both sides, and binary streams, in the frames of `packages/contracts/src/ipc/link-frames.ts`;
+  stderr is the log. Limits, slow readers and broken links: [Processes](architecture/rust-processes.md).
+  `ipc-boundary.test.ts` forbids `process.send` and similar in TypeScript, and Electron IPC (`ipcMain`,
+  `ipcRenderer`, `MessageChannelMain`) outside the desktop files that implement `ChannelPort`; in Rust clippy
+  allows starting a process only in `fdash-os`.
+- Children are started by `ChildProcessLauncher` with an explicit environment, in a process group of their own on
+  POSIX and a job object on Windows, so that what they started ends with them. A worker ends with its link (ADR-0002).
 - Plugin hosts and plugin sandboxes run under the Node permission model (ADR-0003, ADR-0013). File
   content never goes through JSON messages: on-disk copies happen inside the worker, downloads and
   uploads stream over HTTP, plugin pages use capability URLs.
 - `writeFile` content (P-13): plan DTOs (`PlanSchema`, so `GET /plans/:id`, plugin command
   previews, `JobDto.plan`, every `job.updated` event and the worker's `start`) carry only `size` and
-  `sha256` (API 5.0, `job.updated` v6). `SupervisedWorker` opens one binary stream per `writeFile`
-  operation (`WriteFileContentStreams`), names them in `start` (`writeFileStreams`, worker protocol
-  6) and writes the bytes right after it; the worker (`receiveWriteFileContents`) waits for them,
-  and `planFromDto` checks size and digest before anything runs. The digest is computed once per
-  content (`writeFileDigest`). The stored `plan_json` column keeps the content, so an interrupted
-  job resumes. `plans.maxWriteFileKilobytes` is at most 1024, since a plugin's plan reaches the core
-  in a JSON message.
-
-### Binary stream framing (G16)
-
-The byte format of every process link (server and worker, worker and plugin sandbox, server and
-plugin host) is defined once, in `@fdash-app/contracts` `ipc/framing.ts`, with its tests
-(`framing.test.ts`); `StreamTransport` uses it on both sides and has no format of its own. A peer
-in another language implements that module's rules:
-
-- Frames `[u32 streamId][u32 length][length bytes]`, big endian (`FRAME_HEADER_BYTES` 8). Length 1
-  to `MAX_FRAME_PAYLOAD` (1 MiB) carries payload, `FRAME_END` (0) ends the stream, `FRAME_ABORT`
-  (0xFFFFFFFF) fails it; any other length, or stream id 0, is a protocol error that closes the link
-  (`FrameDecoder` reports it through `FrameSink.invalid`).
-- Ids per direction, 1 to `MAX_STREAM_ID` and wrapping to 1 (`nextStreamId`); the first frame of
-  an id opens the stream at the receiver.
-- A JSON message announces a stream by id, but the channels are independent: a receiver accepts the
-  announcement before or after the first frame. Writes are split into frames of at most 1 MiB so
-  streams interleave; a receiver pauses the pipe above `MAX_BUFFERED_BYTES` (8 MiB) and must
-  consume or cancel every stream.
-- Cancel is local (the receiver drops the bytes); the protocol on the JSON channel tells the sender
-  to stop. An abort carries no reason on the byte pipe; a reason travels as a JSON message.
-- The JSON channel and the byte pipe are independent, so a peer that writes its last frames and
-  exits may have its JSON side reported gone first. `StreamTransport` then sends nothing more but
-  keeps reading: the link ends when the incoming pipe ends (or 5 s later, when an unread stream holds
-  it paused), and every stream whose frames arrived still completes. A worker's download file is
-  the case that showed it (a finished file failed as cancelled under load).
-- The decoder hands payloads on as views of the pipe's chunks (no copy); only a header split across
-  chunks is copied. A sender writes a frame's header and payload in one vectored write (`cork`).
-  The child reads its incoming pipe (a Unix socket pair on Linux) with `PipeReadStream`: thread pool
-  reads, as a file stream does, since a socket on the descriptor needs `--allow-net`, but each read
-  goes into the free part of a shared 2 MiB slab and the next read starts before a chunk is handed
-  on. `stream-transport.perf.test.ts` holds 1 GiB in each direction to 1.5 times a bare pipe
-  (measured 1.0 to 1.1, docs/progress/m6-performance.md).
+  `sha256`. The server names one binary stream per `writeFile` operation in `start` (`writeFileStreams`) and
+  sends the bytes after it; the worker waits for them (`receive_write_file_contents`), and `plan_from_dto`
+  checks size and digest before anything runs. The stored `plan_json` column keeps the content, so an
+  interrupted job resumes. `plans.maxWriteFileKilobytes` is at most 1024, since a plugin's plan reaches the
+  core in a JSON message.
 
 ## Packages and dependencies
 
-Dependencies point inwards and are enforced by dependency-cruiser (`tooling/architecture`), with one
-generated violation test per forbidden pair or category.
+Dependencies point inwards. Between the crates `RUST_CRATES` (`tooling/architecture/src/rust-workspace.ts`) and its
+test enforce it, between the packages dependency-cruiser, with one generated violation test per forbidden pair or
+category.
 
-| Package                           | Role                                                                                                           |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `domain`                          | Entities, value objects, domain services and errors; pure TypeScript.                                          |
-| `application`                     | Use cases, port interfaces, `JobCoordinator`; pure TypeScript.                                                 |
-| `contracts`                       | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`).                  |
-| `adapters-node`                   | Node.js implementations of the application ports.                                                              |
-| `job-runtime`                     | Code run inside worker processes.                                                                              |
-| `plugin-sdk`                      | Public semver API for plugin authors (`server`, `web`, `testing`).                                             |
-| `web-core`                        | Frontend model and logic without React.                                                                        |
-| `ui-kit`                          | Presentational React components, props in and events out.                                                      |
-| `core-api`                        | Transport-neutral core API: dispatch by route name, validation, identity, DTOs, errors, events; `wire` codecs. |
-| `apps/server`                     | Composition root and the Fastify glue over `core-api`.                                                         |
-| `apps/worker`, `apps/plugin-host` | Process entry points.                                                                                          |
-| `apps/desktop`                    | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP.          |
-| `apps/web`                        | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                                       |
+| Crate (`rust/crates/`) | Role                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `fdash-json`           | JSON values, read and written as JavaScript does.                                                       |
+| `fdash-domain`         | Entities, value objects, domain services and errors; pure.                                              |
+| `fdash-contracts`      | Wire types and schema tables generated from the zod schemas, their checks, the frames of process links. |
+| `fdash-application`    | Use cases, ports (traits), `JobCoordinator`; no I/O.                                                    |
+| `fdash-core-api`       | Transport-neutral core API: routes, validation, identity, DTOs, errors, events, stream routes; `wire`.  |
+| `fdash-os`             | Calls of the operating system for files and processes; the only crate with `unsafe`.                    |
+| `fdash-adapters`       | Implementations of the application ports.                                                               |
+| `fdash-job-runtime`    | Code run inside worker processes.                                                                       |
+| `fdash-wasm-host`      | Runs and compiles WebAssembly plugins in wasmtime (ADR-0042).                                           |
+| `fdash-server`         | The executable: composition, HTTP and WebSocket transport, desktop core, worker, WebAssembly plugins.   |
 
-What each package contains in detail: [architecture/packages.md](architecture/packages.md).
+| Package            | Role                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`); the Rust source. |
+| `plugin-sdk`       | Public semver API for plugin authors (`server`, `web`, `testing`).                                             |
+| `web-core`         | Frontend model and logic without React.                                                                        |
+| `ui-kit`           | Presentational React components, props in and events out.                                                      |
+| `apps/plugin-host` | Entry point of plugin hosts and plugin sandboxes, in Node.                                                     |
+| `apps/desktop`     | Electron desktop app: main process and preload; it starts the core and relays to it.                           |
+| `apps/web`         | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                                       |
+
+What each crate and package contains in detail: [architecture/packages.md](architecture/packages.md).
 
 ## Request path (example: list roots; a listing goes the same way)
 
 1. `RootsView` (React) asks `CoreClient.listRoots()` through TanStack Query.
 2. The client's derived `listRoots` call (`routeCalls`, one method per JSON route of the `routes`
    table) calls `GET /api/v1/roots` and validates the body with `routes.listRoots.response`.
-3. `registerRoute` (apps/server) checks CSRF and Origin for mutating routes and hands the request to
-   `CoreApi.handle("listRoots", request, meta)` (packages/core-api), which validates it against the
-   contract, resolves the identity (`IdentityProvider`), calls `ListRoots.execute(identity)`, maps
-   domain `Root` to `RootDto` and validates the response against the same schema. The HTTP layer
-   only turns the outcome into a status and a body.
+3. `match_route` (`fdash-core-api`) finds the route. The HTTP layer checks CSRF and Origin for mutating routes and
+   hands the request to `CoreApi`, which validates it against the contract, resolves the identity
+   (`IdentityProvider`), calls the use case `ListRoots` and maps domain `Root` to `RootDto`. The HTTP layer
+   only turns the outcome into a status and a body. Answers are checked against the contract in debug
+   builds and with `FDASH_VALIDATE_RESPONSES=1`.
 4. `ListRoots` reads `RootRegistry`; `LocalRootRegistry` holds roots from configuration. OS paths
    never leave the adapter.
 5. A listing (`GET /fs/list?path=<encodeQuery of the text form, /media/a/b>`) is parsed strictly
-   (`decodeQuery`, canonical `VfsPath.parseText`), then `ListDirectory` asks the `AccessPolicy`,
-   resolves the provider through `RootResolver` and `LocalVfsProvider` lists by real path. File
+   (canonical text form only), then `ListDirectory` asks the `AccessPolicy`,
+   resolves the provider through `RootResolver` and `LocalVfs` lists the open folder. File
    content is the only response that is not JSON: it streams from the provider straight into the
    HTTP response, opened only when the body is read.
 
@@ -127,36 +98,32 @@ What each package contains in detail: [architecture/packages.md](architecture/pa
 
 - Workspace packages export TypeScript source under the `@fdash-app/source` condition (Vitest, Vite,
   `node --conditions=@fdash-app/source` in development) and compiled `dist` for production (ADR-0009).
-- Pure packages (`domain`, `application`, `web-core`) compile with `lib: es2024` and no host types, so
-  any use of a host API is a compile error.
+- `web-core` compiles with `lib: es2024` and no host types, so any use of a host API is a compile error. In Rust
+  clippy's `disallowed_methods` (`rust/clippy.toml`) forbids files, processes, clock, random numbers and
+  environment outside the ports.
 - Errors: domain `Result` values inside the core; the core API turns them into the contracts'
-  error bodies (`ApiErrors`, transport-neutral codes); one table in apps/server maps error codes to
-  HTTP statuses; a test asserts the domain and contract error code lists are identical.
-- Transports (OQ-3 A): everything that is not HTTP-specific lives in `@fdash-app/core-api`. A second
-  transport, such as the desktop app's IPC channel (brief 14), is an adapter only: it builds
-  `ApiRequest` (params, query, body, `baseRevision`, `idempotencyKey`) and `RequestMeta` (headers,
-  possibly none) from its messages, calls `CoreApi.handle` for JSON routes, `prepare` and `streams`
-  for byte routes (passing request bodies as `ByteSource` and moving response bytes over its own
-  binary channel, never in a JSON message, ADR-0014), opens an `EventSession` per client with an
-  `EventSink` for its framing, and maps error codes to whatever its framing needs. It needs no CSRF
-  rule, no status table and no local port.
+  error bodies (`ApiErrors`, transport-neutral codes) and one table (`status_of`) maps error codes to
+  HTTP statuses.
+- Transports (OQ-3 A): everything that is not HTTP-specific lives in `fdash-core-api`, the stream routes with their
+  ranges and headers too. A second transport, such as the desktop app's link (brief 14), is an adapter only: it
+  builds requests for `CoreApi` from its messages, moves bytes over binary streams, never in a JSON message
+  (ADR-0014), and opens an `EventSession` per client. It needs no local port.
 - Every HTTP response carries `x-fdash-api-version` and `x-fdash-build`; the client reloads on an
   incompatible API major version (ADR-0015).
 - Mutating routes accept `Idempotency-Key`; the core API replays the stored outcome of a repeat
   (ADR-0017). Every use case checks `AccessPolicy` (ADR-0016); the core API's tests run every route
-  under a deny-all policy (`dispatcher.test.ts`).
+  under a deny-all policy (`tests/api/dispatcher.rs`).
 - Paths cross HTTP as structured DTOs in bodies and as escaped text in query strings; mapping is in
-  `core-api` (`mapping/`, `wire/`).
+  `fdash-core-api` (`mapping/`, `wire/`).
 - Mutating HTTP routes require `X-Fdash: 1` and a matching `Origin` (the full origin of
   `server.publicUrl`, or the `Host` header when unset). `/health` resolves no identity.
 - Content-Security-Policies (brief 12, m6-plan item 9) live in one file,
-  `apps/server/src/transport/http/security-headers.ts`, one per kind of response: `APP_CSP` for
+  `rust/crates/core-api/src/streams/security_headers.rs`, one per kind of response: `APP_CSP` for
   every file of the web app and the SPA fallback (`default-src 'self'`, scripts only from the
   app's files, no inline script or `eval`, `<style>` elements allowed for Radix's scroll lock,
   `frame-ancestors 'none'`); `FILE_CONTENT_CSP` for user file content (`sandbox`, nothing runs);
   `PLUGIN_PAGE_CSP` for plugin page files (`sandbox allow-scripts`, own files only); and
-  `DEFAULT_CSP` (allows nothing) for every other answer, set by the `onSend` hook when a route set
-  none. The Vite dev server has its own relaxed policy (`apps/web/vite.config.ts`, inline React
+  `DEFAULT_CSP` (allows nothing) for every other answer. The Vite dev server has its own relaxed policy (`apps/web/vite.config.ts`, inline React
   Refresh preamble and the hot reload socket), in development only. The e2e suite runs every test
   under the production policy and fails on any reported violation (the `csp` fixture).
 - Upload limits (m6-plan item 10): `uploads.maxFileMegabytes` reaches the client in `GET /me`
@@ -179,7 +146,7 @@ touch input over CDP.
 ## Build and delivery
 
 - `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest, and
-  the Rust workspace `rust/` when it changed (branch `rust-core`, [plan](progress/rust-plan.md))
+  the Rust workspace `rust/` when it changed
   (budget 2 minutes; 58 s on the workstation, 89 s in a Linux container there, 2026-12-23).
 - `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
   source serving the built SPA.
@@ -193,7 +160,7 @@ touch input over CDP.
   `THIRD-PARTY-LICENSES.md` and ends with `node tooling/release/src/cli.ts check-stage`
   (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`): it fails when the tree has 500 files
   or more, is over its size budget, holds a link or a `node_modules` folder, lacks the core, the
-  plugin host or a licence text, holds a part of the Node core (which stays in the repository for now), or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
+  plugin host or a licence text, holds a part of the removed Node core, or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
   (`--core-version`, the image's `FDASH_VERSION`, the desktop's root version), so a packaged
   app never suggests a reload against its own core. The runtime stage copies only that folder
   (44 MB on the `node:26-slim` base), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
@@ -210,9 +177,9 @@ touch input over CDP.
   Electron preload and jco's bindings generator, copied next to the plugin host's bundle
   (`dist/vendor/jco-transpile`), where a bundle finds it through its own version of
   `apps/plugin-host/src/wasm/jco-vendor.ts`. Development, tests and `pnpm dev` run the unbundled
-  code (`pnpm dev`: the core from cargo's debug build, `tooling/dev`); `plugin-bundled-host.process.test.ts` runs a JavaScript and a WebAssembly plugin in the
+  code (`pnpm dev`: the core from cargo's debug build, `tooling/dev`); the conformance case `bundled-host` runs a JavaScript and a WebAssembly plugin in the
   bundled host with nothing else readable, `check-image.sh` covers the core and the bundled host in the image,
-  and the desktop end-to-end test runs against a packaged app. A forked process ships only the npm
+  and the desktop end-to-end test runs against a packaged app. A process of Node ships only the npm
   packages it uses: every import of its entry is in its bundle and loaded at each start, so
   `runtime-bundles.process.test.ts` lists what each one may hold. Sizes, startup and memory:
   docs/progress/m6-performance.md "Runtime bundles".
@@ -220,7 +187,7 @@ touch input over CDP.
   configuration folder to `PUID:PGID` (default 1000, the image's `node` user; only entries that do
   not belong to them; never the data roots) and then drops root with `setpriv` (no capabilities,
   no new privileges). Started with `--user` it runs the server unchanged. Workers and plugin hosts
-  are forked by the server and inherit the user. The server is the main process: SIGTERM stops
+  are started by the server and inherit the user. The server is the main process: SIGTERM stops
   the running jobs (their workers get 2 s, their last steps are saved), closes HTTP, mounts and
   plugin hosts and exits with 0; the jobs are interrupted and can be resumed at the next start.
 - The image runs with a read-only root filesystem (`read_only: true`, `tmpfs: /tmp`): fdash writes
@@ -235,7 +202,7 @@ touch input over CDP.
   and `tooling/docker/check-image.sh` (size budget, the licence texts in the image, hardened start with PUID/PGID and with `--user`,
   owner of written files, clean `docker stop`).
 - Core benchmark (`tooling/bench`, `pnpm bench:core`, docs/benchmarks.md): drives a core only
-  through the contracts (HTTP, WebSocket), by default the Rust core's release build, and samples the
+  through the contracts (HTTP, WebSocket), by default the release build, and samples the
   memory and CPU of every process of its tree (Linux `/proc`, Windows a job object), so a different core implementation (ADR-0021) is measured unchanged; not a CI
   job, its smoke mode runs in the process suite.
 - Releases (`.github/workflows/release.yml`, `docs/releasing.md`): a pushed `v<version>` tag builds
@@ -260,16 +227,13 @@ touch input over CDP.
 - [Plugin pages and viewers (M5, layer 5)](architecture/plugin-pages.md): Plugin pages and viewers in sandboxed frames: asset serving, the frame host and its calls, capability URLs and the viewer rules (brief 8.7).
 - [Plugin runtime interface (M5)](architecture/plugin-runtime.md): The plugin runtime interface defined once in WIT (`packages/contracts/wit`, ADR-0023) and the generated types and schemas.
 - [WebAssembly plugins (M5, layer 8)](architecture/wasm-plugins.md): Plugins built as WebAssembly components, run by the same plugin host (ADR-0037).
-- [File jobs](architecture/file-jobs.md): How copies, moves and resumed jobs never lose a file: identities of items, steps recorded before they begin, groups of steps synced before a source is removed.
+- [File jobs](architecture/file-jobs.md): How copies, moves and resumed jobs never lose a file: identities of items, open folders, steps recorded before they begin, groups of steps synced before a source is removed, disks that hang or sleep.
 - [Stored state](architecture/stored-state.md): Stored formats: versioned JSON state files, user settings with revisions, the generic per-user data store, the SQLite schema and the retention rules (ADR-0018, ADR-0019, ADR-0032).
 - [PWA (M4)](architecture/pwa.md): The generated web app manifest, the service worker, installation, share target and updates (OQ-9).
 - [Addresses and browser history (M4)](architecture/addresses.md): The address of the active tab's folder and Back and Forward over the folder changes of all tabs (brief 11.12).
 - [Layouts (M4)](architecture/layouts.md): The dual and single layouts, the one selection point (`AppShell`, `LAYOUTS`), panels, tabs, the pager, drawers, menus, the action bar, the status line, jobs and input handling.
 - [Styling (M4)](architecture/styling.md): Styles in components (Tailwind utilities, `cva`), design tokens (`--fd-*`, palette and semantic tiers), density and themes, ui-kit primitives and the checks that hold them.
 - [Accessibility (M6 item 11)](architecture/accessibility.md): WCAG 2.2 AA: the focus indicator, names, roles, live regions, contrast and forced colours (brief 11.10).
-- [Desktop app (desktop-v0.1.0, ADR-0006)](architecture/desktop.md): The Electron app: the same core and web build over a message port transport and the `fdash:` scheme, its windows, permissions, logs and packaging (ADR-0006).
-- [Packages: what each contains](architecture/packages.md): the detailed contents of every package.
-- [Transport of the Rust core](architecture/rust-transport.md): What of the HTTP and WebSocket API is where in the Rust core, requests that are given up, and the time limits of connections (ADR-0040).
-- [Processes of the Rust core](architecture/rust-processes.md): The link to workers and plugin processes over stdin and stdout, what a broken link does, and which part is where (ADR-0014).
-- [Start and end of the Rust core](architecture/rust-composition.md): How the Rust core is wired and started, its timers, the order in which it ends, and its child processes (ADR-0040).
-- [Files and job workers of the Rust core](architecture/rust-file-jobs.md): Where the rules of file jobs are in the Rust core, open folders instead of paths, how a hanging disk is noticed, and the limits (ADR-0040).
+- [Desktop app (desktop-v0.1.0, ADR-0006)](architecture/desktop.md): The Electron app: the same core as a child process, the same web build over message ports and the `fdash:` scheme, its windows, permissions, logs and packaging (ADR-0006).
+- [Packages: what each contains](architecture/packages.md): the detailed contents of every crate and package, the start and end of the core, and its HTTP transport (ADR-0040).
+- [Processes](architecture/rust-processes.md): The link to workers and plugin processes over stdin and stdout, what a broken link does, and which part is where (ADR-0014).

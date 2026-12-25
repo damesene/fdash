@@ -39,15 +39,12 @@ checkout of `origin/dev` instead of a plain pull, because the history of `dev` w
 
 In this order:
 
-1. A new baseline of the Node core on Linux and Windows (docs/benchmarks.md). The performance work
-   before it is done: the benchmark measures the shipped bundle, `yaml` and `pino` are out of the
-   worker and plugin host bundles, file jobs make fewer filesystem calls, and the job worker makes
-   small calls synchronously where the disk is fast (ADR-0039, switch `jobs.synchronousFileCalls`).
-2. The Rust core: approved by the owner on 2026-12-24 (ADR-0021, last amendment), planned in
+1. Done: a last baseline of the Node core on Linux and Windows (docs/benchmarks.md).
+2. Done: the Rust core, approved by the owner on 2026-12-24 (ADR-0021, last amendment), planned in
    [rust-plan.md](rust-plan.md), on the branch `rust-core`. Compared; the owner decided on 2026-12-24 that fdash
    goes with it.
 3. The Node core leaves the repository before the first release: [remove-node-core.md](remove-node-core.md) (steps 5
-   and 6 are done: the image and the desktop app contain the Rust core only, and the desktop app has no other; the owner
+   to 10a are done; what is left are the names of counterparts in the crates, 10b, and the brief, 10c; the owner
    answered its two questions on 2026-12-24).
 
 ## To confirm afterwards
@@ -320,8 +317,8 @@ with the next schema change.
 
 Desktop UI through the whole stack (from the repository root, after `pnpm install`):
 
-1. `pnpm build`
-2. `mkdir -p ~/fdash-demo && FDASH_CONFIG=/nonexistent FDASH_ROOTS="demo=$HOME/fdash-demo" FDASH_WEB_DIR=apps/web/dist node apps/server/dist/main.js`
+1. `pnpm build && pnpm build:rust`
+2. `mkdir -p ~/fdash-demo && FDASH_CONFIG=/nonexistent FDASH_ROOTS="demo=$HOME/fdash-demo" FDASH_APP_DIR="$PWD" FDASH_WEB_DIR="$PWD/apps/web/dist" rust/target/ship/release/fdash-server`
 3. Open `http://127.0.0.1:8080/`: two panels show the roots overview with "demo"; Enter opens it,
    Tab switches panels, Alt+T opens a tab, Enter on a file downloads it.
 4. `curl -s http://127.0.0.1:8080/api/v1/health` returns `{"status":"ok","version":"dev"}`.

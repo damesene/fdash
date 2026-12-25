@@ -3,7 +3,7 @@
   "license": "AGPL-3.0-or-later",
   "version": "0.0.0",
   "private": true,
-  "description": "Generates the Rust types, schema tables and test vectors of the Rust core from the zod contracts (docs/progress/rust-plan.md).",
+  "description": "Generates the Rust types, schema tables and test vectors of the Rust core from the zod contracts (docs/testing.md).",
   "type": "module",
   "dependencies": {
     "@fdash-app/contracts": "workspace:*"

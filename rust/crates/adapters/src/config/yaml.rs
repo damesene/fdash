@@ -1,5 +1,5 @@
 //! No counterpart: in TypeScript the package `yaml` makes the values. This reads the events of a YAML
-//! parser with the same rules (YAML 1.2, core schema), so a file means the same to both cores.
+//! parser with the same rules (YAML 1.2, core schema), so a file means the same as before the rewrite.
 
 use std::collections::BTreeMap;
 

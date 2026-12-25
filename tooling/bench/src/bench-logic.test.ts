@@ -22,15 +22,17 @@ describe("summarize", () => {
 });
 
 describe("classifyRole", () => {
-  it("names the Node core's processes by their entry and anything else by its executable", () => {
-    expect(classifyRole(true, ["/usr/bin/node", "apps/server/dist/main.js"], "")).toBe("server");
-    expect(classifyRole(false, ["/usr/bin/node", "/app/apps/worker/dist/main.js"], "server")).toBe("worker");
+  it("names plugin processes by their entry or argument and anything else by its executable", () => {
+    expect(classifyRole(true, ["/app/fdash-server"], "")).toBe("server");
     expect(classifyRole(false, ["node", "/app/apps/plugin-host/dist/main.js"], "server")).toBe("plugin-host");
     expect(classifyRole(false, ["node", "/app/apps/plugin-host/dist/main.js"], "worker")).toBe(
       "plugin-sandbox",
     );
     expect(classifyRole(false, ["/opt/fdash/wasm-host", "--fdash-plugin=checksum"], "server")).toBe(
       "plugin-host",
+    );
+    expect(classifyRole(false, ["/app/fdash-server", "--fdash-compile-plugin"], "server")).toBe(
+      "plugin-compiler",
     );
     expect(classifyRole(false, ["/opt/fdash/bin/fdash-worker", "--job"], "server")).toBe("fdash-worker");
     expect(classifyRole(false, [], "server")).toBe("starting-or-exiting");
@@ -39,11 +41,12 @@ describe("classifyRole", () => {
 
 describe("windowsSnapshot", () => {
   it("names roles by the parent and sums the private memory per role, never as PSS", () => {
-    const row = (pid: number, ppid: number, app: string) => ({
+    const host = '"C:\\Program Files\\node.exe" C:\\fdash\\apps\\plugin-host\\dist\\main.js';
+    const row = (pid: number, ppid: number, commandLine: string) => ({
       pid,
       ppid,
-      image: "node.exe",
-      commandLine: `"C:\\Program Files\\node.exe" C:\\fdash\\apps\\${app}\\dist\\main.js`,
+      image: commandLine === host ? "node.exe" : "fdash-server.exe",
+      commandLine,
       cpuMs: 10,
       privateWorkingSetKiB: 1_000,
       privateBytesKiB: 2_000,
@@ -51,7 +54,11 @@ describe("windowsSnapshot", () => {
     const snapshot = windowsSnapshot(1, {
       totalCpuMs: 500,
       // The sandbox is listed before its parent.
-      processes: [row(9, 7, "plugin-host"), row(1, 0, "server"), row(7, 1, "worker"), row(8, 1, "worker")],
+      processes: [
+        row(9, 7, host),
+        row(1, 0, "fdash-server.exe"),
+        ...[7, 8].map((pid) => row(pid, 1, "fdash-server.exe --fdash-job=1")),
+      ],
     });
     expect(snapshot.totalCpuMs).toBe(500);
     expect(memoryOf(snapshot)).toEqual({
@@ -68,28 +75,22 @@ describe("windowsSnapshot", () => {
 });
 
 describe("parseCommand", () => {
-  it("measures the Rust core by default, and the Node core as it ships or its tsc output on request", () => {
+  it("measures the release build by default, and another executable or command on request", () => {
     const options = (...argv: string[]) => {
       const command = parseCommand(argv, "/repo");
       if (command.kind !== "run") throw new Error("expected a run command");
       return command.options;
     };
     const rust = options("--work-dir", "/work");
-    expect(rust).toMatchObject({ runtime: "rust-release", label: "rust", buildsRust: true });
+    expect(rust).toMatchObject({ runtime: "rust-release", label: "rust", rustBinary: undefined });
     // The executable of cargo's folder runs with the plugins and their host as they ship.
     const staged = join(resolve("/work"), "runtime");
     expect(rust.target).toMatchObject({ kind: "start", cwd: staged, extraEnv: { FDASH_APP_DIR: staged } });
-    const bundle = options("--core", "node", "--work-dir", "/work");
-    expect(bundle).toMatchObject({ label: "node", buildsRust: false });
-    expect(bundle.runtime).toBe("bundle");
-    expect(bundle.target).toMatchObject({ kind: "start", cwd: join(resolve("/work"), "runtime") });
-    const tsc = options("--core", "node", "--runtime", "tsc");
-    expect(tsc.runtime).toBe("tsc");
-    expect(tsc.target).toMatchObject({ kind: "start", cwd: "/repo" });
+    const other = options("--rust-binary", "/fdash", "--work-dir", "/work");
+    expect(other).toMatchObject({ runtime: "rust-release", rustBinary: resolve("/fdash") });
+    expect(other.target).toMatchObject({ command: [resolve("/fdash")], cwd: staged });
     expect(options("--command", "target/fdash-server").runtime).toBe("command");
-    expect(() => options("--core", "node", "--runtime", "dist")).toThrow(/bundle or tsc/);
-    expect(() => options("--runtime", "tsc", "--command", "x")).toThrow(/cannot be combined/);
-    expect(() => options("--runtime", "tsc")).toThrow(/belongs to --core node/);
+    expect(() => options("--rust-binary", "/fdash", "--command", "x")).toThrow(/cannot be combined/);
   });
 
   it("starts a core by default and attaches with --url and two roots", () => {

@@ -149,6 +149,9 @@ that is not in this list is a bug.
     as one without a rendition (`failed`, `UNSUPPORTED`) until it changes or the plugin gets another version. Node tries
     it again each time it is asked for, and the third time within ten minutes disables the plugin. Three such files still
     do that in both.
+33. **A file that is replaced after it was opened is read to its end from the open handle**: the answer is the file that was
+    looked at. Node opened a file again for its content and refused it with `IO_ERROR` and the reason `changed` when another
+    one stood under the name by then.
 
 ## Alternatives considered
 
@@ -162,7 +165,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 31, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 31 and 33, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.

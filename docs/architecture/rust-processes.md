@@ -1,4 +1,4 @@
-# Processes of the Rust core
+# Processes
 
 Part of the [architecture overview](../architecture.md). The rules are in ADR-0014 (amendment of 2026-12-24)
 and ADR-0040; the format in `packages/contracts/src/ipc/link-frames.ts`.
@@ -16,8 +16,8 @@ under Electron all have this link.
 | `fdash-adapters`, `process/incoming_streams.rs` | Keeps what a reader has not taken, at most 2 MiB for each stream, and grants credit as it reads. Each part and each stream counts into the memory of the link with a fixed cost                                                                                                                                    |
 | `fdash-adapters`, `process/link_memory.rs`      | What a link holds: unread streams, and from a child also messages, counted before they are parsed, with their values. At 256 MiB nothing more is read until some of it is handled; after 10 s without progress the link is broken. A message counts until its `Held` is dropped, so whoever puts it off keeps that |
 | `fdash-application`, `ports/waiting_lines.rs`   | The log lines of a job that wait to be stored: stored together, and above 500 the oldest give way to a line that says how many. The supervisor of the worker adds them, and an event tells the coordinator of the first one                                                                                        |
-| `apps/plugin-host`, `link/`                     | The Node side in a plugin process. `adapters-node`, `process/`, has the same for the Node core and its worker                                                                                                                                                                                                      |
-| `apps/desktop`, `shared/core-link/`             | The desktop app's side, which may not import `adapters-node`                                                                                                                                                                                                                                                       |
+| `apps/plugin-host`, `link/`                     | The Node side in a plugin process.                                                                                                                                                                                                                                                                                 |
+| `apps/desktop`, `shared/core-link/`             | The desktop app's side, a copy of its own: apps do not import each other                                                                                                                                                                                                                                           |
 
 - **A broken link.** Bytes that are no frame, a frame out of order, a length over its limit, a message that is not
   JSON or more bytes than allowed arrive as `LinkEvent::Invalid`, once, before `Disconnected`. The pools of

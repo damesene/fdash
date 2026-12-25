@@ -1,5 +1,5 @@
 //! Counterpart of `../tests/fixtures/binary-peer.mjs`: a child for the tests of the
-//! link, started by this core and by the Node core's launcher. Sends and receives patterned streams on request.
+//! link. Sends and receives patterned streams on request.
 
 use std::io;
 use std::process::ExitCode;

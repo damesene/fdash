@@ -5,45 +5,45 @@ Part of the [architecture overview](../architecture.md).
 Installing, upgrading and removing plugins are staged by `PluginPackageManager` and applied at the
 next start; enabling and disabling are immediate (ADR-0012).
 
-- **Packages (M5 L4).** `FsPluginPackageManager` (adapters-node `plugins/package/`) takes an upload
+- **Packages (M5 L4).** `FsPluginPackageManager` (`fdash-adapters` `plugins/package/`) takes an upload
   in two calls (OQ-4): `POST /plugins` streams the `.fdash-plugin` zip (raw body, like
   `PUT /fs/upload`) into `<config>/plugins/.staging/<token>/`, unpacks it with its own zip reader
-  (`zip-extract.ts`: no links, absolute or `..` paths, encryption or Zip64, no two names equal
-  when case-folded, no file that is also a folder; entry, size and CRC limits), reads it with the discovery's `readPluginPackage` and `checkManifest`, refuses built-in
+  (`zip_extract.rs`: no links, absolute or `..` paths, encryption or Zip64, no two names equal
+  when case-folded, no file that is also a folder; entry, size and CRC limits), reads it with the discovery's `read_plugin_package` and the manifest check (`check_manifest.rs`), refuses built-in
   ids and the installed version, and answers the token, the plugin and its permissions.
   `POST /plugins/staged/:token/confirm` moves the package to `.pending/<id>/package/` (it expires
   unconfirmed after 30 minutes); `DELETE /plugins/:id` writes `.pending/<id>/remove.json`
   (`deleteData`), `DELETE /plugins/:id/pending` discards the change. One pending change per plugin.
-- **Apply at startup.** `PluginManager.load` calls `applyPending` before discovery: removals, then
+- **Apply at startup.** `PluginManager` applies them before discovery: removals, then
   upgrades (the old version folders move aside and come back on failure), then installs; staged
   packages never confirmed are deleted. A removal with `deleteData` also deletes
-  `plugin-data/<id>/`, the plugin's `plugin_kv` rows (`PluginKvStore.deletePlugin`) and its state
+  `plugin-data/<id>/`, the plugin's `plugin_kv` rows and its state
   record. A failed change stays pending and is shown on its plugin as `pendingError`; the server
   starts anyway. A pending folder with neither `package/` nor `remove.json` is the rest of a change
   a crashed start applied already and is removed first (M5-14). A refused upload's body is read
   for at most 1 MiB more, then its connection is closed (M5-25).
-- **Listing.** `withPendingChanges` adds each pending change to its plugin; a new plugin whose
+- **Listing.** Each pending change is added to its plugin; a new plugin whose
   install is staged is listed `disabled` with `staged: true` (no contributions, cannot be enabled).
   `ListPlugins` answers `restartRequired` while any change is pending.
 
 A restart follows the pure state model
 `idle`, `scheduled` (mode `afterJobs`, holds queued jobs, cancellable), `restarting`, and ends in
-`ApplicationLifecycle.restart()`: the Node adapter exits with code 75 and Docker's
+the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker's
 `restart: unless-stopped` starts the container again. Clients compare `startId` after reconnecting.
 
-- **`RestartCoordinator`** (application, `restart-coordinator.ts`) drives the model: `GET`,
+- **`RestartCoordinator`** (application, `restart_coordinator.rs`) drives the model: `GET`,
   `POST` (mode `now` or `afterJobs`) and `DELETE /system/restart` call it through `GetRestartState`,
-  `RequestRestart` and `CancelRestart` (`manage` on the system). Its view adds `pendingChanges`
-  (`PluginManager.hasPendingChanges`), `runningJobs` and `startId`; every change is published as
+  `RequestRestart` and `CancelRestart` (`manage` on the system). Its view adds `pendingChanges`,
+  `runningJobs` and `startId`; every change is published as
   `system.restart`, which the WebSocket sends to every user.
-- **Jobs during a restart.** The `JobCoordinator` implements `RestartJobs`: `holdQueued` keeps
+- **Jobs during a restart.** The `JobCoordinator` implements `RestartJobs`: `hold_queued` keeps
   queued jobs from starting (a queued job's `job.updated` and its view then carry
-  `holdReason: "restart"`), new uploads are refused with `CONFLICT`, `interruptRunning` stops
+  `holdReason: "restart"`), new uploads are refused with `CONFLICT`, `interrupt_running` stops
   the running workers (asked first, killed after 2 s), saves the steps they still report and marks
   their jobs `interrupted` (they resume after the start), and
-  `onRunningJobsChanged` reports the count after every step, so `afterJobs` restarts when the last
+  `on_running_jobs_changed` reports the count after every step, so `afterJobs` restarts when the last
   running job ends. The restart itself runs after the request was answered.
-- **Coming back.** `main.ts` wires `ProcessExitLifecycle` with the shutdown of a signal (HTTP and
+- **Coming back.** The composition wires `ProcessExitLifecycle` with the shutdown of a signal (HTTP and
   WebSocket, mounts, plugin hosts, the database). In Docker the restart policy starts the
   container again (`tooling/docker/check-image.sh` checks it); in development and e2e the
   supervisor `tooling/dev/src/supervise.ts` starts the server again on exit code 75 (`pnpm dev`

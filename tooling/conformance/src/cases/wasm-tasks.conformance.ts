@@ -4,10 +4,13 @@ import type { JobDto } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { addPlugin, carryOut, copyInto, reportOf, runCommand } from "../harness/plugins.ts";
+import { processesWith } from "../harness/processes.ts";
 import { change, getJob, inMedia, jobIn, succeeded } from "../harness/requests.ts";
 import { until } from "../harness/until.ts";
 
 const TASKS = ["hash", "plan", "ask", "kv", "crash", "hang", "escape"];
+/** A name that no other core on this machine has, so that its processes can be counted. */
+const HANGING = `hanging-${process.pid}`;
 const commands = TASKS.map((task) => `task-${task}`);
 
 /** The tasks of a WebAssembly plugin in a real sandbox; those in JavaScript are in `plugin-tasks`. */
@@ -16,6 +19,7 @@ describe("a WebAssembly plugin's task", { timeout: 60_000 }, () => {
     plugins: true,
     async prepare({ plugins }) {
       await addPlugin(plugins, "component", "wasm", { commands });
+      await addPlugin(plugins, HANGING, "wasm", { commands });
       await addPlugin(plugins, "blind", "wasm", { commands, fs: "none" });
     },
   });
@@ -58,15 +62,21 @@ describe("a WebAssembly plugin's task", { timeout: 60_000 }, () => {
     for (const runs of [1, 2]) expect(await rowsOf(await start("kv"))).toEqual([{ runs }]);
   });
 
-  it("that crashes or hangs holds up no other job", async () => {
-    const hanging = await start("hang");
+  it("that crashes or hangs holds up no other job and leaves no process behind", async () => {
+    const hanging = await start("hang", ["a.txt"], HANGING);
     await jobIn(core(), hanging.id, "running");
+    // The plugin's host has the argument too.
+    const processes = async () => (await processesWith(`--fdash-plugin=${HANGING}`)).length;
+    const besideHost = (sandboxes: number) =>
+      expect.poll(processes, { timeout: 15_000, interval: 200 }).toBe(1 + sandboxes);
+    await besideHost(1);
     const { error } = await ended(await start("crash"));
     expect(error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "crashed" } });
     await mkdir(join(core().media, "beside"));
     await copyInto(core(), inMedia("b.txt"), "beside");
     expect((await change(core(), "POST", `/jobs/${hanging.id}/cancel`)).status).toBe(200);
     await jobIn(core(), hanging.id, "cancelled");
+    await besideHost(0);
   });
 
   it("reads nothing it was not given", async () => {

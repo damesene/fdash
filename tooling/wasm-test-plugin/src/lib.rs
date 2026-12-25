@@ -1,9 +1,9 @@
-//! The WebAssembly test plugin (ADR-0037): the Rust twin of the JavaScript test plugin in
-//! `apps/server/src/test-support/plugin-fixtures.ts`, so the plugin process tests run the same
+//! The WebAssembly test plugin (ADR-0037): the Rust twin of the JavaScript plugin `tasks` in
+//! `tooling/conformance/plugins/`, so the conformance suite runs the same
 //! assertions against both runtimes. Same commands and tasks, same answers; `pid` and `write` do
 //! not exist here, because a component has no process and no file access to try.
 //!
-//! Built by `build.sh` into `plugin.wasm` (committed; CI has no Rust).
+//! Built by `build.sh` into `plugin.wasm` (committed; CI has no wasm target).
 
 wit_bindgen::generate!({
     inline: r#"

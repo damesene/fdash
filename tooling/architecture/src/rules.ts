@@ -6,17 +6,10 @@ import type { IForbiddenRuleType } from "dependency-cruiser";
  */
 
 export const PACKAGE_KEYS = [
-  "domain",
-  "application",
   "contracts",
-  "core-api",
-  "adapters-node",
-  "job-runtime",
   "plugin-sdk",
   "web-core",
   "ui-kit",
-  "server",
-  "worker",
   "plugin-host",
   "web",
   "desktop",
@@ -34,28 +27,10 @@ interface PackageRule {
 }
 
 export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
-  domain: { dir: "packages/domain", allowed: [] },
-  application: { dir: "packages/application", allowed: ["domain"] },
   contracts: { dir: "packages/contracts", allowed: [] },
-  // The transport-neutral core API (OQ-3 A, owner 2026-12-22).
-  "core-api": { dir: "packages/core-api", allowed: ["domain", "application", "contracts"] },
-  // The Node adapters and the job runtime use only the wire codecs of core-api (`ENTRY_ONLY`).
-  "adapters-node": {
-    dir: "packages/adapters-node",
-    allowed: ["domain", "application", "contracts", "core-api"],
-  },
-  "job-runtime": {
-    dir: "packages/job-runtime",
-    allowed: ["domain", "application", "contracts", "core-api", "adapters-node"],
-  },
   "plugin-sdk": { dir: "packages/plugin-sdk", allowed: ["contracts"] },
   "web-core": { dir: "packages/web-core", allowed: ["contracts"] },
   "ui-kit": { dir: "packages/ui-kit", allowed: [] },
-  server: {
-    dir: "apps/server",
-    allowed: ["domain", "application", "contracts", "core-api", "adapters-node"],
-  },
-  worker: { dir: "apps/worker", allowed: ["domain", "contracts", "adapters-node", "job-runtime"] },
   "plugin-host": { dir: "apps/plugin-host", allowed: ["contracts"] },
   web: { dir: "apps/web", allowed: ["web-core", "ui-kit", "contracts"] },
   // The desktop app (ADR-0041): it starts the core as a process of its own, so a crash of the core cannot
@@ -66,29 +41,7 @@ export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
 };
 
 /** Packages that must not use Node built-ins (pure TypeScript or browser code). */
-export const NO_NODE_BUILTINS: readonly PackageKey[] = [
-  "domain",
-  "application",
-  "contracts",
-  "web-core",
-  "ui-kit",
-  "web",
-];
-
-/** Packages that must not use any third-party library (tests excepted). */
-export const NO_THIRD_PARTY: readonly PackageKey[] = ["domain", "application"];
-
-/**
- * Imports between packages that may use only one entry point of the target, a narrower API than
- * its index: the Node adapters and the job runtime share the wire codecs of core-api, never its
- * dispatcher or core wiring (which would turn the layering around).
- */
-export const ENTRY_ONLY: readonly {
-  readonly from: readonly PackageKey[];
-  readonly to: PackageKey;
-  /** The one entry point, relative to the target's directory. */
-  readonly entry: string;
-}[] = [{ from: ["adapters-node", "job-runtime"], to: "core-api", entry: "src/wire/index.ts" }];
+export const NO_NODE_BUILTINS: readonly PackageKey[] = ["contracts", "web-core", "ui-kit", "web"];
 
 /** Node built-ins with I/O that plugin code must never import (section 14.1). */
 export const PLUGIN_FORBIDDEN_BUILTINS = [
@@ -110,10 +63,6 @@ const THIRD_PARTY = "(^|/)node_modules/";
 
 export function workspaceRuleName(key: PackageKey): string {
   return `workspace-imports-${key}`;
-}
-
-export function entryOnlyRuleName(key: PackageKey): string {
-  return `entry-only-${key}`;
 }
 
 function forbiddenTargets(key: PackageKey): readonly PackageKey[] {
@@ -150,46 +99,12 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       to: { dependencyTypes: ["core"] },
     },
     {
-      name: "no-third-party-in-core",
-      comment: "domain and application are pure TypeScript without libraries",
-      severity: "error",
-      from: { path: dirsOf(NO_THIRD_PARTY), pathNot: TEST_FILE },
-      to: { path: THIRD_PARTY },
-    },
-    {
       name: "contracts-only-zod",
       comment: "contracts depend on zod only",
       severity: "error",
       from: { path: dirsOf(["contracts"]), pathNot: TEST_FILE },
       to: { path: THIRD_PARTY, pathNot: "(^|/)node_modules/zod/" },
     },
-    {
-      name: "core-api-only-zod",
-      comment: "core-api depends on zod only (contract schemas); every other library sits behind a port",
-      severity: "error",
-      from: { path: dirsOf(["core-api"]), pathNot: TEST_FILE },
-      to: { path: THIRD_PARTY, pathNot: "(^|/)node_modules/zod/" },
-    },
-    {
-      name: "core-api-no-io-builtins",
-      comment:
-        "core-api is transport-neutral and reaches files, network and processes only through ports (OQ-3 A)",
-      severity: "error",
-      from: { path: dirsOf(["core-api"]) },
-      to: { dependencyTypes: ["core"], path: `^(node:)?(${PLUGIN_FORBIDDEN_BUILTINS.join("|")})$` },
-    },
-    ...ENTRY_ONLY.map(
-      ({ from, to, entry }): IForbiddenRuleType => ({
-        name: entryOnlyRuleName(to),
-        comment: `${from.join(" and ")} import ${to} only through ${entry}`,
-        severity: "error",
-        from: { path: dirsOf(from) },
-        to: {
-          path: `^${PACKAGE_RULES[to].dir}/`,
-          pathNot: `^${PACKAGE_RULES[to].dir}/${entry.replaceAll(".", "\\.")}$`,
-        },
-      }),
-    ),
     {
       name: "web-core-no-react",
       comment: "web-core is frontend logic without React",
@@ -218,22 +133,10 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       to: { dependencyTypes: ["core"], path: `^(node:)?(${PLUGIN_FORBIDDEN_BUILTINS.join("|")})$` },
     },
     {
-      name: "single-writer",
-      comment:
-        "Only the server persists state: the server-only adapters (SQLite, JSON state files) are imported by apps/server alone (brief principle 5)",
-      severity: "error",
-      from: { path: "^(packages|apps|plugins)/", pathNot: ["^apps/server/", "^packages/adapters-node/"] },
-      to: { path: "^packages/adapters-node/src/server\\.ts$" },
-    },
-    {
       name: "single-writer-sqlite",
-      comment:
-        "Only adapters-node (used by the server) opens SQLite; workers and plugin code never do (brief principle 5)",
+      comment: "Only the Rust core opens the SQLite file; no Node code does (brief principle 5)",
       severity: "error",
-      from: {
-        path: "^(packages|apps|plugins|templates)/",
-        pathNot: ["^packages/adapters-node/", "^apps/server/"],
-      },
+      from: { path: "^(packages|apps|plugins|templates)/" },
       to: { dependencyTypes: ["core"], path: "^(node:)?sqlite$" },
     },
     {
@@ -257,11 +160,8 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
           "^packages/plugin-sdk/src/(server|web|testing)\\.ts$",
           // The SDK's build entry `@fdash-app/plugin-sdk/vite`, for plugin page builds (ADR-0035).
           "^packages/plugin-sdk/vite/index\\.(js|d\\.ts)$",
-          "^packages/adapters-node/src/server\\.ts$",
-          // The wire codecs of core-api, for the Node adapters and the job runtime (`ENTRY_ONLY`).
-          "^packages/core-api/src/wire/index\\.ts$",
           // In-memory fakes for tests (AGENTS.md "Allowed imports").
-          "^packages/(application|web-core)/src/testing/index\\.ts$",
+          "^packages/web-core/src/testing/index\\.ts$",
           // The one style file (AGENTS.md "Styling"), a package export the web app imports once.
           "^packages/ui-kit/src/theme\\.css$",
         ],

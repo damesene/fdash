@@ -4,6 +4,10 @@ One file per decision: `NNNN-kebab-case-title.md`, numbered sequentially, create
 [`template.md`](template.md). Numbers 0022 and 0036 were never used;
 they are skipped, not missing. Never rewrite an accepted ADR; supersede it with a new one.
 
+ADRs from before [ADR-0043](0043-the-core-is-written-in-rust.md) name packages, files and tests of the Node core; `domain`,
+`application`, `core-api`, `adapters-node` and `job-runtime` are today the crates `fdash-domain`, `fdash-application`,
+`fdash-core-api`, `fdash-adapters` and `fdash-job-runtime`.
+
 Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 
 | ADR                                                      | Title                                                                         | Status                                                                      |

@@ -25,6 +25,8 @@ const STEPS = [
   // Answers at once while no Rust input changed since its last pass (tooling/rust/check.mjs). Its
   // tests start the built plugin host.
   { name: "rust", script: "check:rust", after: ["typecheck"] },
+  // Answers at once like `rust`, whose build it uses (tooling/check/conformance.mjs).
+  { name: "conformance", script: "check:conformance", after: ["rust"] },
   { name: "perf", script: "test:perf", after: ["vitest"], alone: true },
 ];
 

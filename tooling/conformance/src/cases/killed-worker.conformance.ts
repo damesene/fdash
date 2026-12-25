@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { runCommand } from "../harness/plugins.ts";
 import { isRunning } from "../harness/processes.ts";
-import { getJob } from "../harness/requests.ts";
+import { change, getJob, jobIn } from "../harness/requests.ts";
 
 /** The system kills a worker when memory runs out, and its plugin in an endless loop does not hear of it. */
-describe("a job worker that is killed", { timeout: 60_000 }, () => {
+describe("a job whose plugin hears nothing", { timeout: 60_000 }, () => {
   const core = useTestedCore({ plugins: true });
   const hang = async () => {
     const { job } = await runCommand(core(), "task", "tasks.start-tell-and-hang");
@@ -18,7 +18,7 @@ describe("a job worker that is killed", { timeout: 60_000 }, () => {
     return { id: job.id, sandbox: itemsTotal, worker: bytesTotal };
   };
 
-  it("leaves no plugin behind, and the plugin of another job alone", async () => {
+  it("leaves no plugin behind when its worker is killed, nor when it is cancelled", async () => {
     const killed = await hang();
     const other = await hang();
     expect([killed.sandbox, killed.worker, other.sandbox].map(isRunning)).toEqual([true, true, true]);
@@ -28,5 +28,10 @@ describe("a job worker that is killed", { timeout: 60_000 }, () => {
     await expect.poll(async () => (await getJob(core(), killed.id)).status).toBe("failed");
     expect([other.sandbox, other.worker].map(isRunning)).toEqual([true, true]);
     expect((await getJob(core(), other.id)).status).toBe("running");
+
+    expect((await change(core(), "POST", `/jobs/${other.id}/cancel`)).status).toBe(200);
+    await jobIn(core(), other.id, "cancelled");
+    for (const pid of [other.sandbox, other.worker])
+      await expect.poll(() => isRunning(pid), { timeout: 10_000 }).toBe(false);
   });
 });

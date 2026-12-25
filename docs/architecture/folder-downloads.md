@@ -9,18 +9,18 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
 
 - `POST /jobs/download { sources, pluginId, operationId }`: `CreateDownloadJob` checks read access
   to each source, the role (an enabled plugin's operation), that the sources exist and share a
-  folder, names the file (domain `downloadFileName`: the item, or the folder of several, plus the
+  folder, names the file (domain `download_file_name`: the item, or the folder of several, plus the
   extension) and hands the job to the `DownloadScheduler` port. The `JobCoordinator`
-  (`jobs/download-jobs.ts`) keeps it `queued` and unclaimed: no worker yet.
-- `GET /jobs/:id/download` (`routes/download-job-routes.ts`): `OpenDownload` claims the job once for
+  (`jobs/download_jobs.rs`) keeps it `queued` and unclaimed: no worker yet.
+- `GET /jobs/:id/download` (`fdash-core-api` `streams/downloads.rs`): `OpenDownload` claims the job once for
   its owner, the coordinator queues it (lane and roots from its plan of one `pluginOperation`) and
   the response waits for the first bytes, then streams with the declared MIME type, an attachment
   disposition and no length. The response closing early cancels the job.
-- The worker (`job-runtime/src/download-job.ts`) runs the operation in a plugin sandbox with the
+- The worker (`fdash-job-runtime` `plugin_sandbox/download_job.rs`) runs the operation in a plugin sandbox with the
   output kind `download`: one output, the file name only (`outputs.begin` once, `outputs.mkdir`
   refused). It opens a binary stream to the server, announced by the worker message
-  `download { stream }` (worker protocol 5); `SupervisedWorker` hands it to the coordinator as the
-  `WorkerEvent` `download`, which gives it to the waiting response. Progress counts the input bytes
+  `download { stream }` ; the worker pool hands it to the coordinator as a
+  `WorkerEvent`, which gives it to the waiting response. Progress counts the input bytes
   the plugin read.
 - Unclaimed downloads fail after `DOWNLOAD_CLAIM_MS` (2 minutes) in the maintenance pass, and a
   restart fails active and queued ones, both with `DOWNLOAD_INTERRUPTED`; a download is never

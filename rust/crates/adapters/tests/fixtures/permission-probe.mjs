@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Worker } from "node:worker_threads";
-import { sendLast } from "./parent-link.mjs";
+import { send } from "./parent-link.mjs";
 
 const [allowedDir, forbiddenDir] = process.argv.slice(2);
 const describe = (error) => (error && error.code === "ERR_ACCESS_DENIED" ? "denied" : `error:${error?.code}`);
@@ -40,4 +40,4 @@ const report = {
   worker: attempt(() => new Worker("1", { eval: true }).terminate()),
   permissionApi: process.permission ? String(process.permission.has("fs.write", forbiddenDir)) : "missing",
 };
-sendLast(report);
+send(report);

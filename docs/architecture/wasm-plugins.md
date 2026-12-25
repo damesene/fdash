@@ -2,11 +2,12 @@
 
 Part of the [architecture overview](../architecture.md).
 
-Two hosts run them: the Node core's, in Node through jco (below), and the Rust core's, in wasmtime
-("In the Rust core"). The core's side, the package and the messages are the same.
+The core runs them in wasmtime ("In wasmtime"). `apps/plugin-host` can run them too, in Node through jco, as
+the former Node core did (the next paragraph); the core no longer asks it to. The core's side, the package and the
+messages are the same.
 
 ADR-0037. A plugin with `entry.runtime: "wasm"` names a `.wasm` component built against
-`fdash:plugin@0.5.0` for `wasm32-unknown-unknown`. The core, install, `ForkPluginHostPool` and the
+`fdash:plugin@0.5.0` for `wasm32-unknown-unknown`. The core, install, `ChildPluginHostPool` and the
 sandbox launchers do not distinguish it: the same `apps/plugin-host` entry runs it, and
 `PluginProcess` serves it over the same handshake and method tables. Only the loading differs
 (`apps/plugin-host/src/wasm/`): `main.ts` picks the loader by the entry's extension;
@@ -25,7 +26,7 @@ plugin's uncaught error (a crash for the core). `tooling/wasm-test-plugin` (Rust
 run both through the same assertions. Loading takes about 0.5 s and a Wasm plugin process keeps
 about 110 MB RSS (ADR-0037); a cache of generated bindings is the planned optimisation.
 
-## In the Rust core
+## In wasmtime
 
 ADR-0042. The crate `fdash-wasm-host` runs a component in wasmtime, in a process of the core's own
 executable: `--fdash-plugin=<id>` for a plugin host or a sandbox, as the entry ends in `.wasm`
