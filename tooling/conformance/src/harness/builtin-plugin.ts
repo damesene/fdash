@@ -1,28 +1,28 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { REPOSITORY } from "./target.ts";
 
-/** The two forms of a plugin in Rust: the one fdash ships, and the one before, kept until both are measured (ADR-0042). */
-const FORMS = {
-  Rust: { build: "build-plugins.mjs", folder: "plugins" },
-  JavaScript: { build: "build-javascript.mjs", folder: "node_modules/.cache/fdash-plugins/javascript" },
-};
-export const PLUGIN_FORMS = ["Rust", "JavaScript"] as const;
+/** Names the plugins that `pnpm test:conformance` built before the cases, with a space between them. */
+export const BUILT_VARIABLE = "FDASH_CONFORMANCE_PLUGINS";
 
-/** Builds a plugin of fdash and adds it to the built-in ones, as its release has it. */
-export async function addBuiltinPlugin(
-  plugins: string,
-  id: string,
-  form: (typeof PLUGIN_FORMS)[number],
-): Promise<void> {
-  const { build, folder } = FORMS[form];
-  const script = join(REPOSITORY, "tooling/rust-plugins", build);
-  await promisify(execFile)(process.execPath, [script, id], { maxBuffer: 16 << 20 });
-  for (const part of ["manifest.json", "dist", "icons"]) {
-    const from = join(REPOSITORY, folder, id, part);
-    if (existsSync(from)) await cp(from, join(plugins, id, part), { recursive: true });
-  }
+/** The plugins of fdash that some of these files start: `builtin-<id>.conformance.ts` starts the plugin `<id>`. */
+export function builtinPlugins(files: string): readonly string[] {
+  const names = files.matchAll(/\bbuiltin-([a-z0-9-]+)\.conformance\.ts\b/g);
+  return [...new Set([...names].flatMap(([, id]) => id ?? []))];
+}
+
+/**
+ * Adds a plugin of fdash to the built-in ones, as its release has it. Only one that this run built: what lies in
+ * `dist` otherwise may be of older sources.
+ */
+export async function addBuiltinPlugin(plugins: string, id: string): Promise<void> {
+  if (!(process.env[BUILT_VARIABLE] ?? "").split(" ").includes(id))
+    throw new Error(
+      `plugins/${id} was not built for this run: use pnpm test:conformance, with the case in builtin-${id}.conformance.ts`,
+    );
+  const from = join(REPOSITORY, "plugins", id);
+  for (const part of ["manifest.json", "dist", "icons"])
+    if (existsSync(join(from, part)))
+      await cp(join(from, part), join(plugins, id, part), { recursive: true });
 }

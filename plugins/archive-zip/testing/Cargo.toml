@@ -10,8 +10,10 @@ crate-type = ["cdylib"]
 
 [dependencies]
 crc32fast.workspace = true
+fdash-plugin-parts.workspace = true
 fdash-zip-format.workspace = true
-wit-bindgen = { workspace = true, features = ["macros", "realloc"] }
+serde.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

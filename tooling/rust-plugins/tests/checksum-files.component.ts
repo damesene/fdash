@@ -3,17 +3,16 @@ import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
 import { createPluginHarness } from "@fdash-app/plugin-sdk/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { CallSignal } from "../../../apps/plugin-host/src/runtime-peer.ts";
-import { caller } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import manifest from "../../../plugins/checksum/manifest.json" with { type: "json" };
-import { pathJson } from "../../../plugins/checksum/src/paths.ts";
-import javascript from "../../../plugins/checksum/src/server.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
 import { componentPlugin } from "./component-plugin.ts";
 import { endProcesses } from "./server-process.ts";
+import { caller } from "./support/fake-host.ts";
+import { pathJson } from "./support/path-json.ts";
 
 type VfsPath = pluginRuntime.VfsPath;
 
-/** Both checksum plugins on the same files: every length around a block, broken files and input, several calls at once. */
+/** The checksum plugin on files of every length around a block, broken files and input, several calls at once. */
 const MIB = 1 << 20;
 const MEMORY_MIB = 4;
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -94,10 +93,8 @@ const outcome = async (run: Promise<unknown>) =>
 
 afterAll(endProcesses);
 
-describe.each([
-  ["JavaScript", javascript],
-  ["Rust", componentPlugin("checksum")],
-] as const)("the checksum plugin in %s", { timeout: 60_000 }, (_name, plugin: PluginModule) => {
+describe("the checksum plugin", { timeout: 60_000 }, () => {
+  const plugin = componentPlugin("checksum");
   it("hashes files of every length around a block, however they are split", async () => {
     const files = Object.fromEntries(
       [0, 1, 55, 56, 57, 63, 64, 65, 119, 120, 127, 128, 129, 1000].map((length) => [
@@ -217,7 +214,7 @@ describe.each([
   });
 });
 
-describe("the checksum plugin in Rust", { timeout: 240_000 }, () => {
+describe("the memory of the checksum plugin", { timeout: 240_000 }, () => {
   it(`hashes two files of 300 MiB at once in ${MEMORY_MIB} MiB of memory`, async () => {
     const count = 300;
     const expected = createHash("sha256");

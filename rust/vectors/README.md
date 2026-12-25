@@ -13,7 +13,7 @@ test the code against itself.
 
 ## Where the fixed files come from
 
-- `domain/`: `packages/domain` at commit `f62fd08c` ("test: take the lists and limits the domain shares from the
+- `domain/`: `packages/domain` at commit `f62fd08c` of the branch `backup/dev-before-final-squash` ("test: take the lists and limits the domain shares from the
   contracts"), by `tooling/rust-codegen/src/vectors/domain/` of that commit with `pnpm gen:rust-contracts`. Each function has 96
   random inputs or a multiple of it (`many` in the `*-calls.ts` files), and chosen ones at the edges of its rules
   (`edge-calls.ts`). The seed of the random ones is the first argument of `many`, for example `"validate"`, so that

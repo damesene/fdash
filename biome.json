@@ -85,7 +85,6 @@
         "**/vite.config.ts",
         "**/vite.*.config.ts",
         "eslint.config.mjs",
-        "plugins/*/src/server.ts",
         "templates/plugin/src/server.ts"
       ],
       "linter": {

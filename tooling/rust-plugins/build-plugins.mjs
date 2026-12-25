@@ -1,9 +1,9 @@
-// Builds the plugins in Rust into the cache of the repository, and those that ship in Rust from there into
-// `plugins/<id>/dist/server.wasm`; with --testing also the parts of two for the tests of both forms:
+// Builds the plugins in Rust into the cache of the repository, and from there into `plugins/<id>/dist/server.wasm`; with
+// --testing also the parts of two that only tests call:
 //   node build-plugins.mjs [--fetch-clang] [--testing] [plugin...]
 // Needs cargo with the target wasm32-unknown-unknown, and clang for `renditions` only (clang.mjs); --fetch-clang fetches
-// a pinned one where none is installed. A component is
-// made again only when something it is built from has changed.
+// a pinned one where none is installed. A component is made again only when something it is built from has changed.
+// A plugin whose build fails has no `dist/server.wasm` afterwards, so nothing runs an old one.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -12,6 +12,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -25,7 +26,7 @@ import {
   cache,
   componentFile,
   here,
-  inRust,
+  PARTS,
   PLUGINS,
   repo,
   TARGET,
@@ -47,18 +48,30 @@ function checkTarget() {
     throw new Error(`Rust has no target ${TARGET}: rustup target add ${TARGET}`);
 }
 
+const distOf = (id) => join(workspace, id, "dist");
+const SHIPPED = "server.wasm";
+
 /**
- * Puts a component where its manifest names it, alone: what an older build left in `dist`, a JavaScript form before
- * all, would ship with it. Of a plugin whose JavaScript form ships, `dist` stays as it is.
+ * Puts a component where its manifest names it, alone: what an older build left in `dist` would ship with it.
+ * Whoever reads `dist` meanwhile finds the old component or the new one, never none or half of one.
  */
 function ship(id) {
-  const plugin = join(workspace, id);
-  if (!Object.hasOwn(PLUGINS, id) || !inRust(plugin)) return;
-  const dist = join(plugin, "dist");
+  if (!Object.hasOwn(PLUGINS, id)) return;
+  const [dist, component] = [distOf(id), componentFile(id)];
+  const shipped = join(dist, SHIPPED);
   mkdirSync(dist, { recursive: true });
+  if (!existsSync(shipped) || sha256(shipped) !== sha256(component)) {
+    const next = `${shipped}.next`;
+    copyFileSync(component, next);
+    renameSync(next, shipped);
+  }
   for (const name of readdirSync(dist))
-    if (name !== ".tsbuildinfo") rmSync(join(dist, name), { recursive: true });
-  copyFileSync(componentFile(id), join(dist, "server.wasm"));
+    if (name !== SHIPPED && name !== ".tsbuildinfo") rmSync(join(dist, name), { recursive: true });
+}
+
+/** Takes the component of a failed build away. */
+function withdraw(id) {
+  if (Object.hasOwn(PLUGINS, id)) rmSync(join(distOf(id), SHIPPED), { force: true });
 }
 
 /**
@@ -80,7 +93,11 @@ function inputHash(plugin, clang, cargo) {
     (pattern) => `:(glob)${pattern}`,
   );
   sources.push("plugins/Cargo.lock", "packages/fdash-plugin-sdk", "packages/contracts/wit");
-  sources.push("tooling/rust-plugins/component", ":(glob)tooling/rust-plugins/*.mjs");
+  sources.push(
+    "tooling/rust-plugins/component",
+    "tooling/rust-plugins/parts",
+    ":(glob)tooling/rust-plugins/*.mjs",
+  );
   const list = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...sources];
   const listed = spawnSync("git", list, { cwd: repo, encoding: "utf8" });
   if (listed.status !== 0) return undefined;
@@ -115,16 +132,16 @@ function build(id, cargo) {
     if (readFileSync(passFile, "utf8") === `${inputs} ${sha256(component)}`) return "unchanged";
   }
   const env = { ...process.env, CARGO_TARGET_DIR: target, ...(clang && clangVariables(clang)) };
-  const args = ["build", ...withoutLocalPaths(), "--release", "--locked", "--quiet"];
+  const args = ["build", ...withoutLocalPaths(), "--release", "--locked"];
   args.push("--package", plugin.crate, "--target", TARGET);
   if (plugin.features !== undefined) args.push("--features", plugin.features);
+  console.log(`${id}: building`);
   // The settings of cargo that a plugin needs lie in its folder.
   run("cargo", args, { cwd: folder, env });
   mkdirSync(dirname(component), { recursive: true });
   const module = join(target, TARGET, "release", `${plugin.crate.replaceAll("-", "_")}.wasm`);
-  const maker = ["run", "--manifest-path", join(here, "component/Cargo.toml"), "--release", "--locked"];
-  // From `plugins/`, whose rust-toolchain.toml counts for it too.
-  run("cargo", [...maker, "--quiet", "--", module, component], { cwd: workspace, env });
+  if (Object.hasOwn(PARTS, id)) copyFileSync(module, component);
+  else makeComponent(module, component, env);
   if (inputs !== undefined) {
     mkdirSync(dirname(passFile), { recursive: true });
     // The inputs as they were when the build began: a change during it is built by the next one.
@@ -133,10 +150,17 @@ function build(id, cargo) {
   return `${readFileSync(component).length} bytes`;
 }
 
-async function attempt(work) {
+function makeComponent(module, component, env) {
+  const maker = ["run", "--manifest-path", join(here, "component/Cargo.toml"), "--release", "--locked"];
+  // From `plugins/`, whose rust-toolchain.toml counts for it too.
+  run("cargo", [...maker, "--", module, component], { cwd: workspace, env });
+}
+
+async function attempt(ids, work) {
   try {
     await work();
   } catch (error) {
+    ids.forEach(withdraw);
     console.error(error.message);
     process.exitCode = 1;
   }
@@ -146,17 +170,17 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { "fetch-clang": { type: "boolean" }, testing: { type: "boolean" } },
 });
-await attempt(async () => {
-  const unknown = positionals.find((id) => !Object.hasOwn(ALL, id));
+const ids = positionals.length > 0 ? positionals : Object.keys(values.testing === true ? ALL : PLUGINS);
+const unknown = ids.find((id) => !Object.hasOwn(ALL, id));
+await attempt(unknown === undefined ? ids : [], async () => {
   if (unknown !== undefined) throw new Error(`Unknown plugin ${unknown}: ${Object.keys(ALL).join(", ")}`);
   if (values["fetch-clang"] === true && findClang(cache) === undefined) await fetchClang(cache);
   const cargo = cargoVersion(workspace);
   if (cargo === undefined) throw new Error("The plugins in Rust cannot be built without cargo");
   checkTarget();
-  const all = values.testing === true ? ALL : PLUGINS;
   // One that fails keeps no other from being built.
-  for (const id of positionals.length > 0 ? positionals : Object.keys(all))
-    await attempt(() => {
+  for (const id of ids)
+    await attempt([id], () => {
       console.log(`${id}: ${build(id, cargo)}`);
       ship(id);
     });

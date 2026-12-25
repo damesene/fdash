@@ -1,16 +1,15 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parsePluginHostArgs } from "@fdash-app/contracts";
 import { connectToParent } from "./link/parent-transport.ts";
 import { nodeTooOld } from "./node-version.ts";
 import { PluginProcess } from "./plugin-process.ts";
-import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
 import { withhold } from "./withheld.ts";
 
 /**
  * Entry point of a plugin process (brief 8.1, ADR-0003, ADR-0013): a plugin host started by the
- * server's plugin host pool, or a plugin sandbox started by a job worker. Both run under the Node
+ * server's plugin host pool, or a plugin sandbox started by a job worker. It runs plugins in JavaScript; those in
+ * WebAssembly run in the core's executable (ADR-0042). Both run under the Node
  * permission model with read access to this code and the plugin's folder only, reach their parent
  * only through the `MessageTransport` from `connectToParent` and exit when the link disconnects, so
  * a plugin process never outlives its parent.
@@ -62,16 +61,6 @@ new PluginProcess({
     const tooOld = nodeTooOld(process.versions.node);
     if (tooOld !== undefined) throw new Error(tooOld);
     const file = join(args.location, ...args.entry.split("/"));
-    // The core accepts a `.wasm` entry only with `runtime: "wasm"` (checkManifest), so the
-    // extension tells the runtimes apart.
-    if (args.entry.endsWith(".wasm")) {
-      return loadWasmPlugin(await readFile(file), {
-        onTrap: (error) => {
-          console.error(`fdash plugin process: the WebAssembly plugin trapped: ${error.message}`);
-          endNow();
-        },
-      });
-    }
     const module = (await import(pathToFileURL(file).href)) as { default?: unknown };
     return module.default;
   },

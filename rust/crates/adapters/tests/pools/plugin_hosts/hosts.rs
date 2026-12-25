@@ -118,19 +118,12 @@ async fn preparing_a_plugin_compiles_it_and_starts_nothing() {
     assert_eq!(hosts.launcher.specs.all().len(), 0);
 }
 
-/// ADR-0037.
+/// ADR-0042: Node runs none.
 #[tokio::test(start_paused = true)]
-async fn a_web_assembly_plugin_starts_in_the_same_host_entry() {
+async fn a_web_assembly_plugin_is_refused_where_nothing_runs_it() {
     let hosts = Hosts::new();
-    let wasm = PluginHostSpec {
-        runtime: PluginRuntime::Wasm,
-        server_entry: "plugin.wasm".to_owned(),
-        ..echo()
-    };
-    hosts.pool.activate(&wasm).await.expect("it starts");
-    let [spec] = hosts.launcher.specs.all().try_into().expect("one host");
-    let last = spec.args.last().expect("arguments");
-    assert_eq!(last, "--plugin-entry=plugin.wasm");
+    assert_eq!(reason(hosts.pool.activate(&wasm()).await), "loadFailed");
+    assert_eq!(hosts.launcher.specs.all().len(), 0);
 }
 
 #[tokio::test(start_paused = true)]

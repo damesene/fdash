@@ -7,27 +7,11 @@
 //   its path, and the desktop app looks up the application folder and the preload relative to `import.meta.url`.
 // - Not minified, so a stack trace and the file on disk stay readable (owner). No source maps: the
 //   bundle is the compiled code.
-import { copyFile, mkdir, readdir, realpath } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { join, sep } from "node:path";
 import { rolldown } from "rolldown";
 
 /** The one process of a core that runs on Node. */
 export const PLUGIN_HOST_ENTRY = "apps/plugin-host/dist/main.js";
-
-/**
- * Modules replaced in a bundle, by compiled file: what the repository finds through `node_modules`
- * lies next to the bundle in the staged runtime. The build fails when an entry that should contain
- * one no longer does, so a moved file cannot leave a lookup that only fails at run time.
- */
-const REPLACED = {
-  "apps/plugin-host/dist/wasm/jco-vendor.js": {
-    entry: "apps/plugin-host/dist/main.js",
-    code: 'export function jcoVendorFolder() {\n  return new URL("./vendor/jco-transpile/", import.meta.url);\n}\n',
-  },
-};
-
-/** The files of jco-transpile's bindings generator the plugin host loads (`wasm/bindgen.ts`). */
-const JCO_GENERATOR = /^js-component-bindgen-component(-instantiation\.js|\.core\d*\.wasm)$/;
 
 /** Optional native addons of `ws`, which it works without (`try { require(...) } catch {}`). */
 const OPTIONAL = ["bufferutil", "utf-8-validate"];
@@ -41,7 +25,6 @@ function packageFolder(moduleId) {
 }
 
 async function bundleEntry(repo, target, entry) {
-  const replaced = new Set();
   const bundle = await rolldown({
     input: join(repo, entry),
     platform: "node",
@@ -51,17 +34,6 @@ async function bundleEntry(repo, target, entry) {
       if (log.code === "UNRESOLVED_IMPORT") throw new Error(`${entry}: ${log.message}`);
       handler(level, log);
     },
-    plugins: [
-      {
-        name: "fdash-replace-modules",
-        load(id) {
-          const file = relative(repo, id).split(sep).join("/");
-          if (!Object.hasOwn(REPLACED, file)) return null;
-          replaced.add(file);
-          return { code: REPLACED[file].code };
-        },
-      },
-    ],
   });
   const { output } = await bundle.write({
     file: join(target, entry),
@@ -73,9 +45,6 @@ async function bundleEntry(repo, target, entry) {
     keepNames: true,
   });
   await bundle.close();
-  for (const [file, { entry: owner }] of Object.entries(REPLACED)) {
-    if (owner === entry && !replaced.has(file)) throw new Error(`${entry} no longer contains ${file}`);
-  }
   if (output.length !== 1) {
     throw new Error(
       `${entry} became ${output.length} files: ${output.map((file) => file.fileName).join(", ")}`,
@@ -84,20 +53,9 @@ async function bundleEntry(repo, target, entry) {
   return output[0].moduleIds;
 }
 
-/** Copies the bindings generator next to the plugin host's bundle; returns its package folder. */
-async function copyJcoGenerator(repo, target) {
-  const jco = await realpath(join(repo, "apps/plugin-host/node_modules/@bytecodealliance/jco-transpile"));
-  const folder = join(target, "apps/plugin-host/dist/vendor/jco-transpile");
-  await mkdir(folder, { recursive: true });
-  for (const file of await readdir(join(jco, "vendor"))) {
-    if (JCO_GENERATOR.test(file)) await copyFile(join(jco, "vendor", file), join(folder, file));
-  }
-  return jco;
-}
-
 /**
  * Bundles `entries` (such as `apps/plugin-host/dist/main.js`, relative to `repo`) to the same paths below
- * `target`, with the files the plugin host loads at run time. Returns the folders of the npm packages
+ * `target`. Returns the folders of the npm packages
  * shipped this way, for their licences.
  */
 export async function bundleRuntime({ repo, target, entries }) {
@@ -108,6 +66,5 @@ export async function bundleRuntime({ repo, target, entries }) {
       if (folder !== undefined) folders.add(folder);
     }
   }
-  if (entries.includes("apps/plugin-host/dist/main.js")) folders.add(await copyJcoGenerator(repo, target));
   return folders;
 }

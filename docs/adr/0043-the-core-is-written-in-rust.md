@@ -100,8 +100,9 @@ The TypeScript code was the specification of the Rust core. After the removal th
 
 ### Where the Node core is
 
-In the history of `dev`, which is not rewritten from here on. The last commit with both cores complete is `1c6ef6ee`; the one
-after it removes the desktop app's part of the Node core. `24d138d2`, the squashed Rust core, has both as well.
+In the history of `dev`, which is not rewritten from here on. The last commit with both cores complete is `0fd0c16f`; the one
+after it removes the desktop app's part of the Node core. The last one with the Node core of the server is `85bc08c8`. The
+commits of the rewrite were squashed on 2026-12-25; the single ones are on the branch `backup/dev-before-final-squash`.
 
 ## Alternatives considered
 

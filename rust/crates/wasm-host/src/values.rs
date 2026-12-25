@@ -143,7 +143,7 @@ pub(crate) fn to_component(kind: &Type, json: &Json, schema: Option<&Schema>) ->
             )
         }
         Type::Option(option) => {
-            // A JSON value may be null itself; then the option is absent, as it is through jco.
+            // A JSON value may be null itself; then the option is absent.
             if *json == Json::Null {
                 Val::Option(None)
             } else {
@@ -223,4 +223,140 @@ pub(crate) fn from_component(value: &Val, schema: Option<&Schema>) -> Converted<
         Val::Option(Some(value)) => from_component(value, not_null(schema))?,
         _ => return Err("The interface has no values of this type".to_owned()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use wasmtime::component::Component;
+    use wasmtime::component::types::ComponentItem;
+
+    use super::*;
+    use crate::engine::engine;
+
+    /// The committed test plugin, for the types it takes: only a component has any.
+    const PLUGIN: &[u8] = include_bytes!("../../../../tooling/wasm-test-plugin/plugin.wasm");
+
+    fn json(text: &str) -> Json {
+        Json::parse(text).unwrap()
+    }
+
+    fn told(value: &Val, schema: Option<&Schema>) -> Converted<String> {
+        from_component(value, schema).map(|json| json.to_text())
+    }
+
+    /// A type and everything inside it.
+    fn within(kind: Type) -> Vec<Type> {
+        let parts: Vec<Type> = match &kind {
+            Type::Record(record) => record.fields().map(|field| field.ty).collect(),
+            Type::List(list) => vec![list.ty()],
+            Type::Option(option) => vec![option.ty()],
+            _ => Vec::new(),
+        };
+        let mut all: Vec<Type> = parts.into_iter().flat_map(within).collect();
+        all.push(kind);
+        all
+    }
+
+    /// The first type that a function of the plugin takes and that is wanted.
+    fn taken(wanted: impl Fn(&Type) -> bool) -> Type {
+        let engine = engine().unwrap();
+        let plugin = Component::new(&engine, PLUGIN).unwrap().component_type();
+        for (_, export) in plugin.exports(&engine) {
+            let ComponentItem::ComponentInstance(interface) = export.ty else {
+                continue;
+            };
+            for (_, item) in interface.exports(&engine) {
+                let ComponentItem::ComponentFunc(function) = item.ty else {
+                    continue;
+                };
+                let kinds = function.params().flat_map(|(_, kind)| within(kind));
+                if let Some(found) = kinds.into_iter().find(|kind| wanted(kind)) {
+                    return found;
+                }
+            }
+        }
+        panic!("the plugin takes no such type")
+    }
+
+    #[test]
+    fn an_unknown_case_is_refused() {
+        let segment = taken(|kind| matches!(kind, Type::Variant(_)));
+        let into = |text| to_component(&segment, &json(text), None);
+        let text = Val::Variant(
+            "text".to_owned(),
+            Some(Box::new(Val::String("a".to_owned()))),
+        );
+        assert_eq!(into(r#"{"tag":"text","val":"a"}"#).unwrap(), text);
+        let refused = into(r#"{"tag":"nothing","val":"a"}"#).unwrap_err();
+        assert_eq!(refused, "Unknown case 'nothing'");
+        assert_eq!(into(r#"{"val":"a"}"#).unwrap_err(), "Expected a tag");
+    }
+
+    #[test]
+    fn an_unknown_value_of_an_enum_is_refused() {
+        let context =
+            |kind: &Type| matches!(kind, Type::Enum(all) if all.names().any(|name| name == "host"));
+        let context = taken(context);
+        let into = |text| to_component(&context, &json(text), None);
+        let known = Val::Enum("host".to_owned());
+        assert_eq!(into(r#""host""#).unwrap(), known);
+        let refused = into(r#""nowhere""#).unwrap_err();
+        assert_eq!(refused, "Unknown value 'nowhere'");
+    }
+
+    #[test]
+    fn whole_numbers_are_exact_or_refused() {
+        let most = MAX_SAFE.cast_signed();
+        assert_eq!(told(&Val::U64(MAX_SAFE), None).unwrap(), "9007199254740991");
+        assert_eq!(told(&Val::S64(-most), None).unwrap(), "-9007199254740991");
+        for value in [
+            Val::U64(MAX_SAFE + 1),
+            Val::U64(1 << 60),
+            Val::S64(-most - 1),
+        ] {
+            assert!(told(&value, None).unwrap_err().contains("larger than JSON"));
+        }
+        let into = |text| to_component(&Type::U64, &json(text), None);
+        assert_eq!(into("5").unwrap(), Val::U64(5));
+        for text in ["-1", "0.5", "\"5\"", "null"] {
+            into(text).unwrap_err();
+        }
+    }
+
+    #[test]
+    fn json_is_text_inside() {
+        let schema = Some(&Schema::Json);
+        let text = r#"{"selection":[1,"x"]}"#;
+        let inside = Val::String(text.to_owned());
+        assert_eq!(
+            to_component(&Type::String, &json(text), schema).unwrap(),
+            inside
+        );
+        assert_eq!(told(&inside, schema).unwrap(), text);
+        let broken = Val::String("{nope".to_owned());
+        assert_eq!(told(&broken, schema).unwrap_err(), "Not valid JSON: {nope");
+        assert_eq!(told(&broken, None).unwrap(), r#""{nope""#);
+    }
+
+    #[test]
+    fn names_are_camel_case_outside_and_an_absent_option_is_no_field() {
+        let nothing = || Val::Option(None);
+        let record = Val::Record(vec![
+            ("mtime-ms".to_owned(), nothing()),
+            (
+                "child-count".to_owned(),
+                Val::Option(Some(Box::new(Val::U32(2)))),
+            ),
+            ("kind".to_owned(), Val::Enum("not-found".to_owned())),
+        ]);
+        let case = Val::Variant("start-task".to_owned(), Some(Box::new(record)));
+        assert_eq!(
+            told(&case, None).unwrap(),
+            r#"{"tag":"startTask","val":{"childCount":2,"kind":"notFound"}}"#
+        );
+        let empty = Val::Variant("none".to_owned(), None);
+        assert_eq!(told(&empty, None).unwrap(), r#"{"tag":"none"}"#);
+        // In a list or alone there is no field to leave out.
+        assert_eq!(told(&Val::List(vec![nothing()]), None).unwrap(), "[null]");
+    }
 }

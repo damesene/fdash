@@ -6,14 +6,5 @@
   "type": "module",
   "scripts": {
     "build": "node ../../tooling/rust-plugins/build-plugins.mjs renditions"
-  },
-  "dependencies": {
-    "@fdash-app/plugin-sdk": "workspace:*",
-    "@jsquash/jpeg": "1.6.0",
-    "@jsquash/png": "3.1.1",
-    "@jsquash/resize": "2.1.1",
-    "@jsquash/webp": "1.5.0",
-    "thumbhash": "0.1.1",
-    "wasm-vips": "0.0.20"
   }
 }

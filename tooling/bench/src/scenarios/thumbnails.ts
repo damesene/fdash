@@ -1,12 +1,9 @@
 import { readdir, utimes } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { removePath } from "../fixtures.ts";
-import { canMakePhotos, writePhotos } from "../photos.ts";
+import { writePhotos } from "../photos.ts";
 import { makeThumbnails, missingPlugin, RENDITIONS_PLUGIN, THUMBNAIL_EDGE } from "../plugin-calls.ts";
 import { type BenchContext, diskPath, FIXTURES, type Scenario, vfsPath } from "../scenario.ts";
-
-const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
 
 /** Pictures a browser loads at once from one address. */
 const PARALLEL = 6;
@@ -26,12 +23,9 @@ export const thumbnailScenario: Scenario = {
   heavy: true,
   units: { ms: "ms", picturesPerSecond: "1/s", bytes: "B" },
   parameters: (sizes) => ({ photos: sizes.photos, edge: THUMBNAIL_EDGE, parallel: PARALLEL }),
-  unsupported: async (context) =>
-    (await canMakePhotos(REPO))
-      ? missingPlugin(context, RENDITIONS_PLUGIN)
-      : "the photos are made with the package wasm-vips: run pnpm install",
+  unsupported: (context) => missingPlugin(context, RENDITIONS_PLUGIN),
   prepare: (context) =>
-    writePhotos(REPO, photos(context), {
+    writePhotos(photos(context), {
       photos: context.sizes.photos,
       scale: context.sizes.photos > 1 ? 1 : 8,
     }),

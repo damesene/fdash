@@ -1,15 +1,9 @@
 import type { PluginModule, VfsPath } from "@fdash-app/plugin-sdk/server";
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  caller,
-  fakeHost,
-  path,
-  runtime,
-  text,
-} from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
 import { componentPlugin } from "./component-plugin.ts";
 import { endProcesses } from "./server-process.ts";
+import { caller, fakeHost, path, runtime, text } from "./support/fake-host.ts";
 
 /** The memory of the component does not grow with a file: it packs, reads and unpacks one of 600 MiB in 6 MiB. */
 const MIB = 1 << 20;

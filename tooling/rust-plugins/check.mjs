@@ -1,5 +1,6 @@
 // `pnpm test:rust-plugins [plugin...]`: format, lints and tests of the plugins in Rust and their SDK, and the
-// tests that run the built components in the core's executable (docs/testing.md "Plugins in Rust"). Not part of `pnpm check`, because one of them needs clang.
+// tests that run the built components in the core's executable (docs/testing.md "Plugins in Rust"). Not part of
+// `pnpm check`, which must stay fast: that one only builds the plugins and runs them in the conformance suite.
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { buildDebug } from "../rust/cargo.mjs";
@@ -36,7 +37,6 @@ async function check() {
   const all = [...ids, ...ids.map((id) => `${id}-testing`).filter((id) => Object.hasOwn(ALL, id))];
   // Before the lints, because it says what to install where clang is missing.
   run(process.execPath, [join(here, "build-plugins.mjs"), ...all], repo);
-  run(process.execPath, [join(here, "build-javascript.mjs"), ...ids], repo);
   for (const id of all) {
     const { folder, crate, c, features } = ALL[id];
     const clang = c === true ? findClang(cache) : undefined;

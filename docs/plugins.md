@@ -95,8 +95,8 @@ plugins you trust**.
 
   This is hardening inside the JavaScript realm the plugin shares with its host, no security boundary: it stops a
   plugin that tries, not one that finds a flaw in Node or V8.
-- A worker thread has a `process` of its own, with all of these but the V8 flags. Only fdash's renditions plugin
-  may start threads (see `wasm.threads` below), so only its code could use that.
+- A worker thread has a `process` of its own, with all of these but the V8 flags, so no plugin may start one
+  (Node's `--allow-worker` is given to none).
 - A link inside a plugin's folder is followed when the plugin reads it, wherever it leads. A plugin cannot
   create one, and fdash refuses packages with links, so only a link you put there yourself matters.
 - A WebAssembly plugin has none of these calls: it reaches only what it imports, the host interfaces of
@@ -298,15 +298,7 @@ never reused.
 | `forms`                | `actions.openForm` (SDK 0.5)                |
 | `columns`              | column values (SDK 0.5)                     |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
-| `wasm.threads`         | granted, never offered: see below           |
 | `frame.settings`       | `page.settings()` in a page                 |
-
-`wasm.threads` lets a plugin's host process start worker threads (Node's `--allow-worker`), which
-a WebAssembly codec built with threads needs. A worker can leave the permission model, so fdash
-grants it only to its own built-in renditions plugin, by its id and the SHA-256 of its package as
-shipped, never because a manifest asks; a plugin sees whether it was granted with
-`ctx.offered("wasm.threads")` and must work without it. Every other plugin process runs without
-it (ADR-0034).
 
 ### Renditions
 
@@ -684,7 +676,8 @@ with…" lists the others.
 Server code may be a WebAssembly component instead of JavaScript (OQ-6, ADR-0037), written in Rust
 or any language that builds components. fdash runs it in the same plugin host and job sandboxes,
 with the same handshake, capabilities, calls, limits and crash handling as a JavaScript plugin;
-the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript.
+the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript. fdash's own plugins with server code are
+such components (`plugins/`); the example in JavaScript is `templates/plugin`.
 
 **The interface** is the WIT package `fdash:plugin@0.5.0` in `packages/contracts/wit` of the fdash
 repository, the same definition the SDK's TypeScript types are generated from. A component imports

@@ -90,7 +90,6 @@ fn hosts(max_megabytes: u64) -> Hosts {
         store: Arc::new(store),
         handshake_timeout: Duration::from_secs(60),
         stop_grace: Duration::from_secs(2),
-        trusted_worker_plugins: Vec::new(),
         owner: None,
     });
     let events = Recording::default();

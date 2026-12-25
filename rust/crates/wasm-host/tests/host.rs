@@ -342,6 +342,16 @@ fn a_call_that_breaks_the_rules_is_refused_and_the_link_stays() {
 }
 
 #[test]
+fn an_interface_the_plugin_does_not_export_is_unsupported() {
+    let core = Core::ready();
+    let refused = core.answer("vfs.listDir", &format!(r#"{{{CALL},"mount":1,"path":[]}}"#));
+    assert!(
+        refused.contains(r#""data":{"code":"unsupported""#),
+        "{refused}"
+    );
+}
+
+#[test]
 fn before_the_handshake_nothing_runs() {
     let core = Core::with(test_plugin());
     let early = core.answer("commands.invoke", &command("echo"));

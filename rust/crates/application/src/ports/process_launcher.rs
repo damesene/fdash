@@ -15,7 +15,6 @@ pub struct ProcessPermissions {
     pub fs_write: Vec<String>,
     pub allow_network: bool,
     pub allow_child_process: bool,
-    pub allow_workers: bool,
 }
 
 /// What a process runs. Both speak the same link.

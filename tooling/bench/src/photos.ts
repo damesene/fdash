@@ -1,14 +1,12 @@
-import { access, mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { removePath } from "./fixtures.ts";
+import { loadVips } from "./vips.ts";
 
 /**
- * Pictures for the thumbnail scenario, made once per run by the libvips that the JavaScript
- * form of the renditions plugin depends on (`wasm-vips`), so the suite needs no image library of its own: a smooth background with
- * noise over it, which costs a decoder about what a photo does.
+ * Pictures for the thumbnail scenario, made once per run by libvips: a smooth background with noise over it, which
+ * costs a decoder about what a photo does.
  */
-const VIPS = "plugins/renditions/node_modules/wasm-vips/lib/vips-node.mjs";
 
 /** The part of `wasm-vips` used here. */
 interface VipsImage {
@@ -35,15 +33,6 @@ interface Vips {
   shutdown(): void;
 }
 
-const vipsFile = (repo: string): string => join(repo, VIPS);
-
-/** Whether that package is installed. */
-export const canMakePhotos = (repo: string): Promise<boolean> =>
-  access(vipsFile(repo)).then(
-    () => true,
-    () => false,
-  );
-
 /** What one run asks for. `scale` divides the sizes, for the smoke run. */
 export interface PhotoFolder {
   /** Photos of 12 megapixels without a thumbnail; as many of a camera with one, and half as many PNG and WebP. */
@@ -51,13 +40,10 @@ export interface PhotoFolder {
   readonly scale: number;
 }
 
-export async function writePhotos(repo: string, dir: string, { photos, scale }: PhotoFolder): Promise<void> {
+export async function writePhotos(dir: string, { photos, scale }: PhotoFolder): Promise<void> {
   if ((await readdir(dir).catch(() => [])).length > 0) return;
   await mkdir(dir, { recursive: true });
-  const { default: load } = (await import(pathToFileURL(vipsFile(repo)).href)) as {
-    default: (config: { dynamicLibraries: string[] }) => Promise<Vips>;
-  };
-  const vips = await load({ dynamicLibraries: [] });
+  const vips = await loadVips<Vips>();
   try {
     const picture = (width: number, height: number, seed: number) =>
       drawn(vips, Math.round(width / scale), Math.round(height / scale), seed);

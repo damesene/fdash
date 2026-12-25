@@ -23,7 +23,7 @@
       ]
     },
     "tooling/rust-plugins": {
-      "entry": ["*.{mjs,d.mts}", "tests/*.component.ts"]
+      "entry": ["*.{mjs,d.mts}", "tests/**/*.component.ts"]
     },
     "tooling/dev": {
       "entry": ["src/leash.ts"]
@@ -33,9 +33,6 @@
     },
     "apps/web": {
       "entry": ["src/infrastructure/service-worker/service-worker.ts"]
-    },
-    "plugins/renditions": {
-      "ignoreDependencies": ["wasm-vips"]
     }
   },
   "ignoreBinaries": ["cargo-about", "dpkg-deb", "rustc"],
