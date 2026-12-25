@@ -38,7 +38,6 @@ export const RUST_CRATES: readonly CrateRule[] = [
   crate("core-api", {
     workspace: ["application", "contracts", "domain", "json"],
     thirdParty: ["base64", "bytes", "futures-util", "serde_json", "sha2", "tokio"],
-    development: ["insta"],
   }),
   crate("os", {
     thirdParty: ["hmac", "libc", "rustix", "sha2", "wasmtime", "windows-sys"],
