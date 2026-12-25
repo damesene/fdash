@@ -40,7 +40,7 @@ export function openViewer(
   const from = (file.opener === null ? undefined : findTab(workspace, file.opener)) ?? activeTab(workspace);
   const panel = panelOf(workspace, from.id) ?? workspace.activePanel;
   if (!canOpenTab(workspace, panel)) {
-    context.noteTabMove?.({ kind: "full", panel });
+    context.noteTabMove({ kind: "full", panel });
     return;
   }
   const index = workspace.panels[panel].tabs.findIndex((tab) => tab.id === from.id) + 1;

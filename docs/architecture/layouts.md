@@ -150,7 +150,9 @@ Alt+Shift+M) and from the tab menu. One web-core function decides and announces 
 `placeTab` (`commands/tab-place.ts`) asks `tabDropOutcome` what placing a tab at a `TabSlot` does
 (move, copy, nothing, or refused for a full panel), dispatches the reducer's `moveTab` or `copyTab`
 (`workspace/tab-move.ts`; the whole `TabState` moves, so any later kind of tab moves the same way)
-and posts where it went through the context's `noteTabMove` (the status line, a live region). The
+and posts where it went through the context's `noteTabMove` (the status line, a live region). A folder that
+needs a tab of its own (a locked tab, Back, the loaded address) gets it from `openFolderTab` beside it, which
+posts there that the panel is full. The
 commands (`commands/tab-move-commands.ts`) walk the active panel's tabs, or the single layout's one
 strip across its separator. A drag: `useTabStripDrag` (`features/tab-drag/`) registers each strip
 and turns a mouse press moved 6 px on a tab, or a finger's long-press then move, into a tab drag;

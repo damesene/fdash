@@ -13,6 +13,7 @@ import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
+  DEFAULT_TAB_DEFAULTS,
   folderOf,
   type PanelIndex,
   type TabLocation,
@@ -409,6 +410,27 @@ describe("browse commands", () => {
     }
     expect(notes).toEqual([]);
     expect(go()).toBe(false);
+    expect(notes).toEqual([{ kind: "full", panel: 0 }]);
+    expect(state().panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
+  });
+
+  it("says it also when a folder row is opened in a new tab", async () => {
+    const { registry, run, state, context } = setup();
+    await run("cursor.first");
+    for (let count = 1; count < MAX_TABS_PER_PANEL; count += 1)
+      context().dispatch({
+        type: "openTab",
+        panel: 0,
+        id: `x${count}`,
+        location: null,
+        defaults: DEFAULT_TAB_DEFAULTS,
+        background: true,
+      });
+    const notes: unknown[] = [];
+    await registry.execute("entry.openInNewTab", {
+      ...context(),
+      noteTabMove: (note) => void notes.push(note),
+    });
     expect(notes).toEqual([{ kind: "full", panel: 0 }]);
     expect(state().panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
   });

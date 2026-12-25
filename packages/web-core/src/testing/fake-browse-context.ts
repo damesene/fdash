@@ -18,6 +18,7 @@ export function fakeBrowseContext(overrides: Partial<BrowseContext> = {}): Brows
     mountFile: async () => false,
     downloadFile: () => undefined,
     refresh: async () => true,
+    noteTabMove: () => undefined,
     editPath: () => undefined,
     showInfo: () => undefined,
     ...overrides,

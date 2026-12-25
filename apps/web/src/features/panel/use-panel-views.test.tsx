@@ -39,7 +39,12 @@ async function shownFolder() {
   );
   const names = (rows: PanelRows) => rows?.map((row) => row.name);
   await waitFor(() => expect(names(result.current.views[0].rows)).toEqual(["..", "a.txt"]));
-  const context = () => ({ workspace: store.getState(), dispatch: store.dispatch, newTabId: store.newTabId });
+  const context = () => ({
+    workspace: store.getState(),
+    dispatch: store.dispatch,
+    newTabId: store.newTabId,
+    noteTabMove: () => undefined,
+  });
   return {
     disk,
     result,

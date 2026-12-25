@@ -22,7 +22,7 @@ export function openPage(context: OpenPageContext, page: Omit<PageData, "opener"
   const single = context.layout === "single";
   const panel = single ? activePanel : activePanel === 0 ? 1 : 0;
   if (!canOpenTab(workspace, panel)) {
-    context.noteTabMove?.({ kind: "full", panel });
+    context.noteTabMove({ kind: "full", panel });
     return false;
   }
   const { tabs } = panels[panel];

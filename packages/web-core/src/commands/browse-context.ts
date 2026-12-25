@@ -62,11 +62,8 @@ export interface BrowseContext {
    * live events never call it.
    */
   readonly reloaded?: (location: VfsPathDto | null) => void;
-  /**
-   * Tells the user where a tab went, or why it could not (the status line, read out by screen
-   * readers); absent in contexts that announce nothing.
-   */
-  readonly noteTabMove?: (note: TabMoveNote) => void;
+  /** Tells the user where a tab went, or why it could not (the status line, read out by screen readers). */
+  readonly noteTabMove: (note: TabMoveNote) => void;
   /** Moves a tab to a window of its own; absent where the environment opens no windows. */
   readonly detachTab?: (tabId: string) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */

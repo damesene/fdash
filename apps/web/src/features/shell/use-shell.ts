@@ -145,7 +145,9 @@ export function useShell(inputs: ShellInputs) {
     onType: modules.type,
   });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeFolder(workspace));
-  useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
+  const { setMessage, focusList } = signals;
+  const moving = { t, store, run, setMessage, noteTabMove: shell.noteTabMove };
+  useNavigation(navigation, { ...moving, backEndsSelection: backEnds });
   const { pressed, longPress, listEvents, hold } = useListEvents({
     store,
     platform,
@@ -170,14 +172,7 @@ export function useShell(inputs: ShellInputs) {
     context: shell.context,
     menus,
   });
-  const panels = usePanelHandlers({
-    t,
-    store,
-    run,
-    focusList: signals.focusList,
-    setMessage: signals.setMessage,
-    menus,
-  });
+  const panels = usePanelHandlers({ ...moving, focusList, menus });
   const commandContext = shell.context();
   const shownSelection = shownSelectionSummary(workspace, views);
 

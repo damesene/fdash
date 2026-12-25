@@ -14,6 +14,7 @@
  */
 import { ROOTS_TEXT } from "@fdash-app/contracts";
 import { navigateIn } from "../commands/navigation.ts";
+import { openFolderTab, type TabMoveNote } from "../commands/tab-place.ts";
 import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigation-history.ts";
 import { leaveCommand } from "../tab-kinds/tab-questions.ts";
 import {
@@ -87,6 +88,7 @@ export class NavigationController implements BackEntries {
   /** The active tab has the leave entry. */
   #leaves = false;
   #runLeave: (commandId: string) => void = () => undefined;
+  #noteTabMove: (note: TabMoveNote) => void = () => undefined;
   readonly #backHandlers = new Map<string, () => void>();
 
   constructor(options: NavigationControllerOptions) {
@@ -99,10 +101,16 @@ export class NavigationController implements BackEntries {
   /**
    * Starts following the workspace and the history; the first start also opens the loaded
    * address's folder in the active panel (`onUnresolved` hears why it could not). `runLeave` runs
-   * the command that leaves the active tab (Back). Returns a function that stops following.
+   * the command that leaves the active tab (Back); `noteTabMove` tells the user that a full panel took
+   * no tab for a folder. Returns a function that stops following.
    */
-  start(onUnresolved: (error: unknown) => void, runLeave: (commandId: string) => void): () => void {
+  start(
+    onUnresolved: (error: unknown) => void,
+    runLeave: (commandId: string) => void,
+    noteTabMove: (note: TabMoveNote) => void,
+  ): () => void {
     this.#runLeave = runLeave;
+    this.#noteTabMove = noteTabMove;
     this.#state();
     if (!this.#opened) {
       this.#opened = true;
@@ -184,6 +192,7 @@ export class NavigationController implements BackEntries {
           dispatch: (action) => workspace.dispatch(action),
           newTabId: workspace.newTabId,
           tabDefaults: workspace.tabDefaults,
+          noteTabMove: this.#noteTabMove,
         },
         state.activePanel,
         location,
@@ -276,7 +285,10 @@ export class NavigationController implements BackEntries {
             const context = { loadId: this.#history.loadId, newTabId, tabDefaults };
             const state = this.#workspace.getState();
             for (const action of replayActions(state, effect.navigation, effect.kind, context)) {
-              this.#workspace.dispatch(action);
+              const dispatch = (each: WorkspaceAction) => this.#workspace.dispatch(each);
+              const opening = { workspace: state, dispatch, noteTabMove: this.#noteTabMove };
+              if (action.type === "openTab") openFolderTab(opening, action);
+              else dispatch(action);
             }
           });
           break;

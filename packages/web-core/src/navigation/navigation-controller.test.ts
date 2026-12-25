@@ -1,3 +1,4 @@
+import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { folderIn } from "../testing/index.ts";
 import { MemoryNavigationHistory } from "../testing/memory-navigation-history.ts";
@@ -54,6 +55,7 @@ function setup(
   const history = options.history ?? new MemoryNavigationHistory();
   const workspace = options.workspace ?? store();
   const unresolved: unknown[] = [];
+  const notes: unknown[] = [];
   const controller = new NavigationController({
     history,
     workspace,
@@ -62,6 +64,7 @@ function setup(
   const stop = controller.start(
     (error) => unresolved.push(error),
     () => undefined,
+    (note) => notes.push(note),
   );
   const go = (location: TabLocation) => workspace.dispatch({ type: "navigate", location });
   const shownTab = () => activeTab(workspace.getState());
@@ -71,7 +74,7 @@ function setup(
     const { entries, index } = history.snapshot();
     return entries.map((entry, at) => (at === index ? `*${entry.address}` : entry.address));
   };
-  return { history, workspace, controller, stop, unresolved, go, shown, shownTab, addresses };
+  return { history, workspace, controller, stop, unresolved, notes, go, shown, shownTab, addresses };
 }
 
 describe("the navigation timeline", () => {
@@ -168,6 +171,45 @@ describe("the navigation timeline", () => {
     app.history.settle();
     expect(app.shown().location).toEqual(src);
     expect(app.shown().history.forward).toEqual([]);
+  });
+});
+
+describe("a locked tab in a full panel", () => {
+  /** The left panel full, its active tab locked. */
+  function lockFull(workspace: ReturnType<typeof store>) {
+    for (let count = 1; count < MAX_TABS_PER_PANEL; count += 1)
+      workspace.dispatch({
+        type: "openTab",
+        panel: 0,
+        id: `x${count}`,
+        location: media,
+        defaults: DEFAULT_TAB_DEFAULTS,
+        background: true,
+      });
+    workspace.dispatch({ type: "setLocked", tabId: activeTab(workspace.getState()).id, locked: true });
+  }
+
+  it("says that the folder of the loaded address found no place", () => {
+    const history = new MemoryNavigationHistory();
+    history.replace(addressOf(src), encodeHistoryEntry({ index: 0, shown: src }));
+    const workspace = store();
+    lockFull(workspace);
+    const app = setup({ history, workspace });
+    expect(app.notes).toEqual([{ kind: "full", panel: 0 }]);
+    expect(app.shown().location).toBeNull();
+  });
+
+  it("says that Back out of it found no place", () => {
+    const app = setup();
+    app.go(work);
+    app.go(src);
+    lockFull(app.workspace);
+    expect(app.notes).toEqual([]);
+    app.history.back();
+    app.history.settle();
+    expect(app.notes).toEqual([{ kind: "full", panel: 0 }]);
+    expect(app.shown().location).toEqual(src);
+    expect(app.workspace.getState().panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
   });
 });
 

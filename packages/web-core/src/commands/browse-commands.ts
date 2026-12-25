@@ -20,6 +20,7 @@ import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
 import { go, goParent, navigateIn } from "./navigation.ts";
 import { openFile } from "./open-file.ts";
 import { TAB_MOVE_COMMANDS } from "./tab-move-commands.ts";
+import { openFolderTab } from "./tab-place.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
@@ -81,8 +82,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     run: (context) => {
       const row = cursorRow(context);
       if (row === undefined || !isFolder(row)) return;
-      context.dispatch({
-        type: "openTab",
+      openFolderTab(context, {
         panel: context.workspace.activePanel,
         id: context.newTabId(),
         location: row.path,
