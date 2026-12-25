@@ -317,8 +317,8 @@ with the next schema change.
 
 Desktop UI through the whole stack (from the repository root, after `pnpm install`):
 
-1. `pnpm build`
-2. `mkdir -p ~/fdash-demo && FDASH_CONFIG=/nonexistent FDASH_ROOTS="demo=$HOME/fdash-demo" FDASH_WEB_DIR=apps/web/dist node apps/server/dist/main.js`
+1. `pnpm build && pnpm build:rust`
+2. `mkdir -p ~/fdash-demo && FDASH_CONFIG=/nonexistent FDASH_ROOTS="demo=$HOME/fdash-demo" FDASH_APP_DIR="$PWD" FDASH_WEB_DIR="$PWD/apps/web/dist" rust/target/ship/release/fdash-server`
 3. Open `http://127.0.0.1:8080/`: two panels show the roots overview with "demo"; Enter opens it,
    Tab switches panels, Alt+T opens a tab, Enter on a file downloads it.
 4. `curl -s http://127.0.0.1:8080/api/v1/health` returns `{"status":"ok","version":"dev"}`.
