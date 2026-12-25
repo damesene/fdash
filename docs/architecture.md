@@ -189,8 +189,7 @@ touch input over CDP.
   (`tsc -b apps/plugin-host`), builds the web bundle and the built-in plugins, then stages the runtime files with
   `tooling/docker/stage-runtime.mjs` ("Runtime bundles" below). The staging copies the root `LICENSE` and `THIRD-PARTY-NOTICES.md`, the web bundle's
   `THIRD-PARTY-LICENSES.md` (Vite `build.license`), every plugin page's licence file and the
-  renditions plugin's `dist/licenses` (wasm-vips with LGPL-3.0 and GPL-3.0 texts,
-  wasm-feature-detect, thumbhash), writes the licences of the bundled npm packages into
+  `dist/licenses` of the plugins in Rust (their crates, and libwebp of the renditions plugin), writes the licences of the bundled npm packages into
   `THIRD-PARTY-LICENSES.md` and ends with `node tooling/release/src/cli.ts check-stage`
   (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`): it fails when the tree has 500 files
   or more, is over its size budget, holds a link or a `node_modules` folder, lacks the core, the

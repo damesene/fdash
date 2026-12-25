@@ -8,14 +8,13 @@ tests to `tooling/rust-plugins` (docs/testing.md "Plugins in Rust").
 | Folder                | What                                                                                                                       |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `host/`               | A plugin process that runs a component in wasmtime behind today's link and JSON-RPC, its calls side by side, and its tests |
-| `renditions/`         | The notices of `plugins/renditions` in Rust, until that form ships                                                         |
 | `pass/`               | The smallest provider: reads through a mount and nests; for the cases that hung with synchronous functions                 |
 | `tests/`              | A provider's calls side by side in Node, in both forms; the tests of the three plugins are in `tooling/rust-plugins/tests` |
 | `combined/`           | `fdash-server` with the plugin process as one more mode, for its size only                                                 |
 | `sizes.sh`            | Size of the executable without wasmtime, with its runtime, with its compiler too                                           |
 | `core-check.mjs`      | The unchanged Rust core with the test plugin in wasmtime: tasks, streams, a crash, a hang                                  |
 | `zip-core-check.mjs`  | The same core with the zip plugin in Rust: listing, 32 MiB read, an archive in an archive, pack, unpack                    |
-| `compare-formats.mjs` | What today's renditions plugin and the Rust one make of every kind of picture                                              |
+| `compare-formats.mjs` | What the JavaScript form of the renditions plugin and the Rust one make of every kind of picture                           |
 
 The executable of `host/` stands in for Node (`FDASH_NODE`), so the core runs unchanged: a `.wasm` entry runs in
 wasmtime, anything else becomes the real Node (tried on Linux; on Windows only with WebAssembly plugins). The core
@@ -53,8 +52,7 @@ The three forms of the same plugins are compared by the benchmark (docs/benchmar
 ## Measuring
 
 Only on an idle machine. The core is the finished build of 2c384b34 in every form, so only the plugins differ. On
-Linux from the image `fdash-bench` built at that commit, once `checksum` and `renditions` both ship in Rust (their manifests
-name the component):
+Linux from the image `fdash-bench` built at that commit (`checksum` and `renditions` ship in Rust, so their `dist` holds the component):
 
 ```sh
 node tooling/rust-plugins/build-plugins.mjs checksum renditions

@@ -4,11 +4,11 @@ import { pathToFileURL } from "node:url";
 import { removePath } from "./fixtures.ts";
 
 /**
- * Pictures for the thumbnail scenario, made once per run by the libvips the renditions plugin
- * brings (`wasm-vips`), so the suite needs no image library of its own: a smooth background with
+ * Pictures for the thumbnail scenario, made once per run by the libvips that the JavaScript
+ * form of the renditions plugin depends on (`wasm-vips`), so the suite needs no image library of its own: a smooth background with
  * noise over it, which costs a decoder about what a photo does.
  */
-const VIPS = "plugins/renditions/dist/vendor/wasm-vips/vips-node.mjs";
+const VIPS = "plugins/renditions/node_modules/wasm-vips/lib/vips-node.mjs";
 
 /** The part of `wasm-vips` used here. */
 interface VipsImage {
@@ -37,7 +37,7 @@ interface Vips {
 
 const vipsFile = (repo: string): string => join(repo, VIPS);
 
-/** Whether the plugin is built: without it there are neither pictures nor thumbnails. */
+/** Whether that package is installed. */
 export const canMakePhotos = (repo: string): Promise<boolean> =>
   access(vipsFile(repo)).then(
     () => true,

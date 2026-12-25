@@ -5,7 +5,7 @@
   "description": "Built-in plugin: thumbnails and previews of JPEG, PNG and WebP images (ADR-0034).",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "node ../../tooling/rust-plugins/build-plugins.mjs renditions"
   },
   "dependencies": {
     "@fdash-app/plugin-sdk": "workspace:*",

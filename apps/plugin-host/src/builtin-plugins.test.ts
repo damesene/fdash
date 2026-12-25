@@ -99,6 +99,8 @@ function runPlugin(id: string) {
 }
 
 const withServerCode = builtinPlugins().filter((plugin) => plugin.manifest.data.entry.server !== undefined);
+/** What the JavaScript form of a plugin in Rust uses besides (tooling/rust-plugins/build-javascript.mjs). */
+const JAVASCRIPT_USES: Readonly<Record<string, readonly string[]>> = { renditions: ["log", "wasm.threads"] };
 const DEPLOYMENTS = ["server", "desktop"] as const;
 const CONTEXTS = ["host", "task", "sandbox"] as const;
 
@@ -134,7 +136,9 @@ describe("built-in plugins against a fake host (brief 14.1 item 9)", () => {
         const reply = (hello.ok ? hello.value : {}) as pluginRuntime.HelloReply;
         expect(PLUGIN_SDK_VERSIONS).toContain(reply.sdkVersion);
         expect([...reply.requires].sort()).toEqual([...manifest.data.capabilities.requires].sort());
-        expect([...reply.uses].sort()).toEqual([...manifest.data.capabilities.uses].sort());
+        expect([...reply.uses].sort()).toEqual(
+          [...(JAVASCRIPT_USES[id] ?? manifest.data.capabilities.uses)].sort(),
+        );
         for (const capability of [...reply.requires, ...reply.uses]) {
           expect(PLUGIN_CAPABILITIES as readonly string[]).toContain(capability);
         }

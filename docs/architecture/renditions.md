@@ -29,12 +29,14 @@ Part of the [architecture overview](../architecture.md).
   key, size, source size, placeholder and last use, LRU eviction above `renditions.cacheMegabytes` (default 1024) and
   remembered failures (at most 100,000). The key holds the path, size, mtime, plugin id and
   version, bucket and format. Only the server writes it.
-- **Worker threads for one plugin.** `ForkPluginHostPool` starts a host with `--allow-worker` and
+- **Worker threads for one plugin.** Only the JavaScript form of the renditions plugin uses them, which no longer ships
+  but is kept until both forms are measured (ADR-0042). `ForkPluginHostPool` starts a host with `--allow-worker` and
   offers `wasm.threads` only to entries of `trustedWorkerPlugins`: the built-in `renditions` plugin
   with the SHA-256 of its package (`pluginPackageDigest`) taken from the app folder at startup and
   checked again at every activation.
-- **Built-in plugin.** `plugins/renditions`: JPEG, PNG and WebP to WebP at every bucket, EXIF
+- **Built-in plugin.** `plugins/renditions`, in Rust: JPEG, PNG and WebP to WebP at every bucket, EXIF
   orientation and the EXIF thumbnail fast path, header checks before decoding (64 MiB, 24 MP),
+  `zune-jpeg` for JPEG, the crate `png`, Google's libwebp for WebP both ways, `fast_image_resize`. The JavaScript form:
   `wasm-vips` with worker threads, else the Squoosh codecs (`@jsquash/*`).
 - **Web (feature module `thumbnails`, C-127).** The file lists' row decorator extension point
   (`FileListRow.leading`, the visible 50-row blocks of `useVisibleBlocks`) runs the module's

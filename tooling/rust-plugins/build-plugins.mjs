@@ -1,7 +1,8 @@
 // Builds the plugins in Rust into the cache of the repository, and those that ship in Rust from there into
 // `plugins/<id>/dist/server.wasm`; with --testing also the parts of two for the tests of both forms:
 //   node build-plugins.mjs [--fetch-clang] [--testing] [plugin...]
-// Needs cargo with the target wasm32-unknown-unknown, and clang for `renditions` only (clang.mjs). A component is
+// Needs cargo with the target wasm32-unknown-unknown, and clang for `renditions` only (clang.mjs); --fetch-clang fetches
+// a pinned one where none is installed. A component is
 // made again only when something it is built from has changed.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -148,7 +149,7 @@ const { values, positionals } = parseArgs({
 await attempt(async () => {
   const unknown = positionals.find((id) => !Object.hasOwn(ALL, id));
   if (unknown !== undefined) throw new Error(`Unknown plugin ${unknown}: ${Object.keys(ALL).join(", ")}`);
-  if (values["fetch-clang"] === true) await fetchClang(cache);
+  if (values["fetch-clang"] === true && findClang(cache) === undefined) await fetchClang(cache);
   const cargo = cargoVersion(workspace);
   if (cargo === undefined) throw new Error("The plugins in Rust cannot be built without cargo");
   checkTarget();

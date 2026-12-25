@@ -80,6 +80,5 @@ async function stageLibatomic(repo, unpacked, out) {
   mkdirSync(out);
   copyFileSync(join(unpacked, library), join(out, "libatomic.so.1"));
   copyFileSync(join(repo, "apps/desktop/packaging/COPYING.RUNTIME"), join(out, "COPYING.RUNTIME"));
-  const gpl = "plugins/renditions/dist/licenses/wasm-vips/GPL-3.0.txt";
-  copyFileSync(join(repo, gpl), join(out, "GPL-3.0.txt"));
+  copyFileSync(join(repo, "apps/desktop/packaging/GPL-3.0.txt"), join(out, "GPL-3.0.txt"));
 }

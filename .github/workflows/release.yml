@@ -249,6 +249,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Rust
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       # One script for CI and local builds (docs/releasing.md "Desktop line"): `pnpm build` with
       # VITE_FDASH_BUILD = the root version, the release build of the core, the runtime staged outside
       # app.asar (tooling/desktop/stage-desktop.mjs), electron-builder (unsigned) and the size budgets.

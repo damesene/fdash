@@ -128,8 +128,8 @@ file calls.
 
 `pnpm test:rust-plugins [plugin...]` (`tooling/rust-plugins/check.mjs`) checks the built-in plugins in Rust: format,
 clippy and tests of their crates and of `packages/fdash-plugin-sdk`, then it builds them and the core and runs
-`tooling/rust-plugins/tests/*.component.ts`. Without names it lints all of them, also those that still ship in JavaScript
-(`renditions`, `archive-zip`). It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
+`tooling/rust-plugins/tests/*.component.ts`. Without names it lints all of them, also one that still ships in JavaScript
+(`archive-zip`). It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
 for `renditions` clang 16 or newer (`apt install clang llvm` on Debian 13 and Ubuntu 24.04, or `node tooling/rust-plugins/build-plugins.mjs --fetch-clang`).
 `pnpm check` does not run it: run it after a change of a plugin in Rust, its SDK or the WebAssembly host. CI has the job
 "Plugins in Rust".
@@ -178,7 +178,7 @@ What the cases prove about real plugin processes:
 | `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
 | `plugin-tasks`       | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
 | `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
-| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged                                                                                                      |
+| `builtin-renditions` | The renditions plugin in both forms; worker threads for the JavaScript one alone, and only while its package is unchanged                                                                                |
 | `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
 | `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
 | `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
@@ -375,7 +375,7 @@ collide).
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its unpacked
 size against the budget of its platform (measured with `docker export`, because `docker image inspect` tells the
 compressed size on some Docker versions), that the licence texts are in the image (`LICENSE`,
-`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the renditions plugin's LGPL-3.0 text) and
+`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the text of the renditions plugin's libwebp) and
 nothing of the Node core,
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
@@ -389,8 +389,8 @@ with `node tooling/release/src/cli.ts check-stage <folder> --core-version <versi
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
 version, or the tree is not a few hundred plain files (500 files or more, over 62 MB, any link,
 any `node_modules` folder, no core or one over 33 MB, no plugin host, a part of the Node core). Its rules
-(`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
-source link names the bundled wasm-vips version.
+(`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the
+notices of the renditions plugin name the version of libwebp's crate that is built.
 
 The staging and packaging scripts empty only their own output folders (`apps/desktop/stage`,
 `apps/desktop/release`, `apps/web/dist`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
