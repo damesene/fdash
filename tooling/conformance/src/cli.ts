@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { buildDebug } from "../../rust/cargo.mjs";
+import { BUILT_VARIABLE, builtinPlugins } from "./harness/builtin-plugin.ts";
 import { REPOSITORY, TARGET_VARIABLE } from "./harness/target.ts";
 import { type ConformanceOptions, parseOptions, USAGE } from "./options.ts";
 import { FAULT_BUILD } from "./rust-executables.ts";
@@ -9,8 +10,8 @@ import { FAULT_BUILD } from "./rust-executables.ts";
 const BUILD_PLUGINS = "tooling/rust-plugins/build-plugins.mjs";
 
 /**
- * `pnpm test:conformance`: builds the core unless it is a packaged app's, and the built-in plugins that cases
- * start, then runs the cases with Vitest.
+ * `pnpm test:conformance`: builds the core unless it is a packaged app's, and the built-in plugins that the chosen
+ * cases start, then runs the cases with Vitest.
  * The plugin host is the built one (`tsc -b` first).
  */
 async function main(argv: readonly string[]): Promise<number> {
@@ -30,21 +31,27 @@ async function main(argv: readonly string[]): Promise<number> {
       if (built !== 0) return built;
     }
   }
+  const vitest = join(REPOSITORY, "node_modules", "vitest", "vitest.mjs");
+  const args = ["--config", join(REPOSITORY, "vitest.conformance.config.ts"), ...vitestArgs];
+  const env = {
+    ...process.env,
+    [TARGET_VARIABLE]: JSON.stringify(target),
+    FDASH_CONFORMANCE_CASES: faults ? "fault-cases" : "cases",
+  };
+  // Vitest itself says which files its arguments choose.
+  const plugins = builtinPlugins(listed([vitest, "list", "--filesOnly", ...args], env));
   // Before the cases, because the first build takes longer than a hook may.
-  if (!faults) {
-    const built = run(process.execPath, [BUILD_PLUGINS], process.env);
+  if (plugins.length > 0) {
+    const built = run(process.execPath, [BUILD_PLUGINS, ...plugins], process.env);
     if (built !== 0) return built;
   }
-  const vitest = join(REPOSITORY, "node_modules", "vitest", "vitest.mjs");
-  return run(
-    process.execPath,
-    [vitest, "run", "--config", join(REPOSITORY, "vitest.conformance.config.ts"), ...vitestArgs],
-    {
-      ...process.env,
-      [TARGET_VARIABLE]: JSON.stringify(target),
-      FDASH_CONFORMANCE_CASES: faults ? "fault-cases" : "cases",
-    },
-  );
+  return run(process.execPath, [vitest, "run", ...args], { ...env, [BUILT_VARIABLE]: plugins.join(" ") });
+}
+
+/** What Vitest lists. Where it lists nothing or fails, the run after it says why. */
+function listed(args: readonly string[], env: NodeJS.ProcessEnv): string {
+  const options = { cwd: REPOSITORY, env, encoding: "utf8" } as const;
+  return spawnSync(process.execPath, args, options).stdout;
 }
 
 function run(command: string, args: readonly string[], env: NodeJS.ProcessEnv): number {

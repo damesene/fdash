@@ -2,8 +2,8 @@
 // --testing also the parts of two that only tests call:
 //   node build-plugins.mjs [--fetch-clang] [--testing] [plugin...]
 // Needs cargo with the target wasm32-unknown-unknown, and clang for `renditions` only (clang.mjs); --fetch-clang fetches
-// a pinned one where none is installed. A component is
-// made again only when something it is built from has changed.
+// a pinned one where none is installed. A component is made again only when something it is built from has changed.
+// A plugin whose build fails has no `dist/server.wasm` afterwards, so nothing runs an old one.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -12,6 +12,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -47,16 +48,30 @@ function checkTarget() {
     throw new Error(`Rust has no target ${TARGET}: rustup target add ${TARGET}`);
 }
 
+const distOf = (id) => join(workspace, id, "dist");
+const SHIPPED = "server.wasm";
+
 /**
  * Puts a component where its manifest names it, alone: what an older build left in `dist` would ship with it.
+ * Whoever reads `dist` meanwhile finds the old component or the new one, never none or half of one.
  */
 function ship(id) {
   if (!Object.hasOwn(PLUGINS, id)) return;
-  const dist = join(workspace, id, "dist");
+  const [dist, component] = [distOf(id), componentFile(id)];
+  const shipped = join(dist, SHIPPED);
   mkdirSync(dist, { recursive: true });
+  if (!existsSync(shipped) || sha256(shipped) !== sha256(component)) {
+    const next = `${shipped}.next`;
+    copyFileSync(component, next);
+    renameSync(next, shipped);
+  }
   for (const name of readdirSync(dist))
-    if (name !== ".tsbuildinfo") rmSync(join(dist, name), { recursive: true });
-  copyFileSync(componentFile(id), join(dist, "server.wasm"));
+    if (name !== SHIPPED && name !== ".tsbuildinfo") rmSync(join(dist, name), { recursive: true });
+}
+
+/** Takes the component of a failed build away. */
+function withdraw(id) {
+  if (Object.hasOwn(PLUGINS, id)) rmSync(join(distOf(id), SHIPPED), { force: true });
 }
 
 /**
@@ -141,10 +156,11 @@ function makeComponent(module, component, env) {
   run("cargo", [...maker, "--", module, component], { cwd: workspace, env });
 }
 
-async function attempt(work) {
+async function attempt(ids, work) {
   try {
     await work();
   } catch (error) {
+    ids.forEach(withdraw);
     console.error(error.message);
     process.exitCode = 1;
   }
@@ -154,17 +170,17 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { "fetch-clang": { type: "boolean" }, testing: { type: "boolean" } },
 });
-await attempt(async () => {
-  const unknown = positionals.find((id) => !Object.hasOwn(ALL, id));
+const ids = positionals.length > 0 ? positionals : Object.keys(values.testing === true ? ALL : PLUGINS);
+const unknown = ids.find((id) => !Object.hasOwn(ALL, id));
+await attempt(unknown === undefined ? ids : [], async () => {
   if (unknown !== undefined) throw new Error(`Unknown plugin ${unknown}: ${Object.keys(ALL).join(", ")}`);
   if (values["fetch-clang"] === true && findClang(cache) === undefined) await fetchClang(cache);
   const cargo = cargoVersion(workspace);
   if (cargo === undefined) throw new Error("The plugins in Rust cannot be built without cargo");
   checkTarget();
-  const all = values.testing === true ? ALL : PLUGINS;
   // One that fails keeps no other from being built.
-  for (const id of positionals.length > 0 ? positionals : Object.keys(all))
-    await attempt(() => {
+  for (const id of ids)
+    await attempt([id], () => {
       console.log(`${id}: ${build(id, cargo)}`);
       ship(id);
     });
