@@ -137,6 +137,11 @@ that is not in this list is a bug.
 29. **Whether a move between two roots is a rename is decided by the folders of the two items**, the nearest ones that are
     there, not by the roots. Node compares the roots, so it copies between `/` and a home folder on a disk of its own, and
     it tries a rename first where another disk is mounted inside one of the roots.
+30. **A file whose rendition ended its plugin's process is not tried again until the server restarts**, in any size:
+    the plugin crashed, or was stopped for giving no answer in time, after it had begun to read the file. The file counts
+    as one without a rendition (`failed`, `UNSUPPORTED`) until it changes or the plugin gets another version. Node tries
+    it again each time it is asked for, and the third time within ten minutes disables the plugin. Three such files still
+    do that in both.
 
 ## Alternatives considered
 

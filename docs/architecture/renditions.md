@@ -28,7 +28,8 @@ Part of the [architecture overview](../architecture.md).
   `<config>/cache/renditions/<xx>/<hash>.<format>`, an SQLite index (`index.db`, version 2) with
   key, size, source size, placeholder and last use, LRU eviction above `renditions.cacheMegabytes` (default 1024) and
   remembered failures (at most 100,000). The key holds the path, size, mtime, plugin id and
-  version, bucket and format. Only the server writes it.
+  version, bucket and format. Only the server writes it. The Rust core also remembers files whose render
+  crashed the plugin or ran out of time, in memory only and for every size (`fatal_files.rs`, ADR-0040).
 - **Worker threads for one plugin.** Only the JavaScript form of the renditions plugin uses them, which no longer ships
   but is kept until both forms are measured (ADR-0042). `ForkPluginHostPool` starts a host with `--allow-worker` and
   offers `wasm.threads` only to entries of `trustedWorkerPlugins`: the built-in `renditions` plugin

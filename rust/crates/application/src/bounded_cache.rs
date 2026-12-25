@@ -6,7 +6,7 @@ use std::hash::Hash;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Values kept by key, at most `limit`; the oldest go first.
-pub(super) struct BoundedCache<K, V> {
+pub(crate) struct BoundedCache<K, V> {
     limit: usize,
     kept: Mutex<Kept<K, V>>,
 }
@@ -18,7 +18,7 @@ struct Kept<K, V> {
 }
 
 impl<K: Clone + Eq + Hash, V: Clone> BoundedCache<K, V> {
-    pub(super) fn new(limit: usize) -> Self {
+    pub(crate) fn new(limit: usize) -> Self {
         let kept = Mutex::new(Kept {
             values: HashMap::new(),
             order: VecDeque::new(),
@@ -26,11 +26,11 @@ impl<K: Clone + Eq + Hash, V: Clone> BoundedCache<K, V> {
         Self { limit, kept }
     }
 
-    pub(super) fn get(&self, key: &K) -> Option<V> {
+    pub(crate) fn get(&self, key: &K) -> Option<V> {
         self.kept().values.get(key).cloned()
     }
 
-    pub(super) fn insert(&self, key: K, value: V) {
+    pub(crate) fn insert(&self, key: K, value: V) {
         let mut kept = self.kept();
         if kept.values.insert(key.clone(), value).is_some() {
             return;
