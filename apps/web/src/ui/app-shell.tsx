@@ -210,7 +210,7 @@ export function AppShell({
             dialogs={dialogs}
             settings={settings}
             deviceSettings={shape.deviceSettings}
-            saving={data.saving}
+            onDeviceSettings={shape.saveDeviceSettings}
             info={menus.info}
             formats={formatters}
             onInfoClose={() => menus.setInfo(null)}

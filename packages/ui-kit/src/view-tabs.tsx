@@ -6,6 +6,8 @@ import { cn } from "./cn.ts";
 export interface ViewTab {
   readonly id: string;
   readonly label: string;
+  /** How many things the view has, shown after its name and read as its description. */
+  readonly count?: number | undefined;
 }
 
 export interface ViewTabsProps {
@@ -38,6 +40,8 @@ export function ViewTabs({ label, tabs, shown, onSelect, children }: ViewTabsPro
                   variant="ghost"
                   role="tab"
                   id={`${id}-${tab.id}`}
+                  aria-label={tab.label}
+                  {...(tab.count === undefined ? {} : { "aria-description": String(tab.count) })}
                   aria-selected={selected}
                   {...(selected ? { "aria-controls": `${id}-panel` } : {})}
                   className={cn(
@@ -47,6 +51,9 @@ export function ViewTabs({ label, tabs, shown, onSelect, children }: ViewTabsPro
                   onClick={() => onSelect(tab.id)}
                 >
                   {tab.label}
+                  {tab.count === undefined ? null : (
+                    <span className="text-sm font-normal text-muted-fg">{tab.count}</span>
+                  )}
                 </Button>
               </RovingFocus.Item>
             );

@@ -49,6 +49,7 @@ export {
   EmbeddedButton,
   type EmbeddedButtonProps,
 } from "./embedded-button.tsx";
+export { EntryRow, type EntryRowProps } from "./entry-row.tsx";
 export { ExternalLink, type ExternalLinkProps } from "./external-link.tsx";
 export {
   FileList,

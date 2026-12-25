@@ -1,12 +1,11 @@
 import {
   AddList,
   Button,
-  FieldGroup,
   Glyph,
   Icon,
   IconButton,
   type IconSource,
-  Modal,
+  SettingSection,
   SortableList,
 } from "@fdash-app/ui-kit";
 import {
@@ -25,10 +24,10 @@ import {
   sameActionBarOrder,
   shownOnBar,
 } from "@fdash-app/web-core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-export interface ActionBarDialogProps {
+export interface ActionBarPageProps {
   /** The user's lists now (decoded). */
   readonly order: ActionBarOrder;
   /** The bar's button slots per mode on this device (measured, or estimated from the width). */
@@ -47,10 +46,8 @@ export interface ActionBarDialogProps {
   readonly pluginCommandIds: readonly string[];
   /** Whether a command is registered now (a plugin command: its plugin is enabled). */
   readonly registered: (commandId: string) => boolean;
-  readonly saving: boolean;
   /** Stores the lists in the user settings (`actionBar`; the default order stored empty). */
   readonly onSave: (stored: { browsing: string[]; selection: string[] }) => void;
-  readonly onClose: () => void;
 }
 
 /**
@@ -58,9 +55,9 @@ export interface ActionBarDialogProps {
  * bar, reordered by the handle before each item (ui-kit `SortableList`, owner decision 2026-12-22:
  * dragged with a mouse or a finger, or moved with the keyboard, like the bookmarks); a line marks
  * which items this screen shows as icons and which go to More. Plugin commands can be added under each list and removed
- * again (owner 2026-12-21). The model is web-core's (`action-bar-order.ts`, `action-bar-plugins.ts`).
+ * again (owner 2026-12-21). Every change is saved at once. The model is web-core's (`action-bar-order.ts`, `action-bar-plugins.ts`).
  */
-export function ActionBarDialog({
+export function ActionBarPage({
   order: saved,
   slots,
   hasDraft,
@@ -68,17 +65,25 @@ export function ActionBarDialog({
   iconOf,
   pluginCommandIds,
   registered,
-  saving,
   onSave,
-  onClose,
-}: ActionBarDialogProps) {
+}: ActionBarPageProps) {
   const { t } = useTranslation();
-  const [order, setOrder] = useState(saved);
+  // A change shows before the settings bring it back, so a dropped item stays where it was dropped.
+  const [moved, setMoved] = useState<ActionBarOrder | null>(null);
+  const order = moved ?? saved;
+  useEffect(() => {
+    setMoved((current) => (current !== null && sameActionBarOrder(current, saved) ? null : current));
+  }, [saved]);
+  const change = (next: ActionBarOrder) => {
+    if (sameActionBarOrder(next, order)) return;
+    setMoved(next);
+    onSave(encodeActionBarOrder(next));
+  };
   const item = (id: string) => ({ id, label: titleOf(id), icon: iconOf(id) });
   const list = (mode: ActionBarMode) => {
     const shown = presentActionBarList(order[mode], registered);
     return (
-      <FieldGroup key={mode} label={t(`actionBarSettings.${mode}`)} boxed>
+      <SettingSection key={mode} title={t(`actionBarSettings.${mode}`)}>
         <SortableList
           label={t(`actionBarSettings.${mode}`)}
           items={shown.map((id) => {
@@ -94,7 +99,7 @@ export function ActionBarDialog({
                     <IconButton
                       label={t("actionBarSettings.remove", { item: label })}
                       variant="ghost"
-                      onClick={() => setOrder((current) => removeFromActionBar(current, mode, id))}
+                      onClick={() => change(removeFromActionBar(order, mode, id))}
                     >
                       <Icon name="remove" />
                     </IconButton>
@@ -103,9 +108,7 @@ export function ActionBarDialog({
               ),
             };
           })}
-          onMove={(id, to) =>
-            setOrder((current) => reorderPresentActionBar(current, mode, registered, shown.indexOf(id), to))
-          }
+          onMove={(id, to) => change(reorderPresentActionBar(order, mode, registered, shown.indexOf(id), to))}
           strings={{
             handle: (label) => t("actionBarSettings.sort.handle", { item: label }),
             instructions: t("actionBarSettings.sort.instructions"),
@@ -135,34 +138,23 @@ export function ActionBarDialog({
           label={t("actionBarSettings.pluginCommands")}
           items={actionBarCandidates(order, mode, pluginCommandIds).map(item)}
           addLabel={(label) => t("actionBarSettings.add", { item: label })}
-          onAdd={(id) => setOrder((current) => addToActionBar(current, mode, id))}
+          onAdd={(id) => change(addToActionBar(order, mode, id))}
         />
-      </FieldGroup>
+      </SettingSection>
     );
   };
   return (
-    <Modal
-      title={t("actionBarSettings.title")}
-      onClose={onClose}
-      onSubmit={() => onSave(encodeActionBarOrder(order))}
-      actions={
-        <>
-          <Button
-            className="mr-auto"
-            disabled={sameActionBarOrder(order, DEFAULT_ACTION_BAR_ORDER)}
-            onClick={() => setOrder(DEFAULT_ACTION_BAR_ORDER)}
-          >
-            {t("actionBarSettings.reset")}
-          </Button>
-          <Button onClick={onClose}>{t("actionBarSettings.cancel")}</Button>
-          <Button type="submit" variant="primary" disabled={saving || sameActionBarOrder(order, saved)}>
-            {t("actionBarSettings.save")}
-          </Button>
-        </>
-      }
-    >
-      <p className="m-0 text-muted-fg">{t("actionBarSettings.help")}</p>
+    <>
+      <div className="flex items-start gap-4 pt-4">
+        <p className="m-0 min-w-0 flex-1 text-sm text-muted-fg">{t("actionBarSettings.help")}</p>
+        <Button
+          disabled={sameActionBarOrder(order, DEFAULT_ACTION_BAR_ORDER)}
+          onClick={() => change(DEFAULT_ACTION_BAR_ORDER)}
+        >
+          {t("actionBarSettings.reset")}
+        </Button>
+      </div>
       {ACTION_BAR_MODES.map(list)}
-    </Modal>
+    </>
   );
 }

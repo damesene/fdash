@@ -3,7 +3,7 @@ import { Button, Checkbox, Modal } from "@fdash-app/ui-kit";
 import { stagedPermissions, stagedTitle } from "@fdash-app/web-core";
 import { type MouseEventHandler, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { pluginText } from "./plugin-list-item.tsx";
+import { pluginText } from "./plugin-entry.tsx";
 
 /** Leaves out the second click of a double click: it was meant for the confirmation that stood here before. */
 function onceRead(answer: () => void): MouseEventHandler {

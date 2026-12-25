@@ -1,15 +1,18 @@
 import { createElement, type ReactNode } from "react";
 import type {
+  InstalledPluginParts,
   InstalledPluginProps,
   ModuleHost,
   ModuleInstance,
   PluginsPageProps,
   PluginsTab,
+  PluginsWatchProps,
 } from "../web-module.ts";
 import { AvailablePlugins } from "./available-plugins.tsx";
-import { InstalledUpdate } from "./installed-update.tsx";
+import { InstalledNote, InstalledUpdate, InstalledVersions } from "./installed-update.tsx";
 import { PluginDownloads } from "./plugin-downloads.ts";
-import { RepositoryStatus } from "./repository-status.tsx";
+import { RepositoryProblems, RepositoryStatus } from "./repository-status.tsx";
+import { AVAILABLE_TAB, RepositoryWatch } from "./repository-watch.tsx";
 
 /**
  * Plugin repositories in the shell (ADR-0047): the tab "Available" of the plugins page, and on its list of installed
@@ -29,14 +32,24 @@ export class PluginRepositoriesRuntime implements ModuleInstance {
   readonly subscribe = (): (() => void) => () => undefined;
 
   readonly pluginsTab = (page: PluginsPageProps): PluginsTab => ({
-    id: "available",
+    id: AVAILABLE_TAB,
     label: this.#host.t("pluginRepositories.available"),
     content: createElement(AvailablePlugins, { ...page, downloads: this.#downloads }),
   });
 
-  readonly pluginsHeading = (page: PluginsPageProps): ReactNode =>
-    createElement(RepositoryStatus, { ...page, downloads: this.#downloads });
+  readonly pluginsSubtitle = (): ReactNode => createElement(RepositoryStatus);
 
-  readonly installedPlugin = (props: InstalledPluginProps): ReactNode =>
-    createElement(InstalledUpdate, { ...props, downloads: this.#downloads });
+  readonly pluginsHeading = (page: PluginsPageProps): ReactNode => createElement(RepositoryProblems, page);
+
+  readonly pluginsWatch = (props: PluginsWatchProps): ReactNode =>
+    createElement(RepositoryWatch, { ...props, downloads: this.#downloads });
+
+  readonly installedPlugin = (props: InstalledPluginProps): InstalledPluginParts => {
+    const all = { ...props, downloads: this.#downloads };
+    return {
+      action: createElement(InstalledUpdate, all),
+      note: createElement(InstalledNote, all),
+      details: createElement(InstalledVersions, all),
+    };
+  };
 }

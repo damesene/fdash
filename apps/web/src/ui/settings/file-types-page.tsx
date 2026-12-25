@@ -1,4 +1,4 @@
-import { Button, InfoCard, Modal } from "@fdash-app/ui-kit";
+import { InfoCard } from "@fdash-app/ui-kit";
 import {
   type ContentRuleSummary,
   type FileTypeOverview,
@@ -8,15 +8,14 @@ import {
 import type { TFunction } from "i18next";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { usePluginList } from "../features/plugins/use-plugin-list.ts";
-import { useSettings } from "../features/settings/use-settings.ts";
+import { usePluginList } from "../../features/plugins/use-plugin-list.ts";
+import { useSettings } from "../../features/settings/use-settings.ts";
 
-export interface FileTypesDialogProps {
+export interface FileTypesPageProps {
   /** This device's input: on a touch screen viewers without touch layouts are left out. */
   readonly input: InputMode;
   /** What modules add after the file types (the folder download module's download formats). */
   readonly sections: ReactNode;
-  readonly onClose: () => void;
 }
 
 const NO_CHOICES: Readonly<Record<string, string>> = {};
@@ -67,7 +66,7 @@ function contentText(t: TFunction, rules: readonly ContentRuleSummary[]): string
  * it with the default marked as opening a file would choose it (web-core `fileTypesOverview`);
  * then what modules add (download formats).
  */
-export function FileTypesDialog({ input, sections, onClose }: FileTypesDialogProps) {
+export function FileTypesPage({ input, sections }: FileTypesPageProps) {
   const { t } = useTranslation();
   const plugins = usePluginList().data;
   const choices = useSettings().data?.settings.defaultViewers ?? NO_CHOICES;
@@ -77,17 +76,9 @@ export function FileTypesDialog({ input, sections, onClose }: FileTypesDialogPro
   );
   const list = (values: readonly string[]) => (values.length === 0 ? t("fileTypes.none") : values.join(", "));
   return (
-    <Modal
-      title={t("fileTypes.title")}
-      onClose={onClose}
-      actions={
-        <Button variant="primary" onClick={onClose}>
-          {t("fileTypes.close")}
-        </Button>
-      }
-    >
-      <p className="m-0 text-muted-fg">{t("fileTypes.help")}</p>
-      <p className="m-0 text-muted-fg">{t("fileTypes.contentHelp")}</p>
+    <div className="grid gap-3 pt-4">
+      <p className="m-0 text-sm text-muted-fg">{t("fileTypes.help")}</p>
+      <p className="m-0 text-sm text-muted-fg">{t("fileTypes.contentHelp")}</p>
       {types === undefined ? null : types.length === 0 ? (
         <p className="m-0">{t("fileTypes.empty")}</p>
       ) : (
@@ -112,6 +103,6 @@ export function FileTypesDialog({ input, sections, onClose }: FileTypesDialogPro
         </ul>
       )}
       {sections}
-    </Modal>
+    </div>
   );
 }

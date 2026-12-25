@@ -2,6 +2,6 @@
 export const THUMBNAILS_STRINGS = {
   thumbnails: {
     /** The device setting (web-core `THUMBNAILS_MODULE`'s `labelKey`). */
-    setting: "Thumbnails in the list",
+    setting: "Thumbnails",
   },
 };
