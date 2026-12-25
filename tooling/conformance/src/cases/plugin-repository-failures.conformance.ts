@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { ApiError } from "@fdash-app/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -67,7 +67,10 @@ describe("a plugin repository that answers wrongly", { timeout: 90_000 }, () => 
     repository.serve(INDEX, indexOf({ id: "tidy", versions: [changed] }));
     await refresh();
     const error = await refusal(await download("tidy", "1.0.0"), status, code);
-    expect(await readdir(join(core().config, "plugins/.staging"))).toEqual([]);
+    // A refusal that comes before the first bytes leaves not even the folder.
+    const staging = join(core().config, "plugins/.staging");
+    await mkdir(staging, { recursive: true });
+    expect(await readdir(staging)).toEqual([]);
     return error;
   };
 
