@@ -1,4 +1,4 @@
-//! Counterpart of `plugin.test.ts`.
+//! The ids of plugins and the changes of their status.
 
 use fdash_domain::{DomainErrorCode, Plugin, PluginId, PluginSource, PluginStatus};
 

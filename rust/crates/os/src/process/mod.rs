@@ -1,4 +1,4 @@
-//! No counterpart: what `child_process.spawn` does for `fork-process-launcher.ts`, and the child's side of it.
+//! Starts child processes, and the child's side of that.
 //!
 //! The link to a child is its stdin and its stdout, which every system documents (ADR-0014). Its stderr is no
 //! part of it. Every call here blocks: a link is served by threads of its own.

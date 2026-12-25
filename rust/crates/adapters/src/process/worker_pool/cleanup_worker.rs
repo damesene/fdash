@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/cleanup-worker.ts`.
+//! A worker process that removes temporary files.
 
 use fdash_application::ports::{KillSignal, LinkEvent, StartedProcess};
 use fdash_contracts::{

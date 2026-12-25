@@ -1,6 +1,5 @@
-//! Counterpart of `packages/job-runtime/src/executor/dependent-operations.test.ts`. Plans whose later
-//! operation deletes or replaces what an earlier one was to copy or move away first. Killed anywhere
-//! and continued, with files of the user's put at a target meanwhile: no content may be lost that an
+//! Plans whose later operation deletes or replaces what an earlier one was to copy or move away first. Killed
+//! anywhere and continued, with files of the user's put at a target meanwhile: no content may be lost that an
 //! undisturbed run keeps.
 
 use fdash_domain::{ConflictPolicy, Operation};

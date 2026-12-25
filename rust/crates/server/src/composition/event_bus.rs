@@ -1,5 +1,5 @@
-//! No counterpart: the event bus is the adapter of a port of the application and of one of the core API,
-//! which do not know each other.
+//! The event bus for the core API. The bus is the adapter of a port of the application and of one of the core
+//! API, which do not know each other.
 
 use std::sync::Arc;
 

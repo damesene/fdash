@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/prepare-plan.ts`.
+//! Makes a plan of what the user asked for and keeps it for the preview.
 
 use fdash_domain::{
     ConflictPolicy, DomainError, EntryName, Plan, PlanId, TransferKind, TransferPlanInput,

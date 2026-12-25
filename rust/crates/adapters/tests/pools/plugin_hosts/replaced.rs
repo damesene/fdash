@@ -1,4 +1,4 @@
-//! No counterpart: activations of one plugin that overlap, because one waits for a compiler (ADR-0042).
+//! Activations of one plugin that overlap, because one waits for a compiler (ADR-0042).
 
 use std::sync::atomic::Ordering;
 

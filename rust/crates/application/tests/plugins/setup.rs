@@ -1,4 +1,4 @@
-//! No counterpart: what several tests of the plugin services share.
+//! What several tests of the plugin services share.
 
 use std::sync::Arc;
 use std::time::Duration;

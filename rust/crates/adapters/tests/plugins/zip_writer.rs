@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/test-support/zip-writer.ts`.
+//! Writes small ZIP files for the tests.
 
 use std::io::Write as _;
 

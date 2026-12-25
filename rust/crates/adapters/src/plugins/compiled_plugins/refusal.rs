@@ -1,4 +1,4 @@
-//! No counterpart: why a WebAssembly plugin has no compiled form (ADR-0042).
+//! Why a WebAssembly plugin has no compiled form (ADR-0042).
 
 use std::time::Duration;
 

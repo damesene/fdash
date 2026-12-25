@@ -1,4 +1,4 @@
-//! No counterpart: a JavaScript regular expression of a schema.
+//! A JavaScript regular expression of a schema.
 
 use std::sync::OnceLock;
 

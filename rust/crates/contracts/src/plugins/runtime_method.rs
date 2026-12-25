@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/generated/plugin-runtime-methods.ts`.
+//! What describes a method of the plugin runtime.
 
 use crate::schema::Schema;
 

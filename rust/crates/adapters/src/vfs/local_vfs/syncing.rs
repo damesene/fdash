@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/sync-located.ts`.
+//! Waits until files and folders are on the disk.
 
 use std::collections::HashMap;
 use std::io::{self, ErrorKind};

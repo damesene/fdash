@@ -1,4 +1,4 @@
-//! No counterpart: starting a child with `CreateProcessW`.
+//! Starting a child with `CreateProcessW`.
 
 mod command_line;
 mod console;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/package/package-staging.ts`.
+//! Receives an uploaded package, unpacks it and checks it, within limits.
 
 #![expect(
     clippy::disallowed_methods,

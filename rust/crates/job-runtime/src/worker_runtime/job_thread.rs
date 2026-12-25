@@ -1,5 +1,4 @@
-//! Counterpart of `#run` in `packages/job-runtime/src/worker-runtime.ts` and of
-//! `packages/job-runtime/src/execute-job.ts`.
+//! The thread that runs the job and makes its file calls.
 
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};

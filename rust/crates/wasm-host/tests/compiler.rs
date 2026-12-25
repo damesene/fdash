@@ -1,4 +1,4 @@
-//! No counterpart: compiles one component over a link.
+//! Compiles one component over a link.
 
 #![expect(
     clippy::panic,

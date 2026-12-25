@@ -1,5 +1,4 @@
-//! Counterpart of `local-vfs-provider.perf.test.ts`. `pnpm test:perf` runs it, after everything else
-//! and alone.
+//! How fast a large folder is listed. `pnpm test:perf` runs it, after everything else and alone.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

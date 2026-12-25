@@ -1,4 +1,4 @@
-//! No counterpart: unions of fixed texts and times, which TypeScript passes on as they are.
+//! Fixed texts and times on the wire.
 
 /// A function between enums with the same variants. A variant that only the first has does not compile.
 macro_rules! map_values {

@@ -1,6 +1,6 @@
-//! Counterpart of `apps/plugin-host` for WebAssembly components: the plugin side of the runtime interface
-//! (ADR-0023) in wasmtime instead of Node (ADR-0042). The core cannot tell the two apart: the same link,
-//! handshake, messages and errors.
+//! The plugin side of the runtime interface (ADR-0023) for WebAssembly components, in wasmtime (ADR-0042).
+//! The core cannot tell it from `apps/plugin-host`, which runs plugins in Node: the same link, handshake,
+//! messages and errors.
 
 mod calls;
 mod compiler;

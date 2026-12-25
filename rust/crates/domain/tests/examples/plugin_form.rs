@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-form.test.ts`.
+//! The check of the values of a plugin form.
 
 use fdash_domain::{
     FormCheck, FormFieldKind, FormSchema, FormValue, FormValues, NumberField, TextField,

@@ -1,4 +1,4 @@
-//! Counterpart of the worker's `listener` in `packages/application/src/jobs/job-coordinator.ts`.
+//! What a worker reported and nobody has handled yet, and who may handle it.
 
 use std::future::poll_fn;
 use std::sync::{Mutex, MutexGuard, PoisonError};

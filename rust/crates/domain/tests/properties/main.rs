@@ -1,4 +1,4 @@
-//! Counterpart of the property tests in `packages/domain/src/*.test.ts`.
+//! The domain rules as properties of any value.
 
 #![expect(clippy::expect_used, reason = "a test fails with a panic")]
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/package/pending-area.ts`.
+//! The changes of plugins that wait for the next start, as folders on disk.
 
 #![expect(
     clippy::disallowed_methods,

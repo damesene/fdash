@@ -1,5 +1,5 @@
-//! Counterpart of `apps/worker/src/main.ts`: a job worker process. It reaches its server only through the
-//! link, and ends when the link does, so it never outlives the server.
+//! A job worker process. It reaches its server only through the link, and ends when the link does, so it
+//! never outlives the server.
 
 mod disk_faults;
 mod local_roots;

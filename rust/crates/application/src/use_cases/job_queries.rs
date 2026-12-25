@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/job-queries.ts`.
+//! The caller's jobs, as a list or one of them, with log and report.
 
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobId, JobStatus, UserIdentity};
 

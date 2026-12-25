@@ -1,4 +1,4 @@
-//! No counterpart: why a path below a root leads nowhere.
+//! Why a path below a root leads nowhere.
 
 use std::io;
 

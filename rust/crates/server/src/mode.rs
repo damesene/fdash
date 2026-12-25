@@ -1,4 +1,4 @@
-//! No counterpart: the Node core has an entry of its own for each process.
+//! What the process is, by its arguments.
 
 use std::ffi::OsString;
 

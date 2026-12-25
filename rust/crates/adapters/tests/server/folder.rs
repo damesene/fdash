@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/test-support/temp-dir.ts`.
+//! The configuration folder of a test, and short ways to look at results.
 
 use std::path::{Path, PathBuf};
 

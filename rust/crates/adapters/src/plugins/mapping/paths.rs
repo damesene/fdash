@@ -1,4 +1,4 @@
-//! Counterpart of the paths in `packages/adapters-node/src/plugins/runtime-mapping.ts`.
+//! Paths to and from the plugin runtime interface.
 
 use fdash_contracts::plugin_runtime;
 use fdash_core_api::wire::{from_path_dto, from_segment_dto, to_path_dto, to_segment_dto};

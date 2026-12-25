@@ -1,4 +1,4 @@
-//! Counterpart of `job-coordinator.test.ts`: a new start, and jobs that run again.
+//! A new start after a stop, and jobs that run again.
 
 use std::sync::atomic::Ordering;
 

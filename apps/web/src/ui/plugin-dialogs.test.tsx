@@ -23,10 +23,12 @@ const plan: PlanDto = {
   requiresConfirmation: true,
 };
 
+const shown = { plan, sending: false, refusal: null };
+
 describe("plan preview", () => {
   it("lists every operation and runs the plan only on Run", () => {
     const onDecide = vi.fn();
-    renderWithApp(<PlanPreviewDialog plan={plan} onDecide={onDecide} />);
+    renderWithApp(<PlanPreviewDialog shown={shown} onDecide={onDecide} />);
     const dialog = screen.getByRole("dialog", { name: "Plan: Organize" });
     const operations = within(dialog).getByRole("list", { name: "2 operations" });
     expect(
@@ -45,7 +47,7 @@ describe("plan preview", () => {
 
   it("runs without the operations the user unticked, and not at all with none ticked", () => {
     const onDecide = vi.fn();
-    renderWithApp(<PlanPreviewDialog plan={plan} onDecide={onDecide} />);
+    renderWithApp(<PlanPreviewDialog shown={shown} onDecide={onDecide} />);
     const dialog = screen.getByRole("dialog", { name: "Plan: Organize" });
     const move = within(dialog).getByRole("checkbox", { name: "Move /media/a.mkv to /media/Movies/a.mkv" });
     const mkdir = within(dialog).getByRole("checkbox", { name: "Create folder /media/Movies" });
@@ -59,24 +61,63 @@ describe("plan preview", () => {
     expect(onDecide.mock.calls).toEqual([[true, [1]]]);
   });
 
+  it("waits for the core without losing the focus, and says why it refused with the ticks as they were", () => {
+    const onDecide = vi.fn();
+    const { rerender } = renderWithApp(<PlanPreviewDialog shown={shown} onDecide={onDecide} />);
+    const mkdir = screen.getByRole<HTMLInputElement>("checkbox", { name: "Create folder /media/Movies" });
+    fireEvent.click(mkdir);
+    // Enter on a checkbox runs the plan.
+    mkdir.focus();
+    fireEvent.keyDown(mkdir, { key: "Enter" });
+    expect(onDecide.mock.calls).toEqual([[true, [0]]]);
+    rerender(<PlanPreviewDialog shown={{ ...shown, sending: true }} onDecide={onDecide} />);
+    const run = screen.getByRole("button", { name: "Run" });
+    expect(run.getAttribute("aria-disabled")).toBe("true");
+    expect(run.ownerDocument.activeElement).toBe(run);
+    expect(mkdir.disabled).toBe(true);
+    rerender(<PlanPreviewDialog shown={{ ...shown, refusal: "Gone" }} onDecide={onDecide} />);
+    expect(screen.getByRole("alert").textContent).toBe("Gone");
+    expect([mkdir.checked, mkdir.disabled]).toEqual([false, false]);
+    fireEvent.click(mkdir);
+    fireEvent.click(run);
+    expect(onDecide).toHaveBeenLastCalledWith(true, []);
+  });
+
+  it("draws only the operations near the ones in view and counts them all", () => {
+    const operations = Array.from({ length: 20_000 }, (_, at) => ({
+      type: "delete" as const,
+      path: { rootId: "media", segments: [`${at}.mkv`] },
+    }));
+    renderWithApp(
+      <PlanPreviewDialog shown={{ ...shown, plan: { ...plan, operations } }} onDecide={() => undefined} />,
+    );
+    const items = within(screen.getByRole("list", { name: "20000 operations" })).getAllByRole("listitem");
+    expect(items.length).toBeLessThan(200);
+    expect(items[1]?.getAttribute("aria-posinset")).toBe("2");
+    expect(items[1]?.getAttribute("aria-setsize")).toBe("20000");
+  });
+
   it("says what a plugin operation reads and writes", () => {
     renderWithApp(
       <PlanPreviewDialog
-        plan={{
-          ...plan,
-          operations: [
-            {
-              type: "pluginOperation",
-              pluginId: "archive-zip",
-              operationId: "pack",
-              input: null,
-              inputs: [
-                { rootId: "media", segments: ["a.txt"] },
-                { rootId: "media", segments: ["b.txt"] },
-              ],
-              declaredOutputs: [{ rootId: "media", segments: ["a.zip"] }],
-            },
-          ],
+        shown={{
+          ...shown,
+          plan: {
+            ...plan,
+            operations: [
+              {
+                type: "pluginOperation",
+                pluginId: "archive-zip",
+                operationId: "pack",
+                input: null,
+                inputs: [
+                  { rootId: "media", segments: ["a.txt"] },
+                  { rootId: "media", segments: ["b.txt"] },
+                ],
+                declaredOutputs: [{ rootId: "media", segments: ["a.zip"] }],
+              },
+            ],
+          },
         }}
         onDecide={() => undefined}
       />,

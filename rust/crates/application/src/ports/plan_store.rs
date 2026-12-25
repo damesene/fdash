@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plan-store.ts`.
+//! Port: keeps pending plans between their preview and their start.
 
 use std::fmt;
 use std::sync::Arc;

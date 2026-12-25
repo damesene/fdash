@@ -1,5 +1,4 @@
-//! Counterpart of `packages/core-api/src/handlers/rendition-handlers.ts`: hints for listed files
-//! (ADR-0034, API 5.3.0). The renditions themselves are a stream route.
+//! Hints for listed files (ADR-0034, API 5.3.0). The renditions themselves are a stream route.
 
 use fdash_application::use_cases::{
     FileHint, FileHintRequest, ProbedType, RenditionFacts, RenditionHint, RenditionLink,

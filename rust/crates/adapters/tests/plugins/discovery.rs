@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/fs-plugin-discovery.test.ts`.
+//! Finding plugin packages, their manifests and icons.
 
 use std::sync::Arc;
 

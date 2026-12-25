@@ -1,4 +1,4 @@
-//! No counterpart: replays what the TypeScript domain answered (`rust/vectors/README.md`).
+//! Replays the recorded calls of the domain rules (`rust/vectors/README.md`).
 
 #![expect(
     clippy::disallowed_methods,

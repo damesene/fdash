@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/temporary-file.ts`.
+//! The temporary files of a job.
 
 use fdash_application::ports::BlockingVfs;
 use fdash_domain::{DomainError, DomainErrorCode, VfsPath};

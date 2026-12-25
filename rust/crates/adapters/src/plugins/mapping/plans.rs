@@ -1,4 +1,4 @@
-//! Counterpart of the plans in `packages/adapters-node/src/plugins/runtime-mapping.ts`.
+//! Plans that plugins propose, in core terms.
 
 use base64::Engine as _;
 use base64::alphabet::URL_SAFE;

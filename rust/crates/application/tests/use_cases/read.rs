@@ -1,4 +1,4 @@
-//! Counterpart of `read-use-cases.test.ts`.
+//! Reading items, folders and files.
 
 use std::sync::Arc;
 

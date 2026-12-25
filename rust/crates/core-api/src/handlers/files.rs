@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/handlers/file-handlers.ts`: read access to files (M1).
+//! Read access to files.
 
 use fdash_application::ports::CancelSource;
 use fdash_application::use_cases::{ListDirectoryOptions, MountProviderChoice};

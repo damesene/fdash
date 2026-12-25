@@ -1,5 +1,4 @@
-//! Counterpart of the cleanups in `packages/adapters-node/src/process/fork-worker-pool.ts`: what a
-//! cleanup worker removes, and which jobs wait for it.
+//! What a cleanup worker removes, and which jobs wait for it.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};

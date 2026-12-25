@@ -1,6 +1,6 @@
-//! Counterpart of `packages/application/src/jobs/job-drafts.ts`: jobs that are not started yet or
-//! start again, that is clipboard drafts as jobs (created, changed, pasted: a draft becomes the queued
-//! job of its first paste or Start, and expired) and the retry of a failed job (a new queued job).
+//! Jobs that are not started yet or start again, that is clipboard drafts as jobs (created, changed, pasted:
+//! a draft becomes the queued job of its first paste or Start, and expired) and the retry of a failed job (a
+//! new queued job).
 
 use std::sync::Arc;
 

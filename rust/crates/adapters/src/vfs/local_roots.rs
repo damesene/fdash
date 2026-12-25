@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-root-registry.ts` for blocking code.
+//! The roots on the local filesystem, for blocking code.
 
 use std::path::PathBuf;
 use std::sync::Arc;

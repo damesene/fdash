@@ -1,6 +1,6 @@
-//! Counterpart of `access.test.ts` (A3): no use case acts without asking the `AccessPolicy`. Each runs
-//! under a policy that refuses everything and must be refused or show nothing, and runs under the
-//! policy of v1, which allows everything; the policy must have been asked both times.
+//! No use case acts without asking the `AccessPolicy` (A3). Each runs under a policy that refuses everything
+//! and must be refused or show nothing, and runs under the policy of v1, which allows everything; the policy
+//! must have been asked both times.
 
 use fdash_application::testing::FixedAccessPolicy;
 use fdash_application::use_cases::UseCases;

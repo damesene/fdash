@@ -1,4 +1,4 @@
-//! No counterpart: the Node worker gives its mounts the same registry as its executor (ADR-0040, 1).
+//! The roots of a job for its mounts, which read their source files from them (ADR-0040, 1).
 
 use std::sync::Arc;
 

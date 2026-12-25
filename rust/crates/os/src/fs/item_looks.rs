@@ -1,4 +1,4 @@
-//! No counterpart: the items of one folder, looked up one after another.
+//! The items of one folder, looked up one after another.
 
 use std::ffi::OsStr;
 use std::io;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/worker-runtime.ts` and of the files beside it.
+//! Runs the one job of a worker process and talks with its supervisor.
 //!
 //! Four threads serve a job, without async code (rust-plan.md, section 5): the one that calls
 //! [`run_worker`] reads messages, one runs the job and makes its file calls, one sends the heartbeat, and

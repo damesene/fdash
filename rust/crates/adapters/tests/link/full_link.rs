@@ -1,5 +1,5 @@
-//! No counterpart: Node queues what does not fit into a pipe. A Rust thread that has to know that its
-//! messages are written waits in the write, as long as the parent does not read.
+//! A link whose reader is slow: a thread that has to know that its messages are written waits in the write,
+//! as long as the parent does not read.
 
 use std::sync::mpsc;
 use std::thread;

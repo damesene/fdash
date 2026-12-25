@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/system/system-clock.ts`.
+//! The time of the system.
 
 use std::sync::LazyLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/item-steps.ts`.
+//! What a step does to one item on disk.
 
 use fdash_application::ports::RenameOptions;
 use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, VfsPath};

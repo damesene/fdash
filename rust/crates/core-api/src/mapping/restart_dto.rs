@@ -1,4 +1,4 @@
-//! Counterpart of `restartToDto` in `packages/core-api/src/mapping/dto-mappers.ts`.
+//! The state of a restart as the API answers it.
 
 use fdash_application::{RestartMode, RestartState, RestartView};
 use fdash_contracts::{

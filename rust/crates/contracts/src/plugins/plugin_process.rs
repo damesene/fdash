@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/plugins/plugin-process.ts`.
+//! The arguments a plugin process is started with, written and read.
 
 use std::ffi::{OsStr, OsString};
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-task/task-files.ts`.
+//! The files a plugin task may read.
 
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

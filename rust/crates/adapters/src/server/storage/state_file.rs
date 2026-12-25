@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage/atomic-json-file.ts` and of the queues of the
-//! repositories.
+//! Reads and replaces JSON files, one change of a file after another.
 
 // Every function here runs on a thread for such work: `StateFiles` calls them in `run_blocking`.
 #![expect(

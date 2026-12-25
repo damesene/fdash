@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-sandbox/operation-imports.ts`.
+//! What a plugin operation may use while it runs: its inputs, its outputs, progress.
 
 use std::sync::{Mutex, PoisonError};
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/item-identity.ts`.
+//! By what an item is known again: its number and its creation time.
 
 use fdash_os::fs::Stats;
 

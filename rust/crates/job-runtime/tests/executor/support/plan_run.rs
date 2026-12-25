@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/test-support/execute-plan.ts`.
+//! Runs a plan and keeps what it reports, like the store of a real job.
 
 use std::collections::VecDeque;
 use std::fmt;

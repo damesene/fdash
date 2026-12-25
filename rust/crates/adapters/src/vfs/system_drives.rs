@@ -1,4 +1,4 @@
-//! No counterpart: the drives of this machine (ADR-0044).
+//! The drives of this machine (ADR-0044).
 
 use std::collections::HashMap;
 use std::fmt;

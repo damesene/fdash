@@ -1,5 +1,4 @@
-//! No counterpart: the tests of the core API as a transport uses it, one module for each test file of
-//! `packages/core-api`.
+//! The core API as a transport uses it.
 #![expect(
     clippy::panic,
     clippy::unwrap_used,

@@ -1,4 +1,4 @@
-//! No counterpart: arguments and environment in the form that `CreateProcessW` takes.
+//! Arguments and environment in the form that `CreateProcessW` takes.
 
 use std::cmp::Ordering;
 use std::ffi::{OsStr, OsString};

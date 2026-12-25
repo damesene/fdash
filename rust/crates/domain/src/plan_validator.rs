@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/plan-validator.ts`.
+//! The checks of a plan that need no I/O, made before it is previewed or run.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;

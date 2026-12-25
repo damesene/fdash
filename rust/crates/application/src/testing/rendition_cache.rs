@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-rendition-cache.ts`.
+//! A rendition cache in memory.
 
 use std::collections::HashMap;
 use std::sync::Mutex;

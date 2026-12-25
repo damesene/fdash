@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-file-read.ts`.
+//! Reads a file or a part of it.
 
 use std::io;
 use std::path::PathBuf;

@@ -1,4 +1,4 @@
-//! Counterpart of `apps/plugin-host/src/plugin-bytes.ts`: the interface `bytes` of the WIT.
+//! The interface `bytes` of the WIT: the byte streams a plugin reads and writes.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

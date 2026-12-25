@@ -1,4 +1,4 @@
-//! Counterpart of the requests in `packages/adapters-node/src/plugins/runtime-mapping.ts`.
+//! What the core tells a plugin with a call: the user, the entries and the command.
 
 use fdash_application::plugins::PluginCommandContext;
 use fdash_application::ports::PluginColumnEntry;

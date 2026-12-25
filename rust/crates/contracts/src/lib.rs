@@ -1,4 +1,5 @@
-//! Counterpart of `packages/contracts`: every wire format, generated from the zod definitions.
+//! Every wire format, generated from the zod definitions in `packages/contracts`, and what reads and checks a
+//! message.
 //!
 //! A message is read in three steps: [`Json::parse`] makes a value of the text, [`Schema::check`] finds
 //! what is wrong with it as zod does, and the generated type is made from the checked value. The

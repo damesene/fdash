@@ -1,4 +1,4 @@
-//! Counterpart of `fake-identity-provider.ts` and `fixed-access-policy.ts`.
+//! Users and access policies that a test chooses.
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, DomainErrorCode, UserId, UserIdentity};

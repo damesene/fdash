@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/step-order.test.ts`. What a move and a copy do in
-//! which order, so that nothing is lost when a step fails.
+//! What a move and a copy do in which order, so that nothing is lost when a step fails.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

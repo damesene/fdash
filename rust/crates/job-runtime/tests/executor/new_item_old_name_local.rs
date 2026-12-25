@@ -1,6 +1,6 @@
-//! Counterpart of `packages/job-runtime/src/executor/new-item-old-name-local.test.ts`: `new_item_old_name`
-//! on a real disk, with a file number that the filesystem itself gave to the new file (ext4 does so at
-//! once, NTFS never). Where it does not, a case proves less than it says; the one in memory proves it.
+//! `new_item_old_name` on a real disk, with a file number that the filesystem itself gave to the new file
+//! (ext4 does so at once, NTFS never). Where it does not, a case proves less than it says; the one in memory
+//! proves it.
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/identity/single-user-identity-provider.ts`.
+//! The identity of v1: every request is the owner's.
 
 use async_trait::async_trait;
 use fdash_application::ports::{IdentityProvider, RequestMeta};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/step-intent.ts`.
+//! What a job records before a step, so that a resumed job can prove whether the step was done.
 
 use crate::entry::{Entry, EntryKind};
 use crate::job_step::{JobStep, JobStepStatus, StepRef};

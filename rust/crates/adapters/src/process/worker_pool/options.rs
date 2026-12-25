@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/worker-pool-options.ts`.
+//! What the worker pool needs and how long it waits.
 
 use std::fmt;
 use std::sync::Arc;
@@ -72,7 +72,7 @@ impl Default for WorkerLimits {
 pub struct WorkerPluginOptions {
     /// The plugin process entry (`apps/plugin-host/dist/main.js`).
     pub sandbox_entry: String,
-    /// Runs WebAssembly plugins; without it they run in Node too.
+    /// Runs WebAssembly plugins; without it they are refused.
     pub wasm: Option<WasmPlugins>,
     pub runtime_args: Vec<String>,
     /// Locations the sandbox's own code needs to read (the application folder).

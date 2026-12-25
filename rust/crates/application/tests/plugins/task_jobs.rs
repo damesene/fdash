@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-tasks.test.ts`: the tasks as jobs of the
-//! coordinator.
+//! Plugin tasks as jobs of the coordinator.
 
 use std::sync::Arc;
 

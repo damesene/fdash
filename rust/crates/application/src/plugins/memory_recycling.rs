@@ -1,5 +1,3 @@
-//! Counterpart of `packages/application/src/plugins/memory-recycling.ts`.
-//!
 //! When a plugin host is started afresh because of its memory (ADR-0034 follow-up d): after its calls,
 //! a host whose resident set is above the limit is recycled between calls, never during one; a
 //! WebAssembly codec's linear memory never shrinks, and a plugin that leaks would otherwise grow until

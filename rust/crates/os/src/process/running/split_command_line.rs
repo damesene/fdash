@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/windows-command-line.ts`.
+//! Splits a command line of Windows into its arguments.
 
 const QUOTE: u16 = b'"' as u16;
 const BACKSLASH: u16 = b'\\' as u16;

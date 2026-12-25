@@ -1,6 +1,5 @@
-//! Counterpart of `packages/core-api/src/handlers/plugin-handlers.ts`: plugin management (brief 8.4, 9),
-//! plugin commands, and capability tokens for the files plugin pages show (brief 8.7). The upload of a
-//! package is a stream route.
+//! Plugin management (brief 8.4, 9), plugin commands, and capability tokens for the files plugin pages show
+//! (brief 8.7). The upload of a package is a stream route.
 
 use fdash_application::plugins::PluginCommandContext;
 use fdash_contracts::{

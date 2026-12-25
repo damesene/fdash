@@ -1,4 +1,4 @@
-//! Counterpart of how `supervised-worker.ts` starts a plan job, and what its plugins need besides (ADR-0042).
+//! How the worker of a plan job is started, and what its plugins need besides (ADR-0042).
 
 use std::sync::Arc;
 

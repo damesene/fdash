@@ -1,5 +1,4 @@
-//! Counterpart of the report in `packages/adapters-node/src/persistence/sqlite/job-codec.ts`: the
-//! `report_json` column of `job_reports`.
+//! The `report_json` column of `job_reports`.
 
 use fdash_application::plugins::{ColumnType, ReportCell, ReportColumn, ReportTable};
 use fdash_contracts::{Contract, JsonSink, ReadError, Schema, Wire};

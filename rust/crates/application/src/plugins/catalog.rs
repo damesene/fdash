@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-catalog.ts`.
+//! The list of known plugins, made of the packages found at the start and the stored state.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

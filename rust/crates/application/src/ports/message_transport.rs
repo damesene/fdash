@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/message-transport.ts`.
+//! Port: the link between two processes, with messages and byte streams (ADR-0014).
 
 use std::fmt;
 use std::sync::Arc;

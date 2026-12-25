@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/link-walk.ts`.
+//! The real names of a path below a root, and whether a link on the way leads outside.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;

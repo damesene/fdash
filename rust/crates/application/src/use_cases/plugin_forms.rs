@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plugin-forms.ts`.
+//! The forms that plugin commands open: shown, answered or closed.
 
 use std::sync::Arc;
 

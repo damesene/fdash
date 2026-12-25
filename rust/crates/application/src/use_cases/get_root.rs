@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/get-root.ts`.
+//! The root a path is in, a configured one or a mount.
 
 use fdash_domain::{DomainError, Root, UserIdentity, VfsPath};
 

@@ -1,7 +1,7 @@
 # Removing the Node core
 
-Plan, 2026-12-24. Steps 0 to 10a are done and on `dev` (`86a3d77a`, 2026-12-25);
-open is 10b. The text below is the plan as it was written, with marks where a step is done. The owner decided that fdash goes with the Rust core and that the Node core leaves
+Plan, 2026-12-24. All steps are done (2026-12-25; 0 to 10a in `86a3d77a`). The text below is the plan as it was
+written, with marks where a step is done. The owner decided that fdash goes with the Rust core and that the Node core leaves
 the repository before the first release; it stays in the git history (ADR-0021, last amendment). Paths, lines and counts are
 those of commit `2257e918`. What was not checked is marked **(unverified)**.
 
@@ -149,7 +149,7 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
 | 8    | **Done on 2026-12-25.** Delete `job-runtime`, then `adapters-node`, then `core-api`                                                                                                                                                                                            | 3, 4, 7                      |
 | 9    | **Done on 2026-12-25.** Delete `application`, then `domain` (its vectors are fixed files already, 3.3)                                                                                                                                                                         | 1b, 8                        |
 | 10a  | **Done on 2026-12-25.** AGENTS.md, architecture, testing, releasing and ADRs (section 6). Each deletion already removes the lines that would be false, so that the checks pass                                                                                                 | 9                            |
-| 10b  | "Counterpart of" lines in Rust: one mechanical commit. A line that explains a difference stays, the bare pointer goes                                                                                                                                                          | 9                            |
+| 10b  | **Done on 2026-12-25.** "Counterpart of" lines in Rust: one mechanical commit. Each first line says what its file is for; the architecture test refuses the old form                                                                                                           | 9                            |
 | 10c  | **Done on 2026-12-25.** The brief, with the approved wording                                                                                                                                                                                                                   | the owner                    |
 | 11   | **Done on 2026-12-25.** jco and `apps/plugin-host/src/wasm` with its tests: ADR-0042, decision 7, removes them once no core runs components in Node. The measurement of the three forms of the plugins needed them until then ([results](../benchmarks/plugins-2026-12-25.md)) | 9                            |
 

@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/worker-start.ts` and of the queue of
-//! `JobCoordinator`: which job starts next, and how.
+//! Which job of the queue starts next, how its worker is started, and what the worker gets.
 
 use std::sync::Arc;
 

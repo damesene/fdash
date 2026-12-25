@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/plugin-mount-factory.ts`.
+//! Opens files as folders through the VFS providers of enabled plugins.
 
 use std::fmt;
 use std::sync::Arc;

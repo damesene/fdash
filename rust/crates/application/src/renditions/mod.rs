@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/renditions/`.
+//! Pictures of files made by plugins: who makes them, their cache and the tokens that name them (ADR-0034).
 
 mod cached_facts;
 mod fatal_files;

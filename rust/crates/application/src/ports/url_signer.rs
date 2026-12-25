@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/url-signer.ts`.
+//! Port: signs the short texts in capability URLs and checks them.
 
 use std::fmt;
 

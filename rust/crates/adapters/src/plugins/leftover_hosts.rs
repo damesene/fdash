@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/leftover-plugin-hosts.ts`.
+//! Ends the plugin hosts that a previous run of the server left behind.
 
 use std::ffi::OsString;
 use std::path::Path;

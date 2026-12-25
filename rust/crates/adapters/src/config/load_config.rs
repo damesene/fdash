@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/config/load-config.ts`.
+//! Loads `fdash.yaml` and the environment variables that override it, and checks them.
 
 use std::error::Error;
 use std::fmt;

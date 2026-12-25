@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite`.
+//! The job database and the data of plugins, in SQLite.
 
 mod copied_steps;
 mod database;

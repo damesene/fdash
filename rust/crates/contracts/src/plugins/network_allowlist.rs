@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/plugins/network-allowlist.ts`.
+//! Which URLs a plugin may request, by the hosts in its manifest.
 
 use url::Url;
 

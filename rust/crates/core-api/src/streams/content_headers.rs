@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/content-headers.ts`.
+//! The type and the disposition that file content is sent with.
 
 const BYTES: &str = "application/octet-stream";
 

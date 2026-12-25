@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/when/when-lexer.ts`.
+//! Splits a `when` clause into tokens.
 
 use super::WhenSyntaxError;
 

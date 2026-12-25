@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/entry.ts`.
+//! One item of a folder, as every provider describes it, and a page of a listing.
 
 use crate::vfs_path::VfsPath;
 

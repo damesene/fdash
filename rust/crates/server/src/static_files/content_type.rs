@@ -1,4 +1,4 @@
-//! Counterpart of `TYPES` in `apps/server/src/transport/fetch/fetch-static.ts`.
+//! The content types of the files of the web app.
 
 /// The content type of a file of the web app (Vite's output, icons, the manifest).
 pub(super) fn content_type(path: &str) -> &'static str {

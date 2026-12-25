@@ -1,4 +1,4 @@
-//! Counterpart of `job-step.test.ts`.
+//! The references of steps.
 
 use fdash_domain::{EntryName, StepRef};
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/adapters.test.ts`, without the root registry.
+//! Identity, access, ids, events, restart, background tasks and the log.
 
 #![expect(
     clippy::disallowed_methods,

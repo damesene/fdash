@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/job-state-machine.ts`.
+//! Which status of a job may follow which, and what a change of status sets.
 
 use crate::errors::{DomainError, DomainErrorCode};
 use crate::job::{Job, JobProgress, JobStatus};

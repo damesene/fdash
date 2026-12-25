@@ -1,5 +1,4 @@
-//! Counterpart of `link.onControl` in `apps/desktop/src/core/core-main.ts`: hands on what the app sends to
-//! the windows and the requests it is about.
+//! Hands on what the desktop app sends to the windows and the requests it is about.
 
 use std::collections::HashMap;
 use std::sync::Arc;

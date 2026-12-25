@@ -1,4 +1,4 @@
-//! Counterpart of `parseCompactRoots` in `packages/adapters-node/src/config/load-config.ts`.
+//! The short form of the roots: `media=/data/media:rw,backup=/data/backup:ro`.
 
 use fdash_contracts::RootConfig;
 

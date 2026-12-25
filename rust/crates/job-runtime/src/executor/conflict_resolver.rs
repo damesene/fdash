@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/conflict-resolver.ts`.
+//! What to do with an item whose target exists, by the policy or the user's answer.
 
 use fdash_application::{ConflictQuestion, Question};
 use fdash_domain::{

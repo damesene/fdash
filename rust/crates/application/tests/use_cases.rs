@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/*.test.ts`; one module for each file.
+//! The use cases on ports in memory.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

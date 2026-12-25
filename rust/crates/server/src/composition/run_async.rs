@@ -1,5 +1,4 @@
-//! No counterpart: what the server and the core of the desktop app share around the core. In Node each
-//! entry has it.
+//! What the server and the core of the desktop app share around the core: the async runtime and the end.
 
 use std::process::ExitCode;
 use std::thread::available_parallelism;

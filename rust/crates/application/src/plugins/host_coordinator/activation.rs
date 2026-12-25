@@ -1,5 +1,4 @@
-//! No counterpart: how `PluginHostCoordinator` starts a host, in
-//! `packages/application/src/plugins/plugin-host-coordinator.ts`.
+//! How the host coordinator starts a plugin's host.
 
 use std::sync::Arc;
 

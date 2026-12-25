@@ -1,4 +1,4 @@
-//! Counterpart of `apps/worker/src/main.process.test.ts`.
+//! A worker process says that it is ready and ends with its supervisor.
 
 #![expect(clippy::disallowed_methods, reason = "a test starts processes")]
 

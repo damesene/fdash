@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/stat-entry.ts`.
+//! Metadata of one item.
 
 use fdash_domain::{DomainError, Entry, UserIdentity, VfsPath};
 

@@ -1,4 +1,4 @@
-//! No counterpart: short ways to write the values of the examples.
+//! Short ways to write the values of the examples.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, EntryName, JobId, JobLabelItems, NewJob, Operation, PlanId,

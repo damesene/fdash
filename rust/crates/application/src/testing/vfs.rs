@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-vfs.ts`.
+//! A root in memory, `InMemoryVfs`.
 
 use std::fmt;
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/{process-command-lines,process-resident-bytes}.ts`.
+//! The processes that run on Linux.
 
 use std::ffi::OsString;
 use std::io;

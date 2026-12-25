@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/write-file-wire.ts`.
+//! The contents of `writeFile` operations, sent to the worker as byte streams.
 
 use std::sync::Arc;
 

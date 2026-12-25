@@ -1,4 +1,4 @@
-//! Counterpart of the errors in `packages/adapters-node/src/plugins/runtime-mapping.ts`.
+//! Errors of plugin code and of the core, each in the terms of the other.
 
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
 use fdash_domain::{DomainError, DomainErrorCode};

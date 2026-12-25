@@ -1,4 +1,4 @@
-//! Counterpart of `job-factory.test.ts`. The limit of a draft is in `tests/limits.rs`.
+//! New plan jobs and clipboard drafts. The limit of a draft is in `tests/limits.rs`.
 
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `#read` in `packages/adapters-node/src/storage/json-user-data-store.ts`.
+//! Reads the file of a user's key; one of an older version is moved aside.
 
 use fdash_application::Revisioned;
 use fdash_application::ports::Logger;

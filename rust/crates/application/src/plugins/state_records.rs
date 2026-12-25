@@ -1,5 +1,4 @@
-//! No counterpart: the stored state of `PluginManager` in
-//! `packages/application/src/plugins/plugin-manager.ts`.
+//! The stored choices about plugins, as the plugin manager last read or wrote them.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

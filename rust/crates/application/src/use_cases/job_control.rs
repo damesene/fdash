@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/job-control.ts`.
+//! Cancels, answers, resumes and removes jobs.
 
 use fdash_domain::{DomainError, DomainErrorCode, JobId, JobStatus, UserIdentity};
 

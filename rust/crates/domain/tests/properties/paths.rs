@@ -1,4 +1,4 @@
-//! Counterpart of the properties in `vfs-path.test.ts`, `mount.test.ts` and `path-key.test.ts`.
+//! Properties of paths, mounts and path keys.
 
 use fdash_domain::{
     EntryName, MAX_MOUNT_DEPTH, VfsPath, mount_chain, path_contains, path_key, path_lineage,

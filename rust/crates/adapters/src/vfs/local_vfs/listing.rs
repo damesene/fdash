@@ -1,5 +1,4 @@
-//! Counterpart of `list` and `stat` in `packages/adapters-node/src/vfs/local-vfs-provider.ts`, and of
-//! `entry-from-stats.ts`.
+//! Lists a folder and looks up its items.
 
 use std::ffi::{OsStr, OsString};
 use std::panic::resume_unwind;

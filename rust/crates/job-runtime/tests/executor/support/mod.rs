@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/test-support`.
+//! What the tests of the executor share.
 
 mod env;
 mod hooked_roots;

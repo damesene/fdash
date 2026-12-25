@@ -1,4 +1,4 @@
-//! Counterpart of `fake-archive-provider-factory.ts`.
+//! A stand-in for plugins that open archives.
 
 use std::sync::Arc;
 

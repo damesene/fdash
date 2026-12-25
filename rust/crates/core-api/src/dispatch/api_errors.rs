@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/dispatch/api-errors.ts`.
+//! Turns domain errors into the error bodies of the contracts, the same for every transport.
 
 use std::sync::Arc;
 

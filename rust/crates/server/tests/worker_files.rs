@@ -1,7 +1,6 @@
-//! Counterpart of `apps/worker/src/file-calls.process.test.ts`: a real worker with thousands of files,
-//! driven without a server. Its disks `forbidden` and `slow` prove that Node changes to asynchronous calls,
-//! which a Rust worker does not have; what the setting `jobs.synchronousFileCalls` changes for a job shows
-//! `tooling/conformance/src/fault-cases/slow-call.conformance.ts`.
+//! A real worker with thousands of files, driven without a server.
+//! `tooling/conformance/src/fault-cases/slow-call.conformance.ts` shows what the setting
+//! `jobs.synchronousFileCalls` changes for a job.
 
 #![expect(
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Counterpart of `recorded` and `repeat` in `packages/job-runtime/src/executor/execution-state.ts`.
+//! What earlier attempts of the job recorded of a step.
 
 use fdash_domain::{RecordedOutcome, StepIntent, StepRef, VfsPath};
 

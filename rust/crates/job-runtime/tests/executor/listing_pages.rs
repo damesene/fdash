@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/listing-pages.test.ts`.
+//! Folders whose listing comes in pages.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

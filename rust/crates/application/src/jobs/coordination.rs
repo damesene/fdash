@@ -1,6 +1,5 @@
-//! Counterpart of the chain of `JobCoordinator` in `packages/application/src/jobs/job-coordinator.ts`:
-//! the jobs in memory and the order in which they change. The other files of this folder add what
-//! happens in a turn.
+//! The jobs in memory and the order in which they change: one turn at a time. The other files of this folder
+//! add what happens in a turn.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

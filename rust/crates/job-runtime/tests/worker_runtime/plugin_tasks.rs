@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-task/plugin-task-runner.test.ts` and
-//! `task-files.test.ts`, through the messages of a worker.
+//! Plugin tasks through the messages of a worker.
 
 use std::sync::Arc;
 

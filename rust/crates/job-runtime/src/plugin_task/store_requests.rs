@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-task/store-requests.ts`.
+//! The stored data a plugin task asks for, answered by the server.
 
 use fdash_adapters::plugins::{HostCall, runtime_error};
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};

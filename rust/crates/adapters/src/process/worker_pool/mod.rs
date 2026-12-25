@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/fork-worker-pool.ts`.
+//! The worker processes of jobs: one for each job, started, supervised and ended.
 
 mod announced_partials;
 mod cleanup_worker;

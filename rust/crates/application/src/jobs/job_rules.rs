@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/job-rules.ts`: pure rules of the coordinator, that
-//! is lanes, room, roots, transitions and worker outcomes.
+//! Pure rules of the coordinator, that is lanes, room, roots, transitions and worker outcomes.
 
 use std::collections::HashSet;
 

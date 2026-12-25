@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-kv-store.ts`.
+//! Port: stores the key-value data of plugins.
 
 use std::fmt;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/job-step.ts`.
+//! The steps of a job (one file copied, one folder created) and their stable references.
 
 use std::fmt;
 

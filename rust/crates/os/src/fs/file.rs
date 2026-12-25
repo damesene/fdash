@@ -1,4 +1,4 @@
-//! Counterpart of `OpenFile` in `packages/adapters-node/src/vfs/fs-calls.ts`.
+//! An open file.
 
 use std::fs::FileTimes;
 use std::io::{self, Write as _};

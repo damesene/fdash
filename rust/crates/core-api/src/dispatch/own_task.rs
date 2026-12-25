@@ -1,5 +1,5 @@
-//! No counterpart: in Node a request whose browser went away runs to its end, and an exception becomes
-//! an answer. Here the future of the request is dropped, and a panic ends its connection.
+//! Runs a change in a task of its own. The future of a request is dropped when its browser goes away, and a
+//! panic would end its connection; the change must run to its end and be answered all the same.
 
 use std::any::Any;
 use std::panic::AssertUnwindSafe;

@@ -47,7 +47,7 @@ check of the seal that makes it safe (`hmac`, `sha2`; ADR-0042).
 contracts, would need a second model of the plugin input, error details and form values it carries, and a
 conversion at each boundary. It is no layer and has no I/O.
 
-Development only: `proptest`, `tempfile` and `insta`, and `tokio` in `fdash-job-runtime`: its kill matrix
+Development only: `proptest` and `tempfile`, and `tokio` in `fdash-job-runtime`: its kill matrix
 retries jobs with the server's use case, whose roots do their file calls on tokio's threads. The in-memory fakes of the ports are in
 `fdash-application` behind the feature `testing`; the crate is its own development dependency, because its
 integration tests need that feature.
@@ -158,7 +158,7 @@ are neither MIT nor Apache-2.0. For CDLA-Permissive-2.0, a licence for data, thi
 | Plugin packages     | `flate2` 1.1.11 and an own zip reader                                           | Today's reader (`zip-extract.ts`) is strict on purpose; `zip` 9.10.1 accepts more                                                                                                                                                                                              |                                       |
 | WebAssembly plugins | `wasmtime` 52.0.1                                                               | Runs components with the asynchronous WIT, each with a memory limit, without Node (ADR-0042, which compares the alternatives and says how long the release gets fixes). Only Cranelift, the component model and threads for compiling: no WASI, cache, profiler or text format | Apache-2.0 with LLVM exception        |
 | Name filter         | `unicode-normalization` 0.1.26                                                  | NFD as in `name-filter.ts`                                                                                                                                                                                                                                                     | also Unicode-3.0                      |
-| Tests               | `proptest` 1.12.0, `insta` 1.49.0, `tempfile` 3.27.0                            |                                                                                                                                                                                                                                                                                |                                       |
+| Tests               | `proptest` 1.12.0, `tempfile` 3.27.0                                            |                                                                                                                                                                                                                                                                                |                                       |
 
 Not needed:
 
@@ -294,8 +294,9 @@ How the guarantees of [file-jobs.md](../architecture/file-jobs.md) are kept:
 
 Unit tests stand in the file they test; tests with files, processes or a database in the crate's
 `tests/`. Names follow the TypeScript code (`JobCoordinator`, `step_window.rs`) so that both can be
-read side by side, and each module's first line names its counterpart. AGENTS.md gets a section with
-these rules from the foundation, on `rust-core` only.
+read side by side, and each module's first line names its counterpart (since
+the Node core left, 2026-12-25, it says what the file is for). AGENTS.md gets a section with these rules
+from the foundation, on `rust-core` only.
 
 ## 8. Tests
 

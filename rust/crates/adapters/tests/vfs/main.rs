@@ -1,4 +1,4 @@
-//! Counterpart of the tests in `packages/adapters-node/src/vfs`: local roots on real folders.
+//! Local roots on real folders.
 
 #![expect(
     clippy::disallowed_methods,

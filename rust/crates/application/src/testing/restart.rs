@@ -1,4 +1,4 @@
-//! No counterpart: the Node tests give the use cases an object of functions.
+//! A restart that follows the rules of its states, without a coordinator.
 
 use std::sync::{Arc, Mutex};
 

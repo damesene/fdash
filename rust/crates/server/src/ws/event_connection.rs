@@ -1,4 +1,4 @@
-//! Counterpart of `EventConnection` in `apps/server/src/transport/ws/register-event-socket.ts`.
+//! One client of the event protocol over WebSocket.
 
 use std::sync::Arc;
 use std::time::Duration;

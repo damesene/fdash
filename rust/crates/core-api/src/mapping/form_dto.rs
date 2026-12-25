@@ -1,5 +1,4 @@
-//! Counterpart of `formSchemaToDto` and `formValuesToDto` in
-//! `packages/core-api/src/mapping/plugin-dto.ts`.
+//! Plugin forms and their values as the API answers them.
 
 use fdash_contracts::{
     FormSchema as FormSchemaDto, FormSchemaPropertiesValue, FormSchemaPropertiesValueArray,

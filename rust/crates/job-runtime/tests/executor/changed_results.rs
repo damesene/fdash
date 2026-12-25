@@ -1,6 +1,5 @@
-//! Counterpart of `packages/job-runtime/src/executor/changed-results.test.ts`. Between two attempts the
-//! user removes, moves or edits what the first one had finished. A continued job must see it: it neither
-//! reports a copy that is gone, nor removes the last original of one.
+//! Between two attempts the user removes, moves or edits what the first one had finished. A continued job
+//! must see it: it neither reports a copy that is gone, nor removes the last original of one.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;

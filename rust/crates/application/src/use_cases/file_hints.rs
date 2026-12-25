@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/file-hints.ts`.
+//! Hints for the files a list shows: their type by content and their renditions (ADR-0034).
 
 use std::sync::Arc;
 

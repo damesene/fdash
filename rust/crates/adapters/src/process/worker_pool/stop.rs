@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/worker-stop.ts`.
+//! Stops a worker: asks it first, then ends its processes.
 
 use std::time::Duration;
 

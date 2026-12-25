@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/mapping/path-query.ts`.
+//! The path in a query string.
 
 use fdash_domain::{DomainError, DomainErrorCode, VfsPath};
 use fdash_json::WireText;

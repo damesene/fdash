@@ -1,5 +1,5 @@
-//! No counterpart: `plugin-error` of the WIT as a Rust type, for the interface `bytes` alone, which is bound
-//! statically (`imports.rs`). Everywhere else errors are converted by the component's own types.
+//! `plugin-error` of the WIT as a Rust type, for the interface `bytes` alone, which is bound statically
+//! (`imports.rs`). Everywhere else errors are converted by the component's own types.
 
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
 use wasmtime::component::{ComponentType, Lift, Lower};

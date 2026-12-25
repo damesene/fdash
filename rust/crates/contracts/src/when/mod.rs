@@ -1,5 +1,4 @@
-//! Counterpart of `packages/contracts/src/when/when-check.ts`: `when` clauses are evaluated by the web
-//! client, the core only checks those of a manifest (ADR-0025).
+//! The check of the `when` clauses of a manifest; the web client evaluates them (ADR-0025).
 
 mod lexer;
 mod parser;

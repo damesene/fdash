@@ -1,4 +1,4 @@
-//! Counterpart of `fake-clock.ts` and `sequential-id-generator.ts`.
+//! A clock and ids that a test controls.
 
 use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
 

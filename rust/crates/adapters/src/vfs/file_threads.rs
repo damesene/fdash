@@ -1,4 +1,4 @@
-//! No counterpart: Node's file calls are asynchronous by themselves (ADR-0040, 1).
+//! The threads for the file calls of the server, limited in number (ADR-0040, 1).
 
 use std::sync::Arc;
 

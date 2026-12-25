@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/fs-plugin-asset-reader.test.ts`.
+//! Reading the files of plugin pages.
 
 use fdash_adapters::plugins::FsPluginAssetReader;
 use fdash_application::ports::PluginAssetReader as _;

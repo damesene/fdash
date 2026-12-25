@@ -1,5 +1,5 @@
-//! Counterpart of the streams in `apps/desktop/src/shared/core-link`: the core's side of the desktop app's
-//! link, whose byte streams have credit (`packages/contracts/src/ipc/desktop-link.ts`).
+//! The core's side of the desktop app's link, whose byte streams have credit
+//! (`packages/contracts/src/ipc/desktop-link.ts`).
 
 use std::sync::Arc;
 

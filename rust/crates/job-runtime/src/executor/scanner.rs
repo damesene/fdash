@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/scanner.ts`.
+//! Finds out how much a plan has to do, before anything is changed.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Entry, EntryKind, EntryName, Operation, StepRef, VfsPath,

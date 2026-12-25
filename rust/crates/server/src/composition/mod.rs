@@ -1,6 +1,5 @@
-//! Counterpart of `apps/server/src/composition` and `apps/server/src/main.ts`: the start of the core, and
-//! the server, which is the core with the HTTP and WebSocket transport. The desktop app's transport is in
-//! `crate::desktop`.
+//! The start of the core, and the server, which is the core with the HTTP and WebSocket transport. The
+//! desktop app's transport is in `crate::desktop`.
 
 mod core;
 mod event_bus;

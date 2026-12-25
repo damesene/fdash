@@ -1,5 +1,4 @@
-//! No counterpart: how the pool's callers reach the task that supervises a worker. In TypeScript the
-//! supervised worker is itself the handle.
+//! How the pool's callers reach the task that supervises a worker.
 
 use std::sync::Arc;
 

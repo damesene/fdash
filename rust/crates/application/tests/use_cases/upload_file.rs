@@ -1,4 +1,4 @@
-//! Counterpart of `upload-file.test.ts`.
+//! Uploading one file: names, conflicts and what is left behind.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

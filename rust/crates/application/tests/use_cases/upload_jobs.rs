@@ -1,4 +1,4 @@
-//! Counterpart of `upload-jobs.test.ts`; how uploads stop is in `upload_stops.rs`.
+//! Upload jobs; how uploads stop is in `upload_stops.rs`.
 
 use std::sync::Arc;
 

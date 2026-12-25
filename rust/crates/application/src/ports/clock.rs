@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/clock.ts`.
+//! Port: the current time.
 
 use std::fmt;
 

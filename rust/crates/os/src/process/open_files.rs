@@ -1,4 +1,4 @@
-//! No counterpart: Node does this itself when it starts.
+//! How many files this process may have open, and the ones its parent left open in it.
 
 use std::io;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `revisionTag` and `parseRevisionTag` in `packages/contracts/src/http/route.ts`.
+//! The revision of a record in the headers `ETag` and `If-Match`.
 
 /// The most digits a revision has: every such number fits `u64`.
 const MAX_DIGITS: usize = 16;

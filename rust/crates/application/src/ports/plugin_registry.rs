@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-registry.ts`.
+//! Port: the plugins and what they contribute.
 
 use std::fmt;
 use std::sync::Arc;

@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/runtime-actions.ts`: what a command answers (brief
-//! 8.5) in core terms, with the path and plan rules of this module.
+//! What a command answers (brief 8.5) in core terms, with the path and plan rules of this module.
 
 use fdash_application::plugins::{
     MessageLevel, PluginAction, PluginFormRequest, PluginPlanTemplate,

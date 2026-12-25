@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/system/pino-logger.ts`: the lines pino writes.
+//! The log, one JSON object per line, in the form of pino.
 
 use std::fmt;
 use std::io::Write;

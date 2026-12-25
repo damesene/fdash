@@ -1,4 +1,4 @@
-//! No counterpart: the promises by which the Node worker waits for an answer of the supervisor.
+//! Hands the supervisor's answers to the threads of the job that wait for them.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{SyncSender, sync_channel};

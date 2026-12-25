@@ -1,4 +1,4 @@
-//! Counterpart of the properties in `job-state-machine.test.ts`.
+//! Properties of the state machine of jobs.
 
 use std::sync::Arc;
 

@@ -1,5 +1,5 @@
-//! Counterpart of `apps/server`, `apps/worker` and `apps/desktop/src/core`: one executable with a mode for
-//! each.
+//! One executable with a mode for each process: the server, the core of the desktop app, a job worker, and
+//! the processes that compile and run WebAssembly plugins.
 
 mod compiler;
 mod composition;

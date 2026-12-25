@@ -1,4 +1,4 @@
-//! No counterpart: how the generated types are read and written (`codec.rs`).
+//! How the generated types are read and written (`codec/mod.rs`).
 
 /// Reads one field; the first word says when it is there.
 macro_rules! read_field {

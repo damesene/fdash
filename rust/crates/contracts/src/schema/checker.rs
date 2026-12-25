@@ -1,4 +1,4 @@
-//! No counterpart: the state of a check, zod's `payload` with its path and issues.
+//! The state of a check: the place that is looked at and the issues found so far.
 
 use fdash_json::WireText;
 

@@ -1,5 +1,5 @@
-//! Counterpart of the tests about creation times in `packages/domain/src/step-intent.test.ts`; the
-//! other ones are in `tests/examples/step_intent.rs`.
+//! How the recorded item is told from another one with its file number, mostly by creation times; the other
+//! evidence of a step is in `tests/examples/step_intent.rs`.
 
 #![expect(clippy::expect_used, reason = "a test fails with a panic")]
 

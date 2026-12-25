@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain`: entities, value objects and domain rules, without any I/O.
+//! Entities, value objects and domain rules, without any I/O.
 
 #[macro_use]
 mod macros;

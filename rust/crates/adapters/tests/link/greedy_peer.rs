@@ -1,5 +1,5 @@
-//! No counterpart: a child that keeps the rules of the frames and tries to fill the memory of the core
-//! (ADR-0014, amendment of 2026-12-24). Each attack runs in a process of its own, whose memory is looked at.
+//! A child that keeps the rules of the frames and tries to fill the memory of the core (ADR-0014, amendment
+//! of 2026-12-24). Each attack runs in a process of its own, whose memory is looked at.
 
 use std::process::{Child, Command, Stdio};
 

@@ -1,5 +1,5 @@
-//! No counterpart: the tests of the HTTP transport over a real connection, one module for each test file of
-//! `apps/server/src/transport`. What another core can prove as well is in `tooling/conformance`.
+//! The HTTP transport over a real connection. What a test from outside can prove as well is in
+//! `tooling/conformance`.
 #![expect(
     clippy::disallowed_methods,
     clippy::expect_used,

@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/plugin-task-wire.ts` and of the job in
-//! `download-wire.ts`: the supervisor's side of plugin code in jobs (ADR-0013, ADR-0024, ADR-0033).
+//! The supervisor's side of plugin code in jobs (ADR-0013, ADR-0024, ADR-0033).
 
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `job-test-deps.ts` and of `build` in `access.test.ts`.
+//! Everything the use cases need, in memory.
 
 use std::sync::Arc;
 

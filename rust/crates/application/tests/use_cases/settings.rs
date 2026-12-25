@@ -1,4 +1,4 @@
-//! Counterpart of `settings-use-cases.test.ts`.
+//! Changes of personal settings and their events.
 
 use fdash_application::testing::{FixedAccessPolicy, TestCore};
 use fdash_application::{CoreEvent, UserSettingsPatch};

@@ -315,6 +315,10 @@ export const EN = {
     planBy:
       "Proposed by the plugin {{plugin}}. Nothing changes until you confirm. Untick what should not run.",
     planChosen: "{{chosen}} of {{total}} will run.",
+    planRefused: "{{title}} did not start: {{reason}}",
+    planUnknown:
+      "It is not known whether {{title}} started: {{reason}} Look at the jobs before you start it again.",
+    planRefusedAt: "{{path}}: {{reason}}",
     planOperations_one: "{{count}} operation",
     planOperations_other: "{{count}} operations",
     confirmPlan: "Run",

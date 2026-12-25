@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/test-support/route-probes.ts`.
+//! One valid request for each route.
 
 use fdash_application::ports::{RequestMeta, UrlSigner as _, byte_source};
 use fdash_application::testing::FakeUrlSigner;

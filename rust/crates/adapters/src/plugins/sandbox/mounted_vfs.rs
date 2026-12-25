@@ -1,4 +1,4 @@
-//! No counterpart: the blocking form of a mount, for the executor (ADR-0040, 1).
+//! The blocking form of a mount, for the executor (ADR-0040, 1).
 
 use std::fmt;
 use std::sync::Arc;

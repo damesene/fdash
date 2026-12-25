@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/plugin-form.ts`.
+//! The forms and settings of plugins: their fields and the check of the values entered.
 
 use std::collections::HashSet;
 

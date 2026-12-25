@@ -1,4 +1,4 @@
-//! Counterpart of `plugins.test.ts`.
+//! Listing, enabling and disabling plugins, and what a disabled one stops.
 
 use std::sync::Arc;
 

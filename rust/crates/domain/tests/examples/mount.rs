@@ -1,4 +1,4 @@
-//! Counterpart of `mount.test.ts`.
+//! Paths in mounts: structure, text form, depth and lineage.
 
 use fdash_domain::{MAX_MOUNT_DEPTH, MountSpec, VfsPath, mount_chain, path_lineage};
 

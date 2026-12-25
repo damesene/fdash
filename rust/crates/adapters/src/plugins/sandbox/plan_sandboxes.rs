@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-sandbox/plan-sandboxes.ts`, of the processes. The
-//! operations are run by the job runtime, which has the files.
+//! The sandbox processes of a job. The operations are run by the job runtime, which has the files.
 
 use std::collections::HashMap;
 use std::fmt;

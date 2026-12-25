@@ -1,4 +1,4 @@
-//! No counterpart: the compiled WebAssembly plugins of a job (ADR-0042).
+//! The compiled WebAssembly plugins of a job (ADR-0042).
 
 use std::collections::HashMap;
 

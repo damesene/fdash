@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/dispatch/prepare.ts` and `api-types.ts`.
+//! Checks the parts of a request against its route and finds the caller.
 
 use std::mem;
 

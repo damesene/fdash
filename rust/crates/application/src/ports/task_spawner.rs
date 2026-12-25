@@ -1,5 +1,4 @@
-//! No counterpart: a promise nobody waits for (`void run()`) runs by itself in JavaScript, a future
-//! does not.
+//! Port: starts work in the background that nobody waits for. A future does nothing by itself.
 
 use std::fmt;
 

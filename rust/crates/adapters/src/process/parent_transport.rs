@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/parent-transport.ts`.
+//! The link of this process to the one that started it.
 
 use std::io;
 use std::time::Duration;

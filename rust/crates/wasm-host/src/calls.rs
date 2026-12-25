@@ -1,5 +1,4 @@
-//! Counterpart of `importFunction` and `exportFunction` in `apps/plugin-host/src/wasm/wasm-plugin.ts`: what a
-//! call carries, between JSON and the values of the component, by the component's own types.
+//! What a call carries, between JSON and the values of the component, by the component's own types.
 
 use fdash_contracts::plugin_runtime::{ErrorCode, PLUGIN_ERROR_SCHEMA, PluginError};
 use fdash_contracts::{Contract as _, RuntimeMethod, Schema, Wire as _};

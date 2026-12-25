@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/folder-markers.ts`.
+//! Marks the folder an operation writes into, so that a walk of its source notices when it comes there.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::slice;

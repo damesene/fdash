@@ -1,4 +1,4 @@
-//! Counterpart of the functions in `packages/contracts/src/ipc/worker-protocol.ts`.
+//! The version of the worker protocol a message announces, and the details of a failure when it does not fit.
 
 /// The `protocolVersion` in a peer's first message, which has the type `kind` (`ready` from the
 /// worker, `start` from the supervisor). Read before the message is checked, so that a peer of

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/worker-message-events.ts`, and what the pool sends.
+//! The messages of a worker as events of the pool, and the messages the pool sends.
 
 use fdash_application::ports::{LogLevel, WorkerEvent, WorkerResult};
 use fdash_application::{Answer, JobAnswer};

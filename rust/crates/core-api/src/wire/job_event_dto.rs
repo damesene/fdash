@@ -1,5 +1,5 @@
-//! Counterpart of `packages/core-api/src/wire/job-event-dto.ts`: progress, questions, steps, results and
-//! errors of jobs. The worker sends them, the pool reads them, the transports send them to the browser.
+//! Progress, questions, steps, results and errors of jobs. The worker sends them, the pool reads them, the
+//! transports send them to the browser.
 
 use fdash_application::{
     Choice, ChoiceQuestion, ConflictQuestion, InvalidNameQuestion, JobQuestion, Question,

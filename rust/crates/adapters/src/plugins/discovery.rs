@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/fs-plugin-discovery.ts`.
+//! Finds the plugin packages in the built-in and the installed folder and reads their manifests.
 
 #![expect(
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/mapping/settings-dto.ts`.
+//! Personal settings to and from the API.
 
 use fdash_application::Revisioned;
 use fdash_application::{

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/job-scheduler.ts`.
+//! Port: accepts and controls jobs, for the use cases.
 
 use std::fmt;
 use std::sync::Arc;

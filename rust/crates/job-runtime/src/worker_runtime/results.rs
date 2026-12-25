@@ -1,4 +1,4 @@
-//! Counterpart of the `result` messages in `packages/job-runtime/src/worker-runtime.ts`.
+//! The result messages of a job.
 
 use fdash_contracts::{WorkerToSupervisorResult, WorkerToSupervisorResultStatus};
 use fdash_core_api::wire::{error_to_dto, result_to_dto};

@@ -1,4 +1,4 @@
-//! Counterpart of zod's parsing (`zod/v4/core/schemas.js`), for the issues only.
+//! Checks a value against a schema and answers the issues zod would report.
 
 use fdash_json::{Json, JsonObject, MAX_SAFE_INTEGER, WireText, to_integer};
 

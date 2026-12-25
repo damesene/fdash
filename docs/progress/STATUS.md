@@ -46,8 +46,7 @@ In this order:
 2. Done: the Rust core, approved by the owner on 2026-12-24 (ADR-0021, last amendment), planned in
    [rust-plan.md](rust-plan.md), on the branch `rust-core`. Compared; the owner decided on 2026-12-24 that fdash
    goes with it.
-3. The Node core leaves the repository before the first release: [remove-node-core.md](remove-node-core.md) (done but for
-   step 10b, the names of counterparts in the crates).
+3. The Node core leaves the repository before the first release: [remove-node-core.md](remove-node-core.md) (done).
 
 ## To confirm afterwards
 

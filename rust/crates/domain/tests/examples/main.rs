@@ -1,6 +1,5 @@
-//! Counterpart of `packages/domain/src/*.test.ts`: the domain rules as examples to read, one file per
-//! TypeScript file. The vectors compare many more values with the TypeScript domain, but a failing
-//! vector does not say which rule broke. Properties are in `tests/properties`, limits of very many
+//! The domain rules as examples to read, one file per module. The vectors compare many more values, but a
+//! failing vector does not say which rule broke. Properties are in `tests/properties`, limits of very many
 //! items in `tests/limits.rs`.
 
 #![expect(clippy::expect_used, reason = "a test fails with a panic")]

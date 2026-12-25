@@ -1,5 +1,4 @@
-//! No counterpart: in TypeScript the package `yaml` makes the values. This reads the events of a YAML
-//! parser with the same rules (YAML 1.2, core schema), so a file means the same as before the rewrite.
+//! Reads YAML into JSON values, from the events of a YAML parser, by the rules of YAML 1.2 (core schema).
 
 use std::collections::BTreeMap;
 

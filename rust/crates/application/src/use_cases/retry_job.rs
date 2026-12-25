@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/retry-job.ts`.
+//! Runs what is left of a failed job as a new job.
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;

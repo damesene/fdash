@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/meeting-names.test.ts`. Steps of one group whose
-//! targets turn out to be one name: the later one sees the earlier one.
+//! Steps of one group whose targets turn out to be one name: the later one sees the earlier one.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

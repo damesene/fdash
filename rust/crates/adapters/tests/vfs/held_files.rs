@@ -1,4 +1,4 @@
-//! No counterpart: on Windows, a program that has a file open may refuse that it is replaced.
+//! On Windows, a program that has a file open may refuse that it is replaced.
 
 use std::fs::{self, File};
 use std::os::windows::fs::OpenOptionsExt as _;

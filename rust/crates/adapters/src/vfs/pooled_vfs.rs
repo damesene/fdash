@@ -1,4 +1,4 @@
-//! No counterpart: Node's file calls are asynchronous by themselves (ADR-0040, 1).
+//! A `BlockingVfs` for the server's async code, through threads (ADR-0040, 1).
 
 use std::pin::pin;
 use std::sync::Arc;

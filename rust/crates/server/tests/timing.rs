@@ -1,5 +1,5 @@
-//! Counterpart of `apps/server/src/transport/http/routes/file-routes.perf.test.ts`: listings through HTTP,
-//! asked of the executable as a browser does. `pnpm test:perf` runs them, after everything else and alone.
+//! Listings through HTTP, asked of the executable as a browser does. `pnpm test:perf` runs them, after
+//! everything else and alone.
 
 #![expect(
     clippy::disallowed_methods,

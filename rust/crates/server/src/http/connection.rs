@@ -1,4 +1,4 @@
-//! No counterpart: one HTTP connection. Node's HTTP server ends slow and idle connections by itself.
+//! One HTTP connection, which ends when it is slow or idle for too long.
 
 use std::convert::Infallible;
 use std::io::{self, IoSlice};

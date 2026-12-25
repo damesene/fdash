@@ -1,4 +1,4 @@
-//! Counterpart of the message handling in `packages/adapters-node/src/plugins/plugin-host-process.ts`.
+//! Takes the messages of a plugin process until it has ended.
 
 use std::sync::Arc;
 use std::time::Duration;

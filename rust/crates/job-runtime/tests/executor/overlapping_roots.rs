@@ -1,6 +1,5 @@
-//! Counterpart of `packages/job-runtime/src/executor/overlapping-roots.test.ts`. `/media` is
-//! `/disk/media` mounted once more, so one file has two paths and no rename leads from one to the other
-//! (a container with separate bind mounts).
+//! `/media` is `/disk/media` mounted once more, so one file has two paths and no rename leads from one to the
+//! other (a container with separate bind mounts).
 
 use std::sync::Arc;
 

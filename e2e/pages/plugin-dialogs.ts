@@ -57,6 +57,16 @@ export class PluginDialogs {
     await this.plan(title).getByRole("checkbox", { name: operation, exact: true }).uncheck();
   }
 
+  async tick(title: string, operation: string): Promise<void> {
+    await this.plan(title).getByRole("checkbox", { name: operation, exact: true }).check();
+  }
+
+  /** Run, and the core refuses the plan: the preview stays and says why. */
+  async runRefused(title: string, reason: string): Promise<void> {
+    await this.plan(title).getByRole("button", { name: "Run", exact: true }).click();
+    await expect(this.plan(title).getByRole("alert")).toHaveText(reason);
+  }
+
   async runPlan(title: string): Promise<void> {
     await this.plan(title).getByRole("button", { name: "Run", exact: true }).click();
     await expect(this.plan(title)).toBeHidden();

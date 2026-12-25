@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/entry-relation.ts`.
+//! How two existing items relate, whatever paths lead to them.
 
 use std::ffi::OsStr;
 use std::io;

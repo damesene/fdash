@@ -283,8 +283,8 @@ the specification. A rule visible from outside gets a conformance case.
 - One crate per layer in `rust/crates/`; who may depend on what is `RUST_CRATES` in
   `tooling/architecture/src/rust-workspace.ts`. Versions stand once, in `rust/Cargo.toml`. A new
   dependency needs a reason in the plan and its own commit.
-- One concept per file, named after it (`JobCoordinator`, `step_window.rs`). The first line of every source file names
-  its counterpart in the former TypeScript core (`//! Counterpart of ...`), or is `//! No counterpart` with the reason.
+- One concept per file, named after it (`JobCoordinator`, `step_window.rs`), and the first line of every source file
+  says what it is for (`//! ...`).
 - Expected failures are `Result` values. No `unwrap`, `expect`, `panic!`, indexing or slicing that can panic
   outside tests. `unsafe` only in `fdash-os`, each block with a `SAFETY` comment.
 - Files, processes, clock, random numbers and environment only through ports; clippy's

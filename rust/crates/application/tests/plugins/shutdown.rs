@@ -1,6 +1,5 @@
-//! Counterpart of `packages/application/src/plugins/plugin-shutdown.test.ts`: a plugin that cannot run
-//! any more stops all its work the same way, whether the owner disabled it, its crashes did, or its
-//! handshake refused it (brief 8.4, 8.10; M5-6).
+//! A plugin that cannot run any more stops all its work the same way, whether the owner disabled it, its
+//! crashes did, or its handshake refused it (brief 8.4, 8.10; M5-6).
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

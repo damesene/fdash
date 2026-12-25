@@ -1,4 +1,5 @@
-//! Counterpart of `packages/domain/src/vfs-path.ts`; the text form is in `path_text.rs`.
+//! A path as structure: a root, the mounts below it and the segments (ADR-0004). Its text form is in
+//! `path_text.rs`.
 
 use std::fmt;
 use std::hash::{Hash, Hasher};

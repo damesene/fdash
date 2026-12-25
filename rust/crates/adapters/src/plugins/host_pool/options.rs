@@ -1,4 +1,4 @@
-//! Counterpart of the options in `packages/adapters-node/src/plugins/fork-plugin-host-pool.ts`.
+//! What the pool of plugin hosts needs.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,7 +15,7 @@ pub struct PluginHostPoolOptions {
     pub launcher: Arc<dyn ProcessLauncher>,
     /// The plugin host entry (`apps/plugin-host/dist/main.js`).
     pub host_entry: String,
-    /// Runs WebAssembly plugins; without it they run in Node too.
+    /// Runs WebAssembly plugins; without it they are refused.
     pub wasm: Option<WasmPlugins>,
     /// Extra runtime flags, for example a resolution condition when running from sources.
     pub runtime_args: Vec<String>,

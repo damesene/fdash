@@ -1,4 +1,4 @@
-//! Counterpart of `recording-event-publisher.ts` and `recording-logger.ts`.
+//! Lists of what a fake was asked, and the event publisher and logger that keep them.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

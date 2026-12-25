@@ -1,4 +1,4 @@
-//! No counterpart: what `lstat` tells in Node (`BigIntStats`).
+//! What the system says about an item.
 
 use super::FileTime;
 

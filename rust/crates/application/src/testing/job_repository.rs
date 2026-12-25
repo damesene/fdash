@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-job-repository.ts`.
+//! Stored jobs in memory, with failures and delays on request.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;

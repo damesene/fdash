@@ -355,7 +355,7 @@ Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName }
 fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
 `ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
 `ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
-(the caller), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
+(the caller; a key has 1 to 256 UTF-16 units, a value at most 64 KiB as JSON), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
 keeps for the plugin until they are answered (at most 256 MiB, then the plugin is ended), so work
 through long lists in portions. Server code must not import Node I/O modules (`node:fs`,
 `node:net`, `node:child_process`, ...), read environment variables or use native addons: they fail
@@ -441,6 +441,7 @@ async function count(input: JsonValue, t: TaskContext) {
 ```
 
 `t.files` (`stat`, `list`, `read`) reads only what `permissions.fs: "read"` allows, read-only.
+`t.progress` moves the job's bar and numbers; its text `current` is accepted but not shown yet.
 A report is a table: `columns` (`id`, `title`, `kind`: `text`, `number`, `date`, `badge`) and
 `rows`, one JSON object per row keyed by column id.
 
@@ -794,7 +795,8 @@ h.cancel(); // aborts the calls in progress, as a cancelled job
 Paths are in the fake root `test` (`h.path("notes/a.txt")`). Given the manifest, the harness
 invokes only declared commands, refuses file access without `permissions.fs: "read"` and HTTP to
 hosts outside `permissions.network`; without `http` or `answer` handlers those calls fail with
-`unsupported`. The harness offers every capability the SDK knows unless `capabilities` says
+`unsupported`. Its key-value store has fdash's limits: a key of 1 to 256 UTF-16 units, a value of at
+most 64 KiB of JSON. The harness offers every capability the SDK knows unless `capabilities` says
 otherwise; fdash offers all but `columns` today. `textBytes` and `bytesText` convert UTF-8. The
 template's `src/server.test.ts` is a complete example.
 

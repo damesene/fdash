@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-manager.ts`.
+//! The plugins of this fdash: found once at startup, enabled and disabled while it runs.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

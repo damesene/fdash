@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/fork-plugin-host-pool.ts`.
+//! The processes of plugin hosts, one for each plugin.
 
 mod options;
 mod table;

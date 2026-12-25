@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/fork-plugin-host-pool.process.test.ts`.
+//! The pool of plugin hosts, with processes that the test plays and with a real host.
 
 mod calls;
 mod harness;

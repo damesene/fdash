@@ -40,7 +40,8 @@ test("shows the drives beside the configured roots, and a root again that comes 
     const work = join(DESKTOP_ROOT, "work");
     const focus = new WindowFocus(page);
     await focus.lose();
-    renameSync(work, `${work}-away`);
+    // Windows refuses to rename a folder while the core still reads something in it.
+    await expect(() => renameSync(work, `${work}-away`)).toPass();
     await focus.regain();
     await expect(app.left.listError).toContainText("This drive or folder is not connected.");
     renameSync(`${work}-away`, work);

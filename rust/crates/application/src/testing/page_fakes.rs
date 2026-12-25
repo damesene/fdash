@@ -1,4 +1,4 @@
-//! Counterpart of `plugin-page-fakes.ts`.
+//! Files of plugin pages in memory, and a signer for their URLs.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;

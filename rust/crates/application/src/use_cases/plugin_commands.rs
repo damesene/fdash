@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plugin-commands.ts`.
+//! Runs a command of a plugin and does the core's part of what it answers.
 
 use std::sync::Arc;
 

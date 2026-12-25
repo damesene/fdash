@@ -1,5 +1,4 @@
-//! Counterpart of `read-now.test.ts` and the reads of `local-vfs-provider.test.ts` in
-//! `packages/adapters-node/src/vfs`.
+//! Reading files and parts of them.
 
 use std::fs;
 

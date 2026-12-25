@@ -1,4 +1,4 @@
-//! No counterpart: the Node core has no plugin that needs work before its first use (ADR-0042).
+//! The work some plugins need before their first use, done ahead of it (compiling WebAssembly, ADR-0042).
 
 use super::PluginHostCoordinator;
 

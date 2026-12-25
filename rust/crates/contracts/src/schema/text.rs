@@ -1,4 +1,4 @@
-//! Counterpart of zod's string formats and length checks.
+//! The text formats and length checks of schemas, with zod's results.
 
 use fdash_json::{Json, WireText};
 

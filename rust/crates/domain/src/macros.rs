@@ -1,4 +1,4 @@
-//! No counterpart: the string literal unions and branded strings of TypeScript.
+//! Macros for the enums with a fixed text per value and for the checked text types.
 
 /// An enum whose values are texts in messages, stored data and on the wire. `fdash-application` uses
 /// it too.

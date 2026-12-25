@@ -1,5 +1,4 @@
-//! Counterpart of the probes in `packages/adapters-node/src/vfs/local-root-registry.ts` and of
-//! `probe-name-rules.ts`.
+//! Finds out what the file system of a root can do.
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, ErrorKind};

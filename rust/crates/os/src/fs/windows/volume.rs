@@ -1,4 +1,4 @@
-//! No counterpart: the drives of the machine.
+//! The drives of the machine.
 
 use std::ffi::OsStr;
 use std::io;

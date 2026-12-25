@@ -1,5 +1,5 @@
-//! Counterpart of `apps/server/src/transport/http/create-http-server.test.ts`. The cases that need use
-//! cases with stored state are in the conformance suite.
+//! HTTP itself: versions, methods, identity, CSRF and bodies. The cases that need use cases with stored state
+//! are in the conformance suite.
 
 use std::time::Duration;
 

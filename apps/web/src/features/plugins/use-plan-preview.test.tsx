@@ -1,0 +1,101 @@
+// @vitest-environment happy-dom
+import type { PlanDto } from "@fdash-app/contracts";
+import type { CoreClient } from "@fdash-app/web-core";
+import { act, cleanup } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createI18n } from "../../i18n/i18n.ts";
+import { renderHookWithApp } from "../../test-support/render.tsx";
+import { usePlanPreview } from "./use-plan-preview.ts";
+
+afterEach(cleanup);
+
+const { t } = createI18n();
+const plan: PlanDto = {
+  id: "plan-1",
+  title: "Organize",
+  origin: { kind: "plugin", pluginId: "organizer" },
+  operations: [{ type: "mkdir", path: { rootId: "media", segments: ["Movies"] } }],
+  conflictPolicy: "skip",
+  requiresConfirmation: true,
+};
+const started = { ok: true, value: { id: "plan-1", status: "queued" } };
+const refused = {
+  ok: false,
+  error: { kind: "api", code: "NOT_FOUND", message: "No", details: { path: "/media/Movies" } },
+};
+
+/** The core answers each Run when the test says so. */
+function setup() {
+  const answers: ((result: object) => void)[] = [];
+  const submitJob = vi.fn(() => new Promise((resolve) => void answers.push(resolve)));
+  const discardPlan = vi.fn(async () => ({ ok: true, value: null }));
+  const notice = vi.fn();
+  const client = { submitJob, discardPlan } as unknown as Partial<CoreClient>;
+  const { result } = renderHookWithApp(() => usePlanPreview(t, notice), client);
+  act(() => result.current.showPlan(plan));
+  const decide = (run: boolean, excluded?: readonly number[]) =>
+    act(() => result.current.decide(run, excluded));
+  const answer = (value: object) => act(async () => answers.shift()?.(value));
+  return { result, submitJob, discardPlan, notice, decide, answer };
+}
+
+describe("usePlanPreview", () => {
+  it("keeps the plan with the reason when the core refuses it, and closes it once the job started", async () => {
+    const { result, submitJob, notice, decide, answer } = setup();
+    decide(true, [0]);
+    expect(result.current.preview).toEqual({ plan, sending: true, refusal: null });
+    // Busy: a second Run sends nothing.
+    decide(true);
+    expect(submitJob.mock.calls).toEqual([[{ body: { planId: "plan-1", excludedOperations: [0] } }]]);
+    await answer(refused);
+    const refusal = "/media/Movies: The item does not exist (any more).";
+    expect(result.current.preview).toEqual({ plan, sending: false, refusal });
+    expect(notice).not.toHaveBeenCalled();
+    decide(true);
+    expect(result.current.preview?.refusal).toBeNull();
+    await answer(started);
+    expect(result.current.preview).toBeNull();
+    expect(notice).toHaveBeenCalledExactlyOnceWith("Started: Organize");
+  });
+
+  it("closes when the answer was lost, as the core may run the plan", async () => {
+    for (const cancel of [false, true]) {
+      const { result, submitJob, notice, decide, answer } = setup();
+      decide(true);
+      if (cancel) decide(false);
+      await answer({ ok: false, error: { kind: "network", message: "Failed to fetch" } });
+      expect(result.current.preview).toBeNull();
+      expect(notice).toHaveBeenCalledExactlyOnceWith(
+        "It is not known whether Organize started: fdash cannot be reached; check the connection. " +
+          "Look at the jobs before you start it again.",
+        "error",
+      );
+      decide(true);
+      expect(submitJob).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("says that a plan was refused when another one is shown by then", async () => {
+    const { result, notice, decide, answer } = setup();
+    decide(true);
+    const next = { ...plan, id: "plan-2" };
+    act(() => result.current.showPlan(next));
+    await answer(refused);
+    expect(result.current.preview).toEqual({ plan: next, sending: false, refusal: null });
+    const text = "Organize did not start: /media/Movies: The item does not exist (any more).";
+    expect(notice).toHaveBeenCalledExactlyOnceWith(text, "error");
+  });
+
+  it("closes while the core answers, and leaves a plan shown meanwhile alone", async () => {
+    const { result, discardPlan, notice, decide, answer } = setup();
+    decide(true);
+    decide(false);
+    expect(result.current.preview).toBeNull();
+    expect(discardPlan).toHaveBeenCalledOnce();
+    const next = { ...plan, id: "plan-2" };
+    act(() => result.current.showPlan(next));
+    await answer(refused);
+    expect(result.current.preview).toEqual({ plan: next, sending: false, refusal: null });
+    expect(notice).not.toHaveBeenCalled();
+  });
+});

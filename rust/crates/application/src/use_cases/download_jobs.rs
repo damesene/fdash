@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/download-jobs.ts`.
+//! Creates a download job and opens its file (ADR-0033).
 
 use fdash_domain::{
     DomainError, DomainErrorCode, DownloadRun, Job, JobId, JobKind, NewJob, UserIdentity, VfsPath,

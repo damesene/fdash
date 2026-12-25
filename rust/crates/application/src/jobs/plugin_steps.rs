@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/plugin-task-steps.ts`: what the workers of jobs that
-//! run plugin code need.
+//! What the workers of jobs that run plugin code need.
 
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/list-roots.ts`.
+//! Lists the roots.
 
 use fdash_domain::{Root, UserIdentity};
 

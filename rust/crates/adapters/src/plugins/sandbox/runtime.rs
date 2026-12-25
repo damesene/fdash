@@ -1,4 +1,4 @@
-//! No counterpart: the Node worker is asynchronous as a whole (ADR-0040, 17).
+//! Runs the async code of a job, whose own threads are blocking (ADR-0040, 17).
 
 use std::thread::{self, JoinHandle};
 use std::{fmt, io};

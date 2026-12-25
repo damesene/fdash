@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-pending.ts`.
+//! The list of plugins with the changes that wait for the next start.
 
 use std::collections::HashMap;
 use std::sync::Arc;

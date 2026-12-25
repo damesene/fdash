@@ -1,4 +1,4 @@
-//! Counterpart of `createUseCases` in `packages/application/src/use-cases/use-cases.ts`.
+//! Every use case of the core, built from the same dependencies.
 
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/byte-sources.ts`.
+//! Readers that count bytes and stop while they pass, and the checksum of a file.
 
 use std::fmt;
 

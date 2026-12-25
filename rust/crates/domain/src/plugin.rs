@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/plugin.ts`.
+//! An installed plugin, its status and the changes of status that are allowed.
 
 use crate::errors::{DomainError, DomainErrorCode};
 use crate::ids::is_slug;

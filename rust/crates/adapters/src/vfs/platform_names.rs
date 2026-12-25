@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/platform-names.ts`.
+//! Names as the system takes them, and why it refuses one.
 
 use std::ffi::OsString;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `content-probe.test.ts`.
+//! How the first bytes of a file decide its type.
 
 use fdash_domain::{
     ContentCandidate, ContentRule, ContentTest, MagicBytes, hex_bytes, looks_like_text,

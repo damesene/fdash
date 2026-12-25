@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/rendition-calls.ts`.
+//! Asks a plugin for a rendition and serves it the file.
 
 use std::time::Duration;
 

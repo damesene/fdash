@@ -74,6 +74,20 @@ export interface FakeHostRecord {
   readonly sources: Map<number, Uint8Array>;
 }
 
+/** The limits of fdash's store (`MAX_PLUGIN_KEY_UNITS` and `MAX_PLUGIN_VALUE_BYTES` in the Rust core). */
+const MAX_KEY_UNITS = 256;
+const MAX_VALUE_BYTES = 64 * 1024;
+
+function checkKey(key: string): void {
+  if (key.length >= 1 && key.length <= MAX_KEY_UNITS) return;
+  throw pluginError("invalidInput", `A key has 1 to ${MAX_KEY_UNITS} UTF-16 code units`);
+}
+
+function checkValue(value: JsonValue): void {
+  if (utf8Bytes(JSON.stringify(value)).length <= MAX_VALUE_BYTES) return;
+  throw pluginError("invalidInput", `A value may have at most ${MAX_VALUE_BYTES} bytes`);
+}
+
 /** The host imports a plugin gets (`PluginHostImports`), served in memory and logged. */
 export function fakeHost(setup: FakeHostSetup, record: FakeHostRecord): Host {
   const log = (method: string, params: readonly unknown[]) =>
@@ -98,14 +112,18 @@ export function fakeHost(setup: FakeHostSetup, record: FakeHostRecord): Host {
     kv: {
       get: async (call, scope, key) => {
         log("kv.get", [scope, key]);
+        checkKey(key);
         return record.kv.get(kvKey(call, scope, key)) ?? null;
       },
       set: async (call, scope, key, value) => {
         log("kv.set", [scope, key, value]);
+        checkKey(key);
+        checkValue(value);
         record.kv.set(kvKey(call, scope, key), value);
       },
       delete: async (call, scope, key) => {
         log("kv.delete", [scope, key]);
+        checkKey(key);
         record.kv.delete(kvKey(call, scope, key));
       },
       list: async (call, scope, prefix) => {

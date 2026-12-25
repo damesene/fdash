@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/dispatch/handler-context.ts`, with the dispatcher itself.
+//! What the route handlers share, and the way of a request to its handler.
 
 use std::fmt;
 use std::sync::Arc;

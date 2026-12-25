@@ -1,4 +1,4 @@
-//! No counterpart: the core's side of the process that compiles a WebAssembly plugin (ADR-0042).
+//! The core's side of the process that compiles a WebAssembly plugin (ADR-0042).
 
 use std::sync::Arc;
 use std::time::Duration;

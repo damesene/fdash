@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/id-generator.ts`.
+//! Port: makes unique ids.
 
 use std::fmt;
 

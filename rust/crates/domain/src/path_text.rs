@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/vfs-path.ts`, the text form of paths.
+//! The text form of a path for display and URLs, written and read.
 
 use std::fmt::{self, Write as _};
 

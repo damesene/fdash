@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/wire/plan-dto.ts`.
+//! Plans between domain and wire form.
 //!
 //! A `writeFile` operation travels as its size and SHA-256 digest only (P-13): its content reaches the
 //! worker on a binary stream and is given to [`plan_from_dto`] by operation index. The stored

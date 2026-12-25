@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/supervised-worker.ts`: the failures of a job
-//! that the server itself finds, not its worker.
+//! The failures of a job that the server itself finds, not its worker.
 
 use std::sync::Arc;
 

@@ -1,5 +1,5 @@
-//! Counterpart of `tooling/rust-codegen/src/vectors/shared-values.ts`: the lists and limits that the
-//! domain has for itself are those of the contracts.
+//! The lists and limits that the domain has for itself are those of the contracts. The values are written by
+//! `tooling/rust-codegen/src/vectors/shared-values.ts`.
 
 use fdash_domain::{
     ConflictPolicy, ConflictResolution, DomainErrorCode, JobStatus, MAX_DOWNLOAD_ITEMS,

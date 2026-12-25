@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/plugins`: the rules around a plugin's manifest and process.
+//! The rules around a plugin's manifest and process.
 
 mod command_categories;
 mod manifest;

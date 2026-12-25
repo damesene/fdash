@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins`. Written by package E.
+//! Plugin packages on disk, and the processes that run plugins.
 
 mod asset_reader;
 #[cfg(test)]

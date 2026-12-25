@@ -1,5 +1,4 @@
-//! No counterpart: what the calls of a plugin take in this process while they wait. In Node it is in the heap of the
-//! plugin.
+//! What the calls of a plugin take in this process while they wait, and the limit of it.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 

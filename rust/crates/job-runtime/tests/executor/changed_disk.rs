@@ -1,5 +1,5 @@
-//! No counterpart: a drive gets another disk while its job runs (ADR-0044). The drive is a link, first to a
-//! folder on the disk, then to one in memory: those have two device numbers.
+//! A drive gets another disk while its job runs (ADR-0044). The drive is a link, first to a folder on the
+//! disk, then to one in memory: those have two device numbers.
 
 use std::fs;
 use std::os::unix::fs::{MetadataExt as _, symlink};

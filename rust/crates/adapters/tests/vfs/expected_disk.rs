@@ -1,4 +1,4 @@
-//! No counterpart: the files of a job that is for one disk (ADR-0044).
+//! The files of a job that is for one disk (ADR-0044).
 
 use fdash_application::ports::{BlockingVfs as _, ListOptions, RenameOptions};
 use fdash_application::testing::test_path;

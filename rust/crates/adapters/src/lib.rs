@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node`: implementations of the application ports.
+//! Implementations of the application ports: files, processes, plugins, stored state and the system.
 
 pub mod config;
 pub mod http;

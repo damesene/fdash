@@ -1,6 +1,5 @@
-//! Counterpart of `packages/core-api/src/wire/step-record-dto.ts`: what a job records about its steps for
-//! a resume (brief 7.4). The worker announces steps before it begins them, and gets back what earlier
-//! attempts recorded.
+//! What a job records about its steps for a resume (brief 7.4). The worker announces steps before it begins
+//! them, and gets back what earlier attempts recorded.
 
 use fdash_contracts as dto;
 use fdash_domain::{

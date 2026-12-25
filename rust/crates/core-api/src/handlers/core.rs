@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/handlers/core-handlers.ts`.
+//! Health, the caller and the roots.
 
 use fdash_contracts::{HealthResponse, ListRootsResponse, MeResponseDto, MeResponseLimits};
 

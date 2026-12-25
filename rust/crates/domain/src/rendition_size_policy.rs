@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/rendition-size-policy.ts`.
+//! The sizes in which renditions are made, which one a shown size takes, and the limits of making one.
 
 /// The sizes renditions are made in (ADR-0034, `RenditionSizePolicy`): the longer edge in pixels.
 /// Phase 1 accepts only these buckets, the freedesktop thumbnail sizes plus a screen size; the wire

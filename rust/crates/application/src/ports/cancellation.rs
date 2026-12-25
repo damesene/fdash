@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/ports/cancellation-signal.ts`: `AbortController` and
-//! `AbortSignal`, which Rust does not have.
+//! Asks running work to stop.
 
 use std::future;
 use std::sync::Arc;

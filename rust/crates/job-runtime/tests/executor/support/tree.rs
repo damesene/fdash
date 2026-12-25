@@ -1,4 +1,4 @@
-//! Counterpart of `treeOf` in `packages/job-runtime/src/test-support/killed-plan.ts`.
+//! Everything in the roots of a test, to compare.
 
 use std::collections::BTreeMap;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `apiRequest` and `contentLength` in `apps/server/src/transport/http`.
+//! A request for a stream route, as a transport received it.
 
 use std::fmt;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/http-client.ts`.
+//! Port: outgoing HTTP requests of plugin tasks.
 
 use std::fmt;
 use std::time::Duration;

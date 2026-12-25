@@ -1,4 +1,4 @@
-//! Counterpart of `tooling/rust-codegen`: replays the vectors made with the TypeScript code.
+//! Replays the vectors of the contracts (made by `tooling/rust-codegen`).
 
 #![expect(
     clippy::disallowed_methods,

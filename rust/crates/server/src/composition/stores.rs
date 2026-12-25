@@ -1,4 +1,4 @@
-//! Counterpart of the part of `start-core.ts` that opens what the core keeps: databases, state files and caches.
+//! Opens what the core keeps: databases, state files and caches.
 
 use std::fs;
 use std::path::Path;

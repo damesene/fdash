@@ -1,4 +1,4 @@
-//! Counterpart of the plan jobs in `packages/job-runtime/src/worker-runtime.test.ts`.
+//! Plan jobs through the messages of a worker.
 
 use std::sync::Arc;
 

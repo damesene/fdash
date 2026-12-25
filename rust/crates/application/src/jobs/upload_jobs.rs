@@ -1,6 +1,5 @@
-//! Counterpart of `packages/application/src/jobs/upload-jobs.ts`: the upload jobs of the coordinator
-//! (ADR-0029). Progress is kept in memory and published like a worker's; it is saved with the next
-//! status.
+//! The upload jobs of the coordinator (ADR-0029). Progress is kept in memory and published like a worker's;
+//! it is saved with the next status.
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Job, JobId, JobKind, JobStatus, UploadInterruption, UploadRun,

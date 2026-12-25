@@ -1,5 +1,5 @@
-//! Counterpart of `apps/desktop/src/core/core-main.ts`: the core of the desktop app, a child process that
-//! reaches the app only through the link and ends with it (ADR-0041). It opens no port.
+//! The core of the desktop app, a child process that reaches the app only through the link and ends with it
+//! (ADR-0041). It opens no port.
 
 mod app_link;
 mod app_server;

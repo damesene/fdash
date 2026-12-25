@@ -1,5 +1,4 @@
-//! Counterpart of the WebAssembly part of `apps/server/src/plugins/plugin-hosts.process.test.ts`: the committed
-//! test plugin in a process of this executable, started by the pool of plugin hosts.
+//! The committed test plugin in a process of this executable, started by the pool of plugin hosts.
 
 #![expect(
     clippy::disallowed_methods,

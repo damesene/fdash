@@ -1,4 +1,4 @@
-//! Counterpart of the user folders in `packages/adapters-node/src/storage/per-user-json-file.ts`.
+//! The folders of users below the configuration folder.
 
 use std::path::{Path, PathBuf};
 

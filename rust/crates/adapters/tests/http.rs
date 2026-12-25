@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/http/fetch-http-client.test.ts`, with a server that the
-//! test plays instead of a `fetch`.
+//! Outgoing HTTP, with a server that the test plays.
 
 #![expect(clippy::unwrap_used, reason = "a test ends where its setup is wrong")]
 

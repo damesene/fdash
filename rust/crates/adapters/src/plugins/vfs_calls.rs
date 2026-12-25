@@ -1,5 +1,5 @@
-//! Counterpart of `packages/adapters-node/src/plugins/vfs-calls.ts`: the VFS provider calls (WIT `vfs`)
-//! on a plugin process, the plugin host for browsing, a job's sandbox for copying out.
+//! The VFS provider calls (WIT `vfs`) on a plugin process, the plugin host for browsing, a job's sandbox for
+//! copying out.
 //!
 //! The process serves `source.read` of a mount from `vfs.open` until `vfs.close`. A call on a mount that
 //! the process does not have open (it was restarted) fails with reason `mountClosed` without reaching

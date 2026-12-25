@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/child-environment.ts`.
+//! The environment variables a child process gets.
 
 use std::ffi::OsString;
 

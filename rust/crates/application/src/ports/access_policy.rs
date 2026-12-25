@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/access-policy.ts`.
+//! Port: may this user do this (ADR-0016)?
 
 use std::fmt;
 

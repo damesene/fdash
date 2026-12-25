@@ -1,4 +1,4 @@
-//! Counterpart of `semver.test.ts`.
+//! Versions, their order and the ranges that hold them.
 
 use fdash_domain::{SemanticVersion, VersionRange, satisfies_range};
 

@@ -1,4 +1,4 @@
-//! No counterpart: the files of compiled WebAssembly plugins, with a compiler process that the test plays.
+//! The files of compiled WebAssembly plugins, with a compiler process that the test plays.
 
 use std::fs;
 use std::path::PathBuf;

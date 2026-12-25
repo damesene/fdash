@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/refused-marker.test.ts`. Merges into folders the
-//! job may not write itself, though it may write some below them.
+//! Merges into folders the job may not write itself, though it may write some below them.
 
 use std::sync::{Arc, Mutex};
 

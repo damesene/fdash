@@ -1,5 +1,3 @@
-//! Counterpart of `packages/adapters-node/src/process/{process-command-lines,process-resident-bytes}.ts`.
-//!
 //! Processes that this one did not start, by their id. Every call here blocks.
 
 #[cfg(target_os = "linux")]

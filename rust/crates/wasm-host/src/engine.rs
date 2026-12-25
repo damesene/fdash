@@ -1,4 +1,4 @@
-//! No counterpart: how wasmtime runs plugins, and the limit of their memory. In Node that is a flag.
+//! How wasmtime runs plugins, and the limit of their memory.
 
 use wasmtime::{Config, Engine, Error, ResourceLimiter, Result, bail};
 

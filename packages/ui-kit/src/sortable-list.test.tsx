@@ -45,6 +45,64 @@ describe("SortableList", () => {
   });
 });
 
+describe("SortableList clicks after a drag", () => {
+  const setup = () => {
+    const removed = vi.fn<(name: string) => void>();
+    render(
+      <SortableList
+        items={["Movies", "Music"].map((name) => ({
+          id: name,
+          label: name,
+          content: (
+            <button type="button" onClick={() => removed(name)}>
+              Remove {name}
+            </button>
+          ),
+        }))}
+        onMove={() => undefined}
+        strings={strings}
+      />,
+    );
+    const at = { isPrimary: true, button: 0, clientX: 5, clientY: 5 };
+    const handle = screen.getByRole("button", { name: "Move Movies" });
+    fireEvent.pointerDown(handle, at);
+    fireEvent.pointerMove(handle, { ...at, clientY: 30 });
+    return { removed, handle, at };
+  };
+
+  it("takes a click right after the drop, before any timer has run", () => {
+    const { removed, handle, at } = setup();
+    fireEvent.pointerUp(handle, { ...at, clientY: 30 });
+    const remove = screen.getByRole("button", { name: "Remove Music" });
+    fireEvent.pointerDown(remove, at);
+    fireEvent.pointerUp(remove, at);
+    fireEvent.click(remove, { detail: 1 });
+    expect(removed).toHaveBeenCalledExactlyOnceWith("Music");
+  });
+
+  it("takes a click right after Escape cancelled the drag", () => {
+    const { removed, handle, at } = setup();
+    fireEvent.keyDown(handle, { key: "Escape", code: "Escape" });
+    const remove = screen.getByRole("button", { name: "Remove Music" });
+    fireEvent.pointerDown(remove, at);
+    fireEvent.click(remove, { detail: 1 });
+    expect(removed).toHaveBeenCalledExactlyOnceWith("Music");
+  });
+
+  it("does not take the drop itself for a click on the handle, also after another finger's press", () => {
+    const { handle, at } = setup();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Move Music" }), { ...at, isPrimary: false });
+    fireEvent.pointerUp(handle, { ...at, clientY: 30 });
+    fireEvent.click(handle, { detail: 1 });
+    expect(screen.queryByRole("menu")).toBeNull();
+    // The next press is a click of its own.
+    fireEvent.pointerDown(handle, at);
+    fireEvent.pointerUp(handle, at);
+    fireEvent.click(handle, { detail: 1 });
+    expect(screen.getByRole("menu")).toBeDefined();
+  });
+});
+
 describe("SortableList move menu (m6-accessibility item 10)", () => {
   const renderList = (onMove: (id: string, to: number) => void) =>
     render(

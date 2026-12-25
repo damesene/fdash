@@ -1,6 +1,6 @@
-//! Counterpart of `packages/adapters-node/src/stored-state.test.ts`: reads what the Node core stored
-//! (`node_state.snap`, a fixed file: `rust/vectors/README.md`), stores the same again and expects the same text. So this
-//! core reads the state of the Node core and writes it in the same form.
+//! Reads what the former Node core stored (`node_state.snap`, a fixed file: `rust/vectors/README.md`), stores
+//! the same again and expects the same text. So a state written by that core is still read, and the stored
+//! form does not change unnoticed.
 
 use std::path::Path;
 use std::sync::Arc;

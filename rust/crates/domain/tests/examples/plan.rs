@@ -1,4 +1,4 @@
-//! Counterpart of `plan.test.ts`.
+//! Which plans need a confirmation.
 
 use std::collections::BTreeSet;
 

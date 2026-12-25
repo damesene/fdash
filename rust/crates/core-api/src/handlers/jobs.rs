@@ -1,5 +1,4 @@
-//! Counterpart of `packages/core-api/src/handlers/job-handlers.ts`: jobs (brief 9) and clipboard drafts
-//! (brief 11.5), which are jobs too; clearing one is `discardJob`.
+//! Jobs (brief 9) and clipboard drafts (brief 11.5), which are jobs too; clearing one is `discardJob`.
 
 use fdash_application::{Answer, JobAnswer, JobView};
 use fdash_contracts::{

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/update-settings.ts`.
+//! Changes the caller's personal settings.
 
 use fdash_domain::{DomainError, UserIdentity};
 

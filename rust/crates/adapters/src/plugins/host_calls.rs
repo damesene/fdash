@@ -1,5 +1,4 @@
-//! Counterpart of the calls in `packages/adapters-node/src/plugins/runtime-peer.ts`: the methods of the
-//! plugin runtime interface (ADR-0023) as types, checked with the generated schemas.
+//! The methods of the plugin runtime interface (ADR-0023) as types, checked with the generated schemas.
 
 use fdash_contracts::plugin_runtime::{
     self as runtime, FilesListDirParams, FilesReadParams, FilesStatParams, GUEST_METHODS,

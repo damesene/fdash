@@ -1,5 +1,4 @@
-//! Counterpart of the fields of `JobCoordinator` in `packages/application/src/jobs/job-coordinator.ts`
-//! and of `restart-hold.ts`: the jobs in memory.
+//! What the coordinator knows without its store: the queue, the running jobs and the hold of a restart.
 
 use std::collections::HashMap;
 

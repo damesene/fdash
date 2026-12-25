@@ -1,4 +1,4 @@
-//! Counterpart of `plan-builder.test.ts`.
+//! The plans of the core's own actions: copy, move, new folder, rename and delete.
 
 use fdash_domain::{
     ConflictPolicy, DomainError, Plan, PlanOrigin, TransferKind, TransferPlanInput,

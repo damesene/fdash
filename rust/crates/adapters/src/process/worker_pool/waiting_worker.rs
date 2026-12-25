@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process/gated-worker.ts`.
+//! A worker that starts only when a cleanup worker has ended.
 
 use fdash_application::ports::{ExitStatus, WorkerEvent, WorkerExitReason, WorkerResult};
 use fdash_domain::{DomainError, JobProgress};

@@ -1,4 +1,4 @@
-//! No counterpart: the Node core has no process whose need of memory depends on a file of a user alone.
+//! Limits the memory of this process, for one whose need depends on a file of a user alone.
 
 use std::io;
 

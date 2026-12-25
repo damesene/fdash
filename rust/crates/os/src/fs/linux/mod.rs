@@ -1,4 +1,4 @@
-//! No counterpart: files through open folders on Linux.
+//! Files through open folders on Linux.
 
 mod folder;
 mod root;

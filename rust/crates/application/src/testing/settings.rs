@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-settings-repositories.ts`.
+//! Settings of users in memory.
 
 use std::collections::HashMap;
 use std::sync::Mutex;

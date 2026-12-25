@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/settings.ts`.
+//! The personal settings of a user, their defaults and a change of them.
 
 use fdash_domain::{ConflictPolicy, VfsPath, text_enum};
 use fdash_json::{Record, WireText};

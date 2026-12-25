@@ -1,4 +1,4 @@
-//! Counterpart of `build` in `access.test.ts`: what the probes work on.
+//! What the probes of `access.rs` work on.
 
 use std::sync::{Arc, Mutex};
 

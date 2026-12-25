@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/test-support/api-fixture.ts`.
+//! A core API on ports in memory, with the files, jobs and plugins that the probes ask for.
 
 use std::sync::{Arc, Mutex};
 

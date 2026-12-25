@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/file-time.ts`.
+//! The time of a file in whole nanoseconds.
 
 use std::io::{self, ErrorKind};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

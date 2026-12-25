@@ -1,4 +1,4 @@
-//! Counterpart of `eventBus` in `event-session.test.ts`.
+//! An event bus the test publishes to by hand.
 
 use std::collections::HashMap;
 use std::fmt;

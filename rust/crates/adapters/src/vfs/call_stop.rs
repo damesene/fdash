@@ -1,5 +1,5 @@
-//! Counterpart of `apps/worker/src/test-support/disk-fixture.ts`, its `stopAtCall`: a worker that is held
-//! at any of its file calls, for the kills at random points. Only for the feature `disk-faults`.
+//! Holds a worker at any of its file calls, for the kills at random points. Only for the feature
+//! `disk-faults`.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};

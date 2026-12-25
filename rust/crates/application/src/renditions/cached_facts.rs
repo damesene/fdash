@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/renditions/cached-facts.ts`.
+//! What the cached renditions of a file tell about it: its placeholder and size.
 
 use crate::ports::{CachedRendition, RenditionInfo};
 use crate::use_cases::RenditionFacts;

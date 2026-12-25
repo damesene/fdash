@@ -1,6 +1,5 @@
-//! No counterpart: a job that logs faster than a disk stores, with a real process and a real database. The Node
-//! core has no limit for what waits. Which lines are dropped depends on the machine, so other tests look at that
-//! (`log_lines.rs` of `fdash-application`).
+//! A job that logs faster than a disk stores, with a real process and a real database. Which lines are
+//! dropped depends on the machine, so other tests look at that (`log_lines.rs` of `fdash-application`).
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -1,5 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/routes/rendition-routes.ts` and
-//! `http/rendition-headers.ts`.
+//! Sends a rendition (ADR-0034).
 
 use fdash_application::ports::CancelSource;
 use fdash_contracts::RenditionContentQuery;

@@ -1,5 +1,5 @@
-//! No counterpart: in Node a stream queues what is written to it (`framed-transport.ts`). Here a thread writes, so
-//! that nobody who sends waits, or whoever has to know that the messages are written.
+//! Writes a link with a thread of its own, so that nobody who sends waits, except whoever has to know that
+//! the messages are written.
 
 use std::collections::VecDeque;
 use std::io;

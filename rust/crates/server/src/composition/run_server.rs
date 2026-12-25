@@ -1,5 +1,4 @@
-//! Counterpart of `apps/server/src/main.ts`: the shared core composition with the HTTP and WebSocket
-//! transport.
+//! The server: the shared core composition with the HTTP and WebSocket transport.
 
 use std::net::IpAddr;
 use std::process::ExitCode;

@@ -1,4 +1,4 @@
-//! Counterpart of `roots` in `apps/worker/src/main.ts`.
+//! The local folders the server names to a worker.
 
 use std::sync::Arc;
 

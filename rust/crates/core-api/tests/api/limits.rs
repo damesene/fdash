@@ -1,6 +1,6 @@
-//! Counterpart of `packages/core-api/src/handlers/shared-limits.test.ts`: limits the application and the
-//! contracts both declare (the application may not use the contracts). core-api sees both and keeps them
-//! equal, so a request the contract accepts is never refused by the use case.
+//! Limits the application and the contracts both declare (the application may not use the contracts).
+//! core-api sees both and keeps them equal, so a request the contract accepts is never refused by the use
+//! case.
 
 use fdash_application::{renditions, use_cases};
 

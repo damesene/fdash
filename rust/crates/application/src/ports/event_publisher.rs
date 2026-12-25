@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/event-publisher.ts`.
+//! Port: publishes the events of the core.
 
 use std::fmt;
 

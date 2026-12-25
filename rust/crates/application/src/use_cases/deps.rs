@@ -1,4 +1,4 @@
-//! Counterpart of `UseCaseDeps` in `packages/application/src/use-cases/use-cases.ts` and of `JobDeps`.
+//! What the use cases need.
 
 use std::sync::Arc;
 

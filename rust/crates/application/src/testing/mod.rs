@@ -1,6 +1,5 @@
-//! Counterpart of `packages/application/src/testing/`: the ports in memory, for tests of this crate and
-//! of the crates that use it (feature `testing`). `InstanceConfig::default()` takes the place of
-//! `testInstanceConfig`.
+//! The ports in memory, for tests of this crate and of the crates that use it (feature `testing`).
+//! `InstanceConfig::default()` is the configuration of tests.
 
 mod archive_factory;
 mod clock;

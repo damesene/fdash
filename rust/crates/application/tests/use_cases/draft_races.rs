@@ -1,5 +1,4 @@
-//! Counterpart of the races in `drafts.test.ts`: what happens between a use case's look at a draft and
-//! its change.
+//! What happens between a use case's look at a draft and its change.
 
 use std::fmt;
 use std::sync::Arc;

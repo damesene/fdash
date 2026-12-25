@@ -1,4 +1,4 @@
-//! Counterpart of `apps/desktop/src/core/window-server.ts`: the core's end of one window's channel.
+//! The core's end of one window's channel.
 
 use std::collections::HashMap;
 use std::sync::Arc;

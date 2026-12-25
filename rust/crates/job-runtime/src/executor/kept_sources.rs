@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/kept-sources.ts`.
+//! The items that stay where they are, because their step was skipped or its result is gone.
 
 use std::collections::HashSet;
 use std::iter;

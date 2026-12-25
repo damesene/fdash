@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/plan-executor.test.ts`.
+//! Copies, moves and the other operations of a plan, run once.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};

@@ -1,6 +1,5 @@
-//! Counterpart of `security-headers.ts`, `plugin-page-headers.ts` and `rendition-headers.ts` in
-//! `apps/server/src/transport/http`: every `Content-Security-Policy` the server sends, in one place so
-//! they are reviewed together (brief 12, m6-plan item 9). Each kind of response gets exactly one.
+//! Every `Content-Security-Policy` the server sends, in one place so they are reviewed together (brief 12,
+//! m6-plan item 9). Each kind of response gets exactly one.
 
 /// Names and values of headers.
 pub(super) type HeaderSet = &'static [(&'static str, &'static str)];

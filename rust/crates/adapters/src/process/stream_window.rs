@@ -1,4 +1,4 @@
-//! No counterpart: the credit of the byte streams this side sends. In Node each stream keeps its own.
+//! The credit of the byte streams this side sends.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

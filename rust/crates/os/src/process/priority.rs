@@ -1,4 +1,4 @@
-//! No counterpart: the Node core starts no work that nobody waits for in a process of its own.
+//! Lets other programs go before this process.
 
 /// Lets other programs go first from now on: this thread and those it starts on Linux, the whole process on
 /// Windows. It changes nothing when the system refuses.

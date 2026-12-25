@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/plugin-operation.ts`.
+//! A step whose work a plugin does, and the outputs it may write.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

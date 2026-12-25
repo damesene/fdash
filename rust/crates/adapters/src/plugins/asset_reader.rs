@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/fs-plugin-asset-reader.ts`.
+//! Reads the files of plugin pages from the plugin's folder, never outside it.
 
 #![expect(
     clippy::disallowed_methods,

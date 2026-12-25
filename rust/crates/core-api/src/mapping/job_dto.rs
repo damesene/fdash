@@ -1,5 +1,4 @@
-//! Counterpart of `toJobDto` in `packages/core-api/src/mapping/dto-mappers.ts` and of the report in
-//! `handlers/job-handlers.ts`.
+//! Jobs and their reports as the API answers them.
 
 use fdash_application::plugins::{ColumnType, ReportCell, ReportTable};
 use fdash_application::{JobQuestion, JobView};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plan-plugins.ts`.
+//! The plugins that a plan job runs in the sandboxes of its worker (ADR-0013).
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Job, Operation, OutputKind, Plan, ProviderId, UserIdentity,

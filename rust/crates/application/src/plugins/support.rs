@@ -1,5 +1,4 @@
-//! Counterpart of the interfaces between the plugin services and the job coordinator, which stand
-//! beside their implementations in `packages/application/src/plugins/`.
+//! What the plugin services and the job coordinator need of each other, as interfaces.
 
 use std::fmt;
 

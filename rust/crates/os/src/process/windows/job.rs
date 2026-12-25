@@ -1,4 +1,4 @@
-//! No counterpart: a job object that ends a child with everything it started (ADR-0040, 4).
+//! A job object that ends a child with everything it started (ADR-0040, 4).
 
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};

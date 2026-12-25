@@ -1,5 +1,4 @@
-//! No counterpart: the maps of `PluginHostCoordinator` in
-//! `packages/application/src/plugins/plugin-host-coordinator.ts`, behind one lock.
+//! The hosts as the coordinator knows them, behind one lock.
 
 use std::collections::{HashMap, HashSet};
 

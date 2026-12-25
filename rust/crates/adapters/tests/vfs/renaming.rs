@@ -1,4 +1,4 @@
-//! Counterpart of the renames in `packages/adapters-node/src/vfs/local-mutations.test.ts`.
+//! Renaming, with other case, hard links and cycles.
 
 use std::fs;
 

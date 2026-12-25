@@ -1,4 +1,4 @@
-//! No counterpart: how the process tests hand a worker the parameters of the disk fixture of Node.
+//! How the process tests hand a worker the parameters of its faulty disk.
 
 use fdash_adapters::vfs::LocalRoots;
 use fdash_domain::JobId;

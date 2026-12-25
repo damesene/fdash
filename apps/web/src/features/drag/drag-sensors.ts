@@ -4,6 +4,7 @@ import {
   type PointerSensorProps,
   TouchSensor,
 } from "@dnd-kit/core";
+import { clicksAfterDrag } from "@fdash-app/ui-kit";
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@fdash-app/web-core";
 import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from "react";
 
@@ -28,6 +29,12 @@ function allowed(options: PointerSensorOptions, pointer: "mouse" | "touch"): boo
  * asking the app whether the pressed row can be dragged.
  */
 export class MouseDragSensor extends PointerSensor {
+  constructor(props: PointerSensorProps) {
+    const clicks = clicksAfterDrag(props);
+    super(clicks.props);
+    clicks.watch(this);
+  }
+
   static override activators = [
     {
       eventName: "onPointerDown" as const,
@@ -50,7 +57,9 @@ export class MouseDragSensor extends PointerSensor {
  */
 export class LongPressDragSensor extends TouchSensor {
   constructor(props: PointerSensorProps) {
-    super(props);
+    const clicks = clicksAfterDrag(props);
+    super(clicks.props);
+    clicks.watch(this);
     const watch = props.options as PointerSensorOptions & Partial<FingerWatch>;
     const target = props.event.target;
     if (watch.onFinger === undefined || target === null) return;

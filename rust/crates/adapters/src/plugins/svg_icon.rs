@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/svg-icon.ts`.
+//! Makes an SVG icon of a plugin safe to show, or refuses it.
 
 use fdash_json::is_space;
 

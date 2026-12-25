@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/plan-executor.ts`.
+//! Runs a plan from its scan to its outcome.
 
 use fdash_domain::{DomainError, DomainErrorCode, JobResult, Operation, StepRef, VfsPath};
 use fdash_json::{Json, from_integer};

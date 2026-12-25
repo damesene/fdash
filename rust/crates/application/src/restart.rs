@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/restart.ts` and of the interfaces of
-//! `restart-coordinator.ts`.
+//! The states of a controlled restart and how clients see and control it (brief 8.4).
 
 use std::fmt;
 use std::sync::Arc;

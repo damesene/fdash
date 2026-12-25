@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/step-sql.ts`.
+//! Writes the steps of a job, begun and ended ones.
 
 use fdash_domain::{DomainErrorCode, IntendedStep, JobId, JobStep};
 use rusqlite::{Connection, params};

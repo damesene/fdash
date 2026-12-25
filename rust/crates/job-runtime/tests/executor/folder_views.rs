@@ -1,7 +1,6 @@
-//! Counterpart of `packages/job-runtime/src/executor/folder-views.test.ts`. Two roots that show one
-//! folder with other file numbers, or none: an overlay or pooled mount (mergerfs, an Unraid user share)
-//! and its member folder, or one share mounted twice. Nothing `stat` says tells that both paths lead to
-//! one item.
+//! Two roots that show one folder with other file numbers, or none: an overlay or pooled mount (mergerfs, an
+//! Unraid user share) and its member folder, or one share mounted twice. Nothing `stat` says tells that both
+//! paths lead to one item.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

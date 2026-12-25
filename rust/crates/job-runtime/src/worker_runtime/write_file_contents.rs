@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/write-file-contents.ts`.
+//! Receives the contents of `writeFile` operations.
 
 use std::collections::HashMap;
 

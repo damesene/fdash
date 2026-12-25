@@ -1,4 +1,4 @@
-//! No counterpart: a file of the in-memory tree that is written in pieces.
+//! A file of the in-memory tree that is written in pieces.
 
 use std::sync::Arc;
 

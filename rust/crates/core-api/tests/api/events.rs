@@ -1,5 +1,5 @@
-//! Counterpart of `packages/core-api/src/events/event-routing.test.ts` and `event-session.test.ts`. The
-//! session checks every message against its contract, so what arrives here is a valid one.
+//! The event protocol and who gets which event. The session checks every message against its contract, so
+//! what arrives here is a valid one.
 
 use std::sync::Arc;
 

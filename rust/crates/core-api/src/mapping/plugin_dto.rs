@@ -1,4 +1,4 @@
-//! Counterpart of `pluginToDto` and `stagedToDto` in `packages/core-api/src/mapping/plugin-dto.ts`.
+//! Plugins and uploaded packages as the API answers them.
 
 use fdash_application::plugins::{
     ColumnType, ManifestContentRule, ManifestRendition, ManifestViewer, PluginCategoryDeclaration,

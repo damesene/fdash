@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/*.test.ts`; one module for each file.
+//! The plugin services.
 #![expect(
     clippy::unwrap_used,
     reason = "a test ends where its own setup is wrong"

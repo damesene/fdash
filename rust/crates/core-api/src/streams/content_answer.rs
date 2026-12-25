@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/shared/content-answer.ts` and `http/routes/file-routes.ts`.
+//! Answers with the content of a file, whole or a range of it.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plan-checks.ts`.
+//! The checks a plan passes before it is shown and again before it runs.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

@@ -1,4 +1,5 @@
-//! No counterpart: the Node core stores each log line of a job by itself and has no limit for those that wait.
+//! The log lines of a worker that are not stored yet, limited in number so that a flood of them cannot fill
+//! the memory.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

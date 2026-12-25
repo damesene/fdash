@@ -1,5 +1,4 @@
-//! Counterpart of `apps/desktop/src/core/core-main.process.test.ts` and `window-server.test.ts`: the real
-//! executable as the core of the desktop app, over its link.
+//! The real executable as the core of the desktop app, over its link.
 
 #![expect(
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Counterpart of `plan-template.test.ts`. The limit of operations is in `tests/limits.rs`.
+//! Plan templates of plugins. The limit of operations is in `tests/limits.rs`.
 
 use std::sync::Arc;
 

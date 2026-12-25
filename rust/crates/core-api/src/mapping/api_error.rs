@@ -1,4 +1,4 @@
-//! Counterpart of `packages/core-api/src/mapping/api-error.ts`.
+//! Domain errors in the form of the API, without any OS path.
 
 use std::cmp::Reverse;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/job-factory.ts`.
+//! Makes new jobs: of a plan, of a plugin's task and of clipboard drafts.
 
 use std::collections::HashSet;
 use std::sync::Arc;

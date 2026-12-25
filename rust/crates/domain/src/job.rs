@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/job.ts`.
+//! A job: what it runs, its state, its progress and the drafts that wait for Start.
 
 use std::sync::Arc;
 

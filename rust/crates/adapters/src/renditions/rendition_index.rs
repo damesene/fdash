@@ -1,5 +1,5 @@
-//! Counterpart of the index in `packages/adapters-node/src/renditions/fs-rendition-cache.ts`: the table
-//! of `index.db`. Its functions run on the thread of the database.
+//! The index of the rendition cache, the table of `index.db`. Its functions run on the thread of the
+//! database.
 
 use fdash_application::ports::{CachedRendition, Placeholder, RenditionInfo};
 use fdash_domain::{PixelSize, RenditionFormat};

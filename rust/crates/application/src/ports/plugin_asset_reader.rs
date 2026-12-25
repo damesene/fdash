@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-asset-reader.ts`.
+//! Port: reads the files of plugin pages.
 
 use std::fmt;
 

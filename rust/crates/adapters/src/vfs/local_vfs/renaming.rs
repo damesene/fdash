@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/rename-located.ts`.
+//! Renames an item, in its root or into another one of the same disk.
 
 use std::io::{self, ErrorKind};
 

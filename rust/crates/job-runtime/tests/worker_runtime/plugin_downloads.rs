@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-sandbox/plan-sandboxes.test.ts` and of the download
-//! jobs' process tests, through the messages of a worker.
+//! Download jobs through the messages of a worker.
 
 use std::sync::Arc;
 

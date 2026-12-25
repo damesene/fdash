@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/operation.ts`.
+//! The operations of a plan: every way in which a job changes files.
 
 use std::borrow::Cow;
 use std::slice::from_ref;

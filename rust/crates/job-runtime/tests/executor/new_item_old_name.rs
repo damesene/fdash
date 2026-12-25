@@ -1,7 +1,6 @@
-//! Counterpart of `packages/job-runtime/src/executor/new-item-old-name.test.ts`. A move between two disks
-//! took its source and was killed before it said so; then an app writes a new file under the old name (a
-//! log begun anew), and the filesystem gives it the number of the old one. It must not go over the only
-//! copy. An untouched source must still go, without a word.
+//! A move between two disks took its source and was killed before it said so; then an app writes a new file
+//! under the old name (a log begun anew), and the filesystem gives it the number of the old one. It must not
+//! go over the only copy. An untouched source must still go, without a word.
 
 use fdash_application::testing::{CreationTimes, InMemoryVfs};
 use fdash_domain::{ConflictPolicy, Operation};

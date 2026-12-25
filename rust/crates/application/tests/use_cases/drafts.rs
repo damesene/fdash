@@ -1,4 +1,4 @@
-//! Counterpart of `drafts.test.ts`; its races are in `draft_races.rs`.
+//! Clipboard drafts; their races are in `draft_races.rs`.
 
 use std::sync::Arc;
 

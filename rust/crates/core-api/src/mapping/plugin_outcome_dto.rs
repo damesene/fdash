@@ -1,4 +1,4 @@
-//! Counterpart of `commandResultToDto` in `packages/core-api/src/mapping/plugin-dto.ts`.
+//! What a plugin command did, as the API answers it.
 
 use fdash_application::plugins::MessageLevel;
 use fdash_application::use_cases::PluginCommandOutcome;

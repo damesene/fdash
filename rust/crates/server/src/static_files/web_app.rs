@@ -1,4 +1,4 @@
-//! Counterpart of `apps/server/src/transport/fetch/fetch-static.ts`.
+//! The built web app, read once, and which file answers a request.
 
 use std::collections::HashMap;
 use std::fmt;

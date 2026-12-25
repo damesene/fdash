@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plugin-columns.ts`.
+//! The values of the columns that plugins add to listings.
 
 use std::sync::Arc;
 

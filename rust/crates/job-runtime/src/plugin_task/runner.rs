@@ -1,5 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/plugin-task/plugin-task-runner.ts` and
-//! `plugin-task-result.ts`.
+//! Runs a plugin task in a sandbox process and reads its result.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};

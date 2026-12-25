@@ -1,4 +1,4 @@
-//! No counterpart: how the server's calls reach the disk through threads.
+//! How the server's calls reach the disk through threads.
 
 use std::sync::Arc;
 use std::time::Duration;

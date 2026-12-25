@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/maintenance.ts`.
+//! The housekeeping of stored jobs, plans, drafts, uploads and downloads that have expired.
 
 use std::sync::Arc;
 

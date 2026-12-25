@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/renditions`.
+//! The cache of renditions: files on disk and their index.
 
 mod fs_rendition_cache;
 mod rendition_index;

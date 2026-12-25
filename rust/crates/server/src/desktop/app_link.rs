@@ -1,5 +1,4 @@
-//! Counterpart of the windows and the streams in `apps/desktop/src/shared/core-link/core-link.ts`, at the
-//! core's end of the link.
+//! The core's end of the link to the desktop app: what goes to its windows, and the streams.
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;

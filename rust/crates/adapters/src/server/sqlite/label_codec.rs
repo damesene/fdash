@@ -1,7 +1,6 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/label-codec.ts`: the `label_json` column
-//! of the `jobs` table (schema 5), what a job does, as data. Rows written before have only the text
-//! column `label`; they read as a text label. The shape belongs to this adapter; it equals the wire form
-//! today, so the wire mapping converts it.
+//! The `label_json` column of the `jobs` table (schema 5), what a job does, as data. Rows written before have
+//! only the text column `label`; they read as a text label. The shape belongs to this adapter; it equals the
+//! wire form today, so the wire mapping converts it.
 
 use fdash_contracts::{
     JobLabelDto, Literal, PATH_SEGMENT_SCHEMA, Schema, TaggedOption, VFS_PATH_SCHEMA,

@@ -1,4 +1,4 @@
-//! Counterpart of what `apps/server/src/main.ts` reads from `process.env`.
+//! What the process reads from its environment variables, and where the parts of the installation are.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};

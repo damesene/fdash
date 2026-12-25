@@ -1,5 +1,4 @@
-//! Counterpart of `packages/core-api/src/handlers/system-handlers.ts`: the controlled restart (brief 8.4,
-//! 11.11; API 4.2.0). The restart starts after the answer is sent.
+//! The controlled restart (brief 8.4, 11.11; API 4.2.0). The restart starts after the answer is sent.
 
 use fdash_application::RestartMode;
 use fdash_contracts::{RestartMode as RestartModeDto, RestartRequest};

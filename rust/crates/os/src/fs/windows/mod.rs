@@ -1,4 +1,4 @@
-//! No counterpart: files through open folders on Windows.
+//! Files through open folders on Windows.
 
 mod folder;
 mod listing;

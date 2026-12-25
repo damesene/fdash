@@ -1,5 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/upload-job.test.ts`: the temporary file of a cancelled
-//! upload is gone from a real disk (ADR-0029).
+//! The temporary file of a cancelled upload is gone from a real disk (ADR-0029).
 
 use std::sync::Arc;
 use std::time::Duration;

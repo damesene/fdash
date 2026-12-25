@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/found-items.ts`.
+//! Looks up items, and lists their folder instead when many are asked for.
 
 use std::collections::HashMap;
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/plugin-mount-provider.ts`.
+//! A mounted root as a `VfsProvider`: read only, answered by the plugin.
 
 use std::sync::Arc;
 

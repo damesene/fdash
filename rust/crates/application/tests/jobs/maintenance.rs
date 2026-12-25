@@ -1,4 +1,4 @@
-//! Counterpart of `maintenance.test.ts`.
+//! What the housekeeping removes and what it keeps.
 
 use std::sync::Arc;
 

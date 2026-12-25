@@ -1,4 +1,4 @@
-//! Counterpart of `loadWasmPlugin` in `apps/plugin-host/src/wasm/wasm-plugin.ts`.
+//! Loads the component of a plugin and connects its imports and exports.
 
 use std::sync::Arc;
 

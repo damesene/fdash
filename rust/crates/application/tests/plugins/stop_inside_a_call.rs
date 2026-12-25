@@ -1,6 +1,5 @@
-//! Counterpart of `packages/core-api/src/core/plugin-stop.test.ts`: a plugin that can no longer run is
-//! reported from inside a plugin call. Stopping its work needs the turns of the job coordinator and the
-//! mounts being opened, which the caller of that call may hold.
+//! A plugin that can no longer run is reported from inside a plugin call. Stopping its work needs the turns
+//! of the job coordinator and the mounts being opened, which the caller of that call may hold.
 //!
 //! Nothing here waits for time or for the system, so [`TestTasks::run`] ends a test that hangs.
 

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/renditions/fs-rendition-cache.ts`.
+//! The cache of renditions on disk, with a limited size (ADR-0034).
 
 // Every function here that reads or writes files runs on a thread for such work (`run_blocking`),
 // except `open`, which is startup code.

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-mutations.ts`.
+//! Changes on disk below a root, none through a link that leads out of it.
 
 use std::ffi::{OsStr, OsString};
 use std::io::ErrorKind;

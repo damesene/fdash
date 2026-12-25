@@ -1,5 +1,4 @@
-//! Counterpart of `IncomingStreams` in `packages/adapters-node/src/process/stream-transport.ts`, as the
-//! worker uses it.
+//! The byte streams of the supervisor, claimed by the ids its messages name.
 
 use std::collections::HashMap;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};

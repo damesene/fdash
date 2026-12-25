@@ -1,5 +1,4 @@
-//! Counterpart of `apps/server/src/transport/http/routes/plugin-page-routes.ts`: the files of plugin
-//! pages and the content that capability tokens read (brief 8.7).
+//! The files of plugin pages and the content that capability tokens read (brief 8.7).
 
 use fdash_contracts::{CapabilityQuery, PluginAssetParams};
 use fdash_domain::DomainError;

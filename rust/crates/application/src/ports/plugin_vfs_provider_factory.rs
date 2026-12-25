@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-vfs-provider-factory.ts`.
+//! Port: opens a file as a folder through a plugin.
 
 use std::fmt;
 use std::sync::Arc;

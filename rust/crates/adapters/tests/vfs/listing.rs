@@ -1,4 +1,4 @@
-//! Counterpart of the listings in `packages/adapters-node/src/vfs/local-vfs-provider.test.ts`.
+//! Listing folders.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;

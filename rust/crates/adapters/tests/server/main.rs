@@ -1,5 +1,4 @@
-//! Counterpart of the tests of `storage`, `plugins/json-*`, `plans` and `persistence` in
-//! `packages/adapters-node/src`: the state that only the server process keeps.
+//! The state that only the server process keeps: files, pending plans and the database.
 
 #![expect(
     clippy::disallowed_methods,

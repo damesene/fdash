@@ -1,4 +1,4 @@
-//! Counterpart of `rendition-size-policy.test.ts`.
+//! Which size a rendition gets for the size it is shown in.
 
 use fdash_domain::{RENDITION_BUCKETS, is_rendition_bucket, rendition_bucket_for};
 

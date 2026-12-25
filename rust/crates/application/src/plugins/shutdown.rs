@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-shutdown.ts`.
+//! Stops all work of a plugin that can no longer run.
 
 use std::sync::{Arc, OnceLock};
 

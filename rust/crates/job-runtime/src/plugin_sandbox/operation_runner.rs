@@ -1,4 +1,4 @@
-//! Counterpart of `run` in `packages/job-runtime/src/plugin-sandbox/plan-sandboxes.ts`.
+//! Runs the plugin operations of a job in its sandboxes.
 
 use std::collections::HashMap;
 use std::sync::{Arc, mpsc};

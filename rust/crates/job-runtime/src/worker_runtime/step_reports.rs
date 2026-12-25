@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/step-reports.ts`.
+//! What the worker tells its supervisor about steps; ended ones go in batches.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

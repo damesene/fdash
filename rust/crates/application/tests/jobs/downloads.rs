@@ -1,4 +1,4 @@
-//! Counterpart of `download-jobs.test.ts`.
+//! Download jobs, from the claim of the browser to the end of the file.
 
 use std::collections::VecDeque;
 use std::sync::Arc;

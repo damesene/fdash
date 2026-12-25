@@ -1,5 +1,4 @@
-//! Counterpart of `PluginAdmin` in `packages/application/src/use-cases/plugins.ts` and of what
-//! `PluginHostCoordinator` offers the use cases and mounts.
+//! What the use cases may do with plugins (`PluginAdmin`) and with their processes (`PluginHosts`).
 
 use std::fmt;
 use std::sync::Arc;

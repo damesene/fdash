@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/pending-forms.ts`.
+//! The plugin forms that wait for an answer.
 
 use std::sync::{Arc, Mutex, PoisonError};
 

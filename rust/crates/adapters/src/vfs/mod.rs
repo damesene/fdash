@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs`.
+//! The files of the local filesystem.
 
 mod awake_disk;
 #[cfg(feature = "disk-faults")]

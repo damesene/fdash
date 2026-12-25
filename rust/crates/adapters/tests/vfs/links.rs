@@ -1,6 +1,5 @@
-//! Counterpart of the tests of links in `local-mutations.test.ts` and `local-vfs-provider.test.ts` of
-//! `packages/adapters-node/src/vfs`. Links to folders are junctions on Windows; there making any other
-//! link needs a right that the tests do not have.
+//! Links in roots. Links to folders are junctions on Windows; there making any other link needs a right that
+//! the tests do not have.
 
 use std::fs;
 

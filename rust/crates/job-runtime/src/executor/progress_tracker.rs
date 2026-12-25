@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/progress-tracker.ts`.
+//! Counts the work done and reports it, at most a few times a second.
 
 use fdash_application::ports::Clock;
 use fdash_domain::{JobPhase, JobProgress, VfsPath};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/json-plugin-settings-repository.test.ts`.
+//! The settings of plugins in JSON files.
 
 use fdash_adapters::server::JsonPluginSettingsRepository;
 use fdash_application::ports::{PluginSettingsChange, PluginSettingsRepository};

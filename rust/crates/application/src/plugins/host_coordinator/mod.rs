@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/plugin-host-coordinator.ts`.
+//! Starts and stops the processes of plugins and calls into them.
 
 mod activation;
 mod failures;

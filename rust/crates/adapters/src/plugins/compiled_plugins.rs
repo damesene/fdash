@@ -1,4 +1,4 @@
-//! No counterpart: the compiled forms of WebAssembly plugins (ADR-0042). V8 compiles while a plugin runs.
+//! The compiled forms of WebAssembly plugins (ADR-0042).
 
 mod files;
 mod refusal;

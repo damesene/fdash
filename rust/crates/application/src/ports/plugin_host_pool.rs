@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/ports/plugin-host-pool.ts`; the calls are in
-//! `plugin_guest.rs`.
+//! Port: the processes in which plugins run; the calls are in `plugin_guest.rs`.
 
 use std::fmt;
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! Counterpart of `ByteSource` in `packages/application/src/ports/vfs-provider.ts`.
+//! Streams of bytes, for async and for blocking code.
 
 use std::fmt;
 

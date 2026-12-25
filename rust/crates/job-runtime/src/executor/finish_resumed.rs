@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/executor/finish-resumed.ts`.
+//! Finishes a step that an earlier attempt began and did not report.
 
 use fdash_domain::{DomainError, Entry, StepIntent, StepRef, VfsPath};
 

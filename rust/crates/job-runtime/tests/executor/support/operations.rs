@@ -1,4 +1,4 @@
-//! No counterpart: short ways to write a plan.
+//! Short ways to write a plan.
 
 use fdash_application::testing::test_path;
 use fdash_domain::{EntryName, FileContent, Operation};

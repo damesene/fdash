@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/application-lifecycle.ts`.
+//! Port: ends or restarts the application.
 
 use std::fmt;
 

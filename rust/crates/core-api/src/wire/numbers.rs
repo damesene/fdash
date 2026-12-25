@@ -1,4 +1,4 @@
-//! No counterpart: the numbers of the contracts are JavaScript's, those of the domain whole.
+//! Numbers between the contracts, where they are JavaScript's, and the domain, where they are whole.
 
 use fdash_json::{MAX_SAFE_INTEGER, from_integer, to_integer};
 

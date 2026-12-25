@@ -1,6 +1,5 @@
-//! Counterpart of `packages/adapters-node/src/persistence/sqlite/job-codec.ts` without the plan and the
-//! report: the JSON columns of the `jobs` table (brief 10.3, ADR-0018). Each is a versioned format of
-//! its own; their shapes belong to this adapter, not to the wire.
+//! The JSON columns of the `jobs` table (brief 10.3, ADR-0018) but for the plan and the report. Each is a
+//! versioned format of its own; their shapes belong to this adapter, not to the wire.
 
 use fdash_contracts::{Contract, JobProgressDto, Schema, VFS_PATH_SCHEMA};
 use fdash_core_api::wire::{progress_from_dto, progress_to_dto};

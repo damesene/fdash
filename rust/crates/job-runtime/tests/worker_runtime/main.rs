@@ -1,4 +1,4 @@
-//! Counterpart of `packages/job-runtime/src/worker-runtime.test.ts`.
+//! A worker as its supervisor sees it: by messages alone.
 
 #![expect(
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/ipc`: the rules of the process links around the messages.
+//! The rules of the process links around the messages.
 
 mod link_frames;
 mod worker_protocol;

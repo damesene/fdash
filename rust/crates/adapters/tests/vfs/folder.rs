@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/test-support/temp-dir.ts`.
+//! The root of a test in a real folder, and short ways to use it.
 
 use std::fs;
 use std::path::{Path, PathBuf};

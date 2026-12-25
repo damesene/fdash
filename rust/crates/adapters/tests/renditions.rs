@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/renditions/fs-rendition-cache.test.ts`.
+//! The cache of renditions on disk.
 
 #![expect(
     clippy::disallowed_methods,

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/json-plugin-settings-repository.ts`.
+//! The settings of plugins, a JSON file for each.
 
 use std::path::{Path, PathBuf};
 

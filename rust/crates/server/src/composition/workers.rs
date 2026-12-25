@@ -1,4 +1,4 @@
-//! Counterpart of the part of `start-core.ts` that makes the worker pool.
+//! Makes the worker pool.
 
 use std::sync::Arc;
 use std::time::Duration;

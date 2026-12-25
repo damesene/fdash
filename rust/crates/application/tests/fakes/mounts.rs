@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/mounts/root-resolver.test.ts`.
+//! The way from a path to its root, through archives in archives.
 
 use std::sync::Arc;
 

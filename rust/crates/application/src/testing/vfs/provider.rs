@@ -1,4 +1,4 @@
-//! Counterpart of the methods of `in-memory-vfs.ts`: the async form of `blocking.rs`.
+//! `InMemoryVfs` for async code: the async form of `blocking.rs`.
 
 use async_trait::async_trait;
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};

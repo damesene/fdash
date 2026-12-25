@@ -1,4 +1,4 @@
-//! Counterpart of `clear-finished-jobs.test.ts`.
+//! "Clear finished": which jobs it removes.
 
 use std::sync::Arc;
 

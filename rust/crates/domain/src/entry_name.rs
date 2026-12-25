@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/entry-name.ts`.
+//! The name of a file or folder: any bytes a filesystem may store, with a reversible text form (ADR-0004).
 
 use std::cmp::Ordering;
 use std::fmt::{self, Write as _};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/logger.ts`.
+//! Port: the structured log.
 
 use std::fmt;
 use std::sync::Arc;

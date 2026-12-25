@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/ports/upload-scheduler.ts`.
+//! Port: the state of upload jobs, for the use cases (ADR-0029).
 
 use std::fmt;
 

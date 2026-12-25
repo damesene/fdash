@@ -1,5 +1,5 @@
-//! Counterpart of `packages/contracts/src/plugins/runtime-paths.ts`: the wire path nests its mounts,
-//! the plugin runtime has them in a flat list (ADR-0023). Shape only, without loss both ways.
+//! Paths between the two forms they have: the wire path nests its mounts, the plugin runtime has them in a
+//! flat list (ADR-0023). Shape only, without loss both ways.
 
 use fdash_json::WireText;
 

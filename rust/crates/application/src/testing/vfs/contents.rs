@@ -1,4 +1,4 @@
-//! Counterpart of the methods of `in-memory-vfs.ts` that only tests call.
+//! What a test puts into `InMemoryVfs` and looks at.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

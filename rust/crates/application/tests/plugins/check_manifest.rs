@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/plugins/check-manifest.test.ts` and of the handshake tests
-//! in `plugin-host-coordinator.test.ts`.
+//! The rules of a manifest that a schema cannot state, and the handshake.
 
 use fdash_application::plugins::{
     ColumnType, ManifestColumn, ManifestCommand, ManifestContentRule, ManifestFileType,

@@ -1,4 +1,4 @@
-//! Counterpart of `apps/plugin-host/src/plugin-process.ts`: serves the calls of the core with one plugin.
+//! Serves the calls of the core with one plugin.
 
 use std::sync::Arc;
 

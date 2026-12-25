@@ -1,5 +1,4 @@
-//! Counterpart of `apps/server/src/composition/start-core.process.test.ts`: the whole server, with its
-//! workers, is told to end while a job runs.
+//! The whole server, with its workers, is told to end while a job runs.
 
 #![expect(
     clippy::disallowed_methods,

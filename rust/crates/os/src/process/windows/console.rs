@@ -1,4 +1,4 @@
-//! Counterpart of what libuv does for Node's `windowsHide`: which console a child gets.
+//! Which console a child gets.
 
 use windows_sys::Win32::System::Console::GetConsoleProcessList;
 use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW};

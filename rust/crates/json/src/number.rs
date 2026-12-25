@@ -1,4 +1,4 @@
-//! No counterpart: whole numbers in the `f64` of JavaScript.
+//! Whole numbers in the `f64` of JavaScript, and the text JavaScript gives a number.
 
 /// `Number.MAX_SAFE_INTEGER`: whole numbers up to it are exact.
 pub const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;

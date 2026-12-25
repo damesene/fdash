@@ -1,5 +1,4 @@
-//! Counterpart of `apps/worker/src/test-support/disk-fixture.ts`, its `stopAt` and `stopAfter`: a worker
-//! that is held at a rename, so a test can end it at a known step. Only for the feature `disk-faults`.
+//! Holds a worker at a rename, so a test can end it at a known step. Only for the feature `disk-faults`.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

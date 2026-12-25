@@ -1,4 +1,4 @@
-//! Counterpart of `in-memory-user-data-store.ts`.
+//! Per-user data in memory.
 
 use std::collections::HashMap;
 use std::sync::Mutex;

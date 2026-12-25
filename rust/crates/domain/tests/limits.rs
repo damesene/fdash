@@ -1,5 +1,4 @@
-//! Counterpart of the tests with very many items in `packages/domain/src/*.test.ts`, which are too large
-//! for the vectors.
+//! The limits of very many items, which are too large for the vectors.
 
 #![expect(clippy::expect_used, reason = "a test fails with a panic")]
 

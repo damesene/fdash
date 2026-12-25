@@ -1,4 +1,4 @@
-//! Counterpart of `registerEventSocket` in `apps/server/src/transport/ws/register-event-socket.ts`.
+//! Takes the WebSocket connections of `/api/v1/events`.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;

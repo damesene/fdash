@@ -1,5 +1,5 @@
-//! Counterpart of `PROBES` in `access.test.ts`: one request to each use case. That each is a
-//! `BoxFuture` also proves that a transport can run every use case on any thread.
+//! One request to each use case, for `access.rs`. That each is a `BoxFuture` also proves that a transport can
+//! run every use case on any thread.
 
 use fdash_application::ports::CancelSource;
 use fdash_application::testing::test_path;

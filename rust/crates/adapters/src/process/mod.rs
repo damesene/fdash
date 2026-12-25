@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/process`.
+//! Child processes, the links to them, and the workers of jobs.
 
 mod child_environment;
 mod credited_link;

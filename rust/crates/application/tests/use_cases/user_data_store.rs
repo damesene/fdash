@@ -1,4 +1,4 @@
-//! Counterpart of `user-data-store.test.ts`.
+//! The per-user data of features.
 
 use fdash_application::ports::{UserDataItem, UserDataKey, UserDataShape};
 use fdash_application::testing::{FixedAccessPolicy, InMemoryUserDataStore, Recording, TestCore};

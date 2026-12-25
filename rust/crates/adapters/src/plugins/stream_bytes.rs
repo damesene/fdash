@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/stream-bytes.ts`.
+//! Bytes to and from a plugin process, as streams of its link.
 
 use bytes::Bytes;
 use fdash_application::ports::{

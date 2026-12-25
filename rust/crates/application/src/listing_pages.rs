@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/listing-pages.ts`.
+//! Follows a folder's listing over all its pages.
 
 use std::collections::HashSet;
 

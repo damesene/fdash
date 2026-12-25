@@ -1,6 +1,5 @@
-//! Counterpart of `raw-pipe.mjs` and of the streams of `binary-peer.mjs` in
-//! `packages/adapters-node/test-fixtures`: the other process of the timing tests of the link
-//! (`tests/link/timing.rs`). The first argument says what it does.
+//! The other process of the timing tests of the link (`tests/link/timing.rs`), on a bare pipe or on a link.
+//! The first argument says what it does.
 
 use std::io::{self, Read as _, Write as _};
 use std::process::ExitCode;

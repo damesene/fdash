@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/fs-error.ts`.
+//! The errors of the filesystem in core terms, without any OS path.
 
 use std::io::{self, ErrorKind};
 

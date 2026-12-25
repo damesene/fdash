@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/incoming-streams.ts`.
+//! The byte streams a plugin process opened, until the result that names them has come.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};

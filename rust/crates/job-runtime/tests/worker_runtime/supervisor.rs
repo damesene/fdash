@@ -1,5 +1,4 @@
-//! Counterpart of `setup` in `packages/job-runtime/src/worker-runtime.test.ts`: the test plays the
-//! supervisor of a worker that runs in a thread.
+//! The test plays the supervisor of a worker that runs in a thread.
 
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};

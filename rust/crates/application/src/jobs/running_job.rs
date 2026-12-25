@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/jobs/running-job.ts`: what a job's worker reports.
+//! A job that runs, and what is done with each report of its worker.
 
 use std::sync::Arc;
 

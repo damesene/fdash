@@ -1,5 +1,5 @@
-//! Counterpart of `packages/core-api/src/handlers/plan-handlers.ts`: plans (brief 9), built and kept on
-//! the server and submitted by id; the client can only leave operations out.
+//! Plans (brief 9), built and kept on the server and submitted by id; the client can only leave operations
+//! out.
 
 use fdash_application::ports::StoredPlan;
 use fdash_application::use_cases::PlanRequest;

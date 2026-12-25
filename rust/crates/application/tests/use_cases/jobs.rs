@@ -1,4 +1,4 @@
-//! Counterpart of the part "jobs" of `job-use-cases.test.ts`.
+//! Showing, cancelling, answering, resuming and removing jobs.
 
 use std::sync::Arc;
 

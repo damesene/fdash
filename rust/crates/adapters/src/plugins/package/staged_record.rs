@@ -1,5 +1,4 @@
-//! Counterpart of `StagedRecordSchema` in
-//! `packages/adapters-node/src/plugins/package/fs-plugin-package-manager.ts`.
+//! What is remembered of an uploaded package until the owner confirms it.
 
 use std::path::Path;
 

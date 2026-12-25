@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/idempotency`.
+//! Remembers what mutating requests led to, so that a repeated request gets the first answer (ADR-0017).
 
 use std::any::Any;
 use std::collections::{BTreeMap, HashMap};

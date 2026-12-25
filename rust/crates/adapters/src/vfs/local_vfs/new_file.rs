@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/write-new-file.ts`.
+//! Writes a file that did not exist, and removes it when that fails.
 
 use std::ffi::OsStr;
 use std::io;

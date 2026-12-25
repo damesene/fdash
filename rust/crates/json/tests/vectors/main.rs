@@ -1,4 +1,4 @@
-//! Counterpart of `tooling/rust-codegen`: replays how JavaScript reads and writes JSON.
+//! Replays the vectors of how JavaScript reads and writes JSON (made by `tooling/rust-codegen`).
 
 #![expect(
     clippy::disallowed_methods,

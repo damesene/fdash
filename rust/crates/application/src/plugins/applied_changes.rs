@@ -1,5 +1,4 @@
-//! No counterpart: what `PluginManager` in `packages/application/src/plugins/plugin-manager.ts` does with
-//! the package changes applied at the start.
+//! What the plugin manager does with the package changes applied at the start.
 
 use std::collections::HashMap;
 

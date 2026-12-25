@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/storage/json-user-settings-repository.ts`.
+//! The personal settings, a JSON file for each user.
 
 use std::path::{Path, PathBuf};
 

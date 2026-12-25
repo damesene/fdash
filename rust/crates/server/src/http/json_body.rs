@@ -1,4 +1,4 @@
-//! Counterpart of the content type parsers of Fastify, which read the bodies of the JSON routes.
+//! Reads the bodies of the JSON routes, within their limits.
 
 use fdash_application::ports::RequestMeta;
 use fdash_json::Json;

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/contracts/src/http/route.ts`.
+//! What describes an HTTP route: its method and which of its bodies are streams.
 
 mod query_string;
 mod revision;

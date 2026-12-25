@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/child-counts.test.ts`.
+//! The numbers of items in the folders of a listing.
 
 use std::path::Path;
 use std::sync::Arc;

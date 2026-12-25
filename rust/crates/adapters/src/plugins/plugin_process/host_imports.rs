@@ -1,4 +1,4 @@
-//! Counterpart of the host imports in `packages/adapters-node/src/plugins/plugin-host-process.ts`.
+//! Serves what plugin code asks of the core.
 
 use std::fmt;
 use std::sync::Arc;

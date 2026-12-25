@@ -1,4 +1,4 @@
-//! Counterpart of `packages/domain/src/conflict.ts`.
+//! The names tried for the conflict policy `rename`: `name (2).ext`, `name (3).ext` and so on.
 
 use crate::entry_name::EntryName;
 

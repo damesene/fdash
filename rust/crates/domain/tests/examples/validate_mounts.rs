@@ -1,4 +1,4 @@
-//! Counterpart of the part "with mounts and plugin operations" of `plan-validator.test.ts`.
+//! The checks of plans with mounts and plugin operations.
 
 use fdash_domain::{Operation, PluginOperation};
 use fdash_json::Json;

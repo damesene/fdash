@@ -1,4 +1,4 @@
-//! Counterpart of the parts on plans of `job-use-cases.test.ts`.
+//! Preparing, showing and submitting plans.
 
 use std::sync::Arc;
 

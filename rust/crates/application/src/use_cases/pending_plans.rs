@@ -1,4 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/pending-plans.ts`.
+//! Shows and drops a plan that waits for its confirmation.
 
 use fdash_domain::{DomainError, PlanId, UserIdentity};
 

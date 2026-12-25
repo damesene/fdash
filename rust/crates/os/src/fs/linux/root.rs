@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/vfs/local-path-resolver.ts` on Linux.
+//! The folder of a root on Linux, and the way to a path below it.
 
 use std::ffi::{OsStr, OsString};
 use std::io;

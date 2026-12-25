@@ -1,5 +1,4 @@
-//! Counterpart of `packages/application/src/use-cases/plugins.ts`; `PluginAdmin` is in
-//! `plugins/admin.rs`.
+//! Lists plugins, enables and disables them. `PluginAdmin` is in `plugins/admin.rs`.
 
 use std::sync::Arc;
 

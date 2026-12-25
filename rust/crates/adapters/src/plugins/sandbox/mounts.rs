@@ -1,4 +1,4 @@
-//! Counterpart of the mounts in `packages/job-runtime/src/plugin-sandbox/plan-plugins.ts`.
+//! The mounted roots a job reads from, opened in its sandboxes.
 
 use std::collections::HashMap;
 use std::sync::Arc;

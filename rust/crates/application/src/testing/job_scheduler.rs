@@ -1,4 +1,4 @@
-//! Counterpart of `FakeJobScheduler` in `fake-job-control.ts`.
+//! A scheduler that only records what it is asked.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

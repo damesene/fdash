@@ -1,4 +1,4 @@
-//! Counterpart of `FakeWorker` and `FakeWorkerPool` in `fake-job-control.ts`.
+//! Workers played by the test.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/src/plugins/package/zip-extract.test.ts`.
+//! Unpacking plugin packages, and the ones that are refused.
 
 use fdash_adapters::plugins::package::{PackageError, ZipLimits, extract_zip};
 use fdash_domain::DomainErrorCode;
