@@ -33,7 +33,8 @@ brief disagree, the brief wins and this file must be fixed.
    tests; never delete them.
 9. Everything in the repository is written in English. Never use an em dash. (The owner prefers to be
    addressed in Czech in conversation.)
-10. Work on branch `dev`. Never merge into `main`, never force-push.
+10. Work on branch `dev`. `main` holds what is released: it moves only at a release, only with the owner's yes and only
+    forward to a commit of `dev` (docs/releasing.md "Branches"). Never force-push.
 11. Every change that users notice adds a line under "Unreleased" in the same change: in `CHANGELOG.md`, or in
     `apps/desktop/CHANGELOG.md` when only the desktop app has it (docs/releasing.md "Changelog").
 

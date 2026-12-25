@@ -26,6 +26,16 @@ Both lines ship the release build of the core in `rust/`. The plugin host and th
 process (docs/architecture.md "Runtime bundles"), not minified; the web bundle is minified by
 Vite; nothing is obfuscated.
 
+## Branches
+
+Development happens on `dev`. A release goes through `main`: when `dev` is ready and its CI is green, `main` moves forward to
+that commit, and the tags are set on `main`. Nothing is committed to `main` directly, so it never holds anything that `dev`
+does not, and it always shows the README and the changelog of the last release.
+
+```sh
+git push origin <commit of dev>:main   # refused unless main only moves forward
+```
+
 ## Version numbers
 
 Owner decision of 2026-12-25, for both lines from their first release on:
@@ -105,7 +115,7 @@ publish.
 
 ## Releasing a server version
 
-1. Make sure `dev` is merged into the commit you release and that its CI run is green (a tag push
+1. Finish the steps 2 to 4 on `dev` and wait until the CI run of the commit is green (a tag push
    does not run `ci.yml`).
 2. Update the README where it describes the state of the project (it becomes the Docker Hub
    overview).
@@ -120,10 +130,12 @@ publish.
    changelog or with lines left under "Unreleased", one without the mark, and one when a file that
    an earlier release marked is gone or marked anew. To take a mark back, see "Taking a mark back".
 4. Preview the notes if you like: `pnpm release:notes v0.9.0`.
-5. Tag and push the tag:
+5. Move `main` to the commit ([Branches](#branches)), tag it and push the tag:
 
    ```sh
-   git tag -a v0.9.0 -m "fdash 0.9.0"
+   git fetch origin
+   git push origin origin/dev:main
+   git tag -a v0.9.0 -m "fdash 0.9.0" origin/main
    git push origin v0.9.0
    ```
 
@@ -189,7 +201,8 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
    `apps/desktop/package.json`. When a version of the plugin API or the HTTP API is in no release yet, the
    desktop release is the first with it: run `pnpm api:update --release desktop-v0.1.0`, which writes nothing otherwise.
    Commit, push, wait for CI.
-2. Tag and push: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
+2. Move `main` to the commit ([Branches](#branches)), then tag it and push the tag:
+   `git tag -a desktop-v0.1.0 -m "fdash desktop 0.1.0" origin/main && git push origin desktop-v0.1.0`.
 3. The workflow's `desktop-build` job checks the tag and builds on two runners, unsigned:
    Linux (AppImage and deb) and Windows (NSIS, **experimental**: for a tag `continue-on-error`,
    a failed Windows build is left out of the draft). Each build installs the workspace and runs
