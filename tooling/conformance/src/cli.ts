@@ -8,7 +8,7 @@ import { recording } from "./api-coverage/record.ts";
 import { BUILT_VARIABLE, builtinPlugins } from "./harness/builtin-plugin.ts";
 import { REPOSITORY, TARGET_VARIABLE } from "./harness/target.ts";
 import { type ConformanceOptions, isComplete, parseOptions, USAGE } from "./options.ts";
-import { FAULT_BUILD } from "./rust-executables.ts";
+import { buildWithFaults } from "./rust-executables.ts";
 
 /** Makes and installs a plugin from the template, which takes long. */
 const TEMPLATE_CASE = "**/plugin-package.conformance.ts";
@@ -32,10 +32,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (target.executable === undefined) {
     if (!(await buildDebug(REPOSITORY))) return 1;
     // The executable with faults is only ever a worker.
-    if (faults) {
-      const built = run("cargo", FAULT_BUILD, process.env);
-      if (built !== 0) return built;
-    }
+    if (faults && !(await buildWithFaults(REPOSITORY))) return 1;
   }
   const vitest = join(REPOSITORY, "node_modules", "vitest", "vitest.mjs");
   const args = ["--config", join(REPOSITORY, "vitest.conformance.config.ts"), ...vitestArgs];

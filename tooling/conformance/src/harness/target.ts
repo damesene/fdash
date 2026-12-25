@@ -1,11 +1,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repositoryServer } from "@fdash-app/dev/repository-core";
 import { bundleRuntime, PLUGIN_HOST_ENTRY } from "../../../docker/bundle-runtime.mjs";
 import { debugExecutable } from "../../../rust/cargo.mjs";
 import type { ConformanceTarget } from "../options.ts";
-import { FAULT_TARGET_FOLDER } from "../rust-executables.ts";
+import { faultExecutable } from "../rust-executables.ts";
 
 export const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
 
@@ -14,7 +14,7 @@ export const TARGET_VARIABLE = "FDASH_CONFORMANCE_TARGET";
 
 const EXECUTABLE = debugExecutable(REPOSITORY);
 /** The one of `--faults`, in a folder of its own (`rust-executables.ts`). It is only ever a worker. */
-export const FAULT_EXECUTABLE = join(REPOSITORY, FAULT_TARGET_FOLDER, "debug", basename(EXECUTABLE));
+export const FAULT_EXECUTABLE = faultExecutable(REPOSITORY);
 
 /** The target of this run: the debug build when Vitest was started without the command line. */
 export function currentTarget(): ConformanceTarget {
