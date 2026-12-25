@@ -1,7 +1,7 @@
 import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
-import { fakeBrowseContext } from "../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
 import { type WhenContextSource, whenContext, whenLookup } from "./when-context.ts";
@@ -41,7 +41,7 @@ function setup(writable = (path: VfsPathDto) => path.rootId === "media" && path.
       workspace,
       dispatch,
       rowsOf: (panel) => {
-        const location = workspace.panels[panel].tabs[0]?.location ?? null;
+        const location = folderIn(workspace.panels[panel].tabs[0]).location ?? null;
         if (location === null) return rootRows([]);
         const view = viewEntries(entryRows(ENTRIES), {
           sort: { key: "name", dir: "asc" },

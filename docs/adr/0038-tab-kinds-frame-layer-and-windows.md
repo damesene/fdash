@@ -44,7 +44,7 @@ registered in one web-core registry (`TAB_KINDS`), each declaring:
   frame layer's limits).
 
 Code reads a tab's folder only through `folderOf(tab)` (done 2026-12-23, m6-change-amplification
-B4, enforced by `tab-folder.test.ts`), so the move to kinds changes `folderOf`, not its callers.
+B4, enforced by `tab-kinds.test.ts`), so the move to kinds changes `folderOf`, not its callers.
 Commands that only make sense for a folder say so with a when clause on `tab.kind` (ADR-0025),
 not with checks in their code. `folder` is migrated first with no change in behaviour, then
 `viewer` is added. A plugin page kind later uses a new frame slot `tab` next to `viewer` and
@@ -208,9 +208,13 @@ amendment holds.
 5. **A kind also says** which folder a tab belongs to, which archives it needs open and which keys mean something else
    while its tab is active.
 6. **Stored data may be less than the live data**: the folder kind's codec leaves out history and selection, as before.
-7. **Order of work.** The viewer over the whole window stops being a modal dialog before the frame layer comes, since a
+7. **The fields of a tab** are named `kindId` and `kindData`, not `kind` and `data`. The names are used for nothing else, so
+   a check finds every read outside `tab-kinds/`. The stored form keeps `kind` and `data`.
+8. **To belong to a folder is not to list it.** `folderOf(tab)` answers the first: the address, a new tab and "copy path"
+   use it. Everything that acts on a folder the user sees asks `listedFolder(tab)`, which is empty for a viewer.
+9. **Order of work.** The viewer over the whole window stops being a modal dialog before the frame layer comes, since a
    modal dialog makes everything outside it unreachable. The view state comes after the viewer kind.
-8. **Live moves between Electron windows are open.** The spike moved a `WebContentsView`, but plugin pages in the app are
-   iframes, which cannot become views without a reload, and a view lies above everything the window's page draws.
-   Detaching is first built with a reload and the restored view state. A spike on Windows and the owner decide about
-   live moves after that; the owner's requirement of a move without a reload stands until then.
+10. **Live moves between Electron windows are open.** The spike moved a `WebContentsView`, but plugin pages in the app are
+    iframes, which cannot become views without a reload, and a view lies above everything the window's page draws.
+    Detaching is first built with a reload and the restored view state. A spike on Windows and the owner decide about
+    live moves after that; the owner's requirement of a move without a reload stands until then.

@@ -3,7 +3,8 @@ import {
   activeTab,
   type CoreClient,
   entryRows,
-  folderOf,
+  type FolderData,
+  folderData,
   itemCount,
   type ListingNarrowing,
   narrowView,
@@ -40,6 +41,17 @@ export interface PanelView {
 
 /** How a tab's view is narrowed (a module such as the filter decides), `null` for no narrowing. */
 export type NarrowingOf = (tab: TabState) => ListingNarrowing | null;
+
+const NO_ROWS: readonly Row[] = [];
+/** The view of a tab that lists nothing: no row a command could act on. */
+const NOTHING_LISTED: PanelView = {
+  status: "ready",
+  error: undefined,
+  rows: NO_ROWS,
+  total: 0,
+  fetching: false,
+  narrowed: null,
+};
 
 const NO_NARROWING: NarrowingOf = () => null;
 
@@ -96,7 +108,8 @@ export async function fetchListing(
 }
 
 /**
- * What a tab shows: the roots overview, or a folder's listing. Hidden entries are always fetched and
+ * What a tab lists: the roots overview, or a folder's entries; a tab without a folder of its own
+ * (`undefined`) lists nothing and fetches no listing. Hidden entries are always fetched and
  * filtered here, so toggling them needs no request; pages of a large listing are joined.
  *
  * A narrowed tab (type to filter) filters the listing here while the client holds all of it; until
@@ -104,13 +117,13 @@ export async function fetchListing(
  * events refresh both under the `listing` key.
  */
 export function usePanelView(
-  tab: TabState,
+  shown: FolderData | undefined,
   collator: Intl.Collator,
   narrowing: ListingNarrowing | null = null,
 ): PanelView {
   const client = useCoreClient();
   const roots = useRoots();
-  const folder = folderOf(tab);
+  const folder = shown?.location ?? null;
   const text = folder === null ? null : formatPathText(folder);
   const listing = useQuery({
     queryKey: listingQueryKey(text ?? ""),
@@ -131,15 +144,19 @@ export function usePanelView(
       folder === null ? rootRows(roots.data ?? []) : entryRows((byCore ? filtered.data : listing.data) ?? []),
     [folder, roots.data, listing.data, filtered.data, byCore],
   );
+  const sort = shown?.sort;
+  const showHidden = shown?.showHidden ?? false;
   const loaded = source.data !== undefined;
   const whole = useMemo(() => {
-    const entries = viewEntries(all, { sort: tab.sort, showHidden: tab.showHidden, collator });
+    if (sort === undefined) return NO_ROWS;
+    const entries = viewEntries(all, { sort, showHidden, collator });
     return loaded ? withParentRow(entries, folder) : entries;
-  }, [all, tab.sort, tab.showHidden, collator, loaded, folder]);
+  }, [all, sort, showHidden, collator, loaded, folder]);
   const rows = useMemo(
     () => (narrowing === null || byCore ? whole : narrowView(whole, narrowing)),
     [whole, narrowing, byCore],
   );
+  if (shown === undefined) return NOTHING_LISTED;
   const error = source.error instanceof CoreCallError ? source.error : undefined;
   return {
     status: source.isPending ? "loading" : source.isError ? "error" : "ready",
@@ -167,8 +184,8 @@ export function usePanelViews(
 } {
   const tabs = [activeTab(workspace, 0), activeTab(workspace, 1)] as const;
   const views = [
-    usePanelView(tabs[0], collator, narrowingOf(tabs[0])),
-    usePanelView(tabs[1], collator, narrowingOf(tabs[1])),
+    usePanelView(folderData(tabs[0]), collator, narrowingOf(tabs[0])),
+    usePanelView(folderData(tabs[1]), collator, narrowingOf(tabs[1])),
   ] as const;
   const rowsRef = useRef<readonly [readonly Row[], readonly Row[]]>([views[0].rows, views[1].rows]);
   rowsRef.current = [views[0].rows, views[1].rows];

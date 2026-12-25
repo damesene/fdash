@@ -12,7 +12,7 @@ import { isEntryRow } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
 import { writableActiveFolder } from "../targets/writable-location.ts";
-import { activeTab, folderOf, sameLocation } from "../workspace/workspace-state.ts";
+import { activeFolder, activeTab, folderOf, sameLocation } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -73,9 +73,10 @@ function here(context: FileContext): VfsPathDto | null {
  * marked, entry actions have no target and are disabled.
  */
 export function actionItems(context: FileContext): readonly ActionItem[] {
-  if (here(context) === null) return [];
+  const folder = activeFolder(context.workspace);
+  if (folder === undefined || folder.location === null) return [];
   const rows = context.rowsOf(context.workspace.activePanel) ?? [];
-  return targetRows(activeTab(context.workspace), rows, context.menuScope)
+  return targetRows(folder, rows, context.menuScope)
     .filter(isEntryRow)
     .map((row) => ({ path: row.path, displayName: row.displayName }));
 }

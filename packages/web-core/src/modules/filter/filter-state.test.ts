@@ -5,10 +5,11 @@ import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";
 import { entryRows, nameCollator, viewEntries, withParentRow } from "../../listing/listing-view.ts";
 import { narrowingChange, narrowView } from "../../listing/narrowing.ts";
-import { fakeBrowseContext } from "../../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import {
   activeTab,
+  createTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type WorkspaceAction,
@@ -62,7 +63,7 @@ function setup() {
   };
   /** What the app does after the view changed: unmark what is hidden, move the cursor. */
   const settle = () => {
-    const change = narrowingChange(activeTab(workspace), shown());
+    const change = narrowingChange(folderIn(activeTab(workspace)), shown());
     if (change.unmark.length > 0) dispatch({ type: "select", names: change.unmark, mode: "remove" });
     if (change.cursor !== undefined) dispatch({ type: "setCursor", name: change.cursor });
   };
@@ -81,7 +82,8 @@ function setup() {
       settle();
     },
     dispatch,
-    tab: () => activeTab(workspace),
+    tabId: () => activeTab(workspace).id,
+    folder: () => folderIn(activeTab(workspace)),
     shownNames: () => shown().map((row) => row.name),
     filters: () => filters,
     workspace: () => workspace,
@@ -90,7 +92,7 @@ function setup() {
 
 describe("the filters of the tabs", () => {
   it("open with the first typed character, grow as the user types and close", () => {
-    const tab = { ...activeTab(createWorkspace({ panels: ["a", "b"], tabs: ["t", "u"] })), location: docs };
+    const tab = createTab("t", docs, DEFAULT_TAB_DEFAULTS);
     const typed = typeInFilter(typeInFilter(NO_FILTERS, tab, "m"), tab, " f");
     expect(typed).toEqual({ t: { query: "m f", location: docs } });
     expect(setFilter(typed, tab)).toBe(typed);
@@ -118,11 +120,11 @@ describe("the filters of the tabs", () => {
   });
 
   it("keep each tab's own filter", () => {
-    const { filter, dispatch, tab, filters, workspace } = setup();
+    const { filter, dispatch, tabId, filters, workspace } = setup();
     filter("note");
-    const first = tab().id;
+    const first = tabId();
     dispatch({ type: "openTab", panel: 0, id: "l2", location: docs, defaults: DEFAULT_TAB_DEFAULTS });
-    expect(tab().id).toBe("l2");
+    expect(tabId()).toBe("l2");
     expect(filters()[first]?.query).toBe("note");
     expect(filters().l2).toBeUndefined();
     expect(reconcileFilters(filters(), workspace())).toBe(filters());
@@ -139,35 +141,35 @@ describe("a filtered tab", () => {
   });
 
   it("unmarks what it hides, keeps marks that still match, and never brings marks back", () => {
-    const { filter, clear, dispatch, tab } = setup();
+    const { filter, clear, dispatch, folder } = setup();
     dispatch({ type: "select", names: ["MyFolder", "my-folder", "notes.txt"], mode: "replace" });
     filter("folder");
-    expect(tab().selection).toEqual(["MyFolder", "my-folder"]);
+    expect(folder().selection).toEqual(["MyFolder", "my-folder"]);
     filter("my-");
-    expect(tab().selection).toEqual(["my-folder"]);
+    expect(folder().selection).toEqual(["my-folder"]);
     clear();
-    expect(tab().selection).toEqual(["my-folder"]);
+    expect(folder().selection).toEqual(["my-folder"]);
   });
 
   it("selects all and inverts only what it shows", async () => {
-    const { filter, clear, run, tab } = setup();
+    const { filter, clear, run, folder } = setup();
     filter("folder");
     await run("selection.all");
-    expect(tab().selection).toEqual(["my-folder", "MyFolder"]);
+    expect(folder().selection).toEqual(["my-folder", "MyFolder"]);
     clear();
-    expect(tab().selection).toEqual(["my-folder", "MyFolder"]);
+    expect(folder().selection).toEqual(["my-folder", "MyFolder"]);
     filter("o");
     await run("selection.invert");
     // Shown: Česky.md? no; my-folder, MyFolder, notes.txt; invert marks notes.txt only.
-    expect(tab().selection).toEqual(["notes.txt"]);
+    expect(folder().selection).toEqual(["notes.txt"]);
   });
 
   it("keeps the cursor on its row while shown, else moves it to the first shown row", () => {
-    const { filter, dispatch, tab } = setup();
+    const { filter, dispatch, folder } = setup();
     dispatch({ type: "setCursor", name: "notes.txt" });
     filter("note");
-    expect(tab().cursor).toBe("notes.txt");
+    expect(folder().cursor).toBe("notes.txt");
     filter("m f");
-    expect(tab().cursor).toBe("my-folder");
+    expect(folder().cursor).toBe("my-folder");
   });
 });

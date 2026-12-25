@@ -6,9 +6,12 @@
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import {
   createTab,
+  folderData,
   type PanelIndex,
   type PanelState,
   sameLocation,
+  type TabLocation,
+  type TabState,
   type WorkspaceAction,
   type WorkspaceState,
 } from "./workspace-state.ts";
@@ -29,10 +32,14 @@ export function replaceTabs(state: WorkspaceState, action: ReplaceTabs): Workspa
     ...[...kept(0), ...kept(1)].map((tab) => tab.id),
   ];
   if (new Set([...ids, ...action.emptyIds]).size !== ids.length + 2) return state;
+  const shows = (tab: TabState, location: TabLocation) => {
+    const folder = folderData(tab);
+    return folder !== undefined && sameLocation(folder.location, location);
+  };
   const fill = (index: PanelIndex): PanelState => {
     const locked = kept(index);
     const added = action.panels[index]
-      .filter((tab) => !locked.some((lockedTab) => sameLocation(lockedTab.location, tab.location)))
+      .filter((tab) => !locked.some((lockedTab) => shows(lockedTab, tab.location)))
       .slice(0, MAX_TABS_PER_PANEL - locked.length)
       .map((tab) => createTab(tab.id, tab.location, action.defaults));
     const tabs = [...locked, ...added];

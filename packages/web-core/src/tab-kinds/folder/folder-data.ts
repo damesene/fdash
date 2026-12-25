@@ -32,13 +32,22 @@ export interface FolderData {
   readonly trail: TabLocation;
 }
 
+/** The view options of a folder, as a new tab beside it takes them. */
+export function viewOptions({ sort, viewMode, showHidden }: FolderData): TabDefaults {
+  return { sort, viewMode, showHidden };
+}
+
 /** A folder just opened: no history, nothing marked. */
-export function newFolderData(location: TabLocation, defaults: TabDefaults): FolderData {
+export function newFolderData(
+  location: TabLocation,
+  defaults: TabDefaults,
+  cursor: EntryNameDto | null = null,
+): FolderData {
   return {
     location,
     history: { back: [], forward: [] },
     selection: [],
-    cursor: null,
+    cursor,
     sort: defaults.sort,
     viewMode: defaults.viewMode,
     showHidden: defaults.showHidden,

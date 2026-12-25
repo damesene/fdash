@@ -7,13 +7,8 @@ import type { ActionItem } from "../commands/file-commands.ts";
 import { isEntryRow, type Row } from "../listing/listing-view.ts";
 import { markedRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
-import {
-  type EntryNameDto,
-  folderOf,
-  type PanelIndex,
-  sameName,
-  type TabState,
-} from "../workspace/workspace-state.ts";
+import type { FolderData } from "../tab-kinds/folder/index.ts";
+import { type EntryNameDto, type PanelIndex, sameName } from "../workspace/workspace-state.ts";
 
 /**
  * What is under the pointer during a drag: a tab (its folder), a panel's list outside its rows
@@ -45,15 +40,15 @@ export interface DragPayload {
   readonly single: EntryNameDto | null;
 }
 
-function pressedRow(tab: TabState, rows: readonly Row[], index: number | null): Row | null {
-  if (index === null || folderOf(tab) === null) return null;
+function pressedRow(folder: FolderData, rows: readonly Row[], index: number | null): Row | null {
+  if (index === null || folder.location === null) return null;
   const row = rows[index];
   // Roots and the parent row are not dragged.
   return row === undefined || !isEntryRow(row) ? null : row;
 }
 
-const isSelected = (tab: TabState, name: EntryNameDto) =>
-  tab.selection.some((selected) => sameName(selected, name));
+const isSelected = (folder: FolderData, name: EntryNameDto) =>
+  folder.selection.some((selected) => sameName(selected, name));
 
 /**
  * Whether a drag may start from the row pressed (`null`: the press was not on a row). A mouse
@@ -61,23 +56,27 @@ const isSelected = (tab: TabState, name: EntryNameDto) =>
  * long-press elsewhere still selects.
  */
 export function canStartDrag(
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   index: number | null,
   pointer: "mouse" | "touch",
 ): boolean {
-  const row = pressedRow(tab, rows, index);
+  const row = pressedRow(folder, rows, index);
   if (row === null) return false;
-  return pointer === "mouse" || (inSelectionMode(tab) && isSelected(tab, row.name));
+  return pointer === "mouse" || (inSelectionMode(folder) && isSelected(folder, row.name));
 }
 
 /** What a drag from row `index` carries: the selection when the row is in it, else the row. */
-export function dragPayload(tab: TabState, rows: readonly Row[], index: number | null): DragPayload | null {
-  const row = pressedRow(tab, rows, index);
-  const from = folderOf(tab);
+export function dragPayload(
+  folder: FolderData,
+  rows: readonly Row[],
+  index: number | null,
+): DragPayload | null {
+  const row = pressedRow(folder, rows, index);
+  const from = folder.location;
   if (row === null || from === null) return null;
-  const inSelection = isSelected(tab, row.name);
-  const chosen = inSelection ? markedRows(tab, rows) : [row];
+  const inSelection = isSelected(folder, row.name);
+  const chosen = inSelection ? markedRows(folder, rows) : [row];
   return {
     from,
     items: chosen.map((item) => ({ path: item.path, displayName: item.displayName })),

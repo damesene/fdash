@@ -8,12 +8,13 @@
  */
 
 import type { Layout } from "../layout/layout-policy.ts";
-import { folderOf, sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
+import type { FolderData } from "../tab-kinds/folder/index.ts";
+import { sameName, type WorkspaceAction } from "../workspace/workspace-state.ts";
 import { isParentRow, type Row, rangeNames } from "./listing-view.ts";
 
-/** Whether a tab is in selection mode. */
-export function inSelectionMode(tab: TabState): boolean {
-  return tab.selection.length > 0;
+/** Whether a tab is in selection mode, by its folder data (none: a tab that lists nothing). */
+export function inSelectionMode(folder: FolderData | undefined): boolean {
+  return folder !== undefined && folder.selection.length > 0;
 }
 
 /**
@@ -21,8 +22,8 @@ export function inSelectionMode(tab: TabState): boolean {
  * single layout while the shown tab is in selection mode. The app adds a back entry for as long as
  * this holds (`Platform.pushBackEntry`) and runs `selection.clear` when it is used.
  */
-export function backEndsSelection(layout: Layout, tab: TabState): boolean {
-  return layout === "single" && inSelectionMode(tab);
+export function backEndsSelection(layout: Layout, folder: FolderData | undefined): boolean {
+  return layout === "single" && inSelectionMode(folder);
 }
 
 /**
@@ -44,7 +45,7 @@ const NOTHING: TouchOutcome = { intent: "none", actions: [] };
  * A tap on row `index` outside its icon: opens it, in selection mode too (owner decision
  * 2026-12-20, brief 11.7 item 5, after MiXplorer). The selection is left as it is.
  */
-export function tapRow(_tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
+export function tapRow(_folder: FolderData, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
   if (row === undefined) return NOTHING;
   return { intent: "open", actions: [{ type: "setCursor", name: row.name }] };
@@ -55,10 +56,10 @@ export function tapRow(_tab: TabState, rows: readonly Row[], index: number): Tou
  * selected it starts selection mode. The roots overview and the parent row have no selection:
  * there it opens.
  */
-export function tapRowIcon(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
+export function tapRowIcon(folder: FolderData, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
   if (row === undefined) return NOTHING;
-  if (folderOf(tab) === null || isParentRow(row)) return tapRow(tab, rows, index);
+  if (folder.location === null || isParentRow(row)) return tapRow(folder, rows, index);
   return {
     intent: "select",
     actions: [
@@ -74,15 +75,15 @@ export function tapRowIcon(tab: TabState, rows: readonly Row[], index: number): 
  * touched, and on a selected row it starts a drag. The roots overview and the parent row have no
  * selection: nothing happens there.
  */
-export function longPressRow(tab: TabState, rows: readonly Row[], index: number): TouchOutcome {
+export function longPressRow(folder: FolderData, rows: readonly Row[], index: number): TouchOutcome {
   const row = rows[index];
-  if (row === undefined || folderOf(tab) === null || isParentRow(row)) return NOTHING;
+  if (row === undefined || folder.location === null || isParentRow(row)) return NOTHING;
   const cursor: WorkspaceAction = { type: "setCursor", name: row.name };
-  if (!inSelectionMode(tab)) {
+  if (!inSelectionMode(folder)) {
     return { intent: "select", actions: [{ type: "select", names: [row.name], mode: "replace" }, cursor] };
   }
-  if (tab.selection.some((name) => sameName(name, row.name))) return { intent: "drag", actions: [] };
+  if (folder.selection.some((name) => sameName(name, row.name))) return { intent: "drag", actions: [] };
   // From the last item touched (the cursor); without one, just this row.
-  const names = rangeNames(rows, tab.cursor, row.name);
+  const names = rangeNames(rows, folder.cursor, row.name);
   return { intent: "select", actions: [{ type: "select", names, mode: "add" }, cursor] };
 }

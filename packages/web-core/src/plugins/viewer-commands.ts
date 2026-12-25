@@ -4,7 +4,7 @@ import type { Command } from "../commands/command-registry.ts";
 import { viewedFile } from "../commands/viewer-controls.ts";
 import type { Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
-import { activeTab } from "../workspace/workspace-state.ts";
+import { activeFolder } from "../workspace/workspace-state.ts";
 
 /** View and "Open with…" run in the browse context, which carries the viewers (`ViewerControls`). */
 export type ViewerCommandContext = BrowseContext;
@@ -15,7 +15,8 @@ export type ViewerCommandContext = BrowseContext;
  */
 function viewable(context: ViewerCommandContext): Row | undefined {
   const rows = context.rowsOf(context.workspace.activePanel) ?? [];
-  const targets = targetRows(activeTab(context.workspace), rows, context.menuScope);
+  const folder = activeFolder(context.workspace);
+  const targets = folder === undefined ? [] : targetRows(folder, rows, context.menuScope);
   const [row] = targets;
   if (targets.length !== 1 || row?.kind !== "file") return undefined;
   return (context.viewers?.count(row) ?? 0) > 0 ? row : undefined;

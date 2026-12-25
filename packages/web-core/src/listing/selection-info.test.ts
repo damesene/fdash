@@ -1,5 +1,6 @@
 import type { EntryDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
+import { folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { activeTab, createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
 import { entryRows } from "./listing-view.ts";
@@ -31,7 +32,7 @@ function state(selection: readonly string[], cursor: string | null = null): Work
 
 describe("selectionInfo", () => {
   it("describes the one selected item, or the cursor item without a selection", () => {
-    expect(selectionInfo(activeTab(state(["a.mp3"])), rows)).toEqual({
+    expect(selectionInfo(folderIn(activeTab(state(["a.mp3"]))), rows)).toEqual({
       kind: "one",
       item: {
         name: "a.mp3",
@@ -42,13 +43,13 @@ describe("selectionInfo", () => {
         mtimeMs: 1000,
       },
     });
-    const album = selectionInfo(activeTab(state([], "Album")), rows);
+    const album = selectionInfo(folderIn(activeTab(state([], "Album"))), rows);
     expect(album).toMatchObject({ kind: "one", item: { name: "Album", type: "folder", childCount: 12 } });
     expect(album.kind === "one" ? album.item.size : "none").toBeUndefined();
   });
 
   it("sums the files of several items; folders count but add no size", () => {
-    expect(selectionInfo(activeTab(state(["Album", "a.mp3", "b.txt"])), rows)).toEqual({
+    expect(selectionInfo(folderIn(activeTab(state(["Album", "a.mp3", "b.txt"]))), rows)).toEqual({
       kind: "many",
       count: 3,
       files: 2,
@@ -59,11 +60,11 @@ describe("selectionInfo", () => {
   });
 
   it("describes the cursor item alone with the scope cursor", () => {
-    const tab = activeTab(state(["a.mp3", "b.txt"], "Album"));
-    expect(selectionInfo(tab, rows, "cursor")).toMatchObject({ kind: "one", item: { name: "Album" } });
+    const folder = folderIn(activeTab(state(["a.mp3", "b.txt"], "Album")));
+    expect(selectionInfo(folder, rows, "cursor")).toMatchObject({ kind: "one", item: { name: "Album" } });
   });
 
   it("has nothing to describe in an empty folder", () => {
-    expect(selectionInfo(activeTab(state([])), [])).toEqual({ kind: "none" });
+    expect(selectionInfo(folderIn(activeTab(state([]))), [])).toEqual({ kind: "none" });
   });
 });

@@ -1,6 +1,6 @@
 import type { RootDto } from "@fdash-app/contracts";
 import { cn } from "@fdash-app/ui-kit";
-import type { ListingNarrowing, Page, PanelIndex, TabState } from "@fdash-app/web-core";
+import type { FolderData, ListingNarrowing, Page, PanelIndex, TabState } from "@fdash-app/web-core";
 import type { RefObject } from "react";
 import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
@@ -32,6 +32,7 @@ export function pageKey(page: Page | undefined): string {
  */
 export function ShownTab({
   tab,
+  folder,
   panel,
   name,
   view,
@@ -39,6 +40,7 @@ export function ShownTab({
   listRef,
 }: {
   readonly tab: TabState;
+  readonly folder: FolderData;
   readonly panel: PanelIndex;
   readonly name: string;
   readonly view: PanelView;
@@ -60,7 +62,8 @@ export function ShownTab({
       {...drag.listeners}
     >
       <TabList
-        tab={tab}
+        tabId={tab.id}
+        folder={folder}
         view={view}
         roots={props.roots}
         formats={props.formats}
@@ -83,18 +86,21 @@ export const PAGE = "grid min-h-0 min-w-0 overflow-hidden";
 /** A tab next to the shown one: rendered for paging, but out of reach (inert) until shown. */
 export function NeighbourTab({
   tab,
+  folder,
   name,
   props,
 }: {
   readonly tab: TabState;
+  readonly folder: FolderData;
   readonly name: string;
   readonly props: PageProps;
 }) {
-  const view = usePanelView(tab, props.collator, props.narrowing(tab));
+  const view = usePanelView(folder, props.collator, props.narrowing(tab));
   return (
     <section aria-label={name} className={PAGE}>
       <TabList
-        tab={tab}
+        tabId={tab.id}
+        folder={folder}
         view={view}
         roots={props.roots}
         formats={props.formats}

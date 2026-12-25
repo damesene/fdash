@@ -4,6 +4,7 @@ import {
   activeTab,
   currentPageIndex,
   findTab,
+  folderData,
   type ListingNarrowing,
   type Page,
   pages,
@@ -65,6 +66,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { t } = useTranslation();
   const { workspace } = props;
   const shown = activeTab(workspace);
+  const shownFolder = folderData(shown);
   const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
   const [pathArea, setPathArea] = useState<HTMLElement | null>(null);
   // The shown list's scrolling element: a pull down counts only at its top, read when the finger
@@ -88,10 +90,12 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
       );
     }
     const tab = findTab(workspace, page.tabId);
-    if (tab === undefined) return null;
+    const folder = tab === undefined ? undefined : folderData(tab);
+    if (tab === undefined || folder === undefined) return null;
     return index === current ? (
       <ShownTab
         tab={tab}
+        folder={folder}
         panel={page.panel}
         name={panelName(page.panel)}
         view={props.view}
@@ -99,24 +103,27 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
         listRef={shownList}
       />
     ) : (
-      <NeighbourTab tab={tab} name={panelName(page.panel)} props={props} />
+      <NeighbourTab tab={tab} folder={folder} name={panelName(page.panel)} props={props} />
     );
   };
 
   return (
     <div className="relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
       <div ref={setPathArea} className="min-w-0">
-        <TabPathBar
-          tab={shown}
-          roots={props.roots}
-          label={t("panel.path", { panel: panelName(workspace.activePanel) })}
-          editToken={props.editToken}
-          onNavigate={props.onNavigate}
-          onSubmitPath={props.onSubmitPath}
-          onPathDone={props.onPathDone}
-          onPathMenu={(anchor) => props.onPathMenu(anchor)}
-          end={props.pathRowEnd}
-        />
+        {shownFolder === undefined ? null : (
+          <TabPathBar
+            tabId={shown.id}
+            folder={shownFolder}
+            roots={props.roots}
+            label={t("panel.path", { panel: panelName(workspace.activePanel) })}
+            editToken={props.editToken}
+            onNavigate={props.onNavigate}
+            onSubmitPath={props.onSubmitPath}
+            onPathDone={props.onPathDone}
+            onPathMenu={(anchor) => props.onPathMenu(anchor)}
+            end={props.pathRowEnd}
+          />
+        )}
       </div>
       {/* What modules draw over the list slides over it; nothing moves when it shows (W-3). */}
       <div className="relative grid min-h-0 min-w-0 overflow-hidden">

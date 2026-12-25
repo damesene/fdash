@@ -1,39 +1,34 @@
 /**
  * The workspace kept per device across reloads (brief 10.5, owner decision 2026-12-20): both
- * panels' tabs with folder, lock, cursor, sort and view options, each panel's active tab and the
- * active panel. Tab history, selections and tab ids are left out: history would make it large, a
- * selection is short-lived and ids are given again on load. The browser keeps it through the
- * `WorkspaceLayoutStore` port (`ports/`); this module defines the stored shape and reads it back.
+ * panels' tabs with their kind, lock and what the kind keeps (`TabDataCodec`; of a folder its place,
+ * cursor and view options), each panel's active tab and the active panel. Tab ids are left out: they are
+ * given again on load. The browser keeps it through the `WorkspaceLayoutStore` port (`ports/`); this
+ * module defines the stored shape and reads it back.
  */
-import { MAX_TABS_PER_PANEL, PathSegmentSchema, VfsPathSchema } from "@fdash-app/contracts";
+import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
+import { decodeTabDefaults, storedBeforeKinds } from "../tab-kinds/folder/index.ts";
+import { decodeKind, encodeKind, type StoredKind } from "../tab-kinds/tab-questions.ts";
+import { isRecord } from "./is-record.ts";
 import {
   createTab,
   DEFAULT_TAB_DEFAULTS,
-  type EntryNameDto,
   type PanelIndex,
   type PanelState,
-  type SortKey,
-  type SortSpec,
   type TabDefaults,
-  type TabLocation,
   type TabState,
-  type ViewMode,
   type WorkspaceState,
 } from "./workspace-state.ts";
 
 /**
  * Version of the stored form; a change adds a step to {@link MIGRATIONS} that turns the previous
- * version into the next. 1: the first version.
+ * version into the next. 1: every tab a folder, its fields beside `locked`. 2: tabs have a kind, which
+ * versions its own `data` (ADR-0038).
  */
-export const WORKSPACE_LAYOUT_SCHEMA_VERSION = 1;
+export const WORKSPACE_LAYOUT_SCHEMA_VERSION = 2;
 
-export interface StoredTab {
-  readonly location: TabLocation;
-  readonly cursor: EntryNameDto | null;
+/** A tab: its kind's part and its lock. */
+export interface StoredTab extends StoredKind {
   readonly locked: boolean;
-  readonly sort: SortSpec;
-  readonly viewMode: ViewMode;
-  readonly showHidden: boolean;
 }
 
 export interface StoredPanel {
@@ -69,14 +64,7 @@ export function encodeWorkspaceLayout(
     const { tabs, activeTabId } = state.panels[index];
     const active = tabs.findIndex((tab) => tab.id === activeTabId);
     return {
-      tabs: tabs.map((tab) => ({
-        location: tab.location,
-        cursor: tab.cursor,
-        locked: tab.locked,
-        sort: tab.sort,
-        viewMode: tab.viewMode,
-        showHidden: tab.showHidden,
-      })),
+      tabs: tabs.map((tab) => ({ ...encodeKind(tab), locked: tab.locked })),
       activeTab: Math.max(active, 0),
     };
   };
@@ -93,8 +81,23 @@ type WorkspaceLayoutMigrations = Readonly<
   Record<number, (stored: Record<string, unknown>) => Record<string, unknown>>
 >;
 
-/** Steps from each older version to the next; empty while there is only version 1. */
-const MIGRATIONS: WorkspaceLayoutMigrations = {};
+/** Steps from each older version to the next. */
+const MIGRATIONS: WorkspaceLayoutMigrations = { 1: withKinds };
+
+/** 1 to 2: every tab was a folder, stored as the first version of the folder kind's data. */
+function withKinds(stored: Record<string, unknown>): Record<string, unknown> {
+  const tab = (raw: unknown) => ({
+    ...storedBeforeKinds(raw),
+    locked: isRecord(raw) && raw.locked === true,
+  });
+  const panel = (raw: unknown) =>
+    isRecord(raw) && Array.isArray(raw.tabs) ? { ...raw, tabs: raw.tabs.map(tab) } : raw;
+  return {
+    ...stored,
+    schemaVersion: 2,
+    panels: Array.isArray(stored.panels) ? stored.panels.map(panel) : stored.panels,
+  };
+}
 
 /**
  * Brings a stored value to the current version; `undefined` when it is not one this code reads.
@@ -129,7 +132,7 @@ export function restoreWorkspace(
 ): RestoredWorkspace | undefined {
   const layout = migrateWorkspaceLayout(stored);
   if (layout === undefined || !Array.isArray(layout.panels)) return undefined;
-  const tabDefaults = decodeDefaults(layout.tabDefaults);
+  const tabDefaults = decodeTabDefaults(layout.tabDefaults, DEFAULT_TAB_DEFAULTS);
   const panel = (index: PanelIndex): PanelState => {
     const raw: unknown = (layout.panels as unknown[])[index];
     const rawTabs = isRecord(raw) && Array.isArray(raw.tabs) ? (raw.tabs as unknown[]) : [];
@@ -153,43 +156,9 @@ export function restoreWorkspace(
   return { workspace, tabDefaults };
 }
 
-const SORT_KEYS: readonly SortKey[] = ["name", "ext", "size", "mtime"];
-const VIEW_MODES: readonly ViewMode[] = ["details", "compact"];
-
+/** `undefined`: the tab cannot be read and is dropped. */
 function decodeTab(raw: unknown, defaults: TabDefaults, newTabId: () => string): TabState | undefined {
-  if (!isRecord(raw)) return undefined;
-  const location = raw.location === null ? null : VfsPathSchema.safeParse(raw.location);
-  if (location !== null && !location.success) return undefined;
-  const cursor = PathSegmentSchema.safeParse(raw.cursor);
-  // The breadcrumb trail is not stored: after a reload it starts at the tab's folder.
-  const options: TabDefaults = {
-    sort: decodeSort(raw.sort, defaults.sort),
-    viewMode: VIEW_MODES.find((mode) => mode === raw.viewMode) ?? defaults.viewMode,
-    showHidden: typeof raw.showHidden === "boolean" ? raw.showHidden : defaults.showHidden,
-  };
-  return {
-    ...createTab(newTabId(), location === null ? null : location.data, options),
-    cursor: cursor.success ? cursor.data : null,
-    locked: raw.locked === true,
-  };
-}
-
-function decodeDefaults(raw: unknown): TabDefaults {
-  if (!isRecord(raw)) return DEFAULT_TAB_DEFAULTS;
-  return {
-    sort: decodeSort(raw.sort, DEFAULT_TAB_DEFAULTS.sort),
-    viewMode: VIEW_MODES.find((mode) => mode === raw.viewMode) ?? DEFAULT_TAB_DEFAULTS.viewMode,
-    showHidden: typeof raw.showHidden === "boolean" ? raw.showHidden : DEFAULT_TAB_DEFAULTS.showHidden,
-  };
-}
-
-function decodeSort(raw: unknown, fallback: SortSpec): SortSpec {
-  if (!isRecord(raw)) return fallback;
-  const key = SORT_KEYS.find((candidate) => candidate === raw.key);
-  const dir = raw.dir === "asc" || raw.dir === "desc" ? raw.dir : undefined;
-  return key === undefined || dir === undefined ? fallback : { key, dir };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  const kept = isRecord(raw) ? decodeKind(raw, defaults) : undefined;
+  if (!isRecord(raw) || kept === undefined) return undefined;
+  return { id: newTabId(), ...kept, locked: raw.locked === true };
 }

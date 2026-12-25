@@ -7,6 +7,7 @@ import {
   type ListingNarrowing,
   nameCollator,
 } from "@fdash-app/web-core";
+import { folderIn } from "@fdash-app/web-core/testing";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -97,11 +98,24 @@ describe("fetchListing", () => {
   });
 });
 
+describe("the view of a tab that lists nothing", () => {
+  it("has no rows a command could act on and asks for no listing", async () => {
+    const core = fakeCore();
+    const { result } = renderHookWithApp(() => usePanelView(undefined, nameCollator("en")), core.client);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.rows).toEqual([]);
+    expect(core.filters).toEqual([]);
+  });
+});
+
 describe("a narrowed panel view", () => {
   it("asks the core to filter while the whole listing has not arrived, then filters itself", async () => {
     const core = fakeCore();
-    const tab = { ...createTab("t", big, DEFAULT_TAB_DEFAULTS) };
-    const { result } = renderHookWithApp(() => usePanelView(tab, nameCollator("en"), narrowing), core.client);
+    const folder = folderIn(createTab("t", big, DEFAULT_TAB_DEFAULTS));
+    const { result } = renderHookWithApp(
+      () => usePanelView(folder, nameCollator("en"), narrowing),
+      core.client,
+    );
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(core.filters).toEqual([undefined, "folder"]);
     expect(names(result.current)).toEqual(["..", "my-folder", "MyFolder"]);
@@ -139,8 +153,8 @@ describe("a narrowed panel view", () => {
       { ...shown, narrowed: null },
     ] as const;
     renderHook(() => useNarrowedSelection(store, views));
-    const tab = store.getState().panels[0].tabs[0];
-    expect(tab?.selection).toEqual(["MyFolder"]);
-    expect(tab?.cursor).toBe("MyFolder");
+    const folder = folderIn(store.getState().panels[0].tabs[0]);
+    expect(folder.selection).toEqual(["MyFolder"]);
+    expect(folder.cursor).toBe("MyFolder");
   });
 });

@@ -1,6 +1,7 @@
 import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, type Row, withParentRow } from "../listing/listing-view.ts";
+import { folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
@@ -66,7 +67,7 @@ function setup(left: TabLocation = src, right: TabLocation = dst): DropContext {
   state = workspaceReducer(state, { type: "focusPanel", panel: 0 });
   const workspace = state;
   const rowsOf = (panel: PanelIndex): readonly Row[] | undefined => {
-    const location = workspace.panels[panel].tabs[0]?.location ?? null;
+    const location = folderIn(workspace.panels[panel].tabs[0]).location ?? null;
     if (location === null) return [ROOT_ROW];
     const entries = location === null ? undefined : LISTINGS.get(JSON.stringify(location));
     return entries === undefined ? undefined : withParentRow(entryRows(entries), location);

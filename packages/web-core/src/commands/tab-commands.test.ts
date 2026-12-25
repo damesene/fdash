@@ -1,10 +1,11 @@
 import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import { fakeBrowseContext } from "../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
+  folderOf,
   type WorkspaceAction,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
@@ -95,7 +96,7 @@ describe("tab menu commands", () => {
     const { registry, context, workspace } = setup();
     await registry.execute("tab.copyToOther", context());
     expect(workspace().activePanel).toBe(0);
-    expect(workspace().panels[1].tabs.map((tab) => tab.location)).toEqual([null, movies]);
+    expect(workspace().panels[1].tabs.map(folderOf)).toEqual([null, movies]);
     expect(workspace().panels[1].activeTabId).toBe("n1");
   });
 
@@ -120,12 +121,14 @@ describe("tab menu commands", () => {
     const { registry, context, workspace } = setup();
     expect(registry.isEnabled("navigate.home", context())).toBe(true);
     await registry.execute("navigate.home", context());
-    expect(workspace().panels[0].tabs.map((tab) => tab.location)).toEqual([null]);
+    expect(workspace().panels[0].tabs.map(folderOf)).toEqual([null]);
     await registry.execute("navigate.home", context({ homeFolder: music }));
-    expect(workspace().panels[0].tabs.map((tab) => [tab.location, tab.trail])).toEqual([[music, music]]);
+    expect(workspace().panels[0].tabs.map((tab) => [folderOf(tab), folderIn(tab).trail])).toEqual([
+      [music, music],
+    ]);
     // A locked tab keeps its folder: home opens in a new tab.
     context().dispatch({ type: "setLocked", tabId: "l1", locked: true });
     await registry.execute("navigate.home", context({ homeFolder: movies }));
-    expect(workspace().panels[0].tabs.map((tab) => tab.location)).toEqual([music, movies]);
+    expect(workspace().panels[0].tabs.map(folderOf)).toEqual([music, movies]);
   });
 });

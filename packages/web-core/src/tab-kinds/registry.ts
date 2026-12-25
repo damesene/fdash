@@ -1,8 +1,10 @@
 /**
  * The one list of tab kinds (ADR-0038). A new kind is a folder next to `folder/` and its entry here.
+ * Only `tab-questions.ts` uses the list. A kind's commands must not be imported from here: commands
+ * import the workspace model, which imports this list.
  */
-import { FOLDER_KIND } from "./folder/index.ts";
-import type { TabKind } from "./tab-kind.ts";
+import { FOLDER_KIND } from "./folder/folder-kind.ts";
+import type { KindTab, TabKind } from "./tab-kind.ts";
 
 export type TabKinds = ReadonlyMap<string, TabKind<unknown>>;
 
@@ -16,8 +18,8 @@ export function tabKinds(kinds: readonly TabKind<unknown>[]): TabKinds {
 export const TAB_KINDS: TabKinds = tabKinds([FOLDER_KIND]);
 
 /** The kind of a tab. A tab of an unknown kind is a bug: a stored one is dropped when it is read. */
-export function kindOf(tab: { readonly kind: string }): TabKind<unknown> {
-  const kind = TAB_KINDS.get(tab.kind);
-  if (kind === undefined) throw new Error(`Unknown tab kind '${tab.kind}'`);
+export function kindOf(tab: Pick<KindTab, "kindId">): TabKind<unknown> {
+  const kind = TAB_KINDS.get(tab.kindId);
+  if (kind === undefined) throw new Error(`Unknown tab kind '${tab.kindId}'`);
   return kind;
 }

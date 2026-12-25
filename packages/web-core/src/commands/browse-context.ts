@@ -3,7 +3,7 @@ import type { InputMode, Layout } from "../layout/layout-policy.ts";
 import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
 import type { MenuScope } from "../listing/pointer-policy.ts";
 import {
-  activeTab,
+  activeFolder,
   type EntryNameDto,
   type PanelIndex,
   type TabDefaults,
@@ -99,7 +99,8 @@ export function rows(context: BrowseContext): readonly Row[] {
 
 /** The row under the active tab's cursor. */
 export function cursorRow(context: BrowseContext): Row | undefined {
-  return cursorRowOf(rows(context), activeTab(context.workspace).cursor);
+  const folder = activeFolder(context.workspace);
+  return folder === undefined ? undefined : cursorRowOf(rows(context), folder.cursor);
 }
 
 /** Puts the active tab's cursor on `name`. */

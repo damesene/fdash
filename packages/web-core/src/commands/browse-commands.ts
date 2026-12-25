@@ -6,7 +6,7 @@
  */
 import { isFolder, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
-import { activeTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
+import { activeFolder, activeTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
 import { type BrowseCommand, type BrowseContext, cursorRow, rows } from "./browse-context.ts";
 import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
@@ -22,7 +22,9 @@ const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
  * folder or several items are downloaded as one file by a module (ADR-0033), never here.
  */
 function downloadable(context: BrowseContext): Row | undefined {
-  const targets = targetRows(activeTab(context.workspace), rows(context), context.menuScope);
+  const folder = activeFolder(context.workspace);
+  if (folder === undefined) return undefined;
+  const targets = targetRows(folder, rows(context), context.menuScope);
   const [row] = targets;
   return targets.length === 1 && row?.kind === "file" ? row : undefined;
 }
@@ -118,7 +120,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.navigate.back",
     icon: "back",
     isEnabled: ({ workspace }) =>
-      activeTab(workspace).history.back.length > 0 && !activeTab(workspace).locked,
+      (activeFolder(workspace)?.history.back.length ?? 0) > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "back" }),
   },
   {
@@ -126,7 +128,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.navigate.forward",
     icon: "forward",
     isEnabled: ({ workspace }) =>
-      activeTab(workspace).history.forward.length > 0 && !activeTab(workspace).locked,
+      (activeFolder(workspace)?.history.forward.length ?? 0) > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "forward" }),
   },
   ...CURSOR_COMMANDS,
@@ -169,8 +171,10 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     icon: "showHidden",
     // "Show hidden files" while they are hidden, "Hide hidden files" while they are shown.
     variants: [variant("showHidden", { titleKey: "commands.view.hideHidden", icon: "hideHidden" })],
-    run: ({ workspace, dispatch }) =>
-      dispatch({ type: "setShowHidden", showHidden: !activeTab(workspace).showHidden }),
+    run: ({ workspace, dispatch }) => {
+      const folder = activeFolder(workspace);
+      if (folder !== undefined) dispatch({ type: "setShowHidden", showHidden: !folder.showHidden });
+    },
   },
   ...(["name", "ext", "size", "mtime"] as const).map(
     (key): BrowseCommand => ({
@@ -179,7 +183,8 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
       icon: SORT_ICONS[key],
       // Choosing the current key again reverses the direction.
       run: ({ workspace, dispatch }) => {
-        const { sort } = activeTab(workspace);
+        const sort = activeFolder(workspace)?.sort;
+        if (sort === undefined) return;
         const dir = sort.key === key ? (sort.dir === "asc" ? "desc" : "asc") : "asc";
         dispatch({ type: "setSort", sort: { key, dir } });
       },

@@ -3,8 +3,10 @@
  * made, and which workspace actions undo or redo one (brief 11.12).
  */
 import { parentOf } from "../commands/navigation.ts";
+import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
+  DEFAULT_TAB_DEFAULTS,
   findTab,
   folderOf,
   type PanelIndex,
@@ -71,13 +73,14 @@ function moveTab(
 ): readonly WorkspaceAction[] {
   if (sameLocation(folderOf(tab), target)) return [];
   const cursor = cursorFor(leaving, target);
-  if (tab.locked) {
-    const defaults = { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden };
+  const folder = folderData(tab);
+  if (tab.locked || folder === undefined) {
+    const defaults = folder === undefined ? DEFAULT_TAB_DEFAULTS : viewOptions(folder);
     return [{ type: "openTab", panel, id: newTabId(), location: target, defaults, cursor }];
   }
-  const back = tab.history.back.at(-1);
+  const back = folder.history.back.at(-1);
   if (back !== undefined && sameLocation(back, target)) return [{ type: "back" }];
-  const forward = tab.history.forward.at(-1);
+  const forward = folder.history.forward.at(-1);
   if (forward !== undefined && sameLocation(forward, target)) return [{ type: "forward" }];
   return [{ type: "navigate", location: target, cursor }];
 }

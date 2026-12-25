@@ -3,8 +3,9 @@
  * tab of the strip in order, named as the strip names it, the active one marked, locked ones
  * marked; choosing one activates it.
  */
-import { kindOf } from "../tab-kinds/registry.ts";
+
 import type { TabIcon, TabNames } from "../tab-kinds/tab-kind.ts";
+import { tabIcon } from "../tab-kinds/tab-questions.ts";
 import type { TabState } from "../workspace/workspace-state.ts";
 import { tabTitles } from "./tab-titles.ts";
 
@@ -28,7 +29,7 @@ export function allTabsEntries(
   return tabs.map((tab, index) => ({
     id: tab.id,
     title: titles[index]?.title ?? "",
-    icon: tab.locked ? "locked" : kindOf(tab).icon(tab),
+    icon: tab.locked ? "locked" : tabIcon(tab),
     active: tab.id === activeTabId,
     locked: tab.locked,
   }));

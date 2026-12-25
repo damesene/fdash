@@ -2,7 +2,13 @@ import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { mountsInUse } from "./mounts.ts";
 import { workspaceReducer } from "./workspace.ts";
-import { activeTab, createWorkspace, DEFAULT_TAB_DEFAULTS, type WorkspaceAction } from "./workspace-state.ts";
+import {
+  activeTab,
+  createWorkspace,
+  DEFAULT_TAB_DEFAULTS,
+  folderOf,
+  type WorkspaceAction,
+} from "./workspace-state.ts";
 
 const defaults = DEFAULT_TAB_DEFAULTS;
 const zip: VfsPathDto = { rootId: "media", segments: ["Photos", "a.zip"] };
@@ -43,10 +49,9 @@ describe("mounts in the workspace", () => {
     );
     const left = workspaceReducer(state, { type: "leaveMounts", roots: [zipRoot] });
     expect(left.panels[0].tabs[0]).toMatchObject({
-      location: { rootId: "media", segments: ["Photos"] },
-      cursor: "a.zip",
+      kindData: { location: { rootId: "media", segments: ["Photos"] }, cursor: "a.zip" },
     });
-    expect(left.panels[1].tabs.map((tab) => tab.location)).toEqual([
+    expect(left.panels[1].tabs.map(folderOf)).toEqual([
       null,
       { rootId: "media", segments: ["Photos"] },
       other,

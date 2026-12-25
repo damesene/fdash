@@ -1,4 +1,5 @@
 import { cn, Splitter, StatusBand, StatusLineEnd } from "@fdash-app/ui-kit";
+import { activeFolder } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
@@ -24,21 +25,15 @@ export function DualLayout({ frame, header, workspace: model, bar, status, jobs 
   const { workspace, views, signals } = model;
   const split = useSplit(model.deviceSettings, model.saveDeviceSettings, model.viewportWidth);
   const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
-  const statusAt = (panel: 0 | 1) => {
-    const tab = workspace.panels[panel].tabs.find(
-      (candidate) => candidate.id === workspace.panels[panel].activeTabId,
-    );
-    if (tab === undefined) return null;
-    return (
-      <PanelStatusLine
-        tab={tab}
-        view={views[panel]}
-        formats={model.settings}
-        label={t("panel.status", { panel: panelName(panel) })}
-        message={signals.messages[panel]}
-      />
-    );
-  };
+  const statusAt = (panel: 0 | 1) => (
+    <PanelStatusLine
+      folder={activeFolder(workspace, panel)}
+      view={views[panel]}
+      formats={model.settings}
+      label={t("panel.status", { panel: panelName(panel) })}
+      message={signals.messages[panel]}
+    />
+  );
   const tabsAt = (panel: 0 | 1) => {
     const handlers = model.handlers(panel);
     return (

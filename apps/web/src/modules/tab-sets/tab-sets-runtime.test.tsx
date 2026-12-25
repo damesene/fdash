@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { folderOf } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
@@ -151,7 +152,7 @@ describe("tab sets in the shell", () => {
     expect(posted.at(-1)).toEqual({ message: "tabSets.addedNone" });
     await command("tabSet.undo")?.run(context());
     expect(posted.at(-1)).toEqual({ message: "tabSets.restored" });
-    expect(store.getState().panels[0].tabs.map((tab) => tab.location)).toEqual([movies]);
+    expect(store.getState().panels[0].tabs.map(folderOf)).toEqual([movies]);
     stop();
   });
 });

@@ -1,6 +1,6 @@
 import type { MenuAnchor, MenuItem } from "@fdash-app/ui-kit";
 import {
-  activeTab,
+  activeFolder,
   type ClipboardContext,
   type CommandLook,
   type CommandMenuKind,
@@ -95,11 +95,11 @@ export function menuState(
   hasDraft: boolean,
   actionBar: ActionBarState,
 ): MenuState {
-  const tab = activeTab(context.workspace);
+  const folder = activeFolder(context.workspace);
   const lookup = whenLookup(context);
   return {
-    selectionMode: inSelectionMode(tab),
-    selectionCount: tab.selection.length,
+    selectionMode: inSelectionMode(folder),
+    selectionCount: folder?.selection.length ?? 0,
     hasDraft,
     actionBar,
     isEnabled: (id) => registry.isEnabled(id, context),
@@ -166,8 +166,6 @@ export function shownSelectionSummary(
   workspace: WorkspaceState,
   views: readonly [PanelView, PanelView],
 ): { readonly count: number; readonly bytes: number } | null {
-  const shown = activeTab(workspace);
-  return shown.selection.length === 0
-    ? null
-    : selectionSummary(views[workspace.activePanel].rows, shown.selection);
+  const selection = activeFolder(workspace)?.selection ?? [];
+  return selection.length === 0 ? null : selectionSummary(views[workspace.activePanel].rows, selection);
 }

@@ -1,6 +1,6 @@
 import type { DeviceSettingsStore, NavigationController, Platform } from "@fdash-app/web-core";
 import {
-  activeTab,
+  activeFolder,
   backEndsSelection,
   clipboardDrafts,
   INITIAL_QUESTION_STATE,
@@ -135,7 +135,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
   const keymap = useKeymap(settings.keymap, registry);
   useModuleShell(modules, { ...shell, ...signals, rowsRef, notify: notices.setNotice, picker, files });
   useKeyboard({ platform, keymap, run, isEnabled: shell.isEnabled, onType: modules.type });
-  const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
+  const backEnds = layout !== undefined && backEndsSelection(layout, activeFolder(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
   const { pressed, longPress, listEvents, hold } = useListEvents({
     store,

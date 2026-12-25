@@ -4,8 +4,8 @@
  * do. Generic over the tab: the whole `TabState` moves, whatever kind of tab it is.
  */
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
+import { copiedKind } from "../tab-kinds/tab-questions.ts";
 import {
-  createTab,
   findTab,
   type PanelIndex,
   type PanelState,
@@ -77,9 +77,9 @@ export function moveTab(state: WorkspaceState, action: MoveTab): WorkspaceState 
 }
 
 /**
- * Opens a copy of the tab at its slot: the folder, cursor and view options, a fresh history and
- * trail, unlocked (what `tab.copyToOther` always opened). It is shown in its panel; the active panel
- * stays, so the keyboard stays where it was. Refused: an unknown tab, an id in use, a full panel.
+ * Opens a copy of the tab at its slot: what its kind copies (of a folder its place, cursor and view
+ * options, with a fresh history and trail), unlocked, as `tab.copyToOther` always opened. It is shown
+ * in its panel; the active panel stays, so the keyboard stays where it was. Refused: an unknown tab, an id in use, a full panel.
  */
 export function copyTab(state: WorkspaceState, action: CopyTab): WorkspaceState {
   const original = findTab(state, action.tabId);
@@ -87,11 +87,7 @@ export function copyTab(state: WorkspaceState, action: CopyTab): WorkspaceState 
   const panel = state.panels[to];
   if (original === undefined || panelOf(state, action.id) !== undefined) return state;
   if (panel.tabs.length >= MAX_TABS_PER_PANEL) return state;
-  const { sort, viewMode, showHidden } = original;
-  const copy = {
-    ...createTab(action.id, original.location, { sort, viewMode, showHidden }),
-    cursor: original.cursor,
-  };
+  const copy: TabState = { id: action.id, ...copiedKind(original), locked: false };
   const tabs = insertAt(panel.tabs, clampIndex(action.slot.index, panel.tabs.length), copy);
   return withPanels(state, state.activePanel, { [to]: { ...panel, tabs, activeTabId: copy.id } });
 }

@@ -5,7 +5,7 @@ import { FILE_MENU_COMMAND_IDS, type MenuState, menuCommandIds } from "../comman
 import { pluginCommandId } from "../commands/plugin-command-id.ts";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
-import { fakeBrowseContext } from "../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
 import {
@@ -52,7 +52,7 @@ function setup(invoke = true) {
       workspace,
       dispatch,
       rowsOf: (panel) => {
-        const location = workspace.panels[panel].tabs[0]?.location ?? null;
+        const location = folderIn(workspace.panels[panel].tabs[0]).location ?? null;
         if (location === null) return rootRows([]);
         const view = viewEntries(entryRows(["a.txt", "b.txt", "c.zip"].map(entry)), {
           sort: { key: "name", dir: "asc" },

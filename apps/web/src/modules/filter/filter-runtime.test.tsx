@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+
 import { activeTab, type InputMode, type PanelIndex, type Row, withParentRow } from "@fdash-app/web-core";
+import { folderIn } from "@fdash-app/web-core/testing";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
@@ -79,7 +81,7 @@ describe("the filter in the shell", () => {
     expect(store.getState().activePanel).toBe(0);
     expect(focused).toEqual([0]);
     expect(runs).toEqual([{ commandId: "entry.open" }]);
-    expect(activeTab(store.getState()).cursor).toBe("b.txt");
+    expect(folderIn(activeTab(store.getState())).cursor).toBe("b.txt");
   });
 
   it("does nothing on Enter while nothing matches, and only goes to the list on a phone", () => {
@@ -107,7 +109,7 @@ describe("the filter in the shell", () => {
 
   it("takes the cursor off the parent row once a query is typed, in the list or in the input", () => {
     const { runtime, store, tabId } = setup();
-    const cursor = () => activeTab(store.getState()).cursor;
+    const cursor = () => folderIn(activeTab(store.getState())).cursor;
     store.dispatch({ type: "setCursor", name: ".." });
     runtime.open(tabId);
     expect(cursor()).toBe("..");

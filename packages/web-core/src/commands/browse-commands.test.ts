@@ -8,11 +8,12 @@ import {
   viewEntries,
   withParentRow,
 } from "../listing/listing-view.ts";
-import { fakeBrowseContext } from "../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
+  folderOf,
   type PanelIndex,
   type TabLocation,
   type WorkspaceState,
@@ -89,7 +90,7 @@ function setup() {
         workspace = workspaceReducer(workspace, action);
       },
       newTabId: () => `t${++next}`,
-      rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
+      rowsOf: (panel) => rowsFor(folderIn(activeTab(workspace, panel)).location),
       pageSize: 3,
       mountFile: async (path) => {
         if (!mountable.has(JSON.stringify(path.segments.at(-1)))) return false;
@@ -145,14 +146,13 @@ describe("browse commands", () => {
   it("opens a root and a folder with Enter and goes up with the cursor on the folder left", async () => {
     const { run, state } = setup();
     await run("cursor.down", "entry.open", "entry.open");
-    expect(activeTab(state()).location).toEqual(movies);
+    expect(folderIn(activeTab(state())).location).toEqual(movies);
     await run("navigate.parent");
     expect(activeTab(state())).toMatchObject({
-      location: { rootId: "media", segments: [] },
-      cursor: "Movies",
+      kindData: { location: { rootId: "media", segments: [] }, cursor: "Movies" },
     });
     await run("navigate.parent");
-    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+    expect(activeTab(state())).toMatchObject({ kindData: { location: null, cursor: "media" } });
   });
 
   it("Download downloads the cursor file and never opens it, an archive neither", async () => {
@@ -205,12 +205,12 @@ describe("browse commands", () => {
     const { run, state, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.pageDown");
-    expect(activeTab(state()).cursor).toBe("c.mkv");
+    expect(folderIn(activeTab(state())).cursor).toBe("c.mkv");
     await run("cursor.pageDown", "cursor.first");
     // Home goes to the parent row, End to the last entry.
-    expect(activeTab(state()).cursor).toBe("..");
+    expect(folderIn(activeTab(state())).cursor).toBe("..");
     await run("cursor.last");
-    expect(activeTab(state()).cursor).toBe("d.mkv");
+    expect(folderIn(activeTab(state())).cursor).toBe("d.mkv");
   });
 
   it("toggles selection moving down, extends with Shift and selects all", async () => {
@@ -218,11 +218,15 @@ describe("browse commands", () => {
     context().dispatch({ type: "navigate", location: movies });
     // A folder opens with the cursor on its first entry, after the parent row.
     await run("selection.toggleAndDown", "selection.toggleAndDown");
-    expect(activeTab(state())).toMatchObject({ selection: ["a.mkv", "b.mkv"], cursor: "c.mkv" });
+    expect(activeTab(state())).toMatchObject({
+      kindData: { selection: ["a.mkv", "b.mkv"], cursor: "c.mkv" },
+    });
     await run("selection.clear", "selection.extendDown", "selection.extendDown");
-    expect(activeTab(state())).toMatchObject({ selection: ["c.mkv", "d.mkv"], cursor: "d.mkv" });
+    expect(activeTab(state())).toMatchObject({
+      kindData: { selection: ["c.mkv", "d.mkv"], cursor: "d.mkv" },
+    });
     await run("selection.all");
-    expect(activeTab(state()).selection).toHaveLength(4);
+    expect(folderIn(activeTab(state())).selection).toHaveLength(4);
   });
 
   it("inverts the selection and shows the properties of the selection or the cursor item", async () => {
@@ -231,9 +235,9 @@ describe("browse commands", () => {
     expect(registry.isEnabled("selection.info", context())).toBe(false);
     context().dispatch({ type: "navigate", location: movies });
     await run("selection.toggleAndDown", "selection.invert");
-    expect(activeTab(state()).selection).toEqual(["b.mkv", "c.mkv", "d.mkv"]);
+    expect(folderIn(activeTab(state())).selection).toEqual(["b.mkv", "c.mkv", "d.mkv"]);
     await run("selection.invert");
-    expect(activeTab(state()).selection).toEqual(["a.mkv"]);
+    expect(folderIn(activeTab(state())).selection).toEqual(["a.mkv"]);
     await run("selection.info");
     expect(infos()).toBe(1);
   });
@@ -270,7 +274,7 @@ describe("browse commands", () => {
     const { run, state, registry, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
     await run("tab.new", "tab.new");
-    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([movies, movies, movies]);
+    expect(state().panels[0].tabs.map(folderOf)).toEqual([movies, movies, movies]);
     await run("tab.goto1");
     expect(activeTab(state()).id).toBe("l1");
     await run("tab.previous");
@@ -280,8 +284,7 @@ describe("browse commands", () => {
     await run("navigate.parent");
     expect(activeTab(state())).toMatchObject({
       id: "t3",
-      location: { rootId: "media", segments: [] },
-      cursor: "Movies",
+      kindData: { location: { rootId: "media", segments: [] }, cursor: "Movies" },
     });
   });
 
@@ -290,19 +293,16 @@ describe("browse commands", () => {
     await run("cursor.first");
     expect(registry.isEnabled("entry.openInNewTab", context())).toBe(true);
     await run("entry.openInNewTab");
-    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([
-      null,
-      { rootId: "media", segments: [] },
-    ]);
+    expect(state().panels[0].tabs.map(folderOf)).toEqual([null, { rootId: "media", segments: [] }]);
     expect(activeTab(state()).id).toBe("l1");
     // A middle click on the background tab closes it, not the active one.
     await registry.execute("tab.close", { ...context(), targetTabId: "t1" });
     expect(state().panels[0].tabs.map((tab) => tab.id)).toEqual(["l1"]);
     // The panel's last tab closes too: a new tab on the home folder (the roots without one) takes its place.
     await registry.execute("tab.close", { ...context(), targetTabId: "l1", homeFolder: movies });
-    expect(state().panels[0].tabs).toEqual([expect.objectContaining({ id: "t2", location: movies })]);
+    expect(state().panels[0].tabs.map((tab) => [tab.id, folderOf(tab)])).toEqual([["t2", movies]]);
     await registry.execute("tab.close", context());
-    expect(state().panels[0].tabs).toEqual([expect.objectContaining({ id: "t3", location: null })]);
+    expect(state().panels[0].tabs.map((tab) => [tab.id, folderOf(tab)])).toEqual([["t3", null]]);
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.first");
     expect(registry.isEnabled("entry.openInNewTab", context())).toBe(false);
@@ -327,15 +327,17 @@ describe("browse commands", () => {
     await run("panel.focusOther");
     expect(state().activePanel).toBe(1);
     await run("panel.swap");
-    expect(activeTab(state(), 1).location).toEqual(movies);
+    expect(folderIn(activeTab(state(), 1)).location).toEqual(movies);
     await run("root.chooseRight");
-    expect(activeTab(state(), 1)).toMatchObject({ location: null, cursor: "media" });
+    expect(activeTab(state(), 1)).toMatchObject({ kindData: { location: null, cursor: "media" } });
   });
 
   it("toggles hidden files, sorts, refreshes and asks for the path field", async () => {
     const { run, state, refreshed, edited } = setup();
     await run("view.toggleHidden", "view.sortBy.size", "view.sortBy.size", "view.refresh", "path.edit");
-    expect(activeTab(state())).toMatchObject({ showHidden: true, sort: { key: "size", dir: "desc" } });
+    expect(activeTab(state())).toMatchObject({
+      kindData: { showHidden: true, sort: { key: "size", dir: "desc" } },
+    });
     expect(refreshed).toEqual([0]);
     expect(edited).toEqual([0]);
   });
@@ -386,13 +388,10 @@ describe("browse commands", () => {
     await run("tab.toggleLock");
     // A breadcrumb or a typed path in the other panel's locked tab.
     navigateIn(context(), 0, { rootId: "media", segments: [] });
-    expect(state().panels[0].tabs.map((tab) => tab.location)).toEqual([
-      movies,
-      { rootId: "media", segments: [] },
-    ]);
+    expect(state().panels[0].tabs.map(folderOf)).toEqual([movies, { rootId: "media", segments: [] }]);
     await run("tab.goto1", "root.chooseLeft");
-    expect(state().panels[0].tabs[0]?.location).toEqual(movies);
-    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+    expect(folderIn(state().panels[0].tabs[0]).location).toEqual(movies);
+    expect(activeTab(state())).toMatchObject({ kindData: { location: null, cursor: "media" } });
   });
 });
 
@@ -418,24 +417,26 @@ describe("the parent row", () => {
     const { run, state, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.first", "entry.open");
-    expect(activeTab(state())).toMatchObject({ location: media, cursor: "Movies" });
+    expect(activeTab(state())).toMatchObject({ kindData: { location: media, cursor: "Movies" } });
     await run("cursor.first", "entry.open");
-    expect(activeTab(state())).toMatchObject({ location: null, cursor: "media" });
+    expect(activeTab(state())).toMatchObject({ kindData: { location: null, cursor: "media" } });
   });
 
   it("holds the cursor but never a mark: Insert, Shift ranges, Select all and Invert skip it", async () => {
     const { run, state, context } = setup();
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.first", "selection.toggleAndDown");
-    expect(activeTab(state())).toMatchObject({ selection: [], cursor: "a.mkv" });
+    expect(activeTab(state())).toMatchObject({ kindData: { selection: [], cursor: "a.mkv" } });
     await run("cursor.first", "selection.extendDown", "selection.extendDown");
-    expect(activeTab(state())).toMatchObject({ selection: ["a.mkv", "b.mkv"], cursor: "b.mkv" });
+    expect(activeTab(state())).toMatchObject({
+      kindData: { selection: ["a.mkv", "b.mkv"], cursor: "b.mkv" },
+    });
     await run("selection.extendUp", "selection.extendUp");
-    expect(activeTab(state()).cursor).toBe("..");
+    expect(folderIn(activeTab(state())).cursor).toBe("..");
     await run("selection.all");
-    expect(activeTab(state()).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
+    expect(folderIn(activeTab(state())).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
     await run("selection.clear", "selection.invert");
-    expect(activeTab(state()).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
+    expect(folderIn(activeTab(state())).selection).toEqual(["a.mkv", "b.mkv", "c.mkv", "d.mkv"]);
   });
 
   it("has no properties and does not open in a new tab or download", async () => {
