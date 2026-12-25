@@ -425,7 +425,8 @@ Windows job (as the desktop app's smoke start there, docs/progress/windows-suppo
 locally after changing apps/desktop, the core's side of its link or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
-the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
+the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: a plugin in JavaScript
+runs on the Node it brings, a plugin of fdash starts none, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 From the repository the app runs cargo's debug build of the core, which the command makes first.
 

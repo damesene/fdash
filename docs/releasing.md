@@ -35,7 +35,7 @@ Published only when the owner publishes a release, never when the draft is creat
 - GHCR `ghcr.io/fdash-app/fdash`
 
 Each for `linux/amd64` and `linux/arm64`, with SBOM and provenance attestations. It is what
-`docker build .` makes. The Node in it, that of the base image, runs plugin hosts and the health check.
+`docker build .` makes. The Node in it, that of the base image, runs plugins in JavaScript and the health check.
 
 `.github/workflows/image.yml` builds each platform on a GitHub runner of that kind (`ubuntu-24.04-arm` for arm64,
 [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)) and
@@ -200,7 +200,7 @@ Measured on 2026-12-24, in MB of 1,000,000 bytes. "Before" is the last build wit
 | Image unpacked, amd64      | 287.1        | 301.0 | 320    | `tooling/docker/check-image.sh`       |
 | Image unpacked, arm64      | not measured | 321   | 340    | the same                              |
 
-The Node for plugins makes most of the difference (ADR-0041): 153.9 MB unpacked on Linux and 100.7 MB on Windows. The
+The Node for plugins in JavaScript makes most of the difference (ADR-0041): 153.9 MB unpacked on Linux and 100.7 MB on Windows. The
 installer is that of the runs 51632910940 and 51640048615 on GitHub. A 7z archive is not released; it is
 what a machine can measure on which no part of an installer may run, as electron-builder does to make the uninstaller.
 

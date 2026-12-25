@@ -12,7 +12,7 @@ export interface NativeCoreOptions {
   readonly executable: string;
   /** The home folder, the root of a first `fdash.yaml`. */
   readonly homeDir: string;
-  /** What runs plugin processes. */
+  /** What runs plugins in JavaScript. */
   readonly node: PluginNode;
   /** This process's environment, of which the core gets only {@link CORE_VARIABLES}. */
   readonly env: Readonly<Record<string, string | undefined>>;

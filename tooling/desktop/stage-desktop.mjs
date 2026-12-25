@@ -5,7 +5,7 @@
 //   app.asar as `resources/core`;
 // - `<out>/app`: what goes into app.asar, the bootstrap entry and a package.json without
 //   dependencies (electron-builder collects none);
-// - `<out>/node`: the Node that runs plugins (stage-node.mjs), shipped as `resources/node`.
+// - `<out>/node`: the Node that runs plugins in JavaScript (stage-node.mjs), shipped as `resources/node`.
 //
 // It makes the release build of the core (tooling/rust/stage-core.mjs) and the licence texts of the plugins in Rust
 // (tooling/rust-plugins/licence-texts.mjs) first.

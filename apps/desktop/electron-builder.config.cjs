@@ -30,7 +30,7 @@ module.exports = {
   // The app, its core and the built-in plugins as real files in `resources/core` (ADR-0006):
   // the core is a program of its own, and plugin hosts run under the Node permission model, which grants
   // real paths. A few hundred plain files (tooling/docker/stage-runtime.mjs), without links. Beside them
-  // the Node that runs plugins, in `resources/node` (tooling/desktop/stage-node.mjs).
+  // the Node that runs plugins in JavaScript, in `resources/node` (tooling/desktop/stage-node.mjs).
   afterPack: async (context) => {
     const resources = context.packager.getResourcesDir(context.appOutDir);
     for (const part of ["core", "node"]) {
