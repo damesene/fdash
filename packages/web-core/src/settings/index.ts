@@ -9,3 +9,4 @@ export {
   withSettingValue,
 } from "./setting-field.ts";
 export { USER_SETTING_FIELDS } from "./user-setting-fields.ts";
+export * from "./view/index.ts";

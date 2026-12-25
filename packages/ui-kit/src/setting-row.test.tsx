@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Select } from "./form.tsx";
 import { SegmentedChoice } from "./segmented-choice.tsx";
@@ -101,10 +100,15 @@ describe("SegmentedChoice", () => {
 
 describe("Tag", () => {
   it("draws the two tones in different shapes: one filled, one outlined", () => {
-    const drawn = (tag: ReactNode) => render(tag).container.innerHTML;
-    expect(drawn(<Tag text="Phone" tone="accent" />)).toMatch(/border-transparent bg-selected-bg.*Phone/);
-    const plain = drawn(<Tag text="Built in" tone="neutral" />);
-    expect(plain).toMatch(/border-control-border.*Built in/);
-    expect(plain).not.toContain("bg-");
+    const { container } = render(
+      <>
+        <Tag text="Phone" tone="accent" />
+        <Tag text="Built in" tone="neutral" />
+      </>,
+    );
+    const [accent, neutral] = container.innerHTML.split("</span>");
+    expect(accent).toMatch(/border-transparent bg-selected-bg.*Phone/);
+    expect(neutral).toMatch(/border-control-border.*Built in/);
+    expect(neutral).not.toContain("bg-");
   });
 });
