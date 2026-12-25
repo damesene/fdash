@@ -21,6 +21,8 @@ export const OTHER_X_BUTTONS: Readonly<Record<string, string>> = {
     "the status line's own button, as tall as the line, beside its message; it covers no text",
   "packages/ui-kit/src/keycap.tsx":
     "a keycap is shorter than a finger: clipped to it, the X's target would be too small on touch",
+  "packages/ui-kit/src/settings-frame.tsx":
+    "the X that closes the settings, a button of its own in the header beside the title",
   "apps/web/src/ui/action-bar-dialog.tsx":
     "a plugin command's Remove at the end of its row in the action bar settings, a button of its own beside the name",
 };
