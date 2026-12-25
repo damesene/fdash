@@ -406,6 +406,15 @@ describe("connect", () => {
       expect((await connected({ detached: true })).frame.detached).toBe(true);
     });
 
+    it("gives a page in a tab its files and saves its state without a file", async () => {
+      const files = [{ path: PATH, displayName: "a.txt" }];
+      const { page, frame } = await connected({ slot: "tab", file: undefined, files });
+      expect([frame.slot, frame.file, frame.files]).toEqual(["tab", undefined, files]);
+      frame.saveState({ session: 1 });
+      expect(saved(page)).toEqual([{ state: { session: 1 } }]);
+      expect((await connected()).frame.files).toBeUndefined();
+    });
+
     it("gives the page what it saved, and saves nothing fdash has already", async () => {
       const { page, frame } = await connected({ state: STATE });
       expect(frame.state).toEqual(STATE);

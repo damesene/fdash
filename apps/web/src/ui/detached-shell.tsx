@@ -28,7 +28,7 @@ import { useMountsInUse } from "../features/mounts/use-mounts-in-use.ts";
 import { usePluginList } from "../features/plugins/use-plugin-list.ts";
 import { DEFAULT_SETTINGS, useSettings } from "../features/settings/use-settings.ts";
 import { useStatusMessages } from "../features/shell/use-status-messages.ts";
-import { useViewerPages } from "../features/viewers/use-viewer-pages.ts";
+import { useTabPages } from "../features/viewers/use-tab-pages.ts";
 import { ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
 import { DETACHED_NOTICES } from "../features/windows/detached-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -96,16 +96,18 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
   const view: ViewersView = {
     loaded: plugins !== undefined,
     viewerOf,
+    // A plugin's page has no window of its own.
+    pageOf: () => undefined,
     run: (_tabId, id) => run(id),
     isEnabled: (_tabId, id) => isEnabled(id),
     fullWindow: true,
   };
-  const pages = useViewerPages({
+  const pages = useTabPages({
     store,
     workspace,
     shown: [tab],
     keymap,
-    viewers: { viewerOf },
+    viewers: view,
     fullWindow: true,
     runOnTab: view.run,
     shell: null,

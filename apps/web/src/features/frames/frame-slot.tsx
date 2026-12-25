@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { frameElementId, useFrameDesk, useFrameStatus } from "./frame-desk-context.ts";
 
 export interface FrameSlotProps {
@@ -12,6 +12,8 @@ export interface FrameSlotProps {
   readonly enterable: boolean;
   /** The page hands the focus back (Tab past its last control). */
   readonly onFocusLeave: () => void;
+  /** The place itself: the focus put on it goes on into the page, once that can take it. */
+  readonly placeRef: RefObject<HTMLDivElement | null>;
   /** What is seen here while no page is over it. */
   readonly children?: ReactNode;
 }
@@ -22,7 +24,7 @@ export interface FrameSlotProps {
  * place is told again whenever the view is drawn, when something scrolls and when the window's size
  * changes. In the Tab order it stands for the page, whose frame is elsewhere in the document.
  */
-export function FrameSlot({ tabId, label, enterable, onFocusLeave, children }: FrameSlotProps) {
+export function FrameSlot({ tabId, label, enterable, onFocusLeave, placeRef, children }: FrameSlotProps) {
   const desk = useFrameDesk();
   const { live } = useFrameStatus(tabId);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
@@ -31,6 +33,14 @@ export function FrameSlot({ tabId, label, enterable, onFocusLeave, children }: F
     const { x, y, width, height } = box.getBoundingClientRect();
     desk.place(tabId, { x, y, width, height });
   }, [box, desk, tabId]);
+
+  const made = useCallback(
+    (element: HTMLDivElement | null) => {
+      placeRef.current = element;
+      setBox(element);
+    },
+    [placeRef],
+  );
 
   useLayoutEffect(place);
   // Once more after the layout effects of what is around it: the phone's pager scrolls in one.
@@ -53,7 +63,7 @@ export function FrameSlot({ tabId, label, enterable, onFocusLeave, children }: F
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset groups form controls; this stands for the page.
     <div
-      ref={setBox}
+      ref={made}
       role="group"
       aria-label={label}
       {...(live ? { "aria-owns": frameElementId(tabId) } : {})}

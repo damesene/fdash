@@ -1,7 +1,8 @@
 import { type TabState, viewedName, viewerData } from "@fdash-app/web-core";
 import { useViewersView } from "../../features/viewers/viewers-context.ts";
+import { PagePlaceholder } from "../page-view.tsx";
 import { type NeighbourProps, PAGE, type PageProps, type PanelContentProps } from "../tab-content.ts";
-import { ViewerPlaceholder, ViewerView } from "./viewer-view.tsx";
+import { ViewerView } from "./viewer-view.tsx";
 
 /** A viewer in a panel of the dual layout; while it covers the window, its panel stays empty behind it. */
 export function ViewerPanel({ tab, active, focusToken, onFocus }: PanelContentProps) {
@@ -34,7 +35,7 @@ export function ViewerNeighbour({ tab, name }: NeighbourProps) {
   const data = viewerData(tab);
   return (
     <section aria-label={name} className={`${PAGE} place-content-center`}>
-      {data === undefined ? null : <ViewerPlaceholder name={viewedName(data)} />}
+      {data === undefined ? null : <PagePlaceholder name={viewedName(data)} icon="file" />}
     </section>
   );
 }

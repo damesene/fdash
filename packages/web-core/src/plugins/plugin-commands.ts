@@ -12,9 +12,12 @@ import type { Command } from "../commands/command-registry.ts";
 import { actionItems } from "../commands/file-commands.ts";
 import { isPluginCommandId, pluginCommandId } from "../commands/plugin-command-id.ts";
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
+import { DEFAULT_INPUT } from "../layout/layout-policy.ts";
 import type { PluginCommandGroups } from "../modules/core-module.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
+import { openPage } from "../tab-kinds/index.ts";
 import { activeTab, listedFolder } from "../workspace/workspace-state.ts";
+import { fitsInput } from "./viewers.ts";
 
 /**
  * A plugin command to run: which plugin, which of its commands, and what it applies to (the request
@@ -45,6 +48,8 @@ export interface PluginCommand extends Command<PluginCommandContext> {
  * refuses such a plugin). They act on the selection, else the cursor row, like the file commands.
  * Menus list a plugin command only while it is enabled (`menuCommandIds`), in its group's submenu
  * when a module puts it in one (`groupers`, the modules' `pluginCommandGroups`; the first wins).
+ * A command that names a page opens it in a tab with what it acts on (ADR-0038), without the core, and
+ * is disabled where the page does not support the input.
  */
 export function pluginCommands(
   plugins: readonly PluginDto[],
@@ -58,6 +63,7 @@ export function pluginCommands(
     plugin.commands.map((command): PluginCommand => {
       const when = command.when === undefined ? null : parseWhen(command.when);
       const group = groupOf(command.id);
+      const page = plugin.pages?.find((each) => each.id === command.page);
       return {
         id: pluginCommandId(command.id),
         titleKey: command.id,
@@ -78,16 +84,24 @@ export function pluginCommands(
         placements: command.placements,
         ...(group === undefined ? {} : { group }),
         isEnabled: (context) =>
-          context.invokePluginCommand !== undefined &&
+          (page === undefined
+            ? context.invokePluginCommand !== undefined
+            : fitsInput(page, context.input ?? DEFAULT_INPUT)) &&
           listedFolder(activeTab(context.workspace)) !== null &&
           holds(when, context),
         run: (context) => {
           const cwd = listedFolder(activeTab(context.workspace));
+          const items = actionItems(context);
+          if (page !== undefined) {
+            if (cwd !== null)
+              openPage(context, { pageId: page.id, title: page.title, folder: cwd, files: items });
+            return;
+          }
           context.invokePluginCommand?.({
             pluginId: plugin.id,
             commandId: command.id,
             request: {
-              selection: actionItems(context).map((item) => item.path),
+              selection: items.map((item) => item.path),
               ...(cwd === null ? {} : { cwd }),
               layout: context.layout ?? "dual",
             },

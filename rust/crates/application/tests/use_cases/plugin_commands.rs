@@ -39,6 +39,7 @@ fn setup(action: PluginAction, capabilities: &[&str]) -> PluginCore {
         icon: None,
         variants: Vec::new(),
         category: None,
+        page: None,
     }];
     manifest.contributes.operations = vec![ManifestOperation {
         id: "unpack".to_owned(),

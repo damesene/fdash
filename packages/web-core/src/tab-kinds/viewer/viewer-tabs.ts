@@ -1,16 +1,9 @@
 /** What is done with viewers' tabs: open, leave, show another file, another viewer. */
 import { formatPathText, type VfsPathDto } from "@fdash-app/contracts";
-import { lastTabReplacement, type TabPlaceContext } from "../../commands/tab-place.ts";
+import type { TabPlaceContext } from "../../commands/tab-place.ts";
 import type { Row } from "../../listing/listing-view.ts";
-import {
-  activeTab,
-  allTabs,
-  canOpenTab,
-  findTab,
-  panelOf,
-  successorIn,
-  type WorkspaceState,
-} from "../../workspace/workspace-state.ts";
+import { activeTab, allTabs, canOpenTab, findTab, panelOf } from "../../workspace/workspace-state.ts";
+import { closeOrGoBack, goBack, type LeaveContext } from "../go-back.ts";
 import { type ViewerData, viewerData, withViewer } from "./viewer-kind.ts";
 
 type ViewerTabContext = Pick<TabPlaceContext, "workspace" | "dispatch">;
@@ -59,39 +52,10 @@ export function openViewer(
  * Leaves the active viewer for the tab it was opened from, else its neighbour, else a new tab on
  * the home folder. `close` closes it too, unless it is locked.
  */
-export function leaveViewer(
-  context: Pick<TabPlaceContext, "workspace" | "dispatch" | "newTabId" | "tabDefaults" | "homeFolder">,
-  how: "close" | "keep",
-): void {
-  const { workspace, dispatch } = context;
-  const tab = activeTab(workspace);
-  if (viewerData(tab) === undefined) return;
-  if (how === "close" && !tab.locked) {
-    dispatch({ type: "closeTab", tabId: tab.id, ...lastTabReplacement(context, tab.id) });
-    return;
-  }
-  const next = successorOf(workspace);
-  if (next !== undefined) {
-    dispatch({ type: "activateTab", tabId: next });
-    return;
-  }
-  dispatch({
-    type: "openTab",
-    panel: workspace.activePanel,
-    id: context.newTabId(),
-    location: context.homeFolder ?? null,
-    defaults: context.tabDefaults,
-  });
-}
-
-/** The tab shown when the active one is left: its opener in either panel, else its neighbour. */
-function successorOf(workspace: WorkspaceState): string | undefined {
-  const tab = activeTab(workspace);
-  const opener = viewerData(tab)?.opener ?? null;
-  if (opener !== null && opener !== tab.id && findTab(workspace, opener) !== undefined) return opener;
-  const { tabs } = workspace.panels[workspace.activePanel];
-  const rest = tabs.filter((each) => each !== tab);
-  return successorIn(rest, tabs.indexOf(tab), tab)?.id;
+export function leaveViewer(context: LeaveContext, how: "close" | "keep"): void {
+  if (viewerData(activeTab(context.workspace)) === undefined) return;
+  if (how === "close") closeOrGoBack(context);
+  else goBack(context);
 }
 
 /**

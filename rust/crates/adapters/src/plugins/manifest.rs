@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use fdash_application::plugins::{
     ColumnType, FileSignature, ManifestCategory, ManifestColumn, ManifestCommand,
     ManifestCommandVariant, ManifestContentRule, ManifestFileType, ManifestForm, ManifestIcon,
-    ManifestMagic, ManifestOperation, ManifestRendition, ManifestReport, ManifestSidePanel,
+    ManifestMagic, ManifestOperation, ManifestPage, ManifestRendition, ManifestReport,
     ManifestVfsProvider, ManifestViewer, PluginCapabilities, PluginCommandPlacement,
     PluginContributions, PluginDownloadRole, PluginEntry, PluginFileAccess, PluginManifestInfo,
     PluginPermissions, PluginRuntime,
@@ -206,11 +206,11 @@ fn contributions(from: dto::PluginManifestContributes) -> PluginContributions {
             mime_types: viewer.mime_types,
             mobile: viewer.mobile,
         }),
-        side_panels: each(from.side_panels, |panel| ManifestSidePanel {
-            id: panel.id,
-            title: panel.title,
-            page: text(&panel.page),
-            mobile: panel.mobile,
+        pages: each(from.pages, |page| ManifestPage {
+            id: page.id,
+            title: page.title,
+            page: text(&page.page),
+            mobile: page.mobile,
         }),
         settings: from.settings.map(from_form_schema),
     }
@@ -236,6 +236,7 @@ fn command(command: dto::PluginManifestContributesCommandsItem) -> ManifestComma
             icon: variant.icon.as_ref().map(icon),
         }),
         category: command.category,
+        page: command.page,
     }
 }
 

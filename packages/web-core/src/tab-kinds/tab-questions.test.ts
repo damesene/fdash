@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_TAB_DEFAULTS } from "../workspace/workspace-state.ts";
 import { FOLDER_KIND } from "./folder/folder-kind.ts";
 import { newFolderData } from "./folder/index.ts";
+import { PAGE_KIND } from "./page/page-kind.ts";
 import { TAB_KINDS } from "./registry.ts";
 import type { DecodeContext, KindTab, TabPlace } from "./tab-kind.ts";
 import { copiedKind, decodeKind, encodeKind } from "./tab-questions.ts";
@@ -19,6 +20,15 @@ const SAMPLES: Readonly<Record<string, unknown>> = {
     path: { rootId: "media", segments: ["Docs", "a.txt"] },
     opener: "tab-7",
     state: { page: 3 },
+  },
+  // `files` as after a restart: they are never stored (`page-tabs.test.ts`).
+  [PAGE_KIND.id]: {
+    pageId: "organizer.main",
+    title: "Organizer",
+    folder: { rootId: "media", segments: ["Docs"] },
+    files: null,
+    opener: "tab-7",
+    state: { session: "s1" },
   },
 };
 

@@ -958,3 +958,8 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: "Move to a new window" is listed only where it can run, not shown disabled. Reason: folders cannot have a window yet and touch devices never, so it would be dead in most menus.
 - 2026-12-25: No warm page of a closed viewer is built. Reason: measured on an idle computer, it gains 5 to 6 ms for pdf and image and loses 6 to 8 ms for text, under the 100 ms set as the limit before (viewer-tabs-plan.md step 7).
 - 2026-12-25: A detached window that closes takes its tab with it only when the app's window is still there a second later. Reason: when the browser or the desktop app quits, the viewer's window may go first, and one tab too many is better than a lost one.
+- 2026-12-25: A command that names a page of its plugin opens it in the app, without a call to the plugin's server code, and always in a new tab. Reason: the page needs no answer of the server to open, and each tab has its own files.
+- 2026-12-25: The files handed to a page in a tab are never stored; the first state the page saves replaces them. Reason: they may be thousands, and the workspace is small and written often.
+- 2026-12-25: A page in a tab gets no file calls and no window of its own (`UNSUPPORTED`). Reason: reading belongs to a task, which can be watched and cancelled, and a detached window has no plans or jobs. Both can be added later.
+- 2026-12-25: A copy of a page's tab starts without the page's state. Reason: the state may name work that only one page may write to.
+- 2026-12-25: `sidePanels` is removed from the manifest. Reason: nothing ever showed one, and the SDK is not public yet.

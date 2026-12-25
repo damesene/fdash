@@ -487,6 +487,24 @@ no request for the page's files.
 - The tab opens in the inactive panel, on the phone as a tab like any other.
 - `sidePanels` in the manifest is unused. Proposal: remove it here, before the SDK is public.
 
+**As built (2026-12-25), with the design of Shelve (its first user) in hand.** Where it differs from the lines above, this
+holds.
+
+- **Manifest.** `contributes.pages: [{ id, title, page, mobile }]` and `contributes.commands[].page`. fdash opens the page
+  itself, without a call to the plugin's server code. Capability `frame.tab`. `sidePanels` is removed.
+- **The tab.** A new one for every run of the command, as each has its own files. Escape stays with the page; Back shows the
+  list and leaves the page open.
+- **`init.files`.** The marked files, or the row under the cursor; empty when there was nothing. They are kept in memory and
+  never stored, and the first state the page saves (`state.save` without a path) replaces them. So a page tells "nothing was
+  handed over" (an empty list) from "gone after a restart" (no list and no state).
+- **A copy** of the tab starts without the state (unlike 3.16): the state may name work that only one page may write to.
+- **Left out: file calls.** A page in a tab cannot list or read files, not even those handed over: the calls are refused
+  with `UNSUPPORTED`. Shelve does all its reading in tasks, and "only what the user handed over" would need a check of
+  folders and of links in the core. The plugin guide says so.
+- **Left out: a window of its own** for such a tab (step 10 serves viewers only). A detached window has neither plans nor
+  jobs, which is what such a page is for. The plugin guide says so.
+- **Left out: `icon`** of a page. The tab has the icon of plugins. It can be added without breaking a manifest.
+
 ### Step 9: dropping files on a page (S to M)
 
 Capability `frame.drop`, message `files.dropped`. The drop zone is the slot, the shield keeps the iframe from taking the
@@ -513,7 +531,7 @@ export interface DetachedTab {
 **The design (2026-12-25).** Where it differs from the sketch above or from ADR-0038 section 4, this holds.
 
 - **Entry.** `window.html` with `src/window.tsx`: the providers of the app (taken out of `App` into one component both
-  use), a `WorkspaceStore` that holds one tab, the frame layer, `useViewerPages`, and what the tab's kind draws over a
+  use), a `WorkspaceStore` that holds one tab, the frame layer, `useTabPages`, and what the tab's kind draws over a
   whole window (`TabContent.Window`). There is no shell: no strip, panels, menus, action bar or jobs. The kind says
   whether its tabs can be detached (`detachable`): only `viewer` for now.
 - **Codec.** The tab travels as the kind's own `StoredKind` (`encodeKind`, `decodeKind`), the form of the stored
@@ -820,3 +838,8 @@ between staying at (b), (c) and (a). My expectation is that (c) gives the most f
   viewer stays open". Escape: "In a viewer: close it, back to the tab it came from".
 - **16**, backlog: take out what is done. The viewer page kept ready after it closes, with its setting "Keep closed
   viewers ready", is taken out as not worth it (step 7), if the owner agrees: the wish was theirs (2026-12-22).
+- **8.1** (the table of a plugin's parts), **8.2** (the folder layout), **8.6** and the glossary: "side panel" becomes "page in a
+  tab". In 8.6: "**Viewer pages**: `{ id, title, page, extensions?, mimeTypes?, mobile }` (8.7); viewers may also name file
+  types (OQ-7). **Pages in tabs**: `{ id, title, page, mobile }`, opened by a command that names one (ADR-0038)."
+- **8.7**, first sentence: "A plugin that needs its own UI in a slot (`viewer` for F3, matched by MIME type or extension;
+  `tab`, a page of its own in a tab, opened by a command with the marked files) ships a plain HTML page ...".

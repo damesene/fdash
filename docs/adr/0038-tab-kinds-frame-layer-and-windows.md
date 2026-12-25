@@ -47,8 +47,8 @@ Code reads a tab's folder only through `folderOf(tab)` (done 2026-12-23, m6-chan
 B4, enforced by `tab-kinds.test.ts`), so the move to kinds changes `folderOf`, not its callers.
 Commands that only make sense for a folder say so with a when clause on `tab.kind` (ADR-0025),
 not with checks in their code. `folder` is migrated first with no change in behaviour, then
-`viewer` is added. A plugin page kind later uses a new frame slot `tab` next to `viewer` and
-`sidePanel`.
+`viewer` is added. A plugin page kind later uses a new frame slot `tab` next to `viewer` (the unused
+`sidePanel` is removed).
 
 ### 2. Plain data and view state
 

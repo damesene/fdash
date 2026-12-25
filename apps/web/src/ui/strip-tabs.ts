@@ -41,7 +41,13 @@ export function stripTabs(
   });
 }
 
-const ENTRY_ICONS = { roots: "roots", locked: "lock", folder: "folder", file: "file" } as const;
+const ENTRY_ICONS = {
+  roots: "roots",
+  locked: "lock",
+  folder: "folder",
+  file: "file",
+  plugin: "plugin",
+} as const;
 
 /**
  * The strip's "All tabs" menu (owner decision 2026-12-22): web-core `allTabsEntries` as menu

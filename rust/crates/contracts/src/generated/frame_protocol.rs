@@ -228,6 +228,7 @@ pub struct HostToFrameInit {
     pub locale: WireText,
     pub app_keys: Vec<manifest_contributions::KeyChord>,
     pub file: Option<FrameFile>,
+    pub files: Option<Vec<FrameFile>>,
     pub state: Option<view_state::ViewState>,
     pub detached: bool,
     pub file_url: Option<HostToFrameInitFileUrl>,
@@ -243,6 +244,7 @@ wire_object!(HostToFrameInit = HOST_TO_FRAME_INIT_SCHEMA, ["type" = Literal::Tex
     required locale "locale",
     required app_keys "appKeys",
     optional file "file",
+    optional files "files",
     optional state "state",
     flag detached "detached" (Literal::Bool(true)),
     optional file_url "fileUrl",
@@ -260,6 +262,7 @@ pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFie
     Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
     Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
     Field { name: "file", required: false, schema: &FRAME_FILE_SCHEMA },
+    Field { name: "files", required: false, schema: &Schema::List { item: &FRAME_FILE_SCHEMA, checks: &[] } },
     Field { name: "state", required: false, schema: &view_state::VIEW_STATE_SCHEMA },
     Field { name: "detached", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "fileUrl", required: false, schema: &HOST_TO_FRAME_INIT_FILE_URL_SCHEMA },
@@ -270,10 +273,10 @@ pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFie
 wire_values!(
 HostToFrameInitSlot = HOST_TO_FRAME_INIT_SLOT_SCHEMA {
     Viewer = "viewer",
-    SidePanel = "sidePanel",
+    Tab = "tab",
 });
 
-pub static HOST_TO_FRAME_INIT_SLOT_SCHEMA: Schema = Schema::Values(&[Literal::Text("viewer"), Literal::Text("sidePanel")]);
+pub static HOST_TO_FRAME_INIT_SLOT_SCHEMA: Schema = Schema::Values(&[Literal::Text("viewer"), Literal::Text("tab")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameInitFileUrl {

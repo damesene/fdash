@@ -1,11 +1,11 @@
-import { FRAME_CALL_CAPABILITIES, type PluginDto, type PluginViewerDto } from "@fdash-app/contracts";
+import { FRAME_CALL_CAPABILITIES, type PluginDto, type PluginPageDto } from "@fdash-app/contracts";
 import { type InputMode, needsTouchLayout } from "../layout/layout-policy.ts";
 import { lastExtension, MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
 import { decideFileType, type FileTypeTable, resolveFileType } from "./file-types.ts";
 
-/** A viewer that opens a file (brief 8.7), as the viewer host needs it. */
+/** A viewer, or a page of a plugin's own (`pageById`), as the frame layer needs it (brief 8.7). */
 export interface ViewerOption {
-  /** The viewer's id (`text-viewer.text`). */
+  /** Its id (`text-viewer.text`). */
   readonly id: string;
   readonly title: string;
   readonly pluginId: string;
@@ -51,7 +51,7 @@ export interface ViewerQuery {
   readonly contentType?: string;
 }
 
-function viewerOption(plugin: PluginDto, viewer: PluginViewerDto): ViewerOption {
+function viewerOption(plugin: PluginDto, viewer: PluginPageDto): ViewerOption {
   return {
     id: viewer.id,
     title: viewer.title,
@@ -64,8 +64,8 @@ function viewerOption(plugin: PluginDto, viewer: PluginViewerDto): ViewerOption 
   };
 }
 
-/** Whether a viewer's page can be used with this input. */
-function fitsInput(viewer: PluginViewerDto, input: InputMode): boolean {
+/** Whether a plugin's page can be used with this input. */
+export function fitsInput(viewer: Pick<PluginPageDto, "mobile">, input: InputMode): boolean {
   return viewer.mobile || !needsTouchLayout(input);
 }
 
@@ -78,9 +78,27 @@ export function viewerById(
   id: string,
   input: InputMode,
 ): ViewerOption | undefined {
+  return optionById(plugins, (plugin) => plugin.viewers, id, input);
+}
+
+/** The page of a plugin's own with an id, for the tab that shows it; as {@link viewerById}. */
+export function pageById(
+  plugins: readonly PluginDto[],
+  id: string,
+  input: InputMode,
+): ViewerOption | undefined {
+  return optionById(plugins, (plugin) => plugin.pages, id, input);
+}
+
+function optionById(
+  plugins: readonly PluginDto[],
+  pagesOf: (plugin: PluginDto) => readonly PluginPageDto[] | undefined,
+  id: string,
+  input: InputMode,
+): ViewerOption | undefined {
   for (const plugin of plugins) {
-    const viewer = plugin.status === "enabled" ? plugin.viewers?.find((each) => each.id === id) : undefined;
-    if (viewer !== undefined) return fitsInput(viewer, input) ? viewerOption(plugin, viewer) : undefined;
+    const page = plugin.status === "enabled" ? pagesOf(plugin)?.find((each) => each.id === id) : undefined;
+    if (page !== undefined) return fitsInput(page, input) ? viewerOption(plugin, page) : undefined;
   }
   return undefined;
 }

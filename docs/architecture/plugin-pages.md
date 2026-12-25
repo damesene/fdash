@@ -55,6 +55,16 @@ Web side:
   app's `mountFile` asks `GET /mounts/providers` only for a name one of an enabled plugin's
   providers matches (web-core `mayOpenAsFolder`, from the plugin list the query cache keeps and
   `plugins.changed` refreshes); every other file opens without that request (m6-plan item 17).
+- A plugin's own page is a tab too: the kind `page` (web-core `tab-kinds/page/`, drawn by `apps/web/src/tab-kinds/page/`),
+  declared in the manifest's `contributes.pages` (capability `frame.tab`; `check_manifest.rs` refuses a command that names
+  an undeclared page). A command that names a page never reaches the core: `pluginCommands` runs `openPage`, which adds a
+  new tab at the end of the inactive panel, or behind the active tab on the phone. Its data are the page's id and title,
+  the folder, the opener, the files it was opened with and its saved state. The files are never stored; the first saved
+  state replaces them. `tab-page.ts` (`features/viewers`) is the one place that says what differs between a viewer's page
+  and an own one. `FrameHost` refuses file calls of the slot `tab` with `UNSUPPORTED`. Escape is the page's, Back
+  (`page.back`) shows the list and leaves the page open, and the kind has no window of its own (`detached: null`).
+- A view that wants the focus for its page puts it on the page's place (`FrameSlot`), from where it goes into the page once
+  that has started. So a menu that closes after the page was opened does not take the focus back to the list.
 - Frames live in one layer (ADR-0038): an iframe that is moved in the document loads again, so
   `FrameLayer` (`apps/web/src/features/frames/`), a sibling of the layouts in `AppShell`, draws every page
   with the ui-kit `PluginFrame` and nothing else does (`plugin-frames.test.ts`). Which frames exist is
@@ -66,7 +76,7 @@ Web side:
   slot of its page, in its panel or over the window (`form`). Over the window it is drawn beside the layout, which
   `CoveredArea` makes `inert`; floating parts of the layout (`CornerPanel`, the jobs)
   are not drawn, as they are portalled out of the `inert` part, and come back as they were. Asking for the jobs from
-  there shows the layout again. `useViewerPages` says what each page loads and what its calls do. The page is in
+  there shows the layout again. `useTabPages` says what each page loads and what its calls do. The page is in
   `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl` plus the theme in
   the fragment (contracts `frameThemeFragment`, the `FRAME_THEME_TOKENS` read on the UI root
   through `Platform.themeTokens` when the viewer opens; the URL stays the same afterwards). The

@@ -1,15 +1,10 @@
 import type { PluginSettingsResponseDto } from "@fdash-app/contracts";
 import {
   allTabs,
-  findTab,
-  followShownFile,
   type Keymap,
   pageKeys,
   type Row,
-  saveViewState,
   type TabState,
-  viewedName,
-  viewerData,
   type WorkspaceState,
 } from "@fdash-app/web-core";
 import { useQueries } from "@tanstack/react-query";
@@ -21,16 +16,16 @@ import { pluginSettingsKey } from "../plugins/use-plugin-settings.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import { type FrameShellCalls, frameCalls } from "./frame-calls.ts";
-import type { useViewers } from "./use-viewers.ts";
+import { tabPage } from "./tab-page.ts";
 import type { ViewersView } from "./viewers-context.ts";
 
-export interface ViewerPagesDeps {
+export interface TabPagesDeps {
   readonly store: WorkspaceStore;
   readonly workspace: WorkspaceState;
   /** The tabs on screen (web-core `tabsOnScreen`). */
   readonly shown: readonly TabState[];
   readonly keymap: Keymap;
-  readonly viewers: Pick<ReturnType<typeof useViewers>, "viewerOf">;
+  readonly viewers: Pick<ViewersView, "viewerOf" | "pageOf">;
   /** The active viewer covers the window. */
   readonly fullWindow: boolean;
   readonly runOnTab: ViewersView["run"];
@@ -42,10 +37,11 @@ export interface ViewerPagesDeps {
 }
 
 /**
- * The pages of the viewers' tabs, for the frame layer: which page each tab shows, its file and what its
- * calls do. The host of a page keeps the calls it was made with, so they ask for the latest state.
+ * The plugins' pages in tabs, viewers and pages of their own, for the frame layer: which page each tab
+ * shows, what it starts with and what its calls do. The host of a page keeps the calls it was made with, so
+ * they ask for the latest state.
  */
-export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
+export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
   const { t, i18n } = useTranslation();
   const client = useCoreClient();
   const latest = useRef(deps);
@@ -53,12 +49,17 @@ export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
   const { store, workspace, viewers, keymap } = deps;
 
   const open = allTabs(workspace).flatMap((tab) => {
-    const data = viewerData(tab);
-    const viewer = data === undefined ? undefined : viewers.viewerOf(data.viewerId);
-    return data === undefined || viewer === undefined ? [] : [{ tab, data, viewer }];
+    const page = tabPage(tab, {
+      store,
+      viewerOf: viewers.viewerOf,
+      pageOf: viewers.pageOf,
+      rowsOfTab: (id) => latest.current.shell?.rowsOfTab(id),
+      nameOfViewer: (file, viewer) => t("viewers.pageName", { file, viewer }),
+    });
+    return page === undefined ? [] : [page];
   });
   // Settings saved in the app are in the query cache; nothing is asked for here (a page asks itself).
-  const pluginIds = [...new Set(open.map(({ viewer }) => viewer.pluginId))];
+  const pluginIds = [...new Set(open.map(({ page }) => page.pluginId))];
   const saved = useQueries({
     queries: pluginIds.map((id) => ({
       queryKey: pluginSettingsKey(id),
@@ -68,23 +69,21 @@ export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
   });
   const settingsOf = (pluginId: string) => saved[pluginIds.indexOf(pluginId)]?.data?.values;
 
-  return open.map(({ tab, data, viewer }): FramePage => {
+  return open.map(({ tab, page, name, start, calls, makeWay }): FramePage => {
     const tabId = tab.id;
     const keys = pageKeys(tab, keymap);
-    const settings = viewer.settings ? settingsOf(viewer.pluginId) : undefined;
+    const settings = page.settings ? settingsOf(page.pluginId) : undefined;
     return {
-      key: { tabId, page: `${viewer.id}@${viewer.pluginVersion}` },
+      key: { tabId, page: `${page.id}@${page.pluginVersion}` },
       shown: deps.shown.includes(tab),
       overWindow: deps.fullWindow,
-      url: client.pluginAssetUrl(viewer.pluginId, viewer.pluginVersion, viewer.page),
-      label: t("viewers.pageName", { file: viewedName(data), viewer: viewer.title }),
+      url: client.pluginAssetUrl(page.pluginId, page.pluginVersion, page.page),
+      label: name,
       onFocus: () => store.dispatch({ type: "activateTab", tabId }),
       host: {
         start: {
-          pluginId: viewer.pluginId,
-          slot: "viewer",
-          file: { path: data.path, displayName: viewedName(data) },
-          ...(data.state === null ? {} : { state: data.state }),
+          ...start,
+          pluginId: page.pluginId,
           ...(deps.shell === null ? { detached: true as const } : {}),
         },
         context: {
@@ -92,43 +91,25 @@ export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
           appKeys: [...keys.keys()],
           ...(settings === undefined ? {} : { settings }),
         },
-        readsFiles: viewer.readsFiles,
-        renditions: viewer.renditions,
-        settings: viewer.settings,
+        readsFiles: page.readsFiles,
+        renditions: page.renditions,
+        settings: page.settings,
         calls: frameCalls({
+          ...calls,
           client,
-          pluginId: viewer.pluginId,
-          file: () => {
-            const now = findTab(store.getState(), tabId);
-            return (now === undefined ? undefined : viewerData(now)?.path) ?? data.path;
-          },
+          pluginId: page.pluginId,
           shell:
             deps.shell === null
               ? { refusal: t("viewers.needsMainWindow") }
               : {
                   runOnFile: (...call) => latest.current.shell?.runOnFile(...call),
                   openFolder: (path) => {
-                    latest.current.runOnTab(tabId, "viewer.close");
+                    if (makeWay !== undefined) latest.current.runOnTab(tabId, makeWay);
+                    else store.dispatch({ type: "activateTab", tabId });
                     latest.current.shell?.openFolder(path);
                   },
                 },
           showMessage: (level, text) => latest.current.onNotice(text, level === "error" ? "error" : "info"),
-          showing: (path) =>
-            followShownFile(
-              {
-                workspace: store.getState(),
-                dispatch: store.dispatch,
-                rowsOfTab: (id) => latest.current.shell?.rowsOfTab(id),
-              },
-              tabId,
-              path,
-            ),
-          saveState: (path, state) =>
-            saveViewState({ workspace: store.getState(), dispatch: store.dispatch }, tabId, {
-              viewerId: data.viewerId,
-              path,
-              state,
-            }),
         }),
         onKey: (chord) => {
           const commandId = keys.get(chord);

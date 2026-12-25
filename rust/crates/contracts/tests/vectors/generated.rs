@@ -104,6 +104,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("PluginFormParams", &PLUGIN_FORM_PARAMS, rewrite::<PluginFormParams>),
     ("PluginIdParams", &PLUGIN_ID_PARAMS, rewrite::<PluginIdParams>),
     ("PluginManifestSchema", &PLUGIN_MANIFEST_SCHEMA, rewrite::<PluginManifest>),
+    ("PluginPageSchema", &PLUGIN_PAGE_SCHEMA, rewrite::<PluginPageDto>),
     ("PluginPendingChangeSchema", &PLUGIN_PENDING_CHANGE_SCHEMA, rewrite::<PluginPendingChangeDto>),
     ("PluginRenditionSchema", &PLUGIN_RENDITION_SCHEMA, rewrite::<PluginRenditionDto>),
     ("PluginRpcCancelParamsSchema", &PLUGIN_RPC_CANCEL_PARAMS_SCHEMA, rewrite::<PluginRpcCancelParams>),

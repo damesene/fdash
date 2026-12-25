@@ -7,8 +7,8 @@ import { FormValuesSchema } from "./plugin-settings-dto.ts";
 import { ViewStateSchema } from "./view-state.ts";
 
 /**
- * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
- * panel; brief 8.7). `postMessage` only; `@fdash-app/plugin-sdk/web` wraps them for plugin authors.
+ * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, or
+ * a tab of its own; brief 8.7, ADR-0038). `postMessage` only; `@fdash-app/plugin-sdk/web` wraps them for plugin authors.
  * Both sides validate every message, including the params and result of every RPC method
  * (`FRAME_RPC`), and drop invalid ones; the host accepts a message only when `event.source` is the
  * frame's window, because an opaque origin (`null`) identifies nobody.
@@ -138,9 +138,13 @@ export const FRAME_RPC = {
    * `VIEW_STATE_MAX_BYTES` (`VALIDATION_ERROR` beyond that; `checkViewState` is the check of `state`, as a
    * schema of any JSON calls itself at every level); `null` forgets it. The page gets it as
    * `init.state` when it is loaded again. It belongs to its file: fdash drops it when
-   * the viewer shows another one (`viewer.showing`), and takes none for a file it does not show.
+   * the viewer shows another one (`viewer.showing`), and takes none for a file it does not show. A page in a
+   * tab of its own saves without `path`: the state is the tab's, and from then on it replaces `init.files`.
    */
-  "state.save": { params: z.strictObject({ path: VfsPathSchema, state: z.unknown() }), result: z.null() },
+  "state.save": {
+    params: z.strictObject({ path: VfsPathSchema.optional(), state: z.unknown() }),
+    result: z.null(),
+  },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -165,13 +169,23 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** The channel's token: the page sends it with every message after `ready` (M5-7). */
     token: FrameTokenSchema,
     pluginId: z.string().min(1),
-    slot: z.enum(["viewer", "sidePanel"]),
+    /** `viewer`: it shows `file`. `tab`: a page of `contributes.pages` in a tab of its own (`frame.tab`). */
+    slot: z.enum(["viewer", "tab"]),
     theme: FrameThemeSchema,
     locale: z.string().min(2),
     /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
     appKeys: z.array(KeyChordSchema),
     file: FrameFileSchema.optional(),
-    /** What a page of this viewer saved for `file` with `state.save` before it was loaded again. */
+    /**
+     * Slot `tab`: the files and folders marked when the page was opened, else the one under the cursor;
+     * empty when there were none. Absent when fdash does not have them any more: the page saved a state,
+     * which it gets instead, or fdash was started again before it saved one. They are never stored.
+     */
+    files: z.array(FrameFileSchema).optional(),
+    /**
+     * What a page of this viewer saved for `file`, or a page of slot `tab` for its tab, with `state.save`
+     * before it was loaded again.
+     */
     state: ViewStateSchema.optional(),
     /**
      * The page is in a window of its own (ADR-0038), which has neither fdash's dialogs nor its jobs and

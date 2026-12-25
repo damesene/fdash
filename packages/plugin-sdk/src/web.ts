@@ -1,6 +1,6 @@
 /**
  * Web entry of the plugin SDK, bundled into a plugin's own HTML page that fdash shows in a sandboxed
- * iframe (viewer, side panel; brief 8.7). It wraps the `postMessage` protocol: core calls, the file
+ * iframe (viewer, or a tab of its own; brief 8.7). It wraps the `postMessage` protocol: core calls, the file
  * to show, theme variables, forwarded app shortcuts and focus hand-over (`connect`). No framework
  * is required or provided. A page never builds URLs to fdash: file content comes from `fileUrl`,
  * kept and renewed by `fileAccess`. `viewerChrome` and `openViewer` are the shell every built-in

@@ -18,16 +18,20 @@ import { fittedRendition } from "./fitted-rendition.ts";
 import type { FrameCallResult, FrameCalls } from "./frame-calls.ts";
 import { Prefetched } from "./frame-prefetch.ts";
 
+type Init = Extract<HostToFrame, { type: "init" }>;
+
 /** The page's start: what `init` tells it. */
 export interface FrameStart {
   readonly pluginId: string;
-  readonly slot: "viewer" | "sidePanel";
+  readonly slot: Init["slot"];
   readonly theme: Readonly<Record<string, string>>;
   readonly locale: string;
   /** Shortcuts the app owns; the page forwards them (`key`). Canonical chords. */
   readonly appKeys: readonly string[];
-  readonly file?: Extract<HostToFrame, { type: "init" }>["file"];
-  /** What the viewer saved for `file` before (`state.save`). */
+  readonly file?: Init["file"];
+  /** Slot `tab`: what was marked when the page was opened; absent when that is not known any more. */
+  readonly files?: readonly NonNullable<Init["files"]>[number][];
+  /** What the viewer saved for `file`, or the page of a tab for its tab, before (`state.save`). */
   readonly state?: ViewState;
   /** The page is in a window of its own. */
   readonly detached?: true;
@@ -86,7 +90,8 @@ const TOKEN_MESSAGES: ReadonlySet<unknown> = new Set(["rpc.call", "key", "focus.
  * message whose `event.source` is the frame's window, and posts what it sends. Every message is
  * validated (`FrameToHostSchema`), every call's params and result against its `FRAME_RPC` entry;
  * an invalid message is dropped, an invalid call answered with `VALIDATION_ERROR`. File calls need
- * the plugin's `permissions.fs`; `invokeCommand` reaches only the plugin's own commands;
+ * the plugin's `permissions.fs` and answer viewers only: a page in a tab of its own hands its files to a
+ * task of its plugin; `invokeCommand` reaches only the plugin's own commands;
  * `viewer.showing` is taken only from a viewer and only for a file of the folder it was opened in
  * (OQ-12). Keys are forwarded only when the app announced them in `init`.
  *
@@ -175,6 +180,7 @@ export class FrameHost {
           locale: this.#context.locale,
           appKeys: [...this.#context.appKeys],
           ...(start.file === undefined ? {} : { file: start.file }),
+          ...(start.files === undefined ? {} : { files: [...start.files] }),
           ...(start.state === undefined ? {} : { state: start.state }),
           ...(start.detached === undefined ? {} : { detached: start.detached }),
           ...(fileUrl === undefined ? {} : { fileUrl }),
@@ -297,6 +303,10 @@ export class FrameHost {
   async #answer(method: FrameRpcMethod, raw: unknown): Promise<FrameCallResult> {
     const parsed = FRAME_RPC[method].params.safeParse(raw);
     if (!parsed.success) return failure("VALIDATION_ERROR", `Invalid params of ${method}`);
+    const { slot } = this.#deps.start;
+    if (FILE_METHODS.has(method) && slot === "tab") {
+      return failure("UNSUPPORTED", "A page in a tab of its own does not read files: hand them to a task");
+    }
     if (FILE_METHODS.has(method) && !this.#deps.readsFiles) {
       return failure("PERMISSION_DENIED", "This plugin may not read files");
     }
@@ -322,7 +332,7 @@ export class FrameHost {
         return calls.showMessage(params.level as "info" | "warning" | "error", params.text as string);
       case "viewer.showing": {
         const path = params.path as VfsPathDto;
-        const opened = this.#deps.start.slot === "viewer" ? this.#deps.start.file?.path : undefined;
+        const opened = slot === "viewer" ? this.#deps.start.file?.path : undefined;
         if (opened === undefined) return failure("PERMISSION_DENIED", "Only a viewer shows a file");
         if (!inFolderOf(path, opened)) {
           return failure("PERMISSION_DENIED", "A viewer shows only files of the folder it was opened in");
@@ -337,12 +347,16 @@ export class FrameHost {
         return read;
       }
       case "state.save": {
-        if (this.#deps.start.slot !== "viewer") {
-          return failure("PERMISSION_DENIED", "Only a viewer has a view state");
+        const path = params.path as VfsPathDto | undefined;
+        if ((path === undefined) !== (slot === "tab")) {
+          return failure(
+            "VALIDATION_ERROR",
+            "A viewer saves the state of a file, a page in a tab that of its tab",
+          );
         }
         const checked = checkViewState(params.state);
         return checked.ok
-          ? calls.saveState(params.path as VfsPathDto, checked.state)
+          ? calls.saveState(path, checked.state)
           : failure("VALIDATION_ERROR", checked.problem);
       }
     }
@@ -374,32 +388,3 @@ function inFolderOf(path: VfsPathDto, file: VfsPathDto): boolean {
 function failure(code: ErrorBody["code"], message: string): FrameCallResult {
   return { ok: false, error: { code, message } };
 }
-
-/**
- * The theme tokens a plugin page gets (brief 8.7): colours by role, fonts, sizes and radii, so a
- * page can look like fdash in light and dark, compact and comfortable. Palette tokens stay private.
- */
-export const FRAME_THEME_TOKENS: readonly string[] = [
-  "--fd-fg",
-  "--fd-muted-fg",
-  "--fd-surface",
-  "--fd-list-bg",
-  "--fd-header-bg",
-  "--fd-border",
-  "--fd-accent",
-  "--fd-accent-fg",
-  "--fd-danger",
-  "--fd-danger-fg",
-  "--fd-hover-bg",
-  "--fd-selected-bg",
-  "--fd-selected-fg",
-  "--fd-notice-bg",
-  "--fd-font-sans",
-  "--fd-font-mono",
-  "--fd-font-size",
-  "--fd-space",
-  "--fd-radius-sm",
-  "--fd-radius-md",
-  "--fd-control-height",
-  "--fd-row-height",
-];

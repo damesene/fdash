@@ -3,7 +3,7 @@ import { FormSchemaSchema } from "./manifest-forms.ts";
 
 /**
  * Declarative contributions of a plugin manifest (brief 8.6, OQ-7). Ids of commands, columns, forms,
- * reports, viewers and side panels are prefixed with the plugin id (`movie-organizer.organize`); VFS
+ * reports, viewers and pages are prefixed with the plugin id (`movie-organizer.organize`); VFS
  * provider and operation ids are joined with it by the core (`<plugin>.<id>`); file type ids are
  * shared between plugins (`text`, `archive`), so a viewer of one plugin can open a type another
  * declares. The prefix and uniqueness rules are checked by the core after parsing, because they
@@ -86,6 +86,11 @@ const CommandContributionSchema = z.strictObject({
    * plugin's `categories` contribution, else from the id.
    */
   category: ShortIdSchema.optional(),
+  /**
+   * The id of a page of `contributes.pages`: fdash opens it in a tab with the marked files, and the
+   * plugin's server code is not asked (ADR-0038).
+   */
+  page: QualifiedIdSchema.optional(),
 });
 
 /**
@@ -234,7 +239,8 @@ const ViewerContributionSchema = z.strictObject({
   mobile: z.boolean(),
 });
 
-const SidePanelContributionSchema = z.strictObject({
+/** A page in a tab of its own, opened by a command that names it (capability `frame.tab`, ADR-0038). */
+const PageContributionSchema = z.strictObject({
   id: QualifiedIdSchema,
   title: z.string().min(1),
   page: PageSchema,
@@ -252,7 +258,7 @@ export const ContributionsSchema = z
     vfsProviders: z.array(VfsProviderContributionSchema).default([]),
     operations: z.array(OperationContributionSchema).default([]),
     viewers: z.array(ViewerContributionSchema).default([]),
-    sidePanels: z.array(SidePanelContributionSchema).default([]),
+    pages: z.array(PageContributionSchema).default([]),
     renditions: z.array(RenditionContributionSchema).default([]),
     /** The plugin's settings, edited by the owner (secret string fields are write-only). */
     settings: FormSchemaSchema.optional(),
@@ -267,6 +273,6 @@ export const ContributionsSchema = z
     vfsProviders: [],
     operations: [],
     viewers: [],
-    sidePanels: [],
+    pages: [],
     renditions: [],
   });

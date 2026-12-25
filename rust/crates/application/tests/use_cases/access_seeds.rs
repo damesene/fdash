@@ -88,6 +88,7 @@ fn plugin() -> PluginManifestInfo {
             icon: None,
             variants: Vec::new(),
             category: None,
+            page: None,
         }],
         operations: vec![ManifestOperation {
             id: PACK.to_owned(),

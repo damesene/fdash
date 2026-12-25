@@ -409,6 +409,7 @@ pub struct PluginCommandDto {
     pub icon_svg: Option<WireText>,
     pub variants: Option<Vec<PluginCommandVariantsItem>>,
     pub category: Option<String>,
+    pub page: Option<WireText>,
 }
 
 wire_object!(PluginCommandDto = PLUGIN_COMMAND_SCHEMA, [], {
@@ -420,6 +421,7 @@ wire_object!(PluginCommandDto = PLUGIN_COMMAND_SCHEMA, [], {
     optional icon_svg "iconSvg",
     optional variants "variants",
     optional category "category",
+    optional page "page",
 });
 
 pub static PLUGIN_COMMAND_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -431,6 +433,7 @@ pub static PLUGIN_COMMAND_SCHEMA: Schema = Schema::Object { others: OtherFields:
     Field { name: "iconSvg", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 8_192, message: None })] } },
     Field { name: "variants", required: false, schema: &Schema::List { item: &PLUGIN_COMMAND_VARIANTS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "category", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
+    Field { name: "page", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
 ] };
 
 wire_values!(
@@ -628,6 +631,29 @@ pub static PLUGIN_ID_PARAMS: Schema = Schema::Object { others: OtherFields::Drop
     Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
 ] };
 
+/// `PluginPageSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginPageDto {
+    pub id: WireText,
+    pub title: WireText,
+    pub page: WireText,
+    pub mobile: bool,
+}
+
+wire_object!(PluginPageDto = PLUGIN_PAGE_SCHEMA, [], {
+    required id "id",
+    required title "title",
+    required page "page",
+    required mobile "mobile",
+});
+
+pub static PLUGIN_PAGE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "page", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "mobile", required: true, schema: &Schema::Bool },
+] };
+
 /// `PluginPendingChangeSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PluginPendingChangeDto {
@@ -717,6 +743,7 @@ pub struct PluginDto {
     pub commands: Vec<PluginCommandDto>,
     pub categories: Option<Vec<PluginCategoryDto>>,
     pub viewers: Option<Vec<PluginViewerDto>>,
+    pub pages: Option<Vec<PluginPageDto>>,
     pub file_types: Option<Vec<PluginFileTypeDto>>,
     pub downloads: Option<Vec<PluginDownloadDto>>,
     pub has_settings: Option<bool>,
@@ -740,6 +767,7 @@ wire_object!(PluginDto = PLUGIN_SCHEMA, [], {
     required commands "commands",
     optional categories "categories",
     optional viewers "viewers",
+    optional pages "pages",
     optional file_types "fileTypes",
     optional downloads "downloads",
     optional has_settings "hasSettings",
@@ -763,6 +791,7 @@ pub static PLUGIN_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped
     Field { name: "commands", required: true, schema: &Schema::List { item: &PLUGIN_COMMAND_SCHEMA, checks: &[] } },
     Field { name: "categories", required: false, schema: &Schema::List { item: &PLUGIN_CATEGORY_SCHEMA, checks: &[] } },
     Field { name: "viewers", required: false, schema: &Schema::List { item: &PLUGIN_VIEWER_SCHEMA, checks: &[] } },
+    Field { name: "pages", required: false, schema: &Schema::List { item: &PLUGIN_PAGE_SCHEMA, checks: &[] } },
     Field { name: "fileTypes", required: false, schema: &Schema::List { item: &PLUGIN_FILE_TYPE_SCHEMA, checks: &[] } },
     Field { name: "downloads", required: false, schema: &Schema::List { item: &PLUGIN_DOWNLOAD_SCHEMA, checks: &[] } },
     Field { name: "hasSettings", required: false, schema: &Schema::Bool },

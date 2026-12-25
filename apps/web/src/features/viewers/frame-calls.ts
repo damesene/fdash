@@ -8,8 +8,8 @@ import {
   frameRendition,
 } from "@fdash-app/web-core";
 
-/** Runs a plugin command on one file, like the file menu does (the shell adds what it knows). */
-type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto) => void;
+/** Runs a plugin command on a file or on nothing, like the file menu does (the shell adds what it knows). */
+type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto | undefined) => void;
 
 /** What a page asks of the shell around it; it needs folders, dialogs and jobs. */
 export interface FrameShellCalls {
@@ -20,15 +20,15 @@ export interface FrameShellCalls {
 export interface FrameCallDeps {
   readonly client: CoreClient;
   readonly pluginId: string;
-  /** The file the page shows now: a command the page runs gets it as its selection. */
-  readonly file: () => VfsPathDto;
+  /** The file the page shows now, if it shows one: a command the page runs gets it as its selection. */
+  readonly file: () => VfsPathDto | undefined;
   /** In a window of its own there is no shell: the calls are refused with this message for the user. */
   readonly shell: FrameShellCalls | { readonly refusal: string };
   readonly showMessage: (level: "info" | "warning" | "error", text: string) => void;
   /** A viewer shows another file of its folder now (checked by `FrameHost`, OQ-12). */
   readonly showing: (path: VfsPathDto) => void;
-  /** Keeps where the user is in `path`, the file the viewer shows. */
-  readonly saveState: (path: VfsPathDto, state: ViewState) => void;
+  /** Keeps where the user is in `path`, the file the viewer shows; `undefined`: in a page with its own tab. */
+  readonly saveState: (path: VfsPathDto | undefined, state: ViewState) => void;
 }
 
 /** A failure as the frame protocol says it: the core's code, or `IO_ERROR` when it was not reached. */

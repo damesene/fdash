@@ -7,7 +7,8 @@ import {
 } from "@fdash-app/contracts";
 import { crumbsOf } from "../../navigation/crumbs.ts";
 import { isRecord } from "../../workspace/is-record.ts";
-import type { KindTab, TabDataCodec, TabKind, TabPlace } from "../tab-kind.ts";
+import { decodePlace } from "../stored-place.ts";
+import type { KindTab, TabDataCodec, TabKind } from "../tab-kind.ts";
 
 /** What a viewer's tab knows. */
 export interface ViewerData {
@@ -48,12 +49,6 @@ const VIEWER_CODEC: TabDataCodec<ViewerData> = {
     };
   },
 };
-
-function decodePlace(raw: unknown): TabPlace | undefined {
-  return isRecord(raw) && typeof raw.panel === "number" && typeof raw.index === "number"
-    ? { panel: raw.panel, index: raw.index }
-    : undefined;
-}
 
 /** A tab that shows a file in a plugin's viewer (ADR-0038). */
 export const VIEWER_KIND: TabKind<ViewerData> = {
