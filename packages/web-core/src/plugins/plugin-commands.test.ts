@@ -5,9 +5,10 @@ import { FILE_MENU_COMMAND_IDS, type MenuState, menuCommandIds } from "../comman
 import { pluginCommandId } from "../commands/plugin-command-id.ts";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
+import { pageData } from "../tab-kinds/index.ts";
 import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
-import { createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
+import { activeTab, createWorkspace, type WorkspaceState } from "../workspace/workspace-state.ts";
 import {
   type PluginCall,
   type PluginCommandContext,
@@ -68,6 +69,45 @@ function setup(invoke = true) {
   });
   return { context, dispatch, calls };
 }
+
+describe("a plugin command that names a page", () => {
+  const organizer = (mobile: boolean): PluginDto => ({
+    ...plugin("organizer"),
+    commands: [
+      {
+        id: "organizer.open",
+        title: "Organize",
+        placements: ["contextMenu"],
+        keys: [],
+        page: "organizer.main",
+      },
+    ],
+    pages: [{ id: "organizer.main", title: "Organizer", page: "ui/index.html", mobile }],
+  });
+
+  it("opens the page in a tab with what is marked, and does not ask the core", () => {
+    const { context, dispatch, calls } = setup();
+    const [command] = pluginCommands([organizer(false)]);
+    expect(command?.isEnabled?.(context())).toBe(false);
+    dispatch({ type: "navigate", location: docs });
+    dispatch({ type: "select", names: ["a.txt", "c.zip"], mode: "add" });
+    expect(command?.isEnabled?.(context())).toBe(true);
+    void command?.run(context());
+    expect(calls).toEqual([]);
+    const data = pageData(activeTab(context().workspace));
+    expect(data).toMatchObject({ pageId: "organizer.main", title: "Organizer", folder: docs });
+    expect(data?.files?.map((file) => file.displayName)).toEqual(["a.txt", "c.zip"]);
+  });
+
+  it("is off on touch when the page does not support it", () => {
+    const { context, dispatch } = setup();
+    dispatch({ type: "navigate", location: docs });
+    const enabled = [false, true].map((mobile) =>
+      pluginCommands([organizer(mobile)])[0]?.isEnabled?.({ ...context(), input: "coarse" }),
+    );
+    expect(enabled).toEqual([false, true]);
+  });
+});
 
 describe("plugin commands", () => {
   it("registers the commands of enabled plugins with their own titles", () => {

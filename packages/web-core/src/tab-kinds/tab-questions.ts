@@ -48,7 +48,7 @@ export function tabKeys(
   return kindOf(tab).keys(chordsOf);
 }
 
-/** The command that leaves the tab (Escape, Back), or `null`. */
+/** The command that leaves the tab (Back), or `null`. */
 export function leaveCommand(tab: KindTab): string | null {
   return kindOf(tab).leaveCommand;
 }

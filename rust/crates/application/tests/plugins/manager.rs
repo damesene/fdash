@@ -5,7 +5,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::plugins::{
-    ManifestOperation, ManifestSidePanel, ManifestVfsProvider, ManifestViewer, PluginAdmin as _,
+    ManifestOperation, ManifestPage, ManifestVfsProvider, ManifestViewer, PluginAdmin as _,
     PluginDirectory as _, PluginFileAccess, PluginManager, PluginManagerDeps, PluginPages,
     PluginPendingChange, PluginRuntime, PluginVfsProviderSummary,
 };
@@ -279,6 +279,7 @@ fn describes_how_to_run_an_enabled_plugin_and_refuses_others() {
 fn serves_the_folders_of_the_pages_of_an_enabled_plugin() {
     let mut pages = test_manifest("pages");
     pages.permissions.fs = PluginFileAccess::Read;
+    pages.capabilities.uses = vec!["frame.tab".to_owned()];
     let viewer = |id: &str, page: &str| ManifestViewer {
         id: id.to_owned(),
         title: id.into(),
@@ -292,7 +293,7 @@ fn serves_the_folders_of_the_pages_of_an_enabled_plugin() {
         viewer("pages.a", "dist/ui/a.html"),
         viewer("pages.b", "dist/ui/b.html"),
     ];
-    pages.contributes.side_panels = vec![ManifestSidePanel {
+    pages.contributes.pages = vec![ManifestPage {
         id: "pages.c".to_owned(),
         title: "C".into(),
         page: "panel/c.html".to_owned(),

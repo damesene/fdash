@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   API_PREFIX,
+  ListPluginsResponseSchema,
   PluginColumnResponseSchema,
   PluginFileUrlResponseSchema,
   type VfsPathDto,
@@ -21,7 +22,10 @@ describe("a plugin with a page", { timeout: 60_000 }, () => {
       // The same plugin once more, without the permission to read files.
       const manifest = await readFile(join(plugins, "pages/manifest.json"), "utf8");
       await cp(join(plugins, "pages"), join(plugins, "blind"), { recursive: true });
-      const blind = manifest.replaceAll('"pages', '"blind').replace('"fs": "read"', '"fs": "none"');
+      const blind = manifest
+        .replace('"id": "pages"', '"id": "blind"')
+        .replaceAll('"pages.', '"blind.')
+        .replace('"fs": "read"', '"fs": "none"');
       await writeFile(join(plugins, "blind/manifest.json"), blind);
     },
   });
@@ -37,6 +41,15 @@ describe("a plugin with a page", { timeout: 60_000 }, () => {
   };
   const read = (token: string, init?: RequestInit) =>
     core().request(`/fs/cap?${new URLSearchParams({ token })}`, init);
+
+  it("tells the pages for tabs of their own, with the command that opens each, and serves them", async () => {
+    const { plugins } = ListPluginsResponseSchema.parse(await (await core().request("/plugins")).json());
+    const plugin = plugins.find((each) => each.id === "pages");
+    expect(plugin?.pages).toEqual([{ id: "pages.tab", title: "Tab", page: "tab/index.html", mobile: false }]);
+    expect(plugin?.commands).toMatchObject([{ id: "pages.open", page: "pages.tab" }]);
+    const page = await core().request(`${ASSETS}/tab/index.html`);
+    expect(await page.text()).toContain("<p>tab</p>");
+  });
 
   it("has its files served under the policy of the sandbox, for good", async () => {
     const page = await core().request(`${ASSETS}/ui/index.html`);

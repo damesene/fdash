@@ -30,13 +30,13 @@ export {
 } from "./file-types-overview.ts";
 export type { FrameCallResult, FrameCalls } from "./frame-calls.ts";
 export {
-  FRAME_THEME_TOKENS,
   type FrameContext,
   FrameHost,
   type FrameHostDeps,
   type FrameStart,
 } from "./frame-host.ts";
 export { type FrameRenditionAnswer, frameRendition } from "./frame-rendition.ts";
+export { FRAME_THEME_TOKENS } from "./frame-theme-tokens.ts";
 export { mayOpenAsFolder } from "./mount-match.ts";
 export {
   newlyAutoDisabled,
@@ -79,6 +79,7 @@ export {
 export { reportCells, reportTsv } from "./report.ts";
 export { VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
 export {
+  pageById,
   type ViewerMatches,
   type ViewerOption,
   type ViewerQuery,

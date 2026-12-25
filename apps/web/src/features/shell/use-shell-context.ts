@@ -202,11 +202,15 @@ export function useShellContext(deps: ShellContextDeps) {
     [registry],
   );
 
-  // A plugin page's command runs on the page's file, with the layout like one from the file menu.
+  // A plugin page's command runs on the file it shows, with the layout like one from the file menu.
   const { invoke } = plugins;
   const runOnFile = useCallback(
-    (pluginId: string, commandId: string, file: VfsPathDto) =>
-      invoke({ pluginId, commandId, request: { selection: [file], layout: deps.layout } }),
+    (pluginId: string, commandId: string, file: VfsPathDto | undefined) =>
+      invoke({
+        pluginId,
+        commandId,
+        request: { selection: file === undefined ? [] : [file], layout: deps.layout },
+      }),
     [invoke, deps.layout],
   );
 

@@ -59,10 +59,18 @@ export interface FrameContext {
 /** A plugin page connected to fdash (brief 8.7). */
 export interface FramePage {
   readonly pluginId: string;
-  readonly slot: "viewer" | "sidePanel";
+  /** `viewer`: it shows {@link file}. `tab`: a page of `contributes.pages` in a tab of its own (SDK 0.6). */
+  readonly slot: Init["slot"];
   readonly locale: string;
   /** The file a viewer was opened on. */
   readonly file: FrameFile | undefined;
+  /**
+   * A page in a tab of its own: the files and folders marked when it was opened, else the one under the
+   * cursor; empty when there were none. `undefined` when fdash does not have them any more: the page saved
+   * a {@link state}, which it gets instead, or fdash was started again before it saved one. Always
+   * `undefined` in a viewer.
+   */
+  readonly files: readonly FrameFile[] | undefined;
   /**
    * The page is in a window of its own (SDK 0.6), where fdash refuses `invokeCommand` and `openPath` with
    * `UNSUPPORTED` and a message for the user: hide what needs them. It never changes while the page lives.
@@ -106,13 +114,14 @@ export interface FramePage {
    */
   settings(): Promise<Result<"settings.get"> | undefined>;
   /**
-   * What a page of this viewer saved for {@link file} before it was loaded again (after a reload of
-   * fdash, say): `undefined` when there is nothing. An older version of the plugin may have saved it, so
+   * What a page of this viewer saved for {@link file}, or a page in a tab for its tab, before it was
+   * loaded again (after a reload of fdash, say): `undefined` when there is nothing. An older version of the plugin may have saved it, so
    * check its shape.
    */
   readonly state: ViewState | undefined;
   /**
-   * Saves where the user is in the file shown now (its page, its zoom), any JSON of at most
+   * Saves where the user is in the file shown now (its page, its zoom), or in a page with a tab of its own,
+   * where it takes the place of {@link files}: any JSON of at most
    * `VIEW_STATE_MAX_BYTES` (16 KiB); `null` forgets it. Call it at every change: the SDK sends at most one
    * every 300 ms and the last one always. Pass a function for a state that takes time to work out: the
    * SDK asks it only for a state it sends, also when the page is hidden by then. Does nothing on an fdash that does not offer it (capability
@@ -143,7 +152,7 @@ interface Pending {
 /**
  * Connects a plugin page to fdash: says `ready`, waits for `init`, applies the theme (`--fd-*`
  * custom properties on the root element) and keeps it current, forwards the keys fdash owns
- * (Escape closes a viewer), refuses files dropped on the page unless the page takes them (the browser
+ * (Escape closes a viewer, and is the page's in a tab of its own), refuses files dropped on the page unless the page takes them (the browser
  * would open the file instead of fdash) and validates every message: only those from the parent window, of the
  * protocol's shape, and results of the method called. Every message after `ready` carries the
  * token fdash sent in `init` (frame protocol 2).
@@ -275,9 +284,10 @@ export function connect(view: FrameWindow): Promise<FramePage> {
     const states = new StateSaver(
       view,
       (state) => {
-        if (shownPath === undefined) return;
+        if (shownPath === undefined && init.slot !== "tab") return;
+        const of = shownPath === undefined ? {} : { path: shownPath };
         // Refused only when fdash is gone or cannot keep it: nothing the page could do about it.
-        call("state.save", { path: shownPath, state }).catch(() => undefined);
+        call("state.save", { ...of, state }).catch(() => undefined);
       },
       init.state,
     );
@@ -305,6 +315,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       slot: init.slot,
       locale: init.locale,
       file: init.file,
+      files: init.files,
       detached: init.detached === true,
       capabilities,
       call,

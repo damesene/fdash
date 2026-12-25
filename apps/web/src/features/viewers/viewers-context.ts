@@ -12,6 +12,8 @@ export interface ViewersView {
   /** The installed plugins are known; before that a viewer that is not found may still be there. */
   readonly loaded: boolean;
   readonly viewerOf: (viewerId: string) => ViewerOption | undefined;
+  /** A page of a plugin's own, for the tab that shows it. */
+  readonly pageOf: (pageId: string) => ViewerOption | undefined;
   /** Makes the tab the active one and runs a command, which then acts on it. */
   readonly run: (tabId: string, commandId: string) => void;
   /** Whether a command could run on the tab, were it the active one. */

@@ -1,10 +1,10 @@
 //! Plugins and uploaded packages as the API answers them.
 
 use fdash_application::plugins::{
-    ColumnType, ManifestContentRule, ManifestRendition, ManifestViewer, PluginCategoryDeclaration,
-    PluginColumnDeclaration, PluginCommandDeclaration, PluginCommandPlacement,
-    PluginCommandVariant, PluginDownloadFormat, PluginFileAccess, PluginFileTypeDeclaration,
-    PluginPendingChange, PluginVfsProviderSummary, PluginView,
+    ColumnType, ManifestContentRule, ManifestPage, ManifestRendition, ManifestViewer,
+    PluginCategoryDeclaration, PluginColumnDeclaration, PluginCommandDeclaration,
+    PluginCommandPlacement, PluginCommandVariant, PluginDownloadFormat, PluginFileAccess,
+    PluginFileTypeDeclaration, PluginPendingChange, PluginVfsProviderSummary, PluginView,
 };
 use fdash_application::ports::{PluginChangeEffect, StagedPluginPackage};
 use fdash_application::use_cases::PluginChange;
@@ -12,7 +12,7 @@ use fdash_contracts::{
     PluginCategoryDto, PluginChangeResponseDto, PluginChangeResponseEffective, PluginColumnDto,
     PluginColumnType, PluginCommandDto, PluginCommandPlacementsItem, PluginCommandVariantsItem,
     PluginDownloadDto, PluginDto, PluginFileTypeContentItem, PluginFileTypeContentItemMagicItem,
-    PluginFileTypeDto, PluginPendingChangeDto, PluginPendingChangeInstall,
+    PluginFileTypeDto, PluginPageDto, PluginPendingChangeDto, PluginPendingChangeInstall,
     PluginPendingChangeUpgrade, PluginPermissions, PluginPermissionsFs, PluginRenditionDto,
     PluginSource as PluginSourceDto, PluginStatus as PluginStatusDto, PluginVfsProvider,
     PluginViewerDto, StagedPluginDto, StagedPluginPlugin, StagedPluginPluginPermissions,
@@ -69,6 +69,7 @@ pub(crate) fn plugin_to_dto(view: &PluginView, os_paths: &OsPaths) -> PluginDto 
         commands: view.commands.iter().map(command_to_dto).collect(),
         categories: unless_empty(&view.categories, category_to_dto),
         viewers: unless_empty(&view.viewers, viewer_to_dto),
+        pages: unless_empty(&view.pages, page_to_dto),
         file_types: unless_empty(&view.file_types, file_type_to_dto),
         downloads: unless_empty(&view.downloads, download_to_dto),
         has_settings: view.settings.is_some().then_some(true),
@@ -106,6 +107,7 @@ fn command_to_dto(command: &PluginCommandDeclaration) -> PluginCommandDto {
         icon_svg: text(command.icon_svg.as_ref()),
         variants: unless_empty(&command.variants, variant_to_dto),
         category: command.category.clone(),
+        page: text(command.page.as_ref()),
     }
 }
 
@@ -134,6 +136,15 @@ fn viewer_to_dto(viewer: &ManifestViewer) -> PluginViewerDto {
         extensions: viewer.extensions.clone(),
         mime_types: texts(&viewer.mime_types),
         mobile: viewer.mobile,
+    }
+}
+
+fn page_to_dto(page: &ManifestPage) -> PluginPageDto {
+    PluginPageDto {
+        id: page.id.as_str().into(),
+        title: page.title.clone(),
+        page: page.page.as_str().into(),
+        mobile: page.mobile,
     }
 }
 

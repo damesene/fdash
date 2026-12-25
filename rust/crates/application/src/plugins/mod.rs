@@ -30,7 +30,7 @@ pub use manager::{PluginManager, PluginManagerDeps};
 pub use manifest::{
     ColumnType, FileSignature, ManifestCategory, ManifestColumn, ManifestCommand,
     ManifestCommandVariant, ManifestContentRule, ManifestFileType, ManifestForm, ManifestIcon,
-    ManifestMagic, ManifestOperation, ManifestRendition, ManifestReport, ManifestSidePanel,
+    ManifestMagic, ManifestOperation, ManifestPage, ManifestRendition, ManifestReport,
     ManifestVfsProvider, ManifestViewer, PluginCapabilities, PluginCommandPlacement,
     PluginContributions, PluginDownloadRole, PluginEntry, PluginFileAccess, PluginHostOffer,
     PluginManifestInfo, PluginPermissions, PluginRuntime,

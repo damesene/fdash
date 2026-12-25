@@ -48,6 +48,8 @@ export const PLUGIN_CAPABILITIES = [
   "frame.settings",
   // SDK 0.6 (ADR-0038): a viewer page saves where the user is (frame call `state.save`, `init.state`).
   "frame.state",
+  // SDK 0.6 (ADR-0038): `contributes.pages`, pages in tabs of their own (slot `tab`, `init.files`).
+  "frame.tab",
 ] as const;
 
 /**

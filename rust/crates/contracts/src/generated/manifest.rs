@@ -34,7 +34,7 @@ wire_object!(PluginManifest = PLUGIN_MANIFEST_SCHEMA, ["manifestVersion" = Liter
     or_default capabilities "capabilities" (r#"{"requires":[],"uses":[]}"#),
     or_default activation "activation" ("[]"),
     or_default permissions "permissions" (r#"{"fs":"none","network":[]}"#),
-    or_default contributes "contributes" (r#"{"commands":[],"categories":[],"columns":[],"forms":[],"reports":[],"fileTypes":[],"vfsProviders":[],"operations":[],"viewers":[],"sidePanels":[],"renditions":[]}"#),
+    or_default contributes "contributes" (r#"{"commands":[],"categories":[],"columns":[],"forms":[],"reports":[],"fileTypes":[],"vfsProviders":[],"operations":[],"viewers":[],"pages":[],"renditions":[]}"#),
 });
 
 pub static PLUGIN_MANIFEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
@@ -126,7 +126,7 @@ pub struct PluginManifestContributes {
     pub vfs_providers: Vec<PluginManifestContributesVfsProvidersItem>,
     pub operations: Vec<PluginManifestContributesOperationsItem>,
     pub viewers: Vec<PluginManifestContributesViewersItem>,
-    pub side_panels: Vec<PluginManifestContributesSidePanelsItem>,
+    pub pages: Vec<PluginManifestContributesPagesItem>,
     pub renditions: Vec<PluginManifestContributesRenditionsItem>,
     pub settings: Option<manifest_forms::FormSchema>,
 }
@@ -141,7 +141,7 @@ wire_object!(PluginManifestContributes = PLUGIN_MANIFEST_CONTRIBUTES_SCHEMA, [],
     or_default vfs_providers "vfsProviders" ("[]"),
     or_default operations "operations" ("[]"),
     or_default viewers "viewers" ("[]"),
-    or_default side_panels "sidePanels" ("[]"),
+    or_default pages "pages" ("[]"),
     or_default renditions "renditions" ("[]"),
     optional settings "settings",
 });
@@ -156,7 +156,7 @@ pub static PLUGIN_MANIFEST_CONTRIBUTES_SCHEMA: Schema = Schema::Object { others:
     Field { name: "vfsProviders", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_VFS_PROVIDERS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "operations", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_OPERATIONS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "viewers", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_VIEWERS_ITEM_SCHEMA, checks: &[] } },
-    Field { name: "sidePanels", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_SIDE_PANELS_ITEM_SCHEMA, checks: &[] } },
+    Field { name: "pages", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_PAGES_ITEM_SCHEMA, checks: &[] } },
     Field { name: "renditions", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_RENDITIONS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "settings", required: false, schema: &manifest_forms::FORM_SCHEMA_SCHEMA },
 ] };
@@ -171,6 +171,7 @@ pub struct PluginManifestContributesCommandsItem {
     pub variants: Vec<PluginManifestContributesCommandsItemVariantsItem>,
     pub keys: Vec<manifest_contributions::KeyChord>,
     pub category: Option<String>,
+    pub page: Option<String>,
 }
 
 wire_object!(PluginManifestContributesCommandsItem = PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_SCHEMA, [], {
@@ -182,6 +183,7 @@ wire_object!(PluginManifestContributesCommandsItem = PLUGIN_MANIFEST_CONTRIBUTES
     or_default variants "variants" ("[]"),
     or_default keys "keys" ("[]"),
     optional category "category",
+    optional page "page",
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
@@ -193,6 +195,7 @@ pub static PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_SCHEMA: Schema = Schema::Ob
     Field { name: "variants", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_VARIANTS_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 8, message: None }] } },
     Field { name: "keys", required: false, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
     Field { name: "category", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "page", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
 ] };
 
 wire_values!(
@@ -528,21 +531,21 @@ pub static PLUGIN_MANIFEST_CONTRIBUTES_VIEWERS_ITEM_SCHEMA: Schema = Schema::Obj
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct PluginManifestContributesSidePanelsItem {
+pub struct PluginManifestContributesPagesItem {
     pub id: String,
     pub title: WireText,
     pub page: WireText,
     pub mobile: bool,
 }
 
-wire_object!(PluginManifestContributesSidePanelsItem = PLUGIN_MANIFEST_CONTRIBUTES_SIDE_PANELS_ITEM_SCHEMA, [], {
+wire_object!(PluginManifestContributesPagesItem = PLUGIN_MANIFEST_CONTRIBUTES_PAGES_ITEM_SCHEMA, [], {
     required id "id",
     required title "title",
     required page "page",
     required mobile "mobile",
 });
 
-pub static PLUGIN_MANIFEST_CONTRIBUTES_SIDE_PANELS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
+pub static PLUGIN_MANIFEST_CONTRIBUTES_PAGES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "page", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_12, message: Some("Relative .html path expected") }] } },

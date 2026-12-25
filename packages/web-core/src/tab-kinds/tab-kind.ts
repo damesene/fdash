@@ -1,5 +1,5 @@
 /**
- * Tab kinds (ADR-0038): what a tab shows (a folder, later a viewer or a plugin's page) is one entry
+ * Tab kinds (ADR-0038): what a tab shows (a folder, a file in a viewer, a plugin's page) is one entry
  * of a registry (`registry.ts`). The workspace model, the tab strips and the shell ask the kind; no
  * code outside a kind's own folder compares kinds (`tab-kinds.test.ts` in tooling/architecture).
  */
@@ -26,7 +26,7 @@ export interface TabNames {
 }
 
 /** What a tab's icon shows, by meaning; the UI maps it to a drawing. */
-export type TabIcon = "roots" | "folder" | "file";
+export type TabIcon = "roots" | "folder" | "file" | "plugin";
 
 /** Where a tab is in the stored workspace: ids are new after a reload. */
 export interface TabPlace {
@@ -79,8 +79,8 @@ export interface TabKind<Data> {
    */
   keys(chordsOf: (commandId: string) => readonly string[]): ReadonlyMap<string, string>;
   /**
-   * The command that leaves the tab: Escape runs it, and Back before it changes folders. `null`: Back
-   * does not leave tabs of this kind.
+   * The command that leaves the tab: Back runs it before it changes folders. `null`: Back does not leave
+   * tabs of this kind.
    */
   readonly leaveCommand: string | null;
   /**

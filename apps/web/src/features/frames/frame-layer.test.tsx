@@ -62,7 +62,13 @@ function setup(hidden = 2) {
       {slots.map((tabId) => (
         <section key={tabId} aria-label={`View of ${tabId}`}>
           <Status tabId={tabId} />
-          <FrameSlot tabId={tabId} label={tabId} enterable onFocusLeave={onLeave} />
+          <FrameSlot
+            tabId={tabId}
+            label={tabId}
+            enterable
+            onFocusLeave={onLeave}
+            placeRef={{ current: null }}
+          />
         </section>
       ))}
       <FrameLayer desk={desk} pages={pages} limits={limits} platform={platform} themeKey="light" />

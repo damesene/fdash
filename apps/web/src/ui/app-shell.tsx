@@ -7,7 +7,7 @@ import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
 import { FrameLayer } from "../features/frames/frame-layer.tsx";
 import type { ShellInputs } from "../features/shell/shell-inputs.ts";
 import { useShell } from "../features/shell/use-shell.ts";
-import { useViewerPages } from "../features/viewers/use-viewer-pages.ts";
+import { useTabPages } from "../features/viewers/use-tab-pages.ts";
 import { commandsOnTab, ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
 import { contentOf } from "../tab-kinds/tab-contents.ts";
 import { appMenuAttention, standingMessages } from "./app-shell-parts.ts";
@@ -52,7 +52,7 @@ export function AppShell({
   const shownTab = activeTab(workspace);
   const { Window: Covering } = contentOf(shownTab);
   const onTab = commandsOnTab({ store, registry, context: shell.context, run });
-  const framePages = useViewerPages({
+  const framePages = useTabPages({
     store,
     workspace,
     shown: viewerWindow.onScreen,
@@ -67,6 +67,7 @@ export function AppShell({
     ...onTab,
     loaded: shell.plugins.loaded,
     viewerOf: shell.viewers.viewerOf,
+    pageOf: shell.viewers.pageOf,
     fullWindow: covered,
   };
   const Composition = layout === undefined ? null : LAYOUTS[layout];

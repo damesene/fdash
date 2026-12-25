@@ -4,6 +4,7 @@
  * import the workspace model, which imports this list.
  */
 import { FOLDER_KIND } from "./folder/folder-kind.ts";
+import { PAGE_KIND } from "./page/page-kind.ts";
 import type { KindTab, TabKind } from "./tab-kind.ts";
 import { VIEWER_KIND } from "./viewer/viewer-kind.ts";
 
@@ -16,7 +17,7 @@ export function tabKinds(kinds: readonly TabKind<unknown>[]): TabKinds {
   return byId;
 }
 
-export const TAB_KINDS: TabKinds = tabKinds([FOLDER_KIND, VIEWER_KIND]);
+export const TAB_KINDS: TabKinds = tabKinds([FOLDER_KIND, VIEWER_KIND, PAGE_KIND]);
 
 /** The kind of a tab. A tab of an unknown kind is a bug: a stored one is dropped when it is read. */
 export function kindOf(tab: Pick<KindTab, "kindId">): TabKind<unknown> {

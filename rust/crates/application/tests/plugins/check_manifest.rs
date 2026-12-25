@@ -2,9 +2,9 @@
 
 use fdash_application::plugins::{
     ColumnType, ManifestColumn, ManifestCommand, ManifestContentRule, ManifestFileType,
-    ManifestIcon, ManifestMagic, ManifestOperation, ManifestRendition, ManifestVfsProvider,
-    ManifestViewer, PluginCommandPlacement, PluginDownloadRole, PluginHostOffer,
-    PluginManifestInfo, PluginRuntime, check_manifest, incompatibility,
+    ManifestIcon, ManifestMagic, ManifestOperation, ManifestPage, ManifestRendition,
+    ManifestVfsProvider, ManifestViewer, PluginCommandPlacement, PluginDownloadRole,
+    PluginHostOffer, PluginManifestInfo, PluginRuntime, check_manifest, incompatibility,
 };
 use fdash_application::ports::PluginHelloAnswer;
 use fdash_application::testing::test_manifest;
@@ -54,6 +54,7 @@ fn requires_the_plugin_id_as_prefix_of_qualified_ids() {
             icon: None,
             variants: Vec::new(),
             category: None,
+            page: None,
         }];
         manifest.contributes.columns = vec![ManifestColumn {
             id: "acme-zip.size".to_owned(),
@@ -102,6 +103,40 @@ fn needs_every_page_in_a_folder_of_its_own() {
     assert_eq!(at("ui/info.html"), Vec::<String>::new());
     let expected = ["page 'info.html' of 'acme-zip.info' must be in a folder (such as 'ui/')"];
     assert_eq!(at("info.html"), expected);
+}
+
+#[test]
+fn takes_pages_with_their_capability_and_commands_that_open_them() {
+    let with = |uses: &[&str], page: &str, opens: &str| {
+        problems(|manifest| {
+            manifest.capabilities.uses = names(uses);
+            manifest.contributes.pages = vec![ManifestPage {
+                id: "acme-zip.organize".to_owned(),
+                title: "Organize".into(),
+                page: page.to_owned(),
+                mobile: true,
+            }];
+            manifest.contributes.commands = vec![ManifestCommand {
+                id: "acme-zip.open".to_owned(),
+                title: "Organize".into(),
+                placements: vec![PluginCommandPlacement::Palette],
+                when: None,
+                keys: Vec::new(),
+                icon: None,
+                variants: Vec::new(),
+                category: None,
+                page: Some(opens.to_owned()),
+            }];
+        })
+    };
+    let fine = with(&["frame.tab"], "ui/page.html", "acme-zip.organize");
+    assert_eq!(fine, Vec::<String>::new());
+    let expected = [
+        "page 'page.html' of 'acme-zip.organize' must be in a folder (such as 'ui/')",
+        "pages are declared without the capability frame.tab",
+        "command 'acme-zip.open' opens the page 'acme-zip.other', which is not declared",
+    ];
+    assert_eq!(with(&[], "page.html", "acme-zip.other"), expected);
 }
 
 #[test]

@@ -33,6 +33,7 @@ function show(options: Partial<ViewersView> = {}, outside = false) {
   const view = {
     loaded: true,
     viewerOf: () => TEXT,
+    pageOf: () => undefined,
     run,
     isEnabled: (_tabId: string, id: string) => id !== "viewer.inPanel",
     fullWindow: false,

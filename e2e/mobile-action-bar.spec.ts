@@ -42,6 +42,7 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
     "SHA-256 checksums",
     "Greet",
     "Name a folder…",
+    "Open the board",
     "Propose a folder",
     "Propose a folder tree",
     "Propose two folders",

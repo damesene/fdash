@@ -27,7 +27,7 @@ const DESKTOP = { width: 1920, height: 1080, devicePixelRatio: 1 };
 
 function setup(
   readsFiles = true,
-  slot: "viewer" | "sidePanel" = "viewer",
+  slot: "viewer" | "tab" = "viewer",
   renditionFrame?: { width: number; height: number; devicePixelRatio: number },
   rendition: unknown = RENDITION,
   usesSettings = false,
@@ -225,7 +225,7 @@ describe("FrameHost", () => {
 
   it("asks for no rendition unless the plugin uses frame.renditions, and none without file access", async () => {
     expect(setup(true, "viewer").prefetched).toEqual(["fileUrl"]);
-    expect(setup(true, "sidePanel", DESKTOP).prefetched).toEqual([]);
+    expect(setup(true, "tab", DESKTOP).prefetched).toEqual([]);
     const { host, posted, called, settle, ready } = setup(false, "viewer", DESKTOP);
     ready();
     host.receive({
@@ -257,7 +257,7 @@ describe("FrameHost", () => {
 
   it("asks for no content URL for a page that may not read files or is not a viewer", () => {
     expect(setup(false).prefetched).toEqual([]);
-    expect(setup(true, "sidePanel").prefetched).toEqual([]);
+    expect(setup(true, "tab").prefetched).toEqual([]);
   });
 
   it("drops messages that are not frame messages", () => {
@@ -433,7 +433,7 @@ describe("FrameHost", () => {
       },
     ]);
 
-    const panel = setup(true, "sidePanel");
+    const panel = setup(true, "tab");
     panel.host.receive({ type: "ready", protocolVersion: 2 });
     panel.host.receive({
       type: "rpc.call",
@@ -589,7 +589,7 @@ describe("FrameHost", () => {
   });
 
   it("keeps a viewer's state of at most 16 KiB, and refuses any other", async () => {
-    const save = async (state: unknown, slot: "viewer" | "sidePanel" = "viewer") => {
+    const save = async (state: unknown, slot: "viewer" | "tab" = "viewer") => {
       const { host, posted, called, ready, settle } = setup(true, slot);
       ready();
       called.length = 0;
@@ -598,7 +598,7 @@ describe("FrameHost", () => {
         token: TOKEN,
         id: 1,
         method: "state.save",
-        params: { path: PATH, state },
+        params: slot === "tab" ? { state } : { path: PATH, state },
       });
       await settle();
       const [answer] = posted;
@@ -613,6 +613,39 @@ describe("FrameHost", () => {
     for (const state of [nested, cycle]) {
       expect(await save(state)).toEqual({ called: [], code: "VALIDATION_ERROR" });
     }
-    expect(await save({ page: 3 }, "sidePanel")).toEqual({ called: [], code: "PERMISSION_DENIED" });
+    expect(await save({ page: 3 }, "tab")).toEqual({ called: ["saveState"], code: "rpc.result" });
+  });
+
+  it("takes the state of a page in a tab without a file, and a viewer's only with one", async () => {
+    for (const [slot, params] of [
+      ["tab", { path: PATH, state: 1 }],
+      ["viewer", { state: 1 }],
+    ] as const) {
+      const { host, posted, called, ready, settle } = setup(true, slot);
+      ready();
+      host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "state.save", params });
+      await settle();
+      expect(called).toEqual([]);
+      expect(posted).toMatchObject([{ type: "rpc.error", error: { code: "VALIDATION_ERROR" } }]);
+    }
+  });
+
+  it("refuses every file call of a page in a tab, whatever its plugin may read", async () => {
+    const { host, posted, called, ready, settle } = setup(true, "tab");
+    ready();
+    const calls = [
+      ["listDirectory", { path: PATH }],
+      ["stat", { path: PATH }],
+      ["file.url", { path: PATH }],
+      ["rendition.url", { path: PATH, edge: 100 }],
+    ] as const;
+    for (const [id, [method, params]] of calls.entries()) {
+      host.receive({ type: "rpc.call", token: TOKEN, id, method, params });
+    }
+    await settle();
+    expect(called).toEqual([]);
+    expect(posted).toMatchObject(
+      calls.map((_, id) => ({ type: "rpc.error", id, error: { code: "UNSUPPORTED" } })),
+    );
   });
 });

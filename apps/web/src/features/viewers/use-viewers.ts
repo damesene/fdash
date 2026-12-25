@@ -6,6 +6,7 @@ import {
   type InputMode,
   needsTouchLayout,
   openViewer,
+  pageById,
   switchViewer,
   type TabMoveNote,
   type ViewedFile,
@@ -163,6 +164,8 @@ export function useViewers(deps: ViewerDeps) {
     dismissQuestion: useCallback(() => setQuestion(null), []),
     /** The viewer with an id, when it can be shown here (web-core `viewerById`). */
     viewerOf: useCallback((id: string) => viewerById(plugins, id, openInput), [plugins, openInput]),
+    /** The page of a plugin's own with an id (web-core `pageById`). */
+    pageOf: useCallback((id: string) => pageById(plugins, id, openInput), [plugins, openInput]),
     /** The theme the pages follow; a change is sent to the open pages. */
     themeKey: settings?.theme ?? "system",
   };

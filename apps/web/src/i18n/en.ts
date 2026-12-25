@@ -321,6 +321,8 @@ export const EN = {
     needsMainWindow: "This does not work in a window of its own. Attach the tab back to use this.",
     missing:
       "The viewer of this file cannot be shown: its plugin is not there or disabled, or it does not work with touch.",
+    pageMissing:
+      "This page cannot be shown: its plugin is not there or disabled, or it does not work with touch.",
   },
   plugins: {
     taskStarted: "Started: {{label}}",
@@ -718,6 +720,10 @@ export const EN = {
       fullWindow: "Full window",
       inPanel: "Back to the panel",
       attach: "Attach back",
+    },
+    page: {
+      close: "Close page",
+      back: "Back to the list",
     },
     clipboard: {
       copy: "Copy to clipboard",

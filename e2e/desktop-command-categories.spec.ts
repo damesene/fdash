@@ -113,6 +113,7 @@ test("lists the core's commands, a separator and the Archive submenu, opened by 
     "SHA-256 checksums",
     "Greet",
     "Name a folder…",
+    "Open the board",
     "Propose a folder",
     "Propose a folder tree",
     "Propose two folders",

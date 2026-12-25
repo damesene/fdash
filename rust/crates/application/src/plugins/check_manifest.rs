@@ -13,7 +13,8 @@ use super::{ManifestContentRule, PluginHostOffer, PluginManifestInfo, PluginRunt
 /// (only page folders and `assets/` are served, brief 8.7); an operation with the download role writes
 /// one file and its plugin names `operation.download` (ADR-0033); a content rule is magic or text
 /// within the probed bytes, and renditions need server code and the capability `renditions`
-/// (ADR-0034). Returns every problem found, in a stable order; empty means the plugin can be loaded.
+/// (ADR-0034); pages need the capability `frame.tab`, and a command opens only a declared page
+/// (ADR-0038). Returns every problem found, in a stable order; empty means the plugin can be loaded.
 pub fn check_manifest(manifest: &PluginManifestInfo, offer: &PluginHostOffer) -> Vec<String> {
     let mut problems = Vec::new();
     check_ids(manifest, &mut problems);
@@ -76,7 +77,7 @@ fn check_ids(manifest: &PluginManifestInfo, problems: &mut Vec<String>) {
         ids!(contributes, "forms", forms),
         ids!(contributes, "reports", reports),
         ids!(contributes, "viewers", viewers),
-        ids!(contributes, "sidePanels", side_panels),
+        ids!(contributes, "pages", pages),
     ];
     let prefix = format!("{}.", manifest.id);
     for Ids { kind, ids } in &qualified {
@@ -147,15 +148,29 @@ fn check_renditions(manifest: &PluginManifestInfo, problems: &mut Vec<String>) {
 }
 
 fn check_pages(manifest: &PluginManifestInfo, problems: &mut Vec<String>) {
-    let viewers = manifest.contributes.viewers.iter();
-    let panels = manifest.contributes.side_panels.iter();
+    let contributes = &manifest.contributes;
+    let viewers = contributes.viewers.iter();
+    let own = contributes.pages.iter();
     let pages = viewers
         .map(|viewer| (&viewer.id, &viewer.page))
-        .chain(panels.map(|panel| (&panel.id, &panel.page)));
+        .chain(own.map(|page| (&page.id, &page.page)));
     for (id, page) in pages.filter(|(_, page)| !page.contains('/')) {
         problems.push(format!(
             "page '{page}' of '{id}' must be in a folder (such as 'ui/')"
         ));
+    }
+    if !contributes.pages.is_empty() && !names_capability(manifest, "frame.tab") {
+        problems.push("pages are declared without the capability frame.tab".to_owned());
+    }
+    for command in &contributes.commands {
+        if let Some(page) = &command.page
+            && !contributes.pages.iter().any(|own| own.id == *page)
+        {
+            let id = &command.id;
+            problems.push(format!(
+                "command '{id}' opens the page '{page}', which is not declared"
+            ));
+        }
     }
 }
 

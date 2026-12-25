@@ -186,6 +186,7 @@ fn seed_plugin(core: &TestCore) {
         icon_svg: None,
         variants: Vec::new(),
         category: None,
+        page: None,
     });
     plugin.downloads.push(PluginDownloadFormat {
         operation_id: "pack".into(),

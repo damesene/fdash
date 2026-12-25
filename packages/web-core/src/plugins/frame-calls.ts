@@ -22,6 +22,9 @@ export interface FrameCalls {
   rendition(path: VfsPathDto, edge: number, facts?: boolean): Promise<FrameCallResult>;
   /** The page's plugin's settings for the user, secrets left out (`settings.get`). */
   settings(): Promise<FrameCallResult>;
-  /** Keeps where the user is in `path`, the file a viewer shows (the state was checked before this is reached). */
-  saveState(path: VfsPathDto, state: ViewState): Promise<FrameCallResult>;
+  /**
+   * Keeps where the user is in `path`, the file a viewer shows; `undefined`: in a page with a tab of its own
+   * (the state was checked before this is reached).
+   */
+  saveState(path: VfsPathDto | undefined, state: ViewState): Promise<FrameCallResult>;
 }
