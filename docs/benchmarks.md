@@ -275,3 +275,5 @@ of `plugin-start-*` the suite empties the core's folder of compiled plugins (`<c
   rename like `move-within-root`; a move to another disk (copy and delete) is not measured yet.
 - Plugin hosts start on first use and stay for 5 minutes, so scenarios after `checksum-big-file`
   include an idle plugin host in their memory. The plugin scenarios run last and end the processes themselves.
+
+Trial of the CI: a change of documents only.
