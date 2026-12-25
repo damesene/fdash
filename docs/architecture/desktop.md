@@ -83,7 +83,7 @@ renderer (apps/web build, sandboxed, context isolation)
   come from `<userData>/core/fdash.yaml`, the server's configuration file: on first start the core
   writes one with the home folder as root `home`, which the user edits like the server's.
 - **Drives (ADR-0044).** After the configured roots come the drives of the machine: on Windows each letter (id `c`,
-  label `C:` and the volume's name), on Linux `/` as `filesystem`. `LocalRootRegistry` knows every letter from the start,
+  label `C:`, the volume's name apart in `volumeName`, which only lists of roots show), on Linux `/` as `filesystem`. `LocalRootRegistry` knows every letter from the start,
   so a stored path stays valid without its drive; only `RootRegistry.list` asks `Drives.present`
   (`SystemDrives`: a thread for each drive, 1 s for all, no second wait for one that was late) which are there. The app lists the roots again when its window gets
   the focus back, so nothing polls. A configured root with the id or the path of a drive stands for it, and
