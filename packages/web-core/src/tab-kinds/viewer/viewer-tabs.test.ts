@@ -306,6 +306,33 @@ describe("leaving a viewer", () => {
     const closed = workspaceReducer(back, { type: "closeTab", tabId: right.activeTabId });
     expect(closed.panels[1].activeTabId).toBe(right.tabs[0]?.id);
   });
+
+  it.each(["closed", "in a window of its own"])(
+    "uncovers the same tab after a reload when the tab it came from is %s",
+    (gone) => {
+      const it = app();
+      it.open("a.txt");
+      // From a viewer, as only such a tab can have a window of its own; it opens on the left, over "a".
+      it.open("b.txt");
+      expect(shownIn(it)).toEqual(["v2", "v1"]);
+      it.dispatch(
+        gone === "closed"
+          ? { type: "closeTab", tabId: "v1" }
+          : { type: "detachTab", tabId: "v1", windowId: "w" },
+      );
+      const stored: unknown = JSON.parse(
+        JSON.stringify(encodeWorkspaceLayout(it.state, DEFAULT_TAB_DEFAULTS)),
+      );
+      let id = 0;
+      const back = restoreWorkspace(stored, { panels: ["l", "r"], newTabId: () => `n${++id}` })?.workspace;
+      const left = back?.panels[0];
+      const viewer = left?.tabs.find((tab) => tab.id === left.activeTabId);
+      if (back === undefined || left === undefined || viewer === undefined) throw new Error("Not restored");
+      expect(viewerData(viewer)?.opener).toBeNull();
+      const closed = workspaceReducer(back, { type: "closeTab", tabId: viewer.id });
+      expect(closed.panels[0].activeTabId).toBe(left.tabs[0]?.id);
+    },
+  );
 });
 
 describe("a viewer whose page shows another file", () => {

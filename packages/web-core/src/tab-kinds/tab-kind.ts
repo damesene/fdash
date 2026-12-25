@@ -71,6 +71,8 @@ export interface TabKind<Data> {
   folder(data: Data): TabLocation;
   /** The paths the tab shows: archives they lie in stay open (`mounts.inUse`). */
   openPaths(data: Data): readonly VfsPathDto[];
+  /** Its tabs are opened from another one: closed, they show what they covered, also when nobody knows the opener any more. */
+  readonly openedFromTab: boolean;
   /** The id of the tab it was opened from, shown again when it goes; that tab may be gone. */
   opener(data: Data): string | null;
   /**

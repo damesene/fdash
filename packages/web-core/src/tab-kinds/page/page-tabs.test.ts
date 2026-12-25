@@ -96,6 +96,21 @@ describe("a plugin's page in a tab", () => {
     expect(shell.state.panels.map((panel) => panel.activeTabId)).toEqual(["a", "b"]);
   });
 
+  it("shows what it covered also after a reload when the tab it came from is closed", () => {
+    const shell = app();
+    const defaults = DEFAULT_TAB_DEFAULTS;
+    shell.dispatch({ type: "openTab", panel: 1, id: "d", location: null, defaults, background: true });
+    shell.open();
+    shell.dispatch({ type: "closeTab", tabId: "a" });
+    const stored: unknown = JSON.parse(JSON.stringify(encodeWorkspaceLayout(shell.state, defaults)));
+    let id = 0;
+    const back = restoreWorkspace(stored, { panels: ["l", "r"], newTabId: () => `n${++id}` })?.workspace;
+    if (back === undefined) throw new Error("Nothing was restored");
+    const [, right] = back.panels;
+    const closed = workspaceReducer(back, { type: "closeTab", tabId: right.activeTabId });
+    expect(closed.panels[1].activeTabId).toBe(right.tabs[0]?.id);
+  });
+
   it("says that the panel is full, and opens nothing", () => {
     const shell = app();
     for (let index = 1; index < MAX_TABS_PER_PANEL; index += 1) {

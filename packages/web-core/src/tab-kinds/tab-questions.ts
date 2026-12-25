@@ -40,6 +40,11 @@ export function openerOf(tab: KindTab): string | null {
   return kindOf(tab).opener(tab.kindData);
 }
 
+/** Whether tabs of its kind are opened from another one, which may be unknown by now (`openerOf`). */
+export function isOpenedFromTab(tab: KindTab): boolean {
+  return kindOf(tab).openedFromTab;
+}
+
 /** The keys that mean something else while the tab is active: chord to command id. */
 export function tabKeys(
   tab: KindTab,

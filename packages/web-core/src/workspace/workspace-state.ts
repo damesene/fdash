@@ -13,7 +13,7 @@ import {
   type TabDefaults,
 } from "../tab-kinds/folder/index.ts";
 import type { KindTab } from "../tab-kinds/tab-kind.ts";
-import { folderOf, openerOf } from "../tab-kinds/tab-questions.ts";
+import { folderOf, isOpenedFromTab, openerOf } from "../tab-kinds/tab-questions.ts";
 import type { EntryNameDto, TabLocation } from "./tab-location.ts";
 
 export {
@@ -295,7 +295,7 @@ export function successorIn(panel: PanelState, gone: TabState): TabState | undef
   const rest = panel.tabs.filter((tab) => tab !== gone);
   const opener = openerOf(gone);
   const known = (id: string | undefined) => rest.find((tab) => tab.id === id);
-  const covered = opener === null ? undefined : panel.shownBefore.find((id) => id !== gone.id);
+  const covered = isOpenedFromTab(gone) ? panel.shownBefore.find((id) => id !== gone.id) : undefined;
   return (
     known(opener ?? undefined) ?? known(covered) ?? rest[Math.min(panel.tabs.indexOf(gone), rest.length - 1)]
   );

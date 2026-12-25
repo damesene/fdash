@@ -358,11 +358,14 @@ export class Viewers {
     await this.expectClosed(fileName);
   }
 
+  /** The button of the open viewer that asks for another one. */
+  switchButton(fileName: string): Locator {
+    return this.viewer(fileName).getByRole("button", { name: "Open with another viewer", exact: true });
+  }
+
   /** The open viewer's "Open with another viewer". */
   async switchViewer(fileName: string): Promise<void> {
-    await this.viewer(fileName)
-      .getByRole("button", { name: "Open with another viewer", exact: true })
-      .click();
+    await this.switchButton(fileName).click();
   }
 
   openWith(fileName: string): Locator {

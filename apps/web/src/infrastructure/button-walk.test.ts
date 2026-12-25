@@ -13,7 +13,8 @@ const PAGE = `
   <section data-button-area="0">
     <div data-button-row><button id="off" disabled></button><button id="crumb"></button></div>
     <button id="outside"></button>
-  </section>`;
+  </section>
+  <div role="menu"><button id="item"></button></div>`;
 
 function open(): { readonly leave: ReturnType<typeof vi.fn> } {
   document.body.innerHTML = PAGE;
@@ -74,6 +75,17 @@ describe("walking the buttons of a panel", () => {
     walkButtons(document, 0, vi.fn());
     document.dispatchEvent(new Event("pointerdown"));
     expect(press("ArrowRight")).toBe(true);
+  });
+
+  it("waits while the focus is in a menu, whose keys it leaves alone, and goes on after it", () => {
+    const { leave } = open();
+    document.getElementById("item")?.focus();
+    for (const key of ["ArrowRight", "Escape"]) expect(press(key)).toBe(true);
+    document.getElementById("tab-a")?.focus();
+    expect(press("ArrowRight")).toBe(false);
+    expect(focused()).toBe("tab-b");
+    expect(press("Escape")).toBe(false);
+    expect(leave).toHaveBeenCalledOnce();
   });
 
   it("does nothing in a panel without buttons", () => {

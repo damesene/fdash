@@ -27,6 +27,8 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
   panel, its first tab. The arrow keys, Home and End walk through its tabs, then its path row or viewer header; Enter
   or Space presses, Escape goes back to the list or page, Tab and Shift+Tab switch panels. The rows are marked in ui-kit
   (`button-rows.ts`), `button-walk.ts` listens only while the focus is on them, and the platform's focus kind is `buttons`.
+  A menu or dialog opened from a button interrupts the walk, which goes on when it closes. Some desktops and tools may
+  take Alt+F10 (GNOME, the NVIDIA overlay; from general knowledge, not tested); it can be changed in the shortcuts.
   A page's own toolbar is not part of the walk: the page has keys for it.
 - **Sortable lists**: a click or tap on a handle opens `SortableMoveMenu`; dragging and keys stay.
 - **Viewers**: the frame host learns that focus entered the iframe (`focusEntered`), and a page's

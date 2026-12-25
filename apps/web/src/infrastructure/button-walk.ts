@@ -11,6 +11,11 @@ export function isWalked(target: Element): boolean {
   );
 }
 
+/** Whether an element belongs to a menu or a dialog, which lie over the buttons. */
+function isInLayer(target: Element): boolean {
+  return target.closest("[role=menu], [role=dialog], [role=alertdialog]") !== null;
+}
+
 /** The button a key goes to; `undefined` for other keys. */
 function next(buttons: readonly HTMLElement[], from: number, key: string): HTMLElement | undefined {
   if (key === "ArrowRight") return buttons[(from + 1) % buttons.length];
@@ -22,7 +27,8 @@ function next(buttons: readonly HTMLElement[], from: number, key: string): HTMLE
 /**
  * Puts the focus on the first button of a panel and lets the arrow keys walk through them all, as in an ARIA toolbar.
  * It listens before the controls do, so a tab strip does not turn back at its last tab, and only until the focus goes
- * elsewhere: who comes to a button another way finds its usual keys.
+ * elsewhere: who comes to a button another way finds its usual keys. A menu or dialog that a button opened only
+ * interrupts it: the walk goes on when the focus is back.
  */
 export function walkButtons(root: Document, panel: PanelIndex, leave: () => void): void {
   walk?.end.abort();
@@ -38,13 +44,14 @@ export function walkButtons(root: Document, panel: PanelIndex, leave: () => void
   root.addEventListener(
     "focusin",
     ({ target }) => {
-      if (!(target instanceof Element && isWalked(target))) end.abort();
+      if (!(target instanceof Element && (isWalked(target) || isInLayer(target)))) end.abort();
     },
     options,
   );
   root.addEventListener(
     "keydown",
     (event) => {
+      if (event.target instanceof Element && isInLayer(event.target)) return;
       const buttons = buttonsOfPanel(root, panel);
       const from = event.target instanceof HTMLElement ? buttons.indexOf(event.target) : -1;
       // The button is gone (a crumb that was opened), and the focus with it.

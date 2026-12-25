@@ -4,6 +4,7 @@ import { COMPUTER } from "./fixtures/run-folders.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT, writeViewerFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { KeyboardAccess } from "./pages/keyboard-access.ts";
 import { ViewerFileDrag } from "./pages/viewer-file-drag.ts";
 import { ViewerPlace } from "./pages/viewer-place.ts";
 
@@ -319,6 +320,37 @@ test("Alt+F10 goes to the buttons of a viewer's panel, which the arrows walk", a
   await app.right.expectTabFocused("Roots");
   await app.press("Tab");
   await app.left.expectFocused();
+});
+
+test("the walk through the buttons goes on after a dialog or a menu that one of them opened", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await view(app, LOG, LOG_VIEWER);
+  // This test viewer hands no keys back, so from its header.
+  await app.viewers.pressInHeader(LOG, "Alt+F10");
+  await app.right.expectTabFocused("Roots");
+  const button = app.viewers.switchButton(LOG);
+  await new KeyboardAccess(page).tabTo(button, 12, "ArrowRight");
+  await app.press("Enter");
+  await expect(app.viewers.openWith(LOG)).toBeVisible();
+  await app.press("Escape");
+  await expect(app.viewers.openWith(LOG)).toBeHidden();
+  await expect(button).toBeFocused();
+  await app.press("Home");
+  await app.right.expectTabFocused("Roots");
+  await app.press("ArrowRight");
+  await app.right.expectTabFocused(LOG);
+  await app.press("Shift+F10");
+  await app.menus.expectOpen(`Tab ${LOG}`);
+  await app.press("Escape");
+  await app.menus.expectClosed(`Tab ${LOG}`);
+  await app.right.expectTabFocused(LOG);
+  await app.press("Home", "ArrowLeft");
+  await app.viewers.expectHeaderEndFocused(LOG);
+  await app.press("Escape");
+  await app.viewers.expectPageFocused(LOG, LOG_VIEWER);
 });
 
 test("with one panel Tab goes from the header into the page and out of it to the header again", async ({

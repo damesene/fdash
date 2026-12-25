@@ -63,6 +63,7 @@ export const VIEWER_KIND: TabKind<ViewerData> = {
   icon: () => "file",
   folder: ({ path }) => ({ ...path, segments: path.segments.slice(0, -1) }),
   openPaths: ({ path }) => [path],
+  openedFromTab: true,
   opener: ({ opener }) => opener,
   leaveCommand: "viewer.close",
   detached: { merge: ({ opener }, reported) => ({ ...reported, opener }) },

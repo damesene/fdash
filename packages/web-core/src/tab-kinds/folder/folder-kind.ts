@@ -19,6 +19,7 @@ export const FOLDER_KIND: TabKind<FolderData> = {
   icon: ({ location }) => (location === null ? "roots" : "folder"),
   folder: ({ location }) => location,
   openPaths: ({ location }) => (location === null ? [] : [location]),
+  openedFromTab: false,
   opener: () => null,
   keys: () => NO_KEYS,
   leaveCommand: null,
