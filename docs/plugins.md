@@ -742,7 +742,8 @@ it), `rendition.url` (capability `frame.renditions`, needs `permissions.fs`) and
 `frame.state`). File content never travels in messages: read it from `fileUrl`, which stays valid for
 `expiresInSeconds` (at most an hour). fdash passes its theme as `--fd-*` CSS custom properties
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
-fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3
+fallback so the page also works alone. While the page loads fdash shows `--fd-list-bg` in its place: with
+that background, which `fdash-page.css` gives it, the page does not flash as it opens. The keys fdash owns (Escape closes a viewer, F3
 goes back to the list, tab switching) are forwarded by the SDK, which also follows when the user
 changes them. In a viewer beside another panel they include Tab and Shift+Tab, which switch panels: give every
 button and text field of a viewer a key of its own, and name it in the tooltip. With one panel, in a window

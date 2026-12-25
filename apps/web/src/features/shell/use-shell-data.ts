@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useCoreEvents, useJobActions, useJobs } from "../jobs/use-jobs.ts";
 import { useRoots } from "../panel/use-panel-view.ts";
 import { useReloadOnReturn } from "../panel/use-reload-on-return.ts";
+import { useRememberedTheme } from "../settings/use-remembered-theme.ts";
 import {
   DEFAULT_SETTINGS,
   useSaveSettings,
@@ -20,6 +21,7 @@ export function useShellData(platform: Platform) {
   useReloadOnReturn(platform);
   const settingsQuery = useSettings();
   const settings: UserSettingsDto = settingsQuery.data?.settings ?? DEFAULT_SETTINGS;
+  useRememberedTheme(platform, settingsQuery.data?.settings);
   const { jobs, loaded: jobsLoaded, updatedAt } = useJobs();
   return {
     settingsQuery,

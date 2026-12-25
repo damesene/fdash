@@ -5,6 +5,7 @@ import { isWalked, walkButtons } from "./button-walk.ts";
 import { connectFrame, themeTokens } from "./frame-channel.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
+import { rememberTheme } from "./start-theme.ts";
 import { onWindowSignal } from "./window-signals.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
@@ -83,6 +84,8 @@ export const browserPlatform: Platform = {
 
   // The browser draws its own window buttons (also over a PWA's window controls overlay).
   followTheme: () => undefined,
+
+  rememberTheme: (theme) => rememberTheme(theme),
 
   async copyText(text) {
     try {

@@ -76,7 +76,7 @@ export function PluginFrame(props: PluginFrameProps) {
           "--frame-h": `${rect.height}px`,
         }}
         className={cn(
-          "fixed z-0 top-(--frame-y) left-(--frame-x) h-(--frame-h) w-(--frame-w) border-0 bg-surface",
+          "fixed z-0 top-(--frame-y) left-(--frame-x) h-(--frame-h) w-(--frame-w) border-0 bg-list-bg",
           hidden && "invisible",
           dropOver && "outline-2 -outline-offset-2 outline-drop-outline outline-dashed",
           shield !== undefined && "pointer-events-none",

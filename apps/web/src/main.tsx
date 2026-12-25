@@ -9,11 +9,13 @@ import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { localDeviceSettings } from "./infrastructure/local-device-settings.ts";
 import { localWorkspaceLayout } from "./infrastructure/local-workspace-layout.ts";
 import { sessionStore } from "./infrastructure/session-storage.ts";
+import { applyStartTheme } from "./infrastructure/start-theme.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
 import "@fdash-app/ui-kit/theme.css";
 
 // Transitional: removed when every component is migrated to ui-kit primitives (docs/progress/m4-plan.md item 10).
 
+applyStartTheme();
 const container = document.getElementById("root");
 if (container === null) {
   throw new Error("Missing #root element");

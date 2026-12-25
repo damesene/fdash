@@ -26,6 +26,7 @@ import { useKeymap } from "../features/keyboard/use-keymap.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { useMountsInUse } from "../features/mounts/use-mounts-in-use.ts";
 import { usePluginList } from "../features/plugins/use-plugin-list.ts";
+import { useRememberedTheme } from "../features/settings/use-remembered-theme.ts";
 import { DEFAULT_SETTINGS, useSettings } from "../features/settings/use-settings.ts";
 import { useStatusMessages } from "../features/shell/use-status-messages.ts";
 import { useTabPages } from "../features/viewers/use-tab-pages.ts";
@@ -58,7 +59,9 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
   const workspace = useWorkspace(store);
   const tab = activeTab(workspace);
   const shape = useLayout(deviceSettings, platform);
-  const settings = useSettings().data?.settings ?? DEFAULT_SETTINGS;
+  const stored = useSettings().data?.settings;
+  const settings = stored ?? DEFAULT_SETTINGS;
+  useRememberedTheme(platform, stored);
   const plugins = usePluginList().data;
   const status = useStatusMessages(platform.now);
   const { post, dismiss } = status;

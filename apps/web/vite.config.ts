@@ -153,6 +153,22 @@ function buildId(): Plugin {
 }
 
 /**
+ * Lets the browser paint a page of the build only once its entry ran, which gives the page its theme
+ * (`src/infrastructure/start-theme.ts`); before that there is nothing to see but an empty page in the
+ * system's theme. Added here, as Vite writes the tag of the built entry itself.
+ */
+function themeBeforePaint(): Plugin {
+  return {
+    name: "fdash-theme-before-paint",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler: (html) => html.replace('<script type="module"', '<script type="module" blocking="render"'),
+    },
+  };
+}
+
+/**
  * The dev server's Content-Security-Policy, in development only: the production policy
  * (`rust/crates/core-api/src/streams/security_headers.rs`, `APP_CSP`) relaxed by what Vite's dev
  * mode needs: the inline React Refresh preamble (`script-src 'unsafe-inline'`) and the hot reload
@@ -177,7 +193,14 @@ const DEV_CSP = [
 const manifest = webManifest();
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), manifest, serviceWorker(manifest.manifest), buildId()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    manifest,
+    serviceWorker(manifest.manifest),
+    buildId(),
+    themeBeforePaint(),
+  ],
   resolve: { conditions: ["@fdash-app/source"] },
   server: {
     host: "127.0.0.1",

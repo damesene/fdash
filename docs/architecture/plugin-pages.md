@@ -88,7 +88,9 @@ Web side:
   SDK's head script (`@fdash-app/plugin-sdk/page/fdash-theme.js`, a classic script the page
   references first in its head and ships among its own files, so the page CSP allows it) applies
   them to the page's root before its first paint; the page is shown at once (m6-plan item 17, no
-  hiding until `init`). Its frame is named after the file and the viewer, as the focus goes straight into it. The fragment carries only the theme, never the channel's token. The page talks to
+  hiding until `init`). Until that paint the frame shows its own background, `list-bg` like the lists and the SDK's
+  `fdash-page.css`, so a panel keeps one colour while a page loads. It is opaque, or fdash's placeholder under it would
+  show through and flash. Its frame is named after the file and the viewer, as the focus goes straight into it. The fragment carries only the theme, never the channel's token. The page talks to
   fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
   delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
   validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),

@@ -1,3 +1,4 @@
+import type { UserSettingsDto } from "@fdash-app/contracts";
 import type { PanelIndex } from "../workspace/workspace-state.ts";
 import type { UploadFile } from "./core-client.ts";
 import type { NavigationHistory } from "./navigation-history.ts";
@@ -85,7 +86,15 @@ export interface Platform {
    * a browser does nothing.
    */
   followTheme(element: object | null): void;
+  /**
+   * Shows the theme of the settings on the whole page and keeps it on this device, so the next start has it from
+   * its first paint, before the settings are here.
+   */
+  rememberTheme(theme: ThemeSetting): void;
 }
+
+/** The theme a user chose; "system" follows the operating system. */
+export type ThemeSetting = UserSettingsDto["theme"];
 
 /**
  * What happens to the window fdash runs in: another window takes the focus (`blurred`) or gives it

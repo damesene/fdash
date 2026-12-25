@@ -63,7 +63,7 @@ export function ViewerFrame(props: ViewerFrameProps) {
       onBlur={left}
       className={cn(
         "flex min-h-0 min-w-0 flex-col text-fg",
-        form === "window" ? "fixed inset-0 bg-surface" : "h-full",
+        form === "window" ? "fixed inset-0 bg-list-bg" : "h-full",
       )}
     >
       <header

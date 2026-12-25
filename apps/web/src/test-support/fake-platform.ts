@@ -40,6 +40,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     themeTokens: () => ({}),
     desktopVersion: undefined,
     followTheme: () => undefined,
+    rememberTheme: () => undefined,
     connectFrame: () => ({
       token: "fake-frame-token-0123456789",
       post: () => undefined,

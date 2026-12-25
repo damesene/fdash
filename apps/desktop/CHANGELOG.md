@@ -18,6 +18,8 @@ features and may break things, which "Breaking changes" then names first; a new 
 ### Fixed
 
 - The page of a plugin no longer has a second X in its header. Close the page with the X of its tab or with Alt+W.
+- In the dark theme the panel no longer flashes in a lighter grey while a viewer or a plugin's page opens.
+- With the theme set to dark on a light system, or the other way round, fdash and a viewer's own window start in the chosen theme and no longer flash in the other one.
 
 ## 0.1.0 - 2026-12-25
 
