@@ -9,7 +9,7 @@ into `<id>-<version>.fdash-plugin` (a zip with one folder `<id>/`: `manifest.jso
 `icons/`, `assets/`, `README.md`, `LICENSE`) by the template's `scripts/package-plugin.mjs` and
 installed through the staging of the plugins page; built-in plugins ship as folders in the image.
 
-- **Built-in plugins in Rust** (ADR-0042; `checksum` and `renditions`): the crates of the workspace `plugins/Cargo.toml` with
+- **Built-in plugins in Rust** (ADR-0042; `archive-zip`, `checksum` and `renditions`, all that have server code): the crates of the workspace `plugins/Cargo.toml` with
   the SDK `packages/fdash-plugin-sdk`, for `wasm32-unknown-unknown`. A plugin's `build` script calls
   `tooling/rust-plugins/build-plugins.mjs`, which builds the crate, makes it a component with a small program of ours
   (`tooling/rust-plugins/component`) and writes `dist/server.wasm`. It keeps a hash of the inputs and builds only after a
