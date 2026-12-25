@@ -144,7 +144,8 @@ rust/              The core, one crate per layer in `rust/crates/` (see "Rust co
   job-runtime/     Code executed inside worker processes
   wasm-host/       Runs one WebAssembly plugin in wasmtime, in a process of its own
   server/          The executable `fdash-server`: composition root, HTTP/WS transport, static web assets, the
-                   desktop app's core, and the modes of a worker, a WebAssembly plugin and its compiler
+                   desktop app's core, and the modes of a worker, a WebAssembly plugin, its compiler and the reader of
+                   plugin repositories
 spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins); not built
                    by `pnpm check`
 deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
