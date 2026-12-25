@@ -312,6 +312,9 @@ terminates TLS.
 
 ## Upgrades
 
+What a version changes is in the [changelog](CHANGELOG.md), breaking changes first; that of the desktop app is
+[`apps/desktop/CHANGELOG.md`](apps/desktop/CHANGELOG.md).
+
 1. Back up `/config` (below).
 2. Build or pull the new image, then `docker compose up -d` to recreate the container.
 

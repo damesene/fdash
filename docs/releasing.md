@@ -11,11 +11,11 @@ How the owner releases fdash. The rules come from the owner's decisions of 2026-
 | Server  | The core with the web UI: one Docker image, no web image | `v<version>`         | `version` in the root `package.json`     |
 | Desktop | The Electron app, naming the core version it embeds      | `desktop-v<version>` | `version` in `apps/desktop/package.json` |
 
-The first releases are `v0.9.0` and `desktop-v0.1.0`. Until 1.0, stored formats may still change
+The first releases are `v0.9.0` and `desktop-v0.1.0`; the next versions follow [Version numbers](#version-numbers). Until 1.0, stored formats may still change
 without migrations (AGENTS.md). Compatibility between the core and any client is the API version
 (`API_VERSION` in `packages/contracts/src/versioning.ts`, ADR-0015), not the release version.
 
-The release version is set in one place, the root `package.json`. The workflow refuses a tag that
+The release version is set in one place, the root `package.json` (`pnpm release:prepare` does it). The workflow refuses a tag that
 does not name it (`pnpm release:check-tag v<version>` runs the same check locally) and builds the
 image with `FDASH_VERSION=<version>`, which the server reports in `/api/v1/health` and in its
 headers and the web bundle carries as its build id; About shows it as the core version. Builds
@@ -25,6 +25,40 @@ outside a release keep their own ids (CI the commit SHA, the preview `git descri
 Both lines ship the release build of the core in `rust/`. The plugin host and the desktop app's main process are the `tsc` output bundled into one file per
 process (docs/architecture.md "Runtime bundles"), not minified; the web bundle is minified by
 Vite; nothing is obfuscated.
+
+## Version numbers
+
+Owner decision of 2026-12-25, for both lines from their first release on:
+
+| The release has                           | Raise     | Example             |
+| ----------------------------------------- | --------- | ------------------- |
+| only fixes                                | the patch | `0.9.0` to `0.9.1`  |
+| anything else: features, breaking changes | the minor | `0.9.1` to `0.10.0` |
+
+`release:prepare` and `release:check-tag` refuse a patch version whose changelog section has another group than "Fixed".
+
+**1.0 comes only when the owner says so.** Both commands refuse 1.0.0 and above, release candidates included, until
+`HIGHEST_MAJOR_VERSION` in `tooling/release/src/release-tag.ts` is raised on purpose, with a line in
+`docs/decisions-log.md` that names the owner's decision. From 1.0 on stored data is migrated (AGENTS.md).
+
+The versions of the plugin API and of the HTTP API are separate from these and follow their own rules (ADR-0048).
+
+## Changelog
+
+`CHANGELOG.md` is that of the server line, `apps/desktop/CHANGELOG.md` that of the desktop line, which has a version and
+users of its own. They are written by hand for the people who run and use fdash, in the style of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the release notes are the section of the version.
+
+- A change that users notice adds its line under "Unreleased" in the same change: to the server's file when it is in the
+  core, the web app or a built-in plugin (the desktop app has them inside), to the desktop's when only that app has it.
+- A line says what is different for the user, in one sentence, without names of code, commits or internal history.
+- The groups are "Breaking changes", "Added", "Changed", "Fixed" and "Removed", in this order. A breaking change says
+  what the user has to do. A group without lines is left out.
+- Links are full addresses, since the text also stands on the release page.
+- A released section never changes.
+- When a desktop release only brings a newer core, its section says so and links to the server's changelog.
+
+`tooling/release/src/changelog.test.ts` checks the form of both files, and that the version of each line has a section.
 
 ## Images
 
@@ -75,13 +109,17 @@ publish.
    does not run `ci.yml`).
 2. Update the README where it describes the state of the project (it becomes the Docker Hub
    overview).
-3. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
-   pre-release), run `pnpm api:update --release v0.9.0` and commit: `chore: release 0.9.0`. The command marks the
+3. Run `pnpm release:prepare v0.9.0`. It turns "Unreleased" of `CHANGELOG.md` into the section of the version with
+   today's date (UTC) and sets `version` in the root `package.json`. For a version that has its section already and no tag it
+   only renews the date. A pre-release such as `v0.10.0-rc.1` gets a section of its own; the final version then needs one
+   too, for those who skipped the pre-release. Read the section once more.
+   Then run `pnpm api:update --release v0.9.0` and commit both: `chore: release 0.9.0`. The second command marks the
    versions of the plugin API and the HTTP API as released, after which their fingerprints never change
    (docs/testing.md "Fingerprints of the APIs"), and keeps the WebAssembly test plugin beside that of the plugin API
-   (`0.6.0.wasm`): commit it too. The workflow refuses a tag without the mark, and one when a file that
+   (`0.6.0.wasm`): commit it too. The workflow refuses a tag without its section in the
+   changelog or with lines left under "Unreleased", one without the mark, and one when a file that
    an earlier release marked is gone or marked anew. To take a mark back, see "Taking a mark back".
-4. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
+4. Preview the notes if you like: `pnpm release:notes v0.9.0`.
 5. Tag and push the tag:
 
    ```sh
@@ -95,10 +133,8 @@ publish.
    release `fdash 0.9.0` (marked pre-release when the version has a `-`). If the image check
    fails, no draft appears: fix, delete the tag (`git push origin :v0.9.0`, `git tag -d v0.9.0`)
    and tag again.
-7. Review the draft on GitHub (Releases). Its notes list the commits since the previous tag of the
-   same line (a final release skips pre-releases, so `v0.9.0` lists everything since `v0.8.0`)
-   grouped into Features, Fixes and Other changes, then the API version and the image names. Edit
-   them: they are a draft written from commit subjects.
+7. Review the draft on GitHub (Releases). Its notes are the section of the version in `CHANGELOG.md`,
+   then the API version and the image names.
 8. **Publish** the release. That starts the `publish-image` job: it checks the tag against
    `package.json` again, builds and checks amd64 and arm64 again, publishes them in both registries with the
    tags above and syncs the Docker Hub overview. When one platform fails, no tag appears: run the failed jobs again.
@@ -149,7 +185,8 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 `version` in `apps/desktop/package.json`; it embeds the core of the root `package.json`.
 `pnpm release:check-tag desktop-v<version>` checks a tag against it.
 
-1. Set `version` in `apps/desktop/package.json`. When a version of the plugin API or the HTTP API is in no release yet, the
+1. Run `pnpm release:prepare desktop-v0.1.0`: as for the server, with `apps/desktop/CHANGELOG.md` and
+   `apps/desktop/package.json`. When a version of the plugin API or the HTTP API is in no release yet, the
    desktop release is the first with it: run `pnpm api:update --release desktop-v0.1.0`, which writes nothing otherwise.
    Commit, push, wait for CI.
 2. Tag and push: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
@@ -161,9 +198,9 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
    app id `io.github.fdash-app.fdash`). Then it tests the unpacked app: plugins cannot leave their sandbox on the Node
    it brings, and the desktop end-to-end tests pass.
 4. `desktop-draft` creates a **draft pre-release** "fdash desktop <version> (preview)" with the
-   files and generated notes that name the embedded core version
-   (`node tooling/release/src/cli.ts notes desktop-v<version> --to HEAD` previews them).
-5. The owner downloads the files, tries them, edits the notes and publishes. Nothing else happens
+   files and the notes: the section of its changelog and the embedded core version
+   (`pnpm release:notes desktop-v<version>` previews them).
+5. The owner downloads the files, tries them, reads the notes and publishes. Nothing else happens
    on publishing (no image, no auto-update feed).
 
 Files are named `fdash-desktop-<desktop>-core-<core>-<os>-<arch>.<ext>`, for example
@@ -236,7 +273,7 @@ The Linux package also brings Debian's `libatomic.so.1`, pinned in `stage-node.m
 ### Runners and signing
 
 desktop-v0.1.0 is built on Electron 46.0.0-beta.7 and published as a **pre-release** (owner
-decision 2026-12-23); say so in its notes and move to a stable 46.x when it exists.
+decision 2026-12-23); its changelog says so. Move to a stable 46.x when it exists.
 
 **Unsigned files.** Windows SmartScreen warns about the unsigned installer (More info, Run anyway).
 
