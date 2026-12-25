@@ -85,6 +85,22 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
     expect(await namesIn(root.path)).toEqual(["x.txt", "y.txt"]);
   });
 
+  it("closes when the file changed, and opens as it is now", async () => {
+    await archive("changing.arc", { "old.txt": "old" });
+    const root = await rootOf("changing.arc");
+    const client = await EventClient.welcomed(core());
+    // Only a client that shows the mount is told.
+    client.send({ type: "mounts.inUse", paths: [root.path] });
+    expect(await namesIn(root.path)).toEqual(["old.txt"]);
+    await archive("changing.arc", { "new.txt": "new, and longer" });
+    const { details } = await refusal(await list(root.path), 404, "NOT_FOUND");
+    expect(details).toMatchObject({ reason: "sourceChanged" });
+    const { payload } = await client.next("mounts.closed");
+    expect(payload).toEqual({ roots: [root.path], reason: "sourceChanged" });
+    client.close();
+    expect(await namesIn((await rootOf("changing.arc")).path)).toEqual(["new.txt"]);
+  });
+
   it("is unpacked and packed by operations of a plugin in jobs", async () => {
     await mkdir(file("work"));
     await writeFile(file("work", "x.txt"), "old");
