@@ -10,7 +10,7 @@ fdash ships with the Rust core (owner decision 2026-12-24). Before the first rel
 wasmtime inside its executable, and our own plugins are to be rewritten in Rust. JavaScript plugins stay in Node for
 good; viewer pages stay HTML and JavaScript. Today a component runs in Node through jco (ADR-0037).
 
-The trial in `spikes/wasmtime` ran the test component and Rust versions of `checksum` and `renditions` in wasmtime
+The trial (`spikes/wasmtime` in the git history) ran the test component and Rust versions of `checksum` and `renditions` in wasmtime
 behind the unchanged core, on Windows and Linux. **Nothing was timed**: every statement about speed or memory in use is
 open until the measurement (below).
 

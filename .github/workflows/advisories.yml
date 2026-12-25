@@ -25,10 +25,8 @@ jobs:
       # As in the job "Rust" of ci.yml.
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_DENY_VERSION: 0.22.3
-      # The trial's host goes when both forms of the plugins are measured (ADR-0042).
       WORKSPACES: >-
         rust
-        spikes/wasmtime/host
         plugins
         tooling/rust-plugins/component
     steps:
@@ -40,7 +38,7 @@ jobs:
         with:
           node-version-file: .node-version
       - name: wasmtime still gets security fixes
-        run: node tooling/release/src/check-wasmtime-support.ts rust/Cargo.lock spikes/wasmtime/host/Cargo.lock
+        run: node tooling/release/src/check-wasmtime-support.ts rust/Cargo.lock
       - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         if: "!cancelled()"
         with:
