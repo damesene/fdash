@@ -236,31 +236,27 @@ The first core is the one the others are measured against. `rust-unvalidated` sh
 
 ## Plugins as WebAssembly
 
-Two more cores compare the same plugins in three forms (ADR-0042): `rust` runs them as
-JavaScript in Node (with `--javascript-plugins`, see below), `rust-wasm-node` as WebAssembly in Node (jco), `rust-wasm-host` as the same
-WebAssembly in another program that is started in Node's place (wasmtime). The first two show what the
-rewrite gives, the last two what the runtime gives. They run only when `--cores` names them:
+One more core, `rust-wasm`, compares the same plugins in two forms (ADR-0042): it runs them as WebAssembly in wasmtime,
+`rust` as JavaScript in Node when `--javascript-plugins` names those forms. It runs only when `--cores` names it:
 
-| Option                       | Meaning                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| `--wasm-plugins <dir>`       | Plugin packages, a folder per id, that take the place of the built-in ones of the same id         |
-| `--javascript-plugins <dir>` | The same for all other cores: the JavaScript form of the plugins that ship in Rust                |
-| `--wasm-host <file>`         | The program for `rust-wasm-host`                                                                  |
-| `--wasm-cache <dir>`         | Where that program keeps compiled plugins; **emptied** before every `firstMs` of `plugin-start-*` |
+| Option                       | Meaning                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `--javascript-plugins <dir>` | Plugin packages, a folder per id, for all other cores: the JavaScript form of the plugins that ship in Rust |
+| `--wasm-plugins <dir>`       | The same for `rust-wasm`, in place of the built-in ones: a plugin in Rust that does not ship yet            |
 
 ```sh
-pnpm bench:core --matrix --cores rust,rust-wasm-node,rust-wasm-host --wasm-plugins <dir> \
-  --javascript-plugins <dir> --wasm-host <file> --wasm-cache <dir> --only checksum-big-file,thumbnails,zip-list,zip-pack,zip-unpack,plugin-start-archive-zip,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
+node tooling/rust-plugins/build-javascript.mjs
+pnpm bench:core --matrix --cores rust,rust-wasm --javascript-plugins node_modules/.cache/fdash-plugins/javascript \
+  --only checksum-big-file,thumbnails,zip-list,zip-pack,zip-unpack,plugin-start-archive-zip,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
 ```
 
-`archive-zip`, `checksum` and `renditions` ship in Rust. `node tooling/rust-plugins/build-javascript.mjs` builds their JavaScript forms, kept until this
-comparison is done, into `node_modules/.cache/fdash-plugins/javascript`: give that folder as `--javascript-plugins`.
-The cores with WebAssembly plugins take the built-in one, or the one of `--wasm-plugins`. The Rust core runs a
-WebAssembly plugin in wasmtime by itself, so `rust-wasm-node` and `--wasm-host` need an older one with `--rust-binary`
-(2c384b34, ADR-0042).
+All three plugins with server code ship in Rust; the first command builds their JavaScript forms, kept until this comparison is
+done. The third form, the same WebAssembly in Node through jco, needs a core from before wasmtime (119c80b8 or older), which no
+option starts: a script for that one measurement does (remove-node-core.md, step 11).
 
-A plugin given in one form only runs in that form in all three, so its scenarios compare nothing. Peak and later
-memory count the core's whole process tree; the details list `plugin-host` and `plugin-sandbox` apart.
+A plugin given in one form only runs in that form in both, so its scenarios compare nothing. Peak and later
+memory count the core's whole process tree; the details list `plugin-host` and `plugin-sandbox` apart. Before every `firstMs`
+of `plugin-start-*` the suite empties the core's folder of compiled plugins (`<config>/cache/plugins`).
 
 ## Known gaps
 
