@@ -69,6 +69,38 @@ describe("a function of the WIT", () => {
   });
 });
 
+/** A plugin built before answers what it did then: nothing, where a record of only optional fields is read now. */
+describe("an answer that comes or goes", () => {
+  const READY = [
+    "  record activation {",
+    "  record ready {\n    note: option<string>,\n  }\n  record activation {",
+  ] as const;
+  const nothing = "activate: async func(activation: activation) -> result<_, plugin-error>;";
+  const ready = "activate: async func(activation: activation) -> result<ready, plugin-error>;";
+
+  it("breaks where a plugin gives it", () => {
+    const answer = "wit lifecycle.activate, answer";
+    expect(changes([nothing, ready], READY)).toEqual([{ kind: "breaking", text: `${answer}: is new` }]);
+    expect(changes([ready, nothing], READY, [nothing, ready])).toEqual([
+      { kind: "breaking", text: `${answer}: is gone` },
+    ]);
+    const close = "close: async func(call: call-info, mount: mount-id)";
+    const some = (result: string) => `${close} -> result<${result}, plugin-error>;`;
+    expect(verdict([some("_"), some("option<string>")])).toBe("breaking");
+  });
+
+  it("is an addition where fdash gives it, and breaks when it goes", () => {
+    const [none, one] = ["_", "string"].map(
+      (result) => `key: string, value: json) -> result<${result}, plugin-error>;`,
+    );
+    const comes: Edit = [none ?? "", one ?? ""];
+    expect(changes(comes)).toEqual([{ kind: "addition", text: "wit kv.set, answer: is new" }]);
+    expect(changes([one ?? "", none ?? ""], comes)).toEqual([
+      { kind: "breaking", text: "wit kv.set, answer: is gone" },
+    ]);
+  });
+});
+
 /** What was tried with a component built for 0.6.0 (ADR-0048), and what follows from how values are converted. */
 describe("a type of the WIT", () => {
   it.each<[string, Edit]>([
@@ -79,17 +111,16 @@ describe("a type of the WIT", () => {
     ["an optional field that a plugin may send", after("  record plan {", "    note: option<string>,")],
     ["an optional field that a plugin gets", after("  record caller {", "    age: option<u32>,")],
     ["a field that a plugin gets", after("  record caller {", "    age: u32,")],
+    ["an optional field that goes both ways", after("  record entry {", "    tagged: option<bool>,")],
     ["a field that a plugin may leave out now", ["    text: string,\n  }", "    text: option<string>,\n  }"]],
   ])("grows by %s: an addition", (_, edit) => {
-    expect(changes(edit)).toMatchObject([{ kind: "addition" }]);
+    expect(verdict(edit)).toBe("addition");
   });
 
   it.each<[string, Edit]>([
     ["a value that plugins get", after("  enum output-decision {", "    ask,")],
     ["a value that goes both ways", after("  enum entry-kind {", "    device,")],
     ["a case that goes both ways", after("  variant path-segment {", "    wide(string),")],
-    // It would run; these types are strict all the same.
-    ["an optional field that goes both ways", after("  record entry {", "    tagged: option<bool>,")],
     ["a code of an error", after("    io-error,", "    too-large,")],
     ["an optional field of an error", after("  record plugin-error {", "    hint: option<string>,")],
     ["a field that plugins must send", after("  record plan {", "    note: string,")],
@@ -109,6 +140,7 @@ describe("a type of the WIT", () => {
     ],
     ["another number", ["    source-size: u64,", "    source-size: u32,"]],
     ["another number everywhere", ["  type time-ms = s64;", "  type time-ms = u64;"]],
+    ["the number of a mount for that of a stream", ["    body: stream-id,", "    body: call-id,"]],
     ["a stream with another number", ["  type stream-id = u32;", "  type stream-id = u64;"]],
   ])("has %s: breaking", (_, edit) => {
     expect(verdict(edit)).toBe("breaking");

@@ -175,7 +175,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "scope": {
             "$ref": "#/types/wit kv-scope"
@@ -190,7 +191,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "scope": {
             "$ref": "#/types/wit kv-scope"
@@ -208,7 +210,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "scope": {
             "$ref": "#/types/wit kv-scope"
@@ -223,7 +226,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "scope": {
             "$ref": "#/types/wit kv-scope"
@@ -238,7 +242,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           }
         },
         "required": ["call"]
@@ -247,10 +252,12 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "mount": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "mount-id"
           },
           "offset": {
             "type": "u64"
@@ -265,7 +272,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "path": {
             "$ref": "#/types/wit vfs-path"
@@ -277,7 +285,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "path": {
             "$ref": "#/types/wit vfs-path"
@@ -292,7 +301,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "path": {
             "$ref": "#/types/wit vfs-path"
@@ -310,7 +320,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "path": {
             "$ref": "#/types/wit vfs-path"
@@ -322,16 +333,19 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "path": {
             "$ref": "#/types/wit vfs-path"
           },
           "stream": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "stream-id"
           },
           "mtime-ms": {
-            "type": "s64"
+            "type": "s64",
+            "alias": "time-ms"
           }
         },
         "required": ["call", "path", "stream"]
@@ -340,7 +354,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "update": {
             "$ref": "#/types/wit progress-update"
@@ -352,7 +367,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "question": {
             "$ref": "#/types/wit question"
@@ -364,7 +380,8 @@
         "type": "object",
         "properties": {
           "call": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "request": {
             "$ref": "#/types/wit http-request"
@@ -397,7 +414,8 @@
         "$ref": "#/types/wit listing"
       },
       "wit vfs.read, answer": {
-        "type": "u32"
+        "type": "u32",
+        "alias": "stream-id"
       },
       "wit renditions.render, answer": {
         "$ref": "#/types/wit rendition"
@@ -616,7 +634,8 @@
         "type": "json"
       },
       "wit source.read, answer": {
-        "type": "u32"
+        "type": "u32",
+        "alias": "stream-id"
       },
       "wit files.stat, answer": {
         "$ref": "#/types/wit entry"
@@ -625,7 +644,8 @@
         "$ref": "#/types/wit listing"
       },
       "wit files.read, answer": {
-        "type": "u32"
+        "type": "u32",
+        "alias": "stream-id"
       },
       "wit outputs.begin, answer": {
         "$ref": "#/types/wit output-decision"
@@ -720,7 +740,8 @@
             "$ref": "#/types/wit call-info"
           },
           "mount": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "mount-id"
           },
           "path": {
             "type": "array",
@@ -738,7 +759,8 @@
             "$ref": "#/types/wit call-info"
           },
           "mount": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "mount-id"
           },
           "path": {
             "type": "array",
@@ -759,7 +781,8 @@
             "$ref": "#/types/wit call-info"
           },
           "mount": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "mount-id"
           },
           "path": {
             "type": "array",
@@ -783,7 +806,8 @@
             "$ref": "#/types/wit call-info"
           },
           "mount": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "mount-id"
           }
         },
         "required": ["call", "mount"]
@@ -1149,7 +1173,8 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "call-id"
           },
           "caller": {
             "$ref": "#/types/wit caller"
@@ -1238,7 +1263,8 @@
             "type": "u64"
           },
           "mtime-ms": {
-            "type": "s64"
+            "type": "s64",
+            "alias": "time-ms"
           },
           "child-count": {
             "type": "u32"
@@ -1708,7 +1734,8 @@
             }
           },
           "body": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "stream-id"
           }
         },
         "required": ["status", "headers", "body"]
@@ -1954,7 +1981,8 @@
             "type": "u64"
           },
           "mtime-ms": {
-            "type": "s64"
+            "type": "s64",
+            "alias": "time-ms"
           }
         },
         "required": ["path", "kind"]
@@ -1987,7 +2015,8 @@
         "type": "object",
         "properties": {
           "mount": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "mount-id"
           },
           "provider-id": {
             "type": "string"
@@ -2052,7 +2081,8 @@
             "type": "string"
           },
           "source": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "mount-id"
           },
           "source-name": {
             "$ref": "#/types/wit path-segment"
@@ -2115,7 +2145,8 @@
             "$ref": "#/types/wit placeholder"
           },
           "bytes": {
-            "type": "u32"
+            "type": "u32",
+            "alias": "stream-id"
           }
         },
         "required": ["format", "width", "height", "bytes"]

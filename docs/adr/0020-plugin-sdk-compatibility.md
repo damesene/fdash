@@ -70,8 +70,8 @@ version of its own. The version of fdash plays no part: every change that affect
   in `plan` and `entry`, because the types stand in the component and the host converts by name.
 - **What cannot grow within a line.** The interface `bytes` is linked with types of the host (ADR-0042), so a component
   does not load when `error-code`, or another type `bytes` uses, differs in any way: a new error code is a new line. A
-  later case that is worth telling apart can go into `details` of `plugin-error` at any time, beside the nearest code. For
-  now the check also takes a type that goes both ways (`entry`, `vfs-path`) as fixed, which is stricter than what was tried.
+  later case that is worth telling apart can go into `details` of `plugin-error` at any time, beside the nearest code. A
+  type that goes both ways (`entry`, `vfs-path`) may get an optional field, but no new case or value.
 - **What runs.** A plugin runs when the host has the version it was built for or a newer one of the same line (`^`). A
   newer patch is refused as well, because it may use an addition the host lacks. One rule (`runs_on`,
   `api_version.rs`) serves the handshake, the start of a component and its install.

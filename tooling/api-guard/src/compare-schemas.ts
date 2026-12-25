@@ -33,13 +33,9 @@ export class SchemaComparison {
   /** The pairs of named types that were compared: each is reported once, and may contain itself. */
   readonly #seen = new Set<string>();
 
-  /** Types in which any change is breaking. What is inside them must be among them. */
-  readonly #strict: ReadonlySet<string>;
-
-  constructor(before: Types, after: Types, strict: ReadonlySet<string> = new Set()) {
+  constructor(before: Types, after: Types) {
     this.#before = before;
     this.#after = after;
-    this.#strict = strict;
   }
 
   compare(before: JsonSchema, after: JsonSchema, direction: Direction, at: string): void {
@@ -51,10 +47,7 @@ export class SchemaComparison {
       if (this.#seen.has(pair)) return;
       this.#seen.add(pair);
       const [old, now] = [resolve({ $ref: from }, this.#before), resolve({ $ref: to }, this.#after)];
-      const earlier = this.changes.length;
       this.#options(old, now, direction, `${typeName(to)} (fdash ${direction} it)`);
-      if (this.#strict.has(typeName(from)))
-        for (const { text } of this.changes.splice(earlier)) this.#add("breaking", text);
     } else this.#options(resolve(before, this.#before), resolve(after, this.#after), direction, at);
   }
 
@@ -178,7 +171,7 @@ export class SchemaComparison {
 const allowed = (additional: unknown) =>
   additional === false ? "refused" : isSchema(additional) ? "of one type" : "ignored";
 
-export const typeName = (reference: string) => reference.replace("#/types/", "");
+const typeName = (reference: string) => reference.replace("#/types/", "");
 
 function resolve(schema: JsonSchema, types: Types): JsonSchema {
   if (typeof schema.$ref !== "string") return schema;

@@ -50,7 +50,7 @@ export function witShape(sources: readonly WitSource[]): ApiShape {
       for (const type of types) collect(type, model, used);
       const [sent, received] = role === "import" ? [takes, gives] : [gives, takes];
       sent[`${at}, parameters`] = record(params, model);
-      if (result?.ok) received[`${at}, answer`] = schemaOf(result.ok, model);
+      if (result?.ok) received[`${at}${ANSWER}`] = schemaOf(result.ok, model);
     }
   }
   collect(ERROR, model, fixed);
@@ -62,11 +62,13 @@ export function witShape(sources: readonly WitSource[]): ApiShape {
   return shapeOf({ facts, demands, takes, gives, types });
 }
 
+/** Ends the name of the part that says what a function answers. A function without that part answers nothing. */
+export const ANSWER = ", answer";
+
 /** What a type of the WIT is called among the types of the fingerprint. */
 const typeName = (name: string) => `wit ${name}`;
-export const isWitType = (name: string) => name.startsWith("wit ");
 
-/** An alias stands for its target everywhere. */
+/** An alias stands for its target everywhere; its name is kept, as a stream is no mount although both are numbers. */
 const isInline = ({ kind }: TypeBody) => kind === "alias" || kind === "json";
 
 function bodyOf(name: string, { types }: WitModel): TypeBody {
@@ -98,6 +100,7 @@ function schemaOf(type: TypeRef, model: WitModel): JsonSchema {
       return { type: "option", items: schemaOf(type.inner, model) };
     case "named": {
       const body = bodyOf(type.name, model);
+      if (body.kind === "alias") return { ...schemaOf(body.target, model), alias: type.name };
       return isInline(body) ? bodySchema(body, model) : { $ref: `#/types/${typeName(type.name)}` };
     }
   }

@@ -1,7 +1,7 @@
-import { isSchema, SchemaComparison, typeName } from "./compare-schemas.ts";
+import { SchemaComparison } from "./compare-schemas.ts";
 import { sameShape } from "./same-shape.ts";
 import type { ApiShape, Change, JsonSchema } from "./shape.ts";
-import { isWitType } from "./wit-shape.ts";
+import { ANSWER } from "./wit-shape.ts";
 
 /** Every change between two shapes of an API, the breaking ones first; one that no rule names is breaking as well. */
 export function compareShapes(before: ApiShape, after: ApiShape): readonly Change[] {
@@ -15,7 +15,7 @@ const UNCLASSIFIED =
 
 /** The changes that the rules find. */
 export function knownChanges(before: ApiShape, after: ApiShape): readonly Change[] {
-  const schemas = new SchemaComparison(before.types, after.types, witTypesBothWays(before));
+  const schemas = new SchemaComparison(before.types, after.types);
   const changes = [
     ...texts(before.facts, after.facts, "addition"),
     ...texts(before.demands, after.demands, "breaking"),
@@ -25,29 +25,6 @@ export function knownChanges(before: ApiShape, after: ApiShape): readonly Change
     ...schemas.changes,
   ];
   return changes.sort((a, b) => Number(a.kind === "addition") - Number(b.kind === "addition"));
-}
-
-/**
- * The types of the WIT that plugins sent and got before. They stay strict: such a type is in the hands of plugins on
- * both sides. Taken from `before`, as a function that is new changes nothing for the plugins there are.
- */
-function witTypesBothWays({ takes, gives, types }: ApiShape): ReadonlySet<string> {
-  const [taken, given] = [takes, gives].map((schemas) => {
-    const found = new Set<string>();
-    const visit = (value: unknown): void => {
-      if (typeof value !== "object" || value === null) return;
-      Object.values(value).forEach(visit);
-      if (!isSchema(value)) return;
-      const name = typeof value.$ref === "string" ? typeName(value.$ref) : undefined;
-      if (name !== undefined && isWitType(name) && !found.has(name)) {
-        found.add(name);
-        visit(types[name]);
-      }
-    };
-    visit(schemas);
-    return found;
-  });
-  return new Set([...(taken ?? [])].filter((name) => given?.has(name)));
 }
 
 type Texts = Readonly<Record<string, string>>;
@@ -89,6 +66,9 @@ function taken(schemas: SchemaComparison, before: ApiShape, after: ApiShape): Ch
   for (const name of new Set([...Object.keys(before.takes), ...Object.keys(after.takes)])) {
     const [old, now] = [before.takes[name], after.takes[name]];
     if (old !== undefined && now !== undefined) schemas.compare(old, now, "takes", name);
+    else if (hasOwner(before, name) && hasOwner(after, name) && isAnswer(name))
+      // Older plugins answer as before: nothing where a record is read now, or the other way round.
+      changes.push({ kind: "breaking", text: `${name}: is ${old === undefined ? "new" : "gone"}` });
     else if (hasOwner(before, name) && hasOwner(after, name))
       schemas.compare(old ?? nothingLike(now), now ?? nothingLike(old), "takes", name);
     else if (hasOwnFact(before, name) !== hasOwnFact(after, name)) continue;
@@ -109,6 +89,9 @@ function hasOwner({ facts, demands, takes }: ApiShape, name: string): boolean {
   const [owner = "", part] = name.split(", ");
   return part !== undefined && (owner in facts || owner in demands || owner in takes);
 }
+
+/** Whether the part is what a plugin's function answers (`wit-shape.ts`), and not something that is sent to fdash. */
+const isAnswer = (name: string) => name.endsWith(ANSWER);
 
 /** What a part that is not there says: no field to send, or no limit. */
 const nothingLike = (part: JsonSchema | undefined): JsonSchema =>

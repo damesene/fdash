@@ -171,15 +171,6 @@ describe("a change of a type of the WIT breaks", async () => {
     expect(new Set(verdicts.map(({ breaking }) => breaking)).size).toBe(2);
     expect(verdicts).toEqual(verdicts.map(({ type }) => ({ type, breaking: goes(direction, type) })));
   });
-
-  it("where it goes both ways, also by a field that nobody must send", () => {
-    for (const [type, schema] of types) {
-      const undo = MUTATIONS["a field is new"]?.make(schema);
-      if (undo === undefined) continue;
-      expect(breaks(), type).toBe(goes("takes", type) && goes("gives", type));
-      undo();
-    }
-  });
 });
 
 describe.each(["plugin", "http"])("in the committed fingerprint of the API %s", async (name) => {
