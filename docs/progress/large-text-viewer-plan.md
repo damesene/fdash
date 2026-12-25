@@ -178,8 +178,8 @@ SDK has none, and two buttons say their state at a glance.
 plugins page would not know it and no other window would hear of it. With an event for changed settings all
 open viewers, windows and devices follow at once, and the plugins page shows the same fields. The page switches at once and goes back, with a note, if saving fails.
 
-**Word wrap has two fields** (owner), one for small and one for large screens, told apart as the image viewer does for its two sizes. The button
-changes the field of the screen it is on. "Line numbers" is one field. Settings that a device overrides may replace such pairs later (OQ-19), so only one function of the page picks the field.
+**Word wrap is one field**, as "Line numbers" is. The owner first wanted two, for small and for large screens; the switch "Everywhere | Phone" of all settings
+replaces such pairs (ADR-0053, OQ-19): the button changes the value for the kind of device it is on, and the page does not pick a field.
 
 ## 8. Following a growing file
 
@@ -249,5 +249,5 @@ Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. T
 
 "Select all" selects what is loaded and warns. "Go to line" is wanted. A growing file is followed. The core searches, not the page and not a
 plugin task, and speeds up "Go to line". Line numbers count lines of the file, not rows. Word wrap can be switched. Both options are switched in the viewer itself.
-ADR-0051 and ADR-0052 are accepted, a search is not in the list of jobs, and word wrap is set for small and for large screens separately. How
+ADR-0051 and ADR-0052 are accepted, a search is not in the list of jobs, and word wrap may differ on a phone (now by ADR-0053). How
 settings differ between devices in general is to be thought over (OQ-19).

@@ -444,7 +444,9 @@ recommendation with confidence, the default used if unanswered, and how hard it 
     plugins. No ids, no profiles, nothing to pick: a new browser, or one whose data were deleted, is right at once. A viewer's button changes the value that
     holds on this screen. Two computers cannot differ. The stored form is the common values and a named set of what differs ("small"), so profiles (E) can
     be added later as more names.
-- **Recommendation:** F, confidence medium-high: it solves the case that exists (phone against computer) with the least to build and to explain. E
-  when two devices of the same kind really have to differ. It needs a design and an ADR before it is built.
-- **Default without an answer:** A.
-- **Cost of change later:** low before 1.0: the pairs of two built-in plugins go, and stored values need no migration. After 1.0 it needs one.
+  - G. As F, but for every setting and without marks: one switch "Everywhere | Phone" in Settings. Phone has the values of Everywhere until one is changed there. What
+    cannot differ (secrets, plugins being on or off) is not shown as a setting.
+- **Recommendation:** G, overtaking F: the owner does not want exceptions that a user has to understand (2026-12-25). Designed in ADR-0053 (`Proposed`) and
+  [settings-plan.md](settings-plan.md). E stays possible, as the stored form is a named set.
+- **Default without an answer:** G is built as designed.
+- **Cost of change later:** low before 1.0. After 1.0 it needs a migration.
