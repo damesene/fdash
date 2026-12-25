@@ -202,6 +202,33 @@ describe("plugin test harness", () => {
     ]);
   });
 
+  it("refuses the keys and values fdash's store refuses", async () => {
+    const store = definePlugin({
+      requires: ["tasks"],
+      uses: ["kv.user"],
+      tasks: {
+        set: async (input, t) => {
+          const { key, value } = input as { key: string; value: string };
+          await t.kv.set("user", key, value);
+          return {};
+        },
+      },
+    });
+    const harness = createPluginHarness(store);
+    // The quotes count too, and a letter with an accent has two bytes.
+    const largest = "é".repeat(32 * 1024 - 1);
+    await harness.task("set", { key: "k".repeat(256), value: largest });
+    expect(harness.kv.size).toBe(1);
+    for (const input of [
+      { key: "", value: "x" },
+      { key: "k".repeat(257), value: "x" },
+      { key: "k", value: `${largest}x` },
+    ]) {
+      await expect(harness.task("set", input)).rejects.toMatchObject({ code: "invalidInput" });
+    }
+    expect(harness.kv.size).toBe(1);
+  });
+
   it("enforces the manifest's file permission", async () => {
     const harness = createPluginHarness(plugin, {
       manifest: { ...manifest, permissions: { fs: "none" } },
