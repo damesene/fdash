@@ -125,7 +125,7 @@ lower than PSS for the same core. `--compare` never sets one against the other: 
 memory is not comparable and leaves the ratio empty. Compare memory between runs on the same system.
 
 - **Roles.** The main process is `server`; a process with a job's argument (`--fdash-job=`) is a
-  `worker`; the processes of plugins are named `plugin-host`, and `plugin-sandbox` for one started by a worker; any
+  `worker`; the processes of plugins are named `plugin-host`, and `plugin-sandbox` for one started by a worker, `plugin-compiler` while it compiles one; any
   other process by its executable name, so another core's processes show up as they are called.
 - **Memory** per scenario: `idle` before the first measured repetition, `peak` the largest totals
   seen while they ran (and per role its largest values), `after` one second after the last. PSS
@@ -255,7 +255,7 @@ done. The third form, the same WebAssembly in Node through jco, needs a core fro
 option starts: a script for that one measurement does (remove-node-core.md, step 11).
 
 A plugin given in one form only runs in that form in both, so its scenarios compare nothing. Peak and later
-memory count the core's whole process tree; the details list `plugin-host` and `plugin-sandbox` apart. Before every `firstMs`
+memory count the core's whole process tree; the details list `plugin-host`, `plugin-sandbox` and `plugin-compiler` apart. Before every `firstMs`
 of `plugin-start-*` the suite empties the core's folder of compiled plugins (`<config>/cache/plugins`).
 
 ## Known gaps

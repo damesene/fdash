@@ -31,6 +31,9 @@ describe("classifyRole", () => {
     expect(classifyRole(false, ["/opt/fdash/wasm-host", "--fdash-plugin=checksum"], "server")).toBe(
       "plugin-host",
     );
+    expect(classifyRole(false, ["/app/fdash-server", "--fdash-compile-plugin"], "server")).toBe(
+      "plugin-compiler",
+    );
     expect(classifyRole(false, ["/opt/fdash/bin/fdash-worker", "--job"], "server")).toBe("fdash-worker");
     expect(classifyRole(false, [], "server")).toBe("starting-or-exiting");
   });
