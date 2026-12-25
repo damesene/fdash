@@ -82,6 +82,31 @@ fn a_read_of_at_most_so_many_bytes_ends_with_the_file_and_fails_only_when_it_shr
     assert_eq!(behind.unwrap(), b"");
 }
 
+#[test]
+fn a_read_to_the_end_fails_when_the_file_shrank_and_goes_on_when_it_grew() {
+    use std::io::Write as _;
+    let folder = setup();
+    let vfs = folder.root();
+    let open = || {
+        let options = ReadOptions {
+            at_most: true,
+            ..ReadOptions::default()
+        };
+        vfs.read(&test_path("/media/a"), options).unwrap().data
+    };
+    let grown = open();
+    let file = folder.path("root/a");
+    let mut log = fs::File::options().append(true).open(&file).unwrap();
+    log.write_all(b"more").unwrap();
+    assert_eq!(collect(grown).unwrap(), b"0123456789more");
+    let shrunk = open();
+    let file = fs::File::options().write(true).open(&file);
+    file.unwrap().set_len(4).unwrap();
+    let details = collect(shrunk).unwrap_err().details.unwrap();
+    assert_eq!(details.get("reason"), Some(&"changed".into()));
+    assert_eq!(collect(open()).unwrap(), b"0123");
+}
+
 /// Node opens a file only when its data is wanted and refuses one that was replaced since; here it stays
 /// open from the first look at it.
 #[test]

@@ -403,7 +403,8 @@ no unknown code, because one built with another list does not load.
 - A read gives at most `length` bytes and ends with the file, without an error: nothing at all when `offset` is at or past
   the end. `changed` comes when the file got shorter than it was when the read opened it, or, for the source of a mount
   or a rendition, shorter than the size the plugin was told. A file that shrank between `stat` and the read only gives fewer
-  bytes, so compare their number with the size where it matters. A read without a `length` goes to the end the file has then.
+  bytes, so compare their number with the size where it matters. A read without a `length` goes to the end
+  the file has then, so one that grows is read with what was added.
 - A full disk while the bytes of an output are written ends the job with that error; the plugin's `write` does not hear of it.
 
 ## Commands and actions

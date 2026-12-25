@@ -97,7 +97,7 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
     const answer = { questionId: question?.questionId, choice: "on" };
     expect((await change(core(), "POST", `/jobs/${id}/answer`, answer)).status).toBe(200);
     await jobIn(core(), id, "succeeded", "failed");
-    expect((await reportOf(core(), id)).rows).toEqual([{ answer: "changed" }]);
+    expect((await reportOf(core(), id)).rows).toEqual([{ answer: "changed" }, { answer: "changed" }]);
   });
 
   it("is started by a page of the plugin as a quiet job", async () => {

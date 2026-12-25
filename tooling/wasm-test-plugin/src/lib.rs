@@ -363,11 +363,16 @@ async fn codes(call: &CallInfo, selection: &[VfsPath]) -> TaskResult {
     answers(rows)
 }
 
-/// Reads a file up to the size it has now, asks after the first piece and goes on.
+/// Reads a file up to the size it has now and to its end, asks after the first pieces and goes on.
 async fn reread(call: &CallInfo, path: &VfsPath) -> Result<TaskResult, PluginError> {
     let size = files::stat(call.id, path.clone()).await?.size;
-    let stream = files::read(call.id, path.clone(), Some(0), size).await?;
-    bytes::read(stream, 65_536).await?;
+    let streams = [
+        files::read(call.id, path.clone(), Some(0), size).await?,
+        files::read(call.id, path.clone(), None, None).await?,
+    ];
+    for stream in streams {
+        bytes::read(stream, 65_536).await?;
+    }
     let question = Question {
         title: "Wait".into(),
         message: "Go on?".into(),
@@ -376,7 +381,11 @@ async fn reread(call: &CallInfo, path: &VfsPath) -> Result<TaskResult, PluginErr
         form: None,
     };
     job::ask(call.id, question).await?;
-    Ok(answers([told(read_to_end(stream).await, |_| "read".into())]))
+    let mut rows = vec![];
+    for stream in streams {
+        rows.push(told(read_to_end(stream).await, |_| "read".into()));
+    }
+    Ok(answers(rows))
 }
 
 /// How many bytes reads that reach or begin past the end of a file of 5 bytes give.

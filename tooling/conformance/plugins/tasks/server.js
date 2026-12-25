@@ -87,19 +87,25 @@ export default {
         }
         return { report: { columns: [{ id: "answer", title: "Answer", kind: "text" }], rows } };
       },
-      /** Reads a file up to the size it has now, asks after the first piece and goes on. */
+      /** Reads a file up to the size it has now and to its end, asks after the first pieces and goes on. */
       async reread(call, { selection }) {
         const { size } = await host.files.stat(call.id, selection[0]);
-        const stream = await host.files.read(call.id, selection[0], 0, size);
-        await host.bytes.read(stream, 65_536);
+        const streams = [
+          await host.files.read(call.id, selection[0], 0, size),
+          await host.files.read(call.id, selection[0]),
+        ];
+        for (const stream of streams) await host.bytes.read(stream, 65_536);
         const choices = [{ id: "on", label: "Go on" }];
         await host.job.ask(call.id, { title: "Wait", message: "Go on?", choices });
-        const answer = await readAll(stream).then(
-          () => "read",
-          (error) => error.code,
-        );
-        const columns = [{ id: "answer", title: "Answer", kind: "text" }];
-        return { report: { columns, rows: [{ answer }] } };
+        const rows = [];
+        for (const stream of streams) {
+          const answer = await readAll(stream).then(
+            () => "read",
+            (error) => error.code,
+          );
+          rows.push({ answer });
+        }
+        return { report: { columns: [{ id: "answer", title: "Answer", kind: "text" }], rows } };
       },
       /** How many bytes reads that reach or begin past the end of a file of 5 bytes give. */
       async ends(call, { selection }) {

@@ -63,7 +63,7 @@ impl LocalVfs {
             stats = reader.stats().map_err(failed)?;
         }
         if options.at_most {
-            reader.promised = reader.promised.min(stats.size);
+            reader.promised = range.end.unwrap_or(stats.size).min(stats.size);
         }
         Ok(self.opened(Box::new(reader), &stats))
     }
