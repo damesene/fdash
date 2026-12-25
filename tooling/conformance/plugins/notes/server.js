@@ -27,7 +27,8 @@ export default {
       },
       log() {
         host.log.write("debug", "below the level of the log");
-        host.log.write("warn", "a plugin says", { count: 3 });
+        host.log.write("warn", "a plugin says");
+        host.log.write("warn", "a plugin says much", "x".repeat(64 * 1024));
         return message("logged");
       },
       beginnings: (_call, { selection }) => ({

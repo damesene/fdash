@@ -1,10 +1,20 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { useTestedCore } from "../harness/core.ts";
-import { reportOf, runCommand } from "../harness/plugins.ts";
+import { type TestedCore, useTestedCore } from "../harness/core.ts";
+import { addPlugin, PLUGIN_RUNTIMES, reportOf, runCommand } from "../harness/plugins.ts";
 import { inMedia, jobIn, succeeded } from "../harness/requests.ts";
 import { until } from "../harness/until.ts";
+
+/** The lines of a plugin in the log of the server, once there are `count`. */
+async function said(core: TestedCore, count: number): Promise<Record<string, unknown>[]> {
+  const lines = () => core.log().split("\n").slice(0, -1);
+  const found = await until(
+    () => lines().filter((line) => line.includes("a plugin says")),
+    ({ length }) => length >= count,
+  );
+  return found.map((line) => JSON.parse(line) as Record<string, unknown>);
+}
 
 /** What fdash offers a plugin and no other case of the suite needs. */
 describe("a plugin", { timeout: 60_000 }, () => {
@@ -39,14 +49,12 @@ describe("a plugin", { timeout: 60_000 }, () => {
 
   it("writes to the log of the server under its own name", async () => {
     await say("log");
-    const lines = () =>
-      core()
-        .log()
-        .split("\n")
-        .filter((line) => line.includes("a plugin says"));
-    const [line = ""] = await until(lines, ({ length }) => length > 0);
-    // The third argument, the fields, is not written by the core yet, so nothing is said about it here.
-    expect(JSON.parse(line)).toMatchObject({ level: 40, pluginId: "notes", msg: "a plugin says" });
+    const [line, much] = await said(core(), 2);
+    expect(line).toMatchObject({ level: 40, pluginId: "notes", msg: "a plugin says" });
+    expect(line).not.toHaveProperty("fields");
+    // Of more than 64 KiB only the size is told; the line itself stays.
+    expect(much).toMatchObject({ level: 40, msg: "a plugin says much", fieldsTooLarge: 64 * 1024 + 2 });
+    expect(much).not.toHaveProperty("fields");
     expect(core().log()).not.toContain("below the level of the log");
   });
 
@@ -65,3 +73,28 @@ describe("a plugin", { timeout: 60_000 }, () => {
     ]);
   });
 });
+
+describe.each(PLUGIN_RUNTIMES)(
+  "the fields of a log line of a plugin in %s",
+  { timeout: 60_000 },
+  (runtime) => {
+    const core = useTestedCore({
+      plugins: true,
+      prepare: ({ plugins }) => addPlugin(plugins, "teller", runtime, { commands: ["log", "start-log"] }),
+    });
+
+    it("stand below a name of their own, from its host and from a job", async () => {
+      const fields = { count: 3, pluginId: "other", jobId: "other" };
+      const line = { level: 40, pluginId: "teller", fields };
+      await runCommand(core(), "message", "teller.log");
+      const [fromHost] = await said(core(), 1);
+      expect(fromHost).toMatchObject(line);
+      expect(fromHost).not.toHaveProperty("jobId");
+
+      const { job } = await runCommand(core(), "task", "teller.start-log");
+      succeeded(await jobIn(core(), job.id, "succeeded", "failed"));
+      const [, fromJob] = await said(core(), 2);
+      expect(fromJob).toMatchObject({ ...line, jobId: job.id });
+    });
+  },
+);

@@ -362,7 +362,9 @@ export default definePlugin({
 
 Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName } }`, the owner in
 fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
-`ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
+`ctx.log.write(level, message, fields?)` (a line in the log of the server, cut after 4,000 UTF-16 units, with your
+`pluginId` and in a task the `jobId`; `fields` is any JSON, written below the key `fields`, or only its size as
+`fieldsTooLarge` above 64 KiB; never file content or secrets),
 `ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
 (the caller; a key has 1 to 256 UTF-16 units, a value at most 64 KiB as JSON, all data of the plugin together at most 64 MiB, or `set` fails with
 `invalidInput`), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash

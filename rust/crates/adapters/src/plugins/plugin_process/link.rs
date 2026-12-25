@@ -3,11 +3,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use fdash_application::plugins::MAX_PLUGIN_VALUE_BYTES;
 use fdash_application::ports::{
     Held, KillSignal, LinkEvent, LinkEvents, LogLevel, PluginHostExitReason,
 };
 use fdash_contracts::plugin_runtime::{self as runtime, ErrorCode, LogWriteParams};
-use fdash_json::{Json, WireText};
+use fdash_json::{Json, JsonObject, WireText, from_integer};
 use futures_util::StreamExt as _;
 use futures_util::stream::FuturesUnordered;
 use tokio::time::{Instant, sleep_until};
@@ -89,6 +90,7 @@ fn log_error(shared: &Shared, message: String) {
     (shared.listener)(PluginProcessEvent::Log {
         level: LogLevel::Error,
         message: message.into(),
+        fields: JsonObject::default(),
     });
 }
 
@@ -130,7 +132,24 @@ fn log_event(line: LogWriteParams) -> PluginProcessEvent {
         Some(start) if units.len() > MAX_LOG_UNITS => WireText::from_utf16(start),
         _ => line.message,
     };
-    PluginProcessEvent::Log { level, message }
+    PluginProcessEvent::Log {
+        level,
+        message,
+        fields: line.fields.map_or_default(own_fields),
+    }
+}
+
+/// The fields of a plugin's line below one name, so they never stand where fdash writes its own (`pluginId`, `jobId`,
+/// `time`). Of too many only the size is told: cut JSON would say something else.
+fn own_fields(fields: Json) -> JsonObject {
+    let size = fields.to_text().len();
+    let field: (WireText, Json) = if size <= MAX_PLUGIN_VALUE_BYTES {
+        ("fields".into(), fields)
+    } else {
+        let size = i64::try_from(size).unwrap_or(i64::MAX);
+        ("fieldsTooLarge".into(), Json::Number(from_integer(size)))
+    };
+    JsonObject::from_iter([field])
 }
 
 fn end(shared: &Shared) {

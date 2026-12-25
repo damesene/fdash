@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, UserIdentity, text_enum};
-use fdash_json::WireText;
+use fdash_json::{JsonObject, WireText};
 
 use super::{GuestExport, LogLevel, PluginGuestAnswer, PluginGuestCall};
 use crate::plugins::PluginRuntime;
@@ -53,12 +53,14 @@ pub struct PluginHostCall {
 }
 
 /// Events of the pool, already validated by the adapter.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PluginHostEvent {
     Log {
         plugin_id: String,
         level: LogLevel,
         message: WireText,
+        /// What the log has of the plugin's own fields, under names that fdash uses for nothing else.
+        fields: JsonObject,
     },
     /// A host process ended. `plugin_ids` lists every plugin it served at that moment, so a shared host
     /// reports one crash for all of them. Emitted exactly once per host process.

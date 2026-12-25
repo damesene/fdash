@@ -11,7 +11,7 @@ use fdash_application::ports::{
     PluginHostPool as _, PluginHostSpec, ProcessPermissions, Program,
 };
 use fdash_application::testing::Recording;
-use fdash_json::JsonObject;
+use fdash_json::{Json, JsonObject};
 
 use super::harness::{Hosts, echo, json, log, object, reason, spec, text, well_behaved};
 use crate::fake_compiler::FakeCompiler;
@@ -203,6 +203,7 @@ async fn a_host_that_does_not_read_what_it_is_told_is_ended() {
         plugin_id: "echo".to_owned(),
         level: LogLevel::Error,
         message: message.into(),
+        fields: JsonObject::default(),
     };
     let expected = [said, exited("echo", PluginHostExitReason::ProtocolError)];
     assert_eq!(hosts.events().await, expected);
@@ -362,9 +363,49 @@ async fn log_lines_are_events_and_long_ones_are_cut() {
         plugin_id: "echo".to_owned(),
         level: LogLevel::Info,
         message: message.into(),
+        fields: JsonObject::default(),
     };
     let expected = [line("slow disk"), line(&"x".repeat(4_000))];
     assert_eq!(hosts.events().await, expected);
+}
+
+/// Below a name of their own, so none stands where fdash writes `pluginId`.
+#[tokio::test(start_paused = true)]
+async fn the_fields_of_a_log_line_stand_together_up_to_64_kib() {
+    let hosts = Hosts::new();
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let log_with = |fields: &str| {
+        hosts.host().say(&format!(
+            r#"{{"jsonrpc":"2.0","method":"log.write","params":{{"level":"info","message":"hi","fields":{fields}}}}}"#
+        ));
+    };
+    let largest = format!(r#""{}""#, "x".repeat(64 * 1024 - 2));
+    let too_large = format!(r#""{}""#, "x".repeat(64 * 1024 - 1));
+    let sent = [
+        r#"{"pluginId":"other","count":3}"#,
+        "[1]",
+        &largest,
+        &too_large,
+    ];
+    for fields in sent {
+        log_with(fields);
+    }
+    let heard: Vec<String> = hosts
+        .events()
+        .await
+        .into_iter()
+        .map(|event| match event {
+            PluginHostEvent::Log { fields, .. } => Json::Object(fields).to_text(),
+            PluginHostEvent::Exited { .. } => panic!("{event:?}"),
+        })
+        .collect();
+    let expected = [
+        r#"{"fields":{"pluginId":"other","count":3}}"#.to_owned(),
+        r#"{"fields":[1]}"#.to_owned(),
+        format!(r#"{{"fields":{largest}}}"#),
+        r#"{"fieldsTooLarge":65537}"#.to_owned(),
+    ];
+    assert_eq!(heard, expected);
 }
 
 #[tokio::test(start_paused = true)]

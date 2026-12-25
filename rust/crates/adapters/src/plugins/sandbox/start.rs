@@ -9,7 +9,7 @@ use fdash_application::ports::{
 };
 use fdash_contracts::{WorkerPluginCode, WorkerPluginSandbox};
 use fdash_domain::{DomainError, DomainErrorCode};
-use fdash_json::WireText;
+use fdash_json::{JsonObject, WireText};
 
 use crate::plugins::host_pool::{plugin_args, plugin_permissions};
 use crate::plugins::plugin_process::{HostImports, Imports, PluginProcess, PluginProcessEvent};
@@ -19,8 +19,8 @@ use crate::process::SandboxHello;
 /// How long the handshake (loading the plugin included) may take.
 pub const SANDBOX_HELLO_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Hears what a plugin logs: the plugin's id, the level and the line.
-pub type SandboxLog = Arc<dyn Fn(&str, LogLevel, &WireText) + Send + Sync>;
+/// Hears what a plugin logs: the plugin's id, the level, the line and what the log has of its fields.
+pub type SandboxLog = Arc<dyn Fn(&str, LogLevel, WireText, JsonObject) + Send + Sync>;
 
 /// Starts the process of a plugin for a job (ADR-0013): with read access to the application and the
 /// plugin's folder only, no writes, no network, no children, and in the process group of the worker, so it
@@ -53,8 +53,13 @@ pub fn start_sandbox(
     })?;
     let id = plugin_id.clone();
     let listener = Box::new(move |event| {
-        if let PluginProcessEvent::Log { level, message } = event {
-            log(&id, level, &message);
+        if let PluginProcessEvent::Log {
+            level,
+            message,
+            fields,
+        } = event
+        {
+            log(&id, level, message, fields);
         }
     });
     let imports = Imports::Job(imports);

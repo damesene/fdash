@@ -16,12 +16,20 @@ export default {
     /** Buffers outside the heap, filled so that their memory is resident. */
     const kept = [];
 
+    /** A line with fields, one of them named like one of fdash's own. */
+    const logFields = () =>
+      host.log.write("warn", "a plugin says", { count: 3, pluginId: "other", jobId: "other" });
+
     const commands = {
       echo: ({ selection }) => message(`selected ${selection.length}`),
       pid: () => message(String(process.pid)),
       grow() {
         for (let count = 0; count < 16; count += 1) kept.push(Buffer.alloc(16 * MEBIBYTE, 1));
         return message(`kept ${kept.length * 16} MB`);
+      },
+      log() {
+        logFields();
+        return message("logged");
       },
       crash,
       hang,
@@ -86,6 +94,10 @@ export default {
           }
         }
         return { report: { columns: [{ id: "answer", title: "Answer", kind: "text" }], rows } };
+      },
+      log() {
+        logFields();
+        return {};
       },
       crash,
       hang,

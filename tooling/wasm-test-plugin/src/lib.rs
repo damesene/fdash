@@ -109,6 +109,12 @@ async fn pile_answers(call: u32) -> Result<Action, PluginError> {
     hang()
 }
 
+/// A line with fields, one of them named like one of fdash's own.
+fn log_fields() {
+    let fields = json!({ "count": 3, "pluginId": "other", "jobId": "other" });
+    log::write(LogLevel::Warn, "a plugin says", Some(&fields.to_string()));
+}
+
 /// 1 GB of log.
 fn pile_logs() -> ! {
     let line = "x".repeat(1 << 20);
@@ -237,6 +243,10 @@ impl commands::Guest for Plugin {
                 level: MessageLevel::Info,
                 text: format!("selected {}", request.selection.len()),
             })),
+            "log" => {
+                log_fields();
+                Ok(Action::ShowMessage(Message { level: MessageLevel::Info, text: "logged".into() }))
+            }
             "crash" => panic!("crash requested"),
             "hang" => hang(),
             "hog" => hog(),
@@ -401,6 +411,10 @@ impl tasks::Guest for Plugin {
                 answered
             }
             "kv" => count_runs(&call).await,
+            "log" => {
+                log_fields();
+                Ok(TaskResult { plan: None, report: None })
+            }
             "crash" => panic!("crash requested"),
             "hang" => hang(),
             "hog" => hog(),
