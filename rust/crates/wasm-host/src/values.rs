@@ -227,7 +227,14 @@ pub(crate) fn from_component(value: &Val, schema: Option<&Schema>) -> Converted<
 
 #[cfg(test)]
 mod tests {
+    use wasmtime::component::Component;
+    use wasmtime::component::types::ComponentItem;
+
     use super::*;
+    use crate::engine::engine;
+
+    /// The committed test plugin, for the types it takes: only a component has any.
+    const PLUGIN: &[u8] = include_bytes!("../../../../tooling/wasm-test-plugin/plugin.wasm");
 
     fn json(text: &str) -> Json {
         Json::parse(text).unwrap()
@@ -235,6 +242,66 @@ mod tests {
 
     fn told(value: &Val, schema: Option<&Schema>) -> Converted<String> {
         from_component(value, schema).map(|json| json.to_text())
+    }
+
+    /// A type and everything inside it.
+    fn within(kind: Type) -> Vec<Type> {
+        let parts: Vec<Type> = match &kind {
+            Type::Record(record) => record.fields().map(|field| field.ty).collect(),
+            Type::List(list) => vec![list.ty()],
+            Type::Option(option) => vec![option.ty()],
+            _ => Vec::new(),
+        };
+        let mut all: Vec<Type> = parts.into_iter().flat_map(within).collect();
+        all.push(kind);
+        all
+    }
+
+    /// The first type that a function of the plugin takes and that is wanted.
+    fn taken(wanted: impl Fn(&Type) -> bool) -> Type {
+        let engine = engine().unwrap();
+        let plugin = Component::new(&engine, PLUGIN).unwrap().component_type();
+        for (_, export) in plugin.exports(&engine) {
+            let ComponentItem::ComponentInstance(interface) = export.ty else {
+                continue;
+            };
+            for (_, item) in interface.exports(&engine) {
+                let ComponentItem::ComponentFunc(function) = item.ty else {
+                    continue;
+                };
+                let kinds = function.params().flat_map(|(_, kind)| within(kind));
+                if let Some(found) = kinds.into_iter().find(|kind| wanted(kind)) {
+                    return found;
+                }
+            }
+        }
+        panic!("the plugin takes no such type")
+    }
+
+    #[test]
+    fn an_unknown_case_is_refused() {
+        let segment = taken(|kind| matches!(kind, Type::Variant(_)));
+        let into = |text| to_component(&segment, &json(text), None);
+        let text = Val::Variant(
+            "text".to_owned(),
+            Some(Box::new(Val::String("a".to_owned()))),
+        );
+        assert_eq!(into(r#"{"tag":"text","val":"a"}"#).unwrap(), text);
+        let refused = into(r#"{"tag":"nothing","val":"a"}"#).unwrap_err();
+        assert_eq!(refused, "Unknown case 'nothing'");
+        assert_eq!(into(r#"{"val":"a"}"#).unwrap_err(), "Expected a tag");
+    }
+
+    #[test]
+    fn an_unknown_value_of_an_enum_is_refused() {
+        let context =
+            |kind: &Type| matches!(kind, Type::Enum(all) if all.names().any(|name| name == "host"));
+        let context = taken(context);
+        let into = |text| to_component(&context, &json(text), None);
+        let known = Val::Enum("host".to_owned());
+        assert_eq!(into(r#""host""#).unwrap(), known);
+        let refused = into(r#""nowhere""#).unwrap_err();
+        assert_eq!(refused, "Unknown value 'nowhere'");
     }
 
     #[test]

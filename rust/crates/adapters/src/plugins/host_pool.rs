@@ -80,7 +80,7 @@ impl ChildPluginHostPool {
         if hosts.by_plugin.contains_key(&spec.plugin_id) {
             return Ok(None);
         }
-        let started = self.options.launcher.spawn(&self.process_spec(spec));
+        let started = self.options.launcher.spawn(&self.process_spec(spec)?);
         let started = started.map_err(|error| {
             let message = "The plugin host could not be started";
             DomainError::new(DomainErrorCode::PluginError, message).with_details([
@@ -113,7 +113,7 @@ impl ChildPluginHostPool {
         }
     }
 
-    fn process_spec(&self, spec: &PluginHostSpec) -> ProcessSpec {
+    fn process_spec(&self, spec: &PluginHostSpec) -> Result<ProcessSpec, DomainError> {
         let options = &self.options;
         let mut args = plugin_args(&spec.plugin_id, &spec.location, &spec.server_entry);
         args.extend(options.owner.as_ref().map(HostOwner::argument));
@@ -123,13 +123,13 @@ impl ChildPluginHostPool {
             runtime_args: options.runtime_args.clone(),
             permissions: Some(plugin_permissions(&options.host_read_paths, &spec.location)),
         };
-        let (program, args) = plugin_program(wasm, &spec.server_entry, args, node);
-        ProcessSpec {
+        let (program, args) = plugin_program(wasm, &spec.server_entry, args, node)?;
+        Ok(ProcessSpec {
             program,
             args,
             env: Vec::new(),
             same_group: false,
-        }
+        })
     }
 
     /// Waits for a host asked to stop; SIGTERM, then SIGKILL, each after the grace period.

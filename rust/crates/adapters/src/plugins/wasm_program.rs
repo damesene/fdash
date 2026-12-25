@@ -1,11 +1,12 @@
-//! No counterpart: the Node core runs WebAssembly plugins in its plugin host as well. How this core starts them:
-//! its own executable in another mode (ADR-0042).
+//! No counterpart: the former core ran WebAssembly plugins in its plugin host. How this one starts them: its own
+//! executable in another mode (ADR-0042).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use fdash_application::ports::Program;
 use fdash_contracts::{PluginHostArgs, parse_plugin_host_args, plugin_host_args};
+use fdash_domain::{DomainError, DomainErrorCode};
 
 const MEMORY: &str = "--wasm-memory-megabytes=";
 
@@ -40,20 +41,24 @@ pub(super) fn entry_file(location: &str, entry: &str) -> PathBuf {
     file
 }
 
-/// The program and all arguments of a plugin process. Without `wasm`, `node` runs every plugin.
+/// The program and all arguments of a plugin process. A WebAssembly plugin is refused without `wasm`: Node runs
+/// none.
 pub(super) fn plugin_program(
     wasm: Option<&WasmProgram>,
     entry: &str,
     mut args: Vec<String>,
     node: impl FnOnce() -> Program,
-) -> (Program, Vec<String>) {
-    match wasm.filter(|_| WasmProgram::runs(entry)) {
-        Some(wasm) => {
-            args.push(format!("{MEMORY}{}", wasm.max_megabytes));
-            (Program::Executable(wasm.executable.clone()), args)
-        }
-        None => (node(), args),
+) -> Result<(Program, Vec<String>), DomainError> {
+    if !WasmProgram::runs(entry) {
+        return Ok((node(), args));
     }
+    let Some(wasm) = wasm else {
+        let message = "Nothing here runs WebAssembly plugins";
+        let error = DomainError::new(DomainErrorCode::PluginError, message);
+        return Err(error.with_details([("reason", "loadFailed".into())]));
+    };
+    args.push(format!("{MEMORY}{}", wasm.max_megabytes));
+    Ok((Program::Executable(wasm.executable.clone()), args))
 }
 
 impl WasmPluginArgs {
@@ -80,29 +85,34 @@ mod tests {
     use super::*;
     use crate::plugins::plugin_args;
 
-    fn started(wasm: Option<&WasmProgram>, entry: &str) -> (Program, Vec<OsString>) {
+    fn started(
+        wasm: Option<&WasmProgram>,
+        entry: &str,
+    ) -> Result<(Program, Vec<OsString>), DomainError> {
         let args = plugin_args("p", "/plugins/p", entry);
         let node = || Program::Executable("node".to_owned());
-        let (program, args) = plugin_program(wasm, entry, args, node);
-        (program, args.iter().map(OsString::from).collect())
+        let (program, args) = plugin_program(wasm, entry, args, node)?;
+        Ok((program, args.iter().map(OsString::from).collect()))
     }
 
     #[test]
-    fn only_a_webassembly_entry_runs_without_node() {
+    fn a_webassembly_entry_never_runs_in_node() {
         let wasm = WasmProgram {
             executable: "/app/fdash-server".to_owned(),
             max_megabytes: 64,
         };
         let node = Program::Executable("node".to_owned());
-        let (program, args) = started(Some(&wasm), "dist/server.wasm");
+        let (program, args) = started(Some(&wasm), "dist/server.wasm").unwrap();
         assert_eq!(program, Program::Executable(wasm.executable.clone()));
         let read = WasmPluginArgs::parse(&args).unwrap();
         assert_eq!(read.max_megabytes, 64);
         assert_eq!(read.plugin.entry, "dist/server.wasm");
         assert!(WasmPluginArgs::are_meant(&args));
 
-        assert_eq!(started(None, "dist/server.wasm").0, node);
-        let (program, args) = started(Some(&wasm), "dist/server.js");
+        let refused = started(None, "dist/server.wasm").unwrap_err();
+        assert_eq!(refused.code, DomainErrorCode::PluginError);
+        assert_eq!(started(None, "dist/server.js").unwrap().0, node);
+        let (program, args) = started(Some(&wasm), "dist/server.js").unwrap();
         assert_eq!(program, node);
         assert_eq!(WasmPluginArgs::parse(&args), None);
     }
