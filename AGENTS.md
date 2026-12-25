@@ -97,7 +97,7 @@ brief disagree, the brief wins and this file must be fixed.
     every route under a deny-all policy (`rust/crates/core-api/tests/api/dispatcher.rs`).
 18. **Evolvable formats.** Stored JSON carries `schemaVersion` with migrations (ADR-0018); user data
     carries revisions (ADR-0019); every contract schema converts losslessly to JSON Schema; API and
-    WebSocket payloads are versioned (ADR-0015); plugin features are capabilities (ADR-0020);
+    WebSocket payloads are versioned (ADR-0015); the plugin API has a version, and what a host may lack is a capability (ADR-0020);
     mutating requests are idempotent (ADR-0017).
 
 ## Repository layout
