@@ -132,7 +132,7 @@ Starting it from a command hands it the selected (marked) files at once, on ever
 desktop, dropping files from a panel onto the page adds more: the frame layer knows where the
 page is, shows the drop outline, and sends the page a message with the dropped files, offered
 only to pages declaring a capability (e.g. `frame.drop`). Dropping is the user's grant: the page
-gets access to exactly those files. Shelve (the file organizer plugin) is the first page built on
+gets access to exactly those files. Shelve (a plugin that sorts files) is the first page built on
 this, after the viewer tabs, so it is never built as an overlay first.
 
 ### 5. Keeping it clean (owner 2026-12-22)
