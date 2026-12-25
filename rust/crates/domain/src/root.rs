@@ -29,5 +29,7 @@ pub struct RootCapabilities {
 pub struct Root {
     pub path: VfsPath,
     pub label: WireText,
+    /// What its owner named the volume of a drive; it describes the root and is never part of its label.
+    pub volume_name: Option<WireText>,
     pub capabilities: RootCapabilities,
 }

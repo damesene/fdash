@@ -29,6 +29,11 @@ export const RootCapabilitiesSchema = z.object({
 export const RootSchema = z.object({
   path: VfsPathSchema,
   label: z.string(),
+  /**
+   * The name the owner of a drive gave its volume (the desktop app): it describes the root and is never part
+   * of its label. Absent: none.
+   */
+  volumeName: z.string().min(1).optional(),
   capabilities: RootCapabilitiesSchema,
 });
 

@@ -153,17 +153,20 @@ pub static ROOT_CAPABILITIES_SCHEMA: Schema = Schema::Object { others: OtherFiel
 pub struct RootDto {
     pub path: common::VfsPathDto,
     pub label: WireText,
+    pub volume_name: Option<WireText>,
     pub capabilities: RootCapabilities,
 }
 
 wire_object!(RootDto = ROOT_SCHEMA, [], {
     required path "path",
     required label "label",
+    optional volume_name "volumeName",
     required capabilities "capabilities",
 });
 
 pub static ROOT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "volumeName", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "capabilities", required: true, schema: &ROOT_CAPABILITIES_SCHEMA },
 ] };

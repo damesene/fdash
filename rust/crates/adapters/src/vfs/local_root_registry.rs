@@ -159,6 +159,7 @@ fn configured_root(root: &RootConfig) -> Result<Known, DomainError> {
         root: Root {
             path: VfsPath::root(id),
             label,
+            volume_name: None,
             capabilities,
         },
         os_path,
@@ -171,14 +172,11 @@ fn drive_root(place: &DrivePlace, volume: Option<&Volume>, makes_links: bool) ->
     let unknown = Volume::default();
     let is_listed = volume.is_some();
     let volume = volume.unwrap_or(&unknown);
-    let label = match &volume.name {
-        Some(name) => format!("{} {name}", place.label),
-        None => place.label.clone(),
-    };
     Known {
         root: Root {
             path: VfsPath::root(place.id.clone()),
-            label: label.into(),
+            label: place.label.as_str().into(),
+            volume_name: volume.name.as_deref().map(Into::into),
             capabilities: RootCapabilities {
                 supports_symlinks: makes_links && volume.stores_links,
                 ..default_capabilities(volume.writable)

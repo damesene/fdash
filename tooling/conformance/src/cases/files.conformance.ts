@@ -39,7 +39,8 @@ describe("files", () => {
   it("answers the roots and the root of a path", async () => {
     const roots = await core().request("/roots");
     const { roots: all } = routes.listRoots.response.parse(await roots.json());
-    expect(all.map((root) => root.label)).toEqual(["media"]);
+    // A server shows no drives, so no root names a volume.
+    expect(all.map((root) => [root.label, root.volumeName])).toEqual([["media", undefined]]);
     const root = RootSchema.parse(await (await core().request(at("/root", "/media/docs"))).json());
     expect(root).toMatchObject({ path: { rootId: "media", segments: [] }, capabilities: { writable: true } });
   });

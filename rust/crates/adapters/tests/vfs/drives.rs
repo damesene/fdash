@@ -68,9 +68,16 @@ fn folders(folder: &TestFolder) -> SystemDrives {
     SystemDrives::with(places.to_vec(), connected, ask)
 }
 
+/// The path and the label of each root, and the name of its volume in brackets.
 async fn labels(roots: &LocalRootRegistry) -> Vec<String> {
     let listed = roots.list().await.into_iter();
-    let shown = listed.map(|root| format!("{} {}", root.path, root.label.to_string_lossy()));
+    let shown = listed.map(|root| {
+        let volume = root
+            .volume_name
+            .map(|name| format!(" ({})", name.to_string_lossy()));
+        let label = root.label.to_string_lossy();
+        format!("{} {label}{}", root.path, volume.unwrap_or_default())
+    });
     shown.collect()
 }
 
@@ -93,7 +100,7 @@ async fn shows_the_drives_after_the_configured_roots_and_writes_nothing_to_them(
     let roots = open(&[config("home", &folder.path("root"))], folders(&folder));
     assert_eq!(
         labels(&roots).await,
-        ["/home home", "/c C: Windows", "/e E: Stick"]
+        ["/home home", "/c C: (Windows)", "/e E: (Stick)"]
     );
     let after = fs::metadata(folder.path("c")).unwrap().modified().unwrap();
     assert_eq!(before, after);
@@ -105,7 +112,7 @@ async fn a_drive_comes_and_goes_and_its_paths_work_again() {
     let folder = TestFolder::new();
     folder.file("c/name", "Windows");
     let roots = open(&[config("home", &folder.path("root"))], folders(&folder));
-    assert_eq!(labels(&roots).await, ["/home home", "/c C: Windows"]);
+    assert_eq!(labels(&roots).await, ["/home home", "/c C: (Windows)"]);
 
     // A tab restored on a drive that is not there.
     let missing = names(&roots, "/e/films").await.unwrap_err();
@@ -118,10 +125,10 @@ async fn a_drive_comes_and_goes_and_its_paths_work_again() {
     folder.file("e/films/a.mkv", "a");
     // Also before anybody listed the roots again.
     assert_eq!(names(&roots, "/e/films").await.unwrap(), ["a.mkv"]);
-    assert_eq!(labels(&roots).await[2], "/e E: Stick");
+    assert_eq!(labels(&roots).await[2], "/e E: (Stick)");
 
     fs::remove_dir_all(folder.path("e")).unwrap();
-    assert_eq!(labels(&roots).await, ["/home home", "/c C: Windows"]);
+    assert_eq!(labels(&roots).await, ["/home home", "/c C: (Windows)"]);
     assert_eq!(roots.root(&id("e")).unwrap().path, test_path("/e"));
     assert!(roots.describe_for_worker(&id("e")).is_some());
 }
@@ -160,13 +167,13 @@ async fn leaves_out_an_empty_drive_and_waits_for_none_that_hangs() {
     };
     let drives = SystemDrives::with(places.to_vec(), move || there.clone(), ask);
     let roots = open(&[], drives);
-    assert_eq!(labels(&roots).await, ["/c C: Windows", "/z Z:"]);
-    assert_eq!(labels(&roots).await, ["/c C: Windows", "/z Z:"]);
+    assert_eq!(labels(&roots).await, ["/c C: (Windows)", "/z Z:"]);
+    assert_eq!(labels(&roots).await, ["/c C: (Windows)", "/z Z:"]);
     // Asked once: a drive that hangs takes one thread, however often the roots are listed.
     assert_eq!(asks.try_iter().count(), 1);
     answer.send(volume("Share")).unwrap();
     // Asked again when its answer is there.
-    while labels(&roots).await[1] != "/z Z: Share" {
+    while labels(&roots).await[1] != "/z Z: (Share)" {
         answer.send(volume("Share")).unwrap();
     }
 }
@@ -266,11 +273,11 @@ async fn waits_once_for_a_drive_that_answers_late_and_then_shows_its_last_answer
     let roots = open(&[], SystemDrives::with(places, move || there.clone(), ask));
     assert_eq!(labels(&roots).await, ["/z Z:"]);
     answer.send(volume("Share")).unwrap();
-    while labels(&roots).await != ["/z Z: Share"] {}
+    while labels(&roots).await != ["/z Z: (Share)"] {}
     // It owes an answer now, or is asked again: either way nobody waits.
     let started = Instant::now();
-    assert_eq!(labels(&roots).await, ["/z Z: Share"]);
-    assert_eq!(labels(&roots).await, ["/z Z: Share"]);
+    assert_eq!(labels(&roots).await, ["/z Z: (Share)"]);
+    assert_eq!(labels(&roots).await, ["/z Z: (Share)"]);
     assert!(started.elapsed() < Duration::from_secs(1));
 }
 
