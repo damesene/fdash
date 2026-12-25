@@ -6,7 +6,7 @@ use fdash_domain::{DomainError, DomainErrorCode, UserId, UserIdentity, VfsPath};
 use fdash_json::{Json, WireText};
 
 use super::UseCaseDeps;
-use super::bounded_cache::BoundedCache;
+use crate::bounded_cache::BoundedCache;
 use crate::plugins::ColumnType;
 use crate::ports::{AccessAction, ComputeColumn, PluginColumnEntry};
 

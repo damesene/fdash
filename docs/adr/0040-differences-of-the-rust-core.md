@@ -144,6 +144,11 @@ that is not in this list is a bug.
 31. **What a plugin operation read stays when it skipped anything**, also in a first attempt: a later delete of the same
     plan is skipped with a warning. Node deletes the archive although a file of it was left out, and the originals
     although their archive was not written because its name was taken.
+32. **A file whose rendition ended its plugin's process is not tried again until the server restarts**, in any size:
+    the plugin crashed, or was stopped for giving no answer in time, after it had begun to read the file. The file counts
+    as one without a rendition (`failed`, `UNSUPPORTED`) until it changes or the plugin gets another version. Node tries
+    it again each time it is asked for, and the third time within ten minutes disables the plugin. Three such files still
+    do that in both.
 
 ## Alternatives considered
 
