@@ -88,7 +88,7 @@ test("with the device setting for the home folder, a tab opened by swiping start
   const app = new FdashApp(page);
   await app.openSingle();
   await app.openSettings();
-  await app.settings.chooseNewTabStart("The home folder");
+  await app.settings.chooseNewTabStart("Home folder");
   await app.settings.save();
   await expect(app.settings.dialog).toBeHidden();
   const single = app.single;

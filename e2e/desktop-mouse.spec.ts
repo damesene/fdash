@@ -110,7 +110,7 @@ test("Right button reversed: a right press opens the menu at once, Ctrl+right pr
   await app.settings.chooseMouseSelection("Standard");
   await app.settings.expectRightButtonEnabled(false);
   await app.settings.chooseMouseSelection("Total Commander");
-  await app.settings.chooseRightButton("Opens the menu, Ctrl marks");
+  await app.settings.chooseRightButton("Opens the menu");
   await app.settings.save();
   await app.mouse.watchNativeMenus();
   const point = await app.mouse.rightClickAtCentre(app.left.row("b.txt"));

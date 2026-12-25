@@ -29,15 +29,16 @@ test("installs a plugin, updates it, goes back to an older version and uninstall
   await repositories.expectText("No plugin matches this search");
   await repositories.search("tells the time");
   await repositories.download(name, "Install 1.0.0…");
-  await repositories.confirm(`Install ${name} 1.0.0?`, ["Ask for no permissions", "only plugins you trust"]);
+  await repositories.confirm(`Install ${name} 1.0.0?`, ["Nothing", "only plugins you trust"]);
   await plugins.expectListed(name, ["Installs after restart"]);
   await repositories.restart();
-  await plugins.expectListed(name, ["Enabled", "Version 1.0.0", "From E2E plugins"]);
+  await plugins.expectEnabled(name, true);
+  await plugins.expectFacts(name, { Version: "1.0.0", Source: "E2E plugins", State: "Enabled" });
 
   const newest = { version: "1.1.0", network: ["time.example.org"] };
   server.publish([newest, { version: "1.0.0" }]);
   await repositories.check();
-  await repositories.expectText("1 update available");
+  await repositories.expectUpdates(1);
   await repositories.expectFirst(name);
   await repositories.download(name, "Update to 1.1.0…");
   await repositories.confirm(`Update ${name} from 1.0.0 to 1.1.0?`, [
@@ -45,7 +46,7 @@ test("installs a plugin, updates it, goes back to an older version and uninstall
   ]);
   await plugins.expectListed(name, ["Updates to 1.1.0 after restart"]);
   await repositories.restart();
-  await plugins.expectListed(name, ["Version 1.1.0"]);
+  await plugins.expectListed(name, ["1.1.0"]);
 
   await repositories.showTab("Available");
   await plugins.expectListed(name, ["Installed: version 1.1.0"]);
@@ -54,7 +55,7 @@ test("installs a plugin, updates it, goes back to an older version and uninstall
   await repositories.chooseVersion(name, "1.0.0");
   await repositories.confirm(`Update ${name} from 1.1.0 to 1.0.0?`, ["older than the installed one"]);
   await repositories.restart();
-  await plugins.expectListed(name, ["Version 1.0.0"]);
+  await plugins.expectListed(name, ["1.0.0"]);
 
   await plugins.remove(name, true);
   await plugins.expectListed(name, ["Removed after restart"]);
@@ -95,12 +96,13 @@ test("says calmly that the repository has no plugins, or is not available; the i
   await repositories.showTab("Available");
   await repositories.check();
   await repositories.expectText("The plugin repository has no plugins yet");
-  await repositories.plugins.expectFooterOrder();
+  await repositories.plugins.expectHeaderOrder();
   server.unpublish();
   await repositories.check();
   await repositories.expectText(
     "This plugin repository is not available now. Installed plugins keep working.",
   );
   await repositories.showTab("Installed");
-  await repositories.plugins.expectListed("Checksum", ["Enabled", "Built in"]);
+  await repositories.plugins.expectEnabled("Checksum", true);
+  await repositories.plugins.expectBuiltIn("Checksum", true);
 });

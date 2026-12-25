@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { zipBytes } from "../fixtures/zip-file.ts";
+import { SettingsDialog } from "./settings-dialog.ts";
 
 /** A plugin package for the install flow: a manifest only, asking to read files and one host. */
 export const POSTERS_PACKAGE = {
@@ -18,14 +19,17 @@ export const POSTERS_PACKAGE = {
 
 const RESTART_NOTICE = "Changes take effect after a restart";
 
-/** The plugins page of the settings (brief 8.8, 11.11) and the restart it leads to. */
+/** The plugins page of the settings, the page of one plugin (brief 8.8, 11.11), and the restart they lead to. */
 export class PluginsPage {
   readonly #page: Page;
+  readonly #settings: SettingsDialog;
+  /** The settings while they show the list of plugins. */
   readonly dialog: Locator;
 
   constructor(page: Page) {
     this.#page = page;
-    this.dialog = page.getByRole("dialog", { name: "Plugins" });
+    this.#settings = new SettingsDialog(page);
+    this.dialog = this.#settings.page("Plugins");
   }
 
   /** A listed plugin: a region named after it. */
@@ -35,6 +39,37 @@ export class PluginsPage {
 
   async expectListed(name: string, texts: readonly string[]): Promise<void> {
     for (const text of texts) await expect(this.plugin(name)).toContainText(text);
+  }
+
+  /** Whether the list says "Built in" at the plugin, which its row's description tells a screen reader too. */
+  async expectBuiltIn(name: string, builtIn: boolean): Promise<void> {
+    const row = this.plugin(name);
+    await expect(row).toBeVisible();
+    if (!builtIn) return expect(row).not.toContainText("Built in");
+    await expect(row).toContainText("Built in");
+    await expect(row).toHaveAccessibleDescription(/Built in/);
+  }
+
+  /** The plugin is listed and its switch is on or off. */
+  async expectEnabled(name: string, enabled: boolean): Promise<void> {
+    await expect(this.#switch(name)).toBeChecked({ checked: enabled });
+  }
+
+  #switch(name: string): Locator {
+    return this.plugin(name).getByRole("switch", { name, exact: true });
+  }
+
+  /** The plugin's page shows each term with exactly its value ("Version": "1.0.0"); then the list comes back. */
+  async expectFacts(name: string, facts: Readonly<Record<string, string>>): Promise<void> {
+    await this.openSettings(name);
+    const page = this.settingsOf(name);
+    await expect(async () => {
+      const terms = await page.getByRole("term").allTextContents();
+      const values = await page.getByRole("definition").allTextContents();
+      const shown = Object.fromEntries(terms.map((term, index) => [term, values[index]]));
+      for (const [term, value] of Object.entries(facts)) expect(shown[term], term).toBe(value);
+    }).toPass();
+    await this.leaveSettings(name);
   }
 
   async expectAbsent(name: string): Promise<void> {
@@ -59,47 +94,69 @@ export class PluginsPage {
     await expect(this.dialog).toBeVisible();
   }
 
-  /** Disables or enables a listed plugin (no restart needed) and waits for its new status. */
+  /** Switches a listed plugin off or on (no restart needed) and waits until it is. */
   async setEnabled(name: string, enabled: boolean): Promise<void> {
-    await this.plugin(name)
-      .getByRole("button", { name: enabled ? "Enable" : "Disable", exact: true })
-      .click();
-    await expect(this.plugin(name)).toContainText(enabled ? "Enabled" : "Disabled");
+    await this.#switch(name).setChecked(enabled);
+    await this.expectEnabled(name, enabled);
   }
 
-  /** Stages the plugin's removal, keeping or deleting its data. */
+  /** Stages the plugin's removal on its page, keeping or deleting its data, and goes back to the list. */
   async remove(name: string, deleteData: boolean): Promise<void> {
-    await this.plugin(name).getByRole("button", { name: "Remove…" }).click();
+    await this.openSettings(name);
+    await this.settingsOf(name).getByRole("button", { name: "Remove…" }).click();
     const ask = this.#page.getByRole("dialog", { name: `Remove ${name}?` });
     await ask
       .getByRole("checkbox", { name: "Also delete its settings and stored data" })
       .setChecked(deleteData);
     await ask.getByRole("button", { name: "Remove", exact: true }).click();
-    await expect(this.dialog).toBeVisible();
+    await expect(this.settingsOf(name)).toContainText("Removed after restart");
+    await this.leaveSettings(name);
   }
 
-  /** The settings page of a listed plugin. */
+  /** The page of a listed plugin, with its settings. */
   settingsOf(name: string): Locator {
-    return this.#page.getByRole("dialog", { name: `Settings: ${name}` });
+    return this.#settings.page(name);
   }
 
-  /** Opens a plugin's settings page from its entry in the list. */
+  /** Opens a plugin's page from its entry in the list. */
   async openSettings(name: string): Promise<void> {
-    await this.plugin(name).getByRole("button", { name: "Settings…" }).click();
+    await this.plugin(name).getByRole("button", { name, exact: true }).click();
     await expect(this.settingsOf(name)).toBeVisible();
   }
 
-  /** Types into a field of the open settings page (a secret field too). */
+  /** Types into a field of the open plugin's page; Enter saves it. */
   async fillSetting(name: string, label: string, value: string): Promise<void> {
-    await this.settingsOf(name).getByLabel(label, { exact: true }).fill(value);
+    const field = this.settingsOf(name).getByLabel(label, { exact: true });
+    await field.fill(value);
+    await field.press("Enter");
   }
 
-  /** Chooses the option shown as `option` in a choice field of the open settings page. */
+  /** Stores a key (a secret setting) with its own Save. */
+  async storeKey(name: string, label: string, value: string): Promise<void> {
+    const key = this.#key(name, label);
+    await key.getByRole("button", { name: /^(Set|Replace)…$/ }).click();
+    await key.getByLabel(`New value of ${label}`, { exact: true }).fill(value);
+    await key.getByRole("button", { name: "Save", exact: true }).click();
+    await this.expectKey(name, label, true);
+  }
+
+  /** Whether a key is stored. The page never has the key itself: there is no field while it is not being replaced. */
+  async expectKey(name: string, label: string, stored: boolean): Promise<void> {
+    const key = this.#key(name, label);
+    await expect(key).toContainText(stored ? "Stored" : "Not set");
+    await expect(key.getByLabel(`New value of ${label}`, { exact: true })).toHaveCount(0);
+  }
+
+  #key(name: string, label: string): Locator {
+    return this.settingsOf(name).getByRole("group", { name: label, exact: true });
+  }
+
+  /** Chooses the option shown as `option` in a choice field of the open plugin's page. */
   async chooseSetting(name: string, label: string, option: string): Promise<void> {
     await this.#choice(name, label).selectOption({ label: option });
   }
 
-  /** A choice field of the open settings page has the option shown as `option` chosen. */
+  /** A choice field of the open plugin's page has the option shown as `option` chosen. */
   async expectChoice(name: string, label: string, option: string): Promise<void> {
     await expect(
       this.#choice(name, label).getByRole("option", { name: option, exact: true }),
@@ -110,27 +167,24 @@ export class PluginsPage {
     return this.settingsOf(name).getByRole("combobox", { name: label, exact: true });
   }
 
-  /** A field of the open settings page shows `value` and, under it, `note` (a secret: set or not). */
-  async expectSetting(name: string, label: string, value: string, note?: string): Promise<void> {
-    const field = this.settingsOf(name).getByLabel(label, { exact: true });
-    await expect(field).toHaveValue(value);
-    if (note !== undefined) await expect(field).toHaveAccessibleDescription(new RegExp(`^${note}`));
+  /** A field of the open plugin's page shows `value`. */
+  async expectSetting(name: string, label: string, value: string): Promise<void> {
+    await expect(this.settingsOf(name).getByLabel(label, { exact: true })).toHaveValue(value);
   }
 
-  /** Saves the settings page; the plugins page comes back. */
+  /** The changes are stored; goes back to the list of plugins. */
   async saveSettings(name: string): Promise<void> {
-    await this.settingsOf(name).getByRole("button", { name: "Save", exact: true }).click();
-    await expect(this.settingsOf(name)).toHaveCount(0);
+    await this.#settings.expectSaved();
+    await this.leaveSettings(name);
+  }
+
+  /** From the plugin's page back to the list of plugins. */
+  async leaveSettings(name: string): Promise<void> {
+    await this.settingsOf(name).getByRole("button", { name: "Back to the plugins" }).click();
     await expect(this.dialog).toBeVisible();
   }
 
-  /** Leaves the settings page unsaved. */
-  async cancelSettings(name: string): Promise<void> {
-    await this.settingsOf(name).getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(this.dialog).toBeVisible();
-  }
-
-  /** "Restart now" from the notice above the list; the overlay shows, then the page reloads. */
+  /** "Restart now" from the strip below the list; the overlay shows, then the page reloads. */
   async restartNow(): Promise<void> {
     const notice = this.dialog.getByRole("region", { name: RESTART_NOTICE });
     await notice.getByRole("button", { name: "Restart now" }).click();
@@ -144,32 +198,27 @@ export class PluginsPage {
     await expect(this.dialog.getByRole("region", { name: RESTART_NOTICE })).toHaveCount(shown ? 1 : 0);
   }
 
-  /** The buttons below the page are "Install from file…" and "Close", reached by Tab in this order. */
-  async expectFooterOrder(): Promise<void> {
-    const [install, close] = this.#footer();
+  /** The buttons in the header are "Install from file…" and "Close", reached by Tab in this order. */
+  async expectHeaderOrder(): Promise<void> {
+    const [install, close] = this.#header();
     await install.focus();
     await this.#page.keyboard.press("Tab");
     await expect(close).toBeFocused();
   }
 
   /** Both buttons are inside the window and beside each other. */
-  async expectFooterFits(): Promise<void> {
-    const [install, close] = await Promise.all(this.#footer().map((button) => button.boundingBox()));
-    if (!install || !close) throw new Error("The buttons below the plugins page are not shown");
+  async expectHeaderFits(): Promise<void> {
+    const [install, close] = await Promise.all(this.#header().map((button) => button.boundingBox()));
+    if (!install || !close) throw new Error("The buttons of the plugins page are not shown");
     expect(install.x).toBeGreaterThanOrEqual(0);
     expect(install.x + install.width).toBeLessThanOrEqual(close.x);
     expect(close.x + close.width).toBeLessThanOrEqual(this.#page.viewportSize()?.width ?? 0);
-    expect(Math.abs(install.y - close.y)).toBeLessThanOrEqual(1);
+    // Their middles are on one line: the buttons have different heights.
+    expect(Math.abs(install.y + install.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
   }
 
-  #footer(): readonly [Locator, Locator] {
+  #header(): readonly [Locator, Locator] {
     const button = (name: string) => this.dialog.getByRole("button", { name, exact: true });
     return [button("Install from file…"), button("Close")];
-  }
-
-  /** Closes the page; the settings dialog it was opened from comes back. */
-  async close(): Promise<void> {
-    await this.dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(this.dialog).toHaveCount(0);
   }
 }

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { SettingsDialog } from "./settings-dialog.ts";
 import type { Touch } from "./touch.ts";
 
 /** The two lists of the "Action bar" page. */
@@ -8,15 +9,17 @@ export type ActionBarList = "While browsing" | "In selection mode";
  * The "Action bar" settings page (owner decision 2026-12-20): the phone's action bar as two
  * ordered lists of commands (rows named by the command's title), a marker line between what this
  * screen shows as icons and what goes to More, a handle before each row that reorders by dragging
- * or with the keyboard like the bookmarks (owner decision 2026-12-22), "Reset to defaults" and Save.
+ * or with the keyboard like the bookmarks (owner decision 2026-12-22), and "Reset to defaults".
  */
 export class ActionBarSettings {
   readonly #page: Page;
+  readonly #settings: SettingsDialog;
   readonly dialog: Locator;
 
   constructor(page: Page) {
     this.#page = page;
-    this.dialog = page.getByRole("dialog", { name: "Action bar" });
+    this.#settings = new SettingsDialog(page);
+    this.dialog = this.#settings.page("Action bar");
   }
 
   list(name: ActionBarList): Locator {
@@ -215,9 +218,9 @@ export class ActionBarSettings {
     await this.dialog.getByRole("button", { name: "Reset to defaults", exact: true }).click();
   }
 
+  /** The changes are stored; the page stays. */
   async save(): Promise<void> {
-    await this.dialog.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(this.dialog).toBeHidden();
+    await this.#settings.expectSaved();
   }
 }
 

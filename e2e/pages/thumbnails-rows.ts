@@ -21,7 +21,7 @@ export async function expectThumbnails(
   }
 }
 
-/** The module's device setting "Thumbnails in the list", in the open settings dialog. */
+/** The module's device setting "Thumbnails", in the open settings dialog. */
 export async function setThumbnails(settings: SettingsDialog, on: boolean): Promise<void> {
-  await settings.dialog.getByRole("checkbox", { name: "Thumbnails in the list" }).setChecked(on);
+  await settings.setSwitch("Files and tabs", "Thumbnails", on);
 }

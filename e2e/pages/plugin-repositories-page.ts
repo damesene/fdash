@@ -30,10 +30,10 @@ export class PluginRepositoriesPage {
     await expect(tab).toHaveAttribute("aria-selected", "true");
   }
 
-  /** "Check for updates", until the repositories answered. */
+  /** "Look now", until the repositories answered. */
   async check(): Promise<void> {
     const answered = this.#page.waitForResponse((response) => response.url().endsWith("/refresh"));
-    await this.plugins.dialog.getByRole("button", { name: "Check for updates", exact: true }).click();
+    await this.plugins.dialog.getByRole("button", { name: "Look now", exact: true }).click();
     await answered;
   }
 
@@ -43,6 +43,13 @@ export class PluginRepositoriesPage {
 
   async expectText(text: string): Promise<void> {
     await expect(this.plugins.dialog).toContainText(text);
+  }
+
+  /** The category "Plugins" says how many updates there are, beside its name and to a screen reader. */
+  async expectUpdates(count: number): Promise<void> {
+    await expect(
+      this.plugins.dialog.getByRole("navigation").getByRole("button", { name: "Plugins", exact: true }),
+    ).toHaveAccessibleDescription(new RegExp(`${count} updates?$`));
   }
 
   /** The plugin is the first in the list. */
@@ -65,7 +72,10 @@ export class PluginRepositoriesPage {
   }
 
   async openVersions(plugin: string): Promise<void> {
-    await this.plugins.plugin(plugin).getByRole("button", { name: "Versions", exact: true }).click();
+    await this.plugins
+      .plugin(plugin)
+      .getByRole("button", { name: `${plugin}, versions`, exact: true })
+      .click();
     await expect(this.#versions(plugin)).toBeVisible();
   }
 

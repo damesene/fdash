@@ -28,8 +28,7 @@ async function chooseSmallScreens(page: Page, app: FdashApp, size: string): Prom
   await plugins.openSettings(IMAGE_VIEWER);
   await plugins.chooseSetting(IMAGE_VIEWER, SMALL_SCREENS, size);
   await plugins.saveSettings(IMAGE_VIEWER);
-  await plugins.close();
-  await app.settings.cancel();
+  await app.settings.close();
 }
 
 // m6-plan item 16: an image that cannot be read now offers Retry, which shows it once it can.
@@ -212,8 +211,7 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   await plugins.expectChoice(IMAGE_VIEWER, LARGE_SCREENS, "Auto (match the screen)");
   await plugins.chooseSetting(IMAGE_VIEWER, LARGE_SCREENS, "Medium");
   await plugins.saveSettings(IMAGE_VIEWER);
-  await plugins.close();
-  await app.settings.cancel();
+  await app.settings.close();
 
   await app.left.goTo("/work/photos");
   await app.left.cursorTo("p1.png");

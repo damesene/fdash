@@ -251,7 +251,11 @@ export function SettingsFrame(props: SettingsFrameProps) {
                 narrow ? "px-4" : "px-5",
               )}
             >
-              <div role="status" className={cn("min-w-0 truncate text-muted-fg", props.notice && "sr-only")}>
+              <div
+                role="status"
+                data-testid="settings-status"
+                className={cn("min-w-0 truncate text-muted-fg", props.notice && "sr-only")}
+              >
                 {props.status}
               </div>
               {props.notice}

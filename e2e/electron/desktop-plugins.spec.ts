@@ -53,7 +53,8 @@ test("uploads files, installs a plugin and restarts its core", async () => {
     await plugins.restartNow();
     await app.openSettings();
     await app.settings.openPlugins();
-    await plugins.expectListed(POSTERS_PACKAGE.name, ["Enabled", "Version 1.0.0"]);
+    await plugins.expectEnabled(POSTERS_PACKAGE.name, true);
+    await plugins.expectListed(POSTERS_PACKAGE.name, ["1.0.0"]);
   } finally {
     await electron.close();
   }

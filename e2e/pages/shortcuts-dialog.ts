@@ -1,13 +1,16 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { SettingsDialog } from "./settings-dialog.ts";
 
-/** The keyboard shortcuts page, opened from the settings dialog. */
+/** The keyboard shortcuts page of the settings, and its commands among the results of the search. */
 export class ShortcutsDialog {
   readonly #page: Page;
+  readonly #settings: SettingsDialog;
   readonly dialog: Locator;
 
   constructor(page: Page) {
     this.#page = page;
-    this.dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    this.#settings = new SettingsDialog(page);
+    this.dialog = this.#settings.dialog;
   }
 
   /** A command's row, by its title ("Copy", "Copy to clipboard"). */
@@ -17,7 +20,7 @@ export class ShortcutsDialog {
 
   /** A group of commands ("Navigation", "Files", ...). */
   group(name: string): Locator {
-    return this.dialog.getByRole("group", { name, exact: true });
+    return this.dialog.getByRole("region", { name, exact: true });
   }
 
   /** The chords a command's row shows, in order. */
@@ -67,18 +70,16 @@ export class ShortcutsDialog {
     await this.dialog.getByRole("button", { name: "Reset all" }).click();
   }
 
+  /** Searches the settings, which finds commands by their titles and keys; "" shows the page again. */
   async search(text: string): Promise<void> {
-    await this.dialog.getByRole("searchbox", { name: "Search commands or keys" }).fill(text);
+    if (text === "") {
+      await this.#settings.search.fill("");
+      await this.#settings.openShortcuts();
+    } else await this.#settings.find(text);
   }
 
+  /** The changes are stored; the page stays. */
   async save(): Promise<void> {
-    await this.dialog.getByRole("button", { name: "Save" }).click();
-    await expect(this.dialog).toBeHidden();
-  }
-
-  /** Leaves the page without saving. */
-  async cancel(): Promise<void> {
-    await this.dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(this.dialog).toBeHidden();
+    await this.#settings.expectSaved();
   }
 }
