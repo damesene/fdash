@@ -51,6 +51,15 @@ export default {
         ];
         return { report: { title: "Sizes", columns, rows } };
       },
+      /** Whether each folder can be changed. */
+      async folders(call, { selection }) {
+        const rows = [];
+        for (const path of selection) {
+          const { writable } = await host.files.stat(call.id, path);
+          rows.push({ writable: writable ?? null });
+        }
+        return { report: { columns: [{ id: "writable", title: "Writable", kind: "text" }], rows } };
+      },
       plan(_call, { selection }) {
         const path = { ...selection[0], segments: [text("from-task")] };
         const operations = [{ tag: "mkdir", val: { path } }];

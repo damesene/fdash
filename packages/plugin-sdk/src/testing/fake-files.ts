@@ -24,10 +24,12 @@ export class FakeFiles {
   readonly rootId: string;
   readonly #nodes = new Map<string, Uint8Array | "dir">([["", "dir"]]);
   readonly #mtimeMs: number;
+  readonly #writable: boolean;
 
-  constructor(rootId: string, tree: FakeFileTree, mtimeMs: number) {
+  constructor(rootId: string, tree: FakeFileTree, mtimeMs: number, writable: boolean) {
     this.rootId = rootId;
     this.#mtimeMs = mtimeMs;
+    this.#writable = writable;
     for (const [key, content] of Object.entries(tree)) {
       const folder = key.endsWith("/");
       const parts = key.split("/").filter((part) => part !== "");
@@ -54,7 +56,8 @@ export class FakeFiles {
 
   stat(path: VfsPath): Entry {
     const key = this.#key(path);
-    return this.#entry(key, this.#node(key));
+    const entry = this.#entry(key, this.#node(key));
+    return entry.kind === "directory" ? { ...entry, writable: this.#writable } : entry;
   }
 
   list(path: VfsPath, cursor: string | undefined): pluginRuntime.Listing {

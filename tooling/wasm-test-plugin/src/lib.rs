@@ -306,6 +306,15 @@ async fn hash(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, Plug
     Ok(report(Some("Sizes"), &columns, Value::Array(rows)))
 }
 
+/// Whether each folder can be changed.
+async fn folders(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, PluginError> {
+    let mut rows = vec![];
+    for path in selection {
+        rows.push(json!({ "writable": files::stat(call.id, path.clone()).await?.writable }));
+    }
+    Ok(report(None, &[("writable", "Writable", ColumnKind::Text)], Value::Array(rows)))
+}
+
 async fn ask(call: &CallInfo) -> Result<TaskResult, PluginError> {
     let question = Question {
         title: "Pick".into(),
@@ -378,6 +387,7 @@ impl tasks::Guest for Plugin {
         };
         match request.task_id.as_str() {
             "hash" | "sizes" => hash(&call, &selection).await,
+            "folders" => folders(&call, &selection).await,
             "plan" => {
                 let at = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
                 let path =

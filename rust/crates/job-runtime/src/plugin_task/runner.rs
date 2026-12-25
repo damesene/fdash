@@ -47,7 +47,8 @@ pub(crate) fn run_plugin_task(
             roots_scope(Arc::clone(roots)),
             context.signal().clone(),
             Arc::new(|_| {}),
-        ),
+        )
+        .with_writable_roots(&job.writable_roots),
         http: Arc::clone(&tools.http),
         network: job
             .network

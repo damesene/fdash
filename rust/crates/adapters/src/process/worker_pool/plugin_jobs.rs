@@ -97,7 +97,7 @@ pub(super) fn task_job(
     job: &Job,
     task: &JobTask,
     launch: &PluginTaskLaunch,
-    roots: Vec<WorkerRoot>,
+    (roots, writable_roots): (Vec<WorkerRoot>, Vec<String>),
     options: &WorkerPluginOptions,
     compiled: &CompiledForms,
 ) -> WorkerJob {
@@ -112,6 +112,7 @@ pub(super) fn task_job(
         plugin: code_of(&launch.plugin, compiled),
         caller: to_runtime_caller(&launch.caller),
         roots,
+        writable_roots,
         network: texts(&launch.network),
         sandbox: sandbox(options),
         hello: hello!(WorkerJobPluginTaskHello, options),

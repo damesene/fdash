@@ -80,6 +80,7 @@ export const EntrySchema = z.object({
   size: z.int().min(0).optional(),
   mtimeMs: TimeMsSchema.optional(),
   childCount: z.int().min(0).max(4294967295).optional(),
+  writable: z.boolean().optional(),
 });
 
 /** JSON form of {@link Listing}. */

@@ -202,6 +202,25 @@ describe("plugin test harness", () => {
     ]);
   });
 
+  it("tells a task whether the folders of its root can be changed", async () => {
+    const stat = definePlugin({
+      requires: ["tasks"],
+      tasks: {
+        stat: async (input, t) => {
+          const { writable } = await t.files.stat(input as never);
+          return { report: { columns: [], rows: [{ writable: writable ?? null }] } };
+        },
+      },
+    });
+    for (const readOnlyRoot of [false, true]) {
+      const harness = createPluginHarness(stat, { files: { "docs/a.txt": "x" }, readOnlyRoot });
+      const rows = async (path: string) =>
+        (await harness.task("stat", harness.path(path) as never)).report?.rows;
+      expect(await rows("docs")).toEqual([{ writable: !readOnlyRoot }]);
+      expect(await rows("docs/a.txt")).toEqual([{ writable: null }]);
+    }
+  });
+
   it("refuses the keys and values fdash's store refuses", async () => {
     const store = definePlugin({
       requires: ["tasks"],

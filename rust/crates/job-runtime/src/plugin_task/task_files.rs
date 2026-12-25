@@ -1,5 +1,6 @@
 //! The files a plugin task may read.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -50,6 +51,8 @@ pub(crate) struct TaskFiles<'a> {
     signal: CancelSignal,
     /// Hears the bytes of every file read, as they are read.
     counted: Arc<dyn Fn(u64) + Send + Sync>,
+    /// The roots a plan could change; `None` when the plugin is not told.
+    writable_roots: Option<HashSet<String>>,
     /// Listings whose later pages are still to come, oldest first.
     listings: Mutex<Vec<(VfsPath, Arc<[Entry]>)>>,
 }
@@ -70,8 +73,15 @@ impl<'a> TaskFiles<'a> {
             scope,
             signal,
             counted,
+            writable_roots: None,
             listings: Mutex::default(),
         }
+    }
+
+    /// Tells the plugin of each folder it asks about whether it lies in one of `roots`.
+    pub(crate) fn with_writable_roots(mut self, roots: &[String]) -> Self {
+        self.writable_roots = Some(roots.iter().cloned().collect());
+        self
     }
 
     /// Serves a `files` import of a task or an operation; `None` for any other.
@@ -98,7 +108,12 @@ impl<'a> TaskFiles<'a> {
     fn stat(&self, path: runtime::VfsPath) -> Result<runtime::Entry, PluginError> {
         let (vfs, at) = self.resolve(path)?;
         let entry = vfs.stat(&at).map_err(|error| to_runtime_error(&error))?;
-        Ok(to_runtime_entry(&entry))
+        let roots = self.writable_roots.as_ref();
+        let roots = roots.filter(|_| entry.kind == EntryKind::Directory);
+        Ok(runtime::Entry {
+            writable: roots.map(|roots| roots.contains(at.root_id().as_str())),
+            ..to_runtime_entry(&entry)
+        })
     }
 
     fn list_dir(
@@ -197,6 +212,7 @@ fn to_runtime_entry(entry: &Entry) -> runtime::Entry {
         size: entry.size,
         mtime_ms: Some(entry.mtime_ms),
         child_count: entry.child_count,
+        writable: None,
     }
 }
 
@@ -221,6 +237,31 @@ mod tests {
     use fdash_contracts::plugin_runtime::ErrorCode;
 
     use super::{TaskFiles, roots_scope};
+
+    #[test]
+    fn a_task_learns_whether_a_folder_can_be_changed() {
+        let root = |id: &str| {
+            let vfs = InMemoryVfs::new(&test_path(id), Arc::new(FakeClock::new(1)));
+            vfs.seed_file("/in/f", "x");
+            Arc::new(vfs)
+        };
+        let roots = Arc::new(InMemoryRootRegistry::new([root("/media"), root("/films")]));
+        let signal = CancelSource::new().signal();
+        let files = TaskFiles::new(roots_scope(roots), signal, Arc::new(|_| ()));
+        let writable = |files: &TaskFiles<'_>, path: &str| {
+            let entry = files.stat(to_runtime_path(&test_path(path)));
+            entry.expect("an entry").writable
+        };
+        // An operation is not told.
+        assert_eq!(writable(&files, "/media/in"), None);
+        let files = files.with_writable_roots(&["media".to_owned()]);
+        assert_eq!(writable(&files, "/media/in"), Some(true));
+        assert_eq!(writable(&files, "/films/in"), Some(false));
+        assert_eq!(writable(&files, "/films"), Some(false));
+        assert_eq!(writable(&files, "/media/in/f"), None);
+        let listed = files.list_dir(to_runtime_path(&test_path("/media")), None);
+        assert_eq!(listed.expect("a listing").entries[0].writable, None);
+    }
 
     #[test]
     fn a_listing_ends_when_the_job_is_cancelled() {

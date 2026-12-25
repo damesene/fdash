@@ -121,11 +121,16 @@ pub(super) fn plugin_job(
     match job.kind {
         JobKind::PluginTask => {
             let (task, launch) = (job.task.as_ref()?, request.plugin_task.as_ref()?);
+            // The roots of the task are never writable, whatever they are to fdash.
+            let known = launch.readable_roots.iter();
+            let known = known.filter_map(|id| options.worker_roots.describe(id));
+            let writable = known.filter(|root| root.capabilities.writable);
+            let writable = writable.map(|root| root.id).collect();
             Some(task_job(
                 job,
                 task,
                 launch,
-                roots.to_vec(),
+                (roots.to_vec(), writable),
                 plugins,
                 compiled,
             ))

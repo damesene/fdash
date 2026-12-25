@@ -187,7 +187,7 @@ fn removes_partial_files_of_interrupted_jobs_in_a_cleanup_job() {
 fn fails_a_plugin_task_as_unsupported_when_the_worker_cannot_start_sandboxes() {
     let supervisor = Supervisor::new();
     supervisor.send(&start_job(
-        r#"{"id":"j1","kind":"pluginTask","attempt":1,"task":{"pluginId":"p","taskName":"t","input":null},"plugin":{"id":"p","version":"1.0.0","directory":"/plugins/p","serverEntry":"server.js"},"caller":{"userId":"owner","displayName":"Owner"},"roots":[],"network":[],"sandbox":{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]},"hello":{"hostVersion":"test","sdkVersions":["0.1.0"],"capabilities":["tasks"]}}"#,
+        r#"{"id":"j1","kind":"pluginTask","attempt":1,"task":{"pluginId":"p","taskName":"t","input":null},"plugin":{"id":"p","version":"1.0.0","directory":"/plugins/p","serverEntry":"server.js"},"caller":{"userId":"owner","displayName":"Owner"},"roots":[],"writableRoots":[],"network":[],"sandbox":{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]},"hello":{"hostVersion":"test","sdkVersions":["0.1.0"],"capabilities":["tasks"]}}"#,
     ));
     let (messages, _) = supervisor.end();
     assert_eq!(result_of(&messages), ("failed", Some("UNSUPPORTED")));

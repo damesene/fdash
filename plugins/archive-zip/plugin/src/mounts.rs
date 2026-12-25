@@ -115,6 +115,7 @@ fn entry(node: &Node, name: PathSegment, with_count: bool) -> Entry {
             size: Some(data.uncompressed_size),
             mtime_ms: Some(*mtime_ms),
             child_count: None,
+            writable: None,
         },
         NodeKind::Directory {
             mtime_ms, children, ..
@@ -124,6 +125,7 @@ fn entry(node: &Node, name: PathSegment, with_count: bool) -> Entry {
             size: None,
             mtime_ms: *mtime_ms,
             child_count: u32::try_from(children.len()).ok().filter(|_| with_count),
+            writable: None,
         },
     }
 }
