@@ -105,7 +105,7 @@ fn manifest_with(id: &str, version: &str, fields: &str) -> String {
 fn package(entries: &[Entry]) -> PluginPackageUpload {
     let bytes = zip(entries);
     PluginPackageUpload {
-        file_name: "plugin.fdash-plugin".to_owned(),
+        file_name: "plugin.fdplug".to_owned(),
         size_bytes: bytes.len().try_into().ok(),
         data: byte_source(bytes),
     }
@@ -318,6 +318,26 @@ fn refuses_invalid_packages_and_leaves_nothing_staged() {
         );
     }
     assert_eq!(setup.folder.names("plugins/.staging"), [""; 0]);
+}
+
+#[test]
+fn a_package_is_judged_by_its_content_and_not_by_its_name() {
+    let setup = setup();
+    for name in ["movies.zip", "movies", "movies.txt"] {
+        let upload = PluginPackageUpload {
+            file_name: name.to_owned(),
+            ..plugin("movies", "1.0.0")
+        };
+        let staged = run(setup.manager.stage_install(upload)).unwrap();
+        assert_eq!(staged.plugin_id, "movies", "{name}");
+    }
+    let upload = PluginPackageUpload {
+        file_name: "movies.fdplug".to_owned(),
+        size_bytes: None,
+        data: byte_source(b"no zip".to_vec()),
+    };
+    let refused = run(setup.manager.stage_install(upload));
+    assert_eq!(code(refused), DomainErrorCode::ValidationError);
 }
 
 /// The former name of `api`.

@@ -1,4 +1,4 @@
-// Packs the built plugin into `<id>-<version>.fdash-plugin`, the zip archive fdash installs
+// Packs the built plugin into `<id>-<version>.fdplug`, the zip archive fdash installs
 // ("Plugins…", "Install plugin…"): one folder `<id>/` with `manifest.json`, the build output in
 // `dist/` and the optional `icons/`, `assets/`, `README.md` and `LICENSE`. Sources, tests and
 // build configuration stay out. Checks first that every file the manifest names is in the package and that its
@@ -51,7 +51,7 @@ for (const file of files.sort()) {
   const name = `${manifest.id}/${relative(root, file).split("\\").join("/")}`;
   entries.push({ name, data: await readFile(file) });
 }
-const target = resolve(process.argv[2] ?? root, `${manifest.id}-${manifest.version}.fdash-plugin`);
+const target = resolve(process.argv[2] ?? root, `${manifest.id}-${manifest.version}.fdplug`);
 await writeFile(target, await zip(entries));
 process.stdout.write(`${relative(process.cwd(), target)}: ${entries.length} files\n`);
 

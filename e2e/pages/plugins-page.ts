@@ -3,7 +3,7 @@ import { zipBytes } from "../fixtures/zip-file.ts";
 
 /** A plugin package for the install flow: a manifest only, asking to read files and one host. */
 export const POSTERS_PACKAGE = {
-  fileName: "posters-1.0.0.fdash-plugin",
+  fileName: "posters-1.0.0.fdplug",
   name: "E2E posters",
   version: "1.0.0",
   manifest: {

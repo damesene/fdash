@@ -145,16 +145,24 @@ describe("PluginsDialog (brief 8.8, 11.11)", () => {
 
   it("shows a package's permissions and the trust statement before it installs anything", async () => {
     const { calls, client } = core([enabled]);
-    const { dialog, notices } = show(client, [{ name: "posters.fdash-plugin", size: 10 }]);
+    const { dialog, notices } = show(client, [{ name: "posters.fdplug", size: 10 }]);
     fireEvent.click(within(dialog()).getByRole("button", { name: "Install plugin…" }));
     const confirm = await screen.findByRole("dialog", { name: "Install Posters 2.0.0?" });
     expect(confirm.textContent).toContain("Read your files");
     expect(confirm.textContent).toContain("Connect to img.example.org from the server");
     expect(confirm.textContent).toContain("its network permissions cannot be enforced");
-    expect(calls).toEqual(["upload posters.fdash-plugin"]);
+    expect(calls).toEqual(["upload posters.fdplug"]);
     fireEvent.click(within(confirm).getByRole("button", { name: "Install" }));
     await waitFor(() => expect(calls).toContain("confirm staged-token-0001"));
     expect(notices).toEqual(["Posters installs after a restart"]);
+  });
+
+  it("uploads the chosen file whatever its name, as fdash goes by the content", async () => {
+    const { calls, client } = core([enabled]);
+    const { dialog } = show(client, [{ name: "posters.zip", size: 10 }]);
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Install plugin…" }));
+    await screen.findByRole("dialog", { name: "Install Posters 2.0.0?" });
+    expect(calls).toEqual(["upload posters.zip"]);
   });
 
   it("asks whether to delete a removed plugin's data", async () => {

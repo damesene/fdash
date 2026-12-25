@@ -53,7 +53,7 @@ export const pluginRoutes = {
     mutating: true,
   },
   /**
-   * Installs or upgrades a plugin, first step (OQ-4, API 4.2.0): the body is a `.fdash-plugin`
+   * Installs or upgrades a plugin, first step (OQ-4, API 4.2.0): the body is a `.fdplug`
    * package (a zip) as raw bytes, like `PUT /fs/upload`. The core unpacks and checks it and answers
    * what it asks for; nothing is installed until the owner confirms.
    */

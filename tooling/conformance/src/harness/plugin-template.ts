@@ -58,7 +58,7 @@ export async function buildTemplate(folder: string): Promise<BuiltTemplate> {
   const project = join(folder, "word-count");
   await cp(join(REPOSITORY, "templates/plugin"), project, {
     recursive: true,
-    filter: (source) => !/[\\/](node_modules|dist)$|\.fdash-plugin$/.test(source),
+    filter: (source) => !/[\\/](node_modules|dist)$|\.fdplug$/.test(source),
   });
   const file = join(project, "package.json");
   const manifest = JSON.parse(await readFile(file, "utf8")) as { devDependencies: object };
@@ -76,7 +76,7 @@ export async function buildTemplate(folder: string): Promise<BuiltTemplate> {
     version: string;
   };
   return {
-    packageFile: join(project, `word-count-${version}.fdash-plugin`),
+    packageFile: join(project, `word-count-${version}.fdplug`),
     sdk: join(project, "node_modules/@fdash-app/plugin-sdk"),
   };
 }

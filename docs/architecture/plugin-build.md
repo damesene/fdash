@@ -5,7 +5,7 @@ Part of the [architecture overview](../architecture.md).
 ADR-0035. Every plugin, built-in or external, is built with Vite: a library build of
 `src/server.ts` into one ES module `dist/server.js` with the SDK inlined, and an app build of
 `ui/` into `dist/ui/` (relative URLs, no module preload) for pages. An external plugin is packed
-into `<id>-<version>.fdash-plugin` (a zip with one folder `<id>/`: `manifest.json`, `dist/`,
+into `<id>-<version>.fdplug` (a zip with one folder `<id>/`: `manifest.json`, `dist/`,
 `icons/`, `assets/`, `README.md`, `LICENSE`) by the template's `scripts/package-plugin.mjs` and
 installed through the staging of the plugins page; built-in plugins ship as folders in the image.
 

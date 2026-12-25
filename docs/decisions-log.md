@@ -989,3 +989,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: The install reads the imports and exports of a component with `wasmparser` (the version in wasmtime). Reason: a wide range in the manifest passed the check and the plugin failed at its start.
 - 2026-12-25: The test harness and the package script refuse a manifest whose `api` range does not begin at the API version of the SDK. Reason: fdash refuses the plugin on an older patch anyway, only later and at the user's side.
 - 2026-12-25: The install reads a component in pieces, passes over its modules, and stops at 1,000 imports and exports, 100 levels, a name of 1,000 bytes or a section of 16 MB. Reason: it runs in the server before the owner has confirmed, and a crafted file took gigabytes.
+- 2026-12-25: A plugin package is named `<id>-<version>.fdplug` (owner), still a zip, without an alias for `.fdash-plugin`. Reason: the old extension was long, and later files of fdash get short ones of their own.

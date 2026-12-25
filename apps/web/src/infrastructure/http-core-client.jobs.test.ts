@@ -171,10 +171,10 @@ describe("HttpCoreClient jobs and plans", () => {
       { status: 200, body: { ...restart, status: "restarting", mode: "afterJobs", requestedAt: 1 } },
     ]);
     const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
-    const file = new File(["zip"], "movies 1.0.fdash-plugin");
+    const file = new File(["zip"], "movies 1.0.fdplug");
     expect(await client.installPlugin(file)).toEqual({ ok: true, value: staged });
     expect(fake.calls[0]?.init.method).toBe("POST");
-    expect(fake.calls[0]?.url).toBe("/api/v1/plugins?name=movies%201.0.fdash-plugin");
+    expect(fake.calls[0]?.url).toBe("/api/v1/plugins?name=movies%201.0.fdplug");
     expect(fake.calls[0]?.init.body).toBe(file);
     expect(fake.header(0, "content-type")).toBe("application/octet-stream");
     expect(await client.cancelPluginChange({ params: { id: "movies" } })).toEqual({ ok: true, value: null });

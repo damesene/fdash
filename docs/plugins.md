@@ -42,7 +42,7 @@ plugins its owner trusts (brief 8.8).
    `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
 5. Build and pack: `npm run build`, then `npm run package`, which writes
-   `<id>-<version>.fdash-plugin`.
+   `<id>-<version>.fdplug`.
 6. In fdash open the settings, then "Plugins…", choose "Install plugin…" and pick the file. fdash
    shows the permissions the manifest asks for and the trust statement; confirm with "Install",
    then restart fdash from the notice. The plugin is active after the restart.
@@ -117,7 +117,8 @@ plugins you trust**.
   LICENSE
 ```
 
-A `.fdash-plugin` file is a zip of this folder (the manifest may also sit at the top of the zip).
+A `.fdplug` file is a zip of this folder (the manifest may also sit at the top of the zip). fdash goes by the content:
+a file with another name, such as `.zip`, installs as well.
 fdash accepts at most 64 MiB, 10,000 entries and 256 MiB unpacked; no links, no encryption, no
 Zip64. Paths in the manifest are relative to the folder, use `/`, and may not contain `..`.
 
@@ -979,7 +980,7 @@ Plugins are built with Vite (ADR-0035), like fdash's built-in plugins:
   and the SDK's page files copied next to the page.
 
 `npm run build` runs both. `npm run package` (`scripts/package-plugin.mjs`)
-checks that every file the manifest names exists and that the `api` range begins at the API version of the SDK, and writes `<id>-<version>.fdash-plugin` with
+checks that every file the manifest names exists and that the `api` range begins at the API version of the SDK, and writes `<id>-<version>.fdplug` with
 `manifest.json`, `dist/`, `icons/`, `assets/`, `README.md` and `LICENSE`; sources and tests stay
 out. Install it on the plugins page as described [above](#from-zero-to-an-installed-plugin).
 Install refuses a package whose manifest is invalid, whose `api` range fdash does not implement,

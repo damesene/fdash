@@ -6,7 +6,7 @@ Installing, upgrading and removing plugins are staged by `PluginPackageManager` 
 next start; enabling and disabling are immediate (ADR-0012).
 
 - **Packages (M5 L4).** `FsPluginPackageManager` (`fdash-adapters` `plugins/package/`) takes an upload
-  in two calls (OQ-4): `POST /plugins` streams the `.fdash-plugin` zip (raw body, like
+  in two calls (OQ-4): `POST /plugins` streams the `.fdplug` zip (raw body, like
   `PUT /fs/upload`) into `<config>/plugins/.staging/<token>/`, unpacks it with its own zip reader
   (`zip_extract.rs`: no links, absolute or `..` paths, encryption or Zip64, no two names equal
   when case-folded, no file that is also a folder; entry, size and CRC limits), reads it with the discovery's `read_plugin_package` and the manifest check (`check_manifest.rs`), refuses built-in
