@@ -9,6 +9,20 @@
     <title>Text viewer</title>
     <style>
       /* The page's own rules; the page shell comes from fdash-page.css. */
+      #view {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+        position: relative;
+      }
+      /* The page keeps the text in its place itself, in every browser alike. */
+      #scroller {
+        min-width: 0;
+        overflow-anchor: none;
+      }
+      #scroller.large {
+        scrollbar-width: none;
+      }
       pre {
         margin: 0;
         padding: 0.5rem;
@@ -17,22 +31,88 @@
         overflow-wrap: anywhere;
         tab-size: 4;
       }
-      #more {
-        height: 1px;
+      /* As wide as the text, but not seen: blocks are measured here before they are shown. */
+      #measuring {
+        height: 0;
+        padding-block: 0;
+        overflow: hidden;
+        visibility: hidden;
+      }
+      #bar {
+        position: relative;
+        width: 0.875rem;
+        flex: none;
+        border-left: 1px solid var(--fd-border, GrayText);
+        background: var(--fd-surface, Canvas);
+        touch-action: none;
+      }
+      #thumb {
+        position: absolute;
+        inset: 0 0.125rem auto;
+        height: 2.5rem;
+        border-radius: 0.375rem;
+        background: var(--fd-muted-fg, GrayText);
+        opacity: 0.6;
+        transform: translateY(var(--top, 0));
+      }
+      #thumb:hover,
+      #bar.held #thumb {
+        opacity: 1;
+      }
+      #bar-label {
+        position: absolute;
+        right: calc(100% + 0.75rem);
+        top: 0;
+        padding: 0.375rem 0.625rem;
+        border: 1px solid var(--fd-border, GrayText);
+        border-radius: var(--fd-radius-sm, 0.25rem);
+        background: var(--fd-surface, Canvas);
+        white-space: nowrap;
+        pointer-events: none;
+        transform: translateY(var(--top, 0));
+      }
+      /* A finger needs a larger target than the thumb looks. */
+      @media (pointer: coarse) {
+        #thumb::before {
+          content: "";
+          position: absolute;
+          inset: -0.25rem -0.125rem -0.25rem auto;
+          width: var(--fd-control-height, 2.75rem);
+        }
+        #bar-label {
+          right: calc(100% + 3rem);
+        }
+      }
+      #selected {
+        margin: 0;
+      }
+      #selected:not(:empty) {
+        padding: 0.375rem 0.5rem;
+        border-top: 1px solid var(--fd-border, GrayText);
+        background: var(--fd-notice-bg, Canvas);
       }
     </style>
     <script type="module" src="../src/main.ts"></script>
   </head>
   <body>
     <header>
-      <p id="status" role="status">Reading…</p>
+      <p id="status" role="status" aria-label="File">Reading…</p>
+      <p id="place" hidden></p>
       <p id="notice" role="note" hidden></p>
       <button id="retry" type="button" hidden>Retry</button>
     </header>
-    <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes the focus so the keyboard scrolls it (WCAG scrollable-region-focusable). -->
-    <main id="scroller" tabindex="0">
-      <pre id="text"></pre>
-      <div id="more" aria-hidden="true"></div>
-    </main>
+    <div id="view">
+      <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes the focus so the keyboard scrolls it (WCAG scrollable-region-focusable). -->
+      <main id="scroller" tabindex="0">
+        <pre id="text"></pre>
+        <pre id="measuring" aria-hidden="true"></pre>
+      </main>
+      <!-- biome-ignore lint/a11y/useFocusableInteractive: no tab stop, as a bar of the browser is none; the keys scroll the text. -->
+      <div id="bar" role="scrollbar" aria-label="Place in the file" aria-controls="scroller" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <div id="thumb"></div>
+        <div id="bar-label" hidden></div>
+      </div>
+    </div>
+    <p id="selected" role="status" aria-label="Selection"></p>
   </body>
 </html>

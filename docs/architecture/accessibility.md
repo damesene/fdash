@@ -42,7 +42,7 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
 - **Keys of the built-in viewers**: with two panels Tab does not reach a page's toolbar, so its buttons have keys, which
   their tooltips name. Images: Page Up and Page Down (Left and Right while fitted), Home, End, `+`, `-`, `0` (fit), `1`
   (actual size). PDF: Left and Right, Home, End, `+`, `-`, `0`. Retry, shown when a file could not be read, has no
-  key: Escape and F3 open the file again. The text viewers have no toolbar.
+  key: Escape and F3 open the file again. The text viewer: Home and End go to the ends of the file; its own scrollbar for large files is no tab stop, as a browser's is none.
 - **Motion and zoom**: every transition or animation has a `motion-reduce:` partner
   (`styling.test.ts`); touch areas that pan add `touch-pinch-zoom`.
 - **Targets**: coarse input gives the status line's `line` buttons at least 24 × 24 px inside the

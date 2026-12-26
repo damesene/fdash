@@ -1,0 +1,24 @@
+# The text viewer
+
+`plugins/text-viewer`, a page only (no server entry). It shows a text file of any size with little memory. The design and what was
+measured for it: [plan](../progress/large-text-viewer-plan.md).
+
+- **Two ways, one code.** A file of at most 2 MiB and 20,000 lines is loaded whole and the browser scrolls it with its own bar. Of
+  a larger one only a **window** is loaded: the text around what is seen, positions counted in bytes. A small file is a window that
+  holds everything and drops nothing.
+- **Reading** (`file-bytes.ts`): parts of 256 KiB through the SDK's `fileAccess` (`http-ranges.ts`), at most 16 MiB kept, the least recently used go first.
+  Each answer has the size and the time of the file: it grew, or it is another one (`FileReplaced`).
+- **Encoding** (`text-encoding.ts`): a mark (UTF-8, UTF-16), else all of a small file decides, else the first part of a large one with bytes over 127. It also
+  maps bytes to characters and back, broken bytes included.
+- **Blocks** (`text-file.ts`, `text-lines.ts`): at most 64 KiB and 1,000 lines, cut from any byte on, forwards or backwards. A line over 16 KiB is
+  shown in pieces, a break that is not in the file.
+- **What is loaded** (`text-window.ts`): 8,000 px of text on both sides of what is seen, at most 4 MiB. A jump reads all that will be seen first, then
+  replaces the text in one step, so no empty page is painted in between. While the bar is dragged one jump follows another and what was passed is left out.
+  It knows the page only through `TextView`, so its tests need no layout.
+- **The page's half** (`text-view.ts`): one element for each line, which byte is at a height and where a byte is. When blocks come or go above, it
+  corrects the scroll position by what an element that stays has moved (`overflow-anchor: none`), alike in all browsers. A change of width keeps the row at the top.
+- **The bar** (`text-bar.ts`): `role="scrollbar"`, position = bytes above the view / bytes outside of it, exactly 0 and 1 at the ends. Dragged to `f` it shows byte
+  `f * size` at `f` of the view's height, the same formula backwards. The thumb follows the pointer while it is held, else the text.
+- **Selection** (`text-selection.ts`): "Select all" takes what is loaded and a note under the text (`role="status"`) says so, with the sizes. Selected blocks stay loaded up to 4 MiB.
+  Copy takes the text of the file, without the breaks of long lines.
+- **The place** saved for a reload (`page.saveState`) is the byte at the top. The first paint is there, never at the beginning.

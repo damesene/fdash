@@ -1,177 +1,233 @@
 import {
-  contentRangeTotal,
-  type FileAccess,
+  type FramePage,
   fileAccess,
   openViewer,
   pageElement,
-  type ViewerChrome,
+  READING_TEXT,
   viewerChrome,
 } from "@fdash-app/plugin-sdk/web";
-import { CHUNK_BYTES, TextDecoding } from "./text-decoding.ts";
-import { type PlaceReader, TextPlace } from "./text-place.ts";
+import { FileBytes, FileReplaced } from "./file-bytes.ts";
+import { httpRanges } from "./http-ranges.ts";
+import { savedByte } from "./saved-place.ts";
+import { sizeText } from "./shown-text.ts";
+import { positionOf, type Seen, TextBar, targetOf } from "./text-bar.ts";
+import { ENCODING_NAMES } from "./text-encoding.ts";
+import { TextFile } from "./text-file.ts";
+import { TextSelection } from "./text-selection.ts";
+import { DomTextView } from "./text-view.ts";
+import { type Target, TextWindow } from "./text-window.ts";
+import { watchTouchScroll } from "./touch-scroll.ts";
 
 /**
- * The text viewer's page (brief 8.7): reads the file fdash opened it on through a capability URL,
- * one range at a time as the reader scrolls, and shows it as text. fdash's keys (Escape, F3) and
- * theme reach it through the SDK, as does the page shell (header, status, note, Retry, focus).
+ * The text viewer's page (brief 8.7). A small file is read whole and the browser scrolls it; of a large one only the text around
+ * what is seen is loaded (`TextWindow`), and a bar of the page's own stands for all of it. fdash's keys (Escape, F3) and theme
+ * reach it through the SDK, as does the page shell (header, status, note, Retry, focus).
  */
 
 const element = <T extends HTMLElement>(id: string) => pageElement<T>(document, id);
 const scroller = element<HTMLElement>("scroller");
 const text = element<HTMLPreElement>("text");
-const more = element<HTMLDivElement>("more");
+const barElement = element<HTMLElement>("bar");
+const placeText = element<HTMLElement>("place");
 const chrome = viewerChrome({
   status: element<HTMLParagraphElement>("status"),
   notice: element<HTMLParagraphElement>("notice"),
   retry: element<HTMLButtonElement>("retry"),
 });
 
-/**
- * How long one part may take to arrive: a read that outlives the server (a restart, a dropped
- * connection) fails and offers Retry rather than "Reading…" forever (m6-plan item 16).
- */
-const PART_TIMEOUT_MS = 30_000;
+/** What the reader does to go elsewhere before the text is there. */
+const READER_ACTS = ["keydown", "pointerdown", "wheel"] as const;
 
-const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+class TextPage {
+  readonly #page: FramePage;
+  readonly #bytes: FileBytes;
+  readonly #forgetUrl: () => void;
+  readonly #file: TextFile;
+  readonly #view: DomTextView;
+  readonly #window: TextWindow;
+  readonly #bar: TextBar;
+  readonly #selection: TextSelection;
+  /** Where the first paint will be. */
+  #first: number;
+  #isShown = false;
+  #isUpdating = false;
+  #hasBroken = false;
 
-function size(bytes: number): string {
-  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
+  constructor(page: FramePage, path: Parameters<typeof fileAccess>[1]) {
+    const access = fileAccess(page, path);
+    this.#page = page;
+    this.#forgetUrl = () => access.forget();
+    this.#bytes = new FileBytes(httpRanges(access));
+    this.#file = new TextFile(this.#bytes);
+    this.#view = new DomTextView(
+      { scroller, text, measuring: element("measuring") },
+      () => this.#file.encoding,
+    );
+    this.#window = new TextWindow(this.#file, this.#view);
+    this.#first = savedByte(page.state);
+    this.#bar = new TextBar(
+      { bar: barElement, thumb: element("thumb"), label: element("bar-label") },
+      {
+        onDrag: (position) => void this.#window.dragTo(targetOf(position, this.#file)),
+        onDrop: () => this.#update(),
+        onPage: (direction) => scroller.scrollBy({ top: direction * scroller.clientHeight * 0.9 }),
+        nameOf: (position) => this.#nameOf(position),
+      },
+    );
+    this.#selection = new TextSelection(
+      {
+        text,
+        isWhole: () => this.#window.isWhole,
+        loadedBytes: () => {
+          const { blocks } = this.#view;
+          return (blocks.at(-1)?.to ?? 0) - (blocks[0]?.from ?? 0);
+        },
+        fileBytes: () => this.#file.end,
+      },
+      element("selected"),
+    );
+    this.#listen();
   }
-  return `${sizeFormat.format(value)} ${units[unit] ?? "B"}`;
-}
 
-class FileReader implements PlaceReader {
-  readonly #access: FileAccess;
-  readonly #chrome: ViewerChrome;
-  readonly #decoding = new TextDecoding();
-  #next = 0;
-  #total: number | undefined;
-  #done = false;
-  /** The part on its way: who asks meanwhile waits for the same one. */
-  #reading: Promise<void> | undefined;
-  /** A read failed: nothing more is read until Retry. */
-  #failed = false;
-  /** What the status line says after the last part shown. */
-  #status = "";
-
-  constructor(access: FileAccess, chrome: ViewerChrome) {
-    this.#access = access;
-    this.#chrome = chrome;
-  }
-
-  get done(): boolean {
-    return this.#done;
-  }
-
-  get failed(): boolean {
-    return this.#failed;
-  }
-
-  get stopped(): boolean {
-    return this.#done || this.#failed;
-  }
-
-  /** Reads and shows the next part, unless the file ended or a read failed. */
-  async readMore(): Promise<void> {
-    if (this.stopped) return;
-    this.#reading ??= this.#readPart().finally(() => {
-      this.#reading = undefined;
+  #listen(): void {
+    this.#view.onDrawn = ({ lines }) => {
+      this.#hasBroken ||= lines.some((line) => line.text.includes("\ufffd"));
+    };
+    this.#view.onChanged = () => this.#update();
+    this.#window.onFailed = (error) => this.#fail(error);
+    this.#window.onSelectionDropped = () => this.#selection.dropped();
+    chrome.onRetry(() => void this.#retry());
+    watchTouchScroll(scroller, (isTouched) => {
+      this.#window.isTouched = isTouched;
+      if (!isTouched) this.#update();
     });
-    await this.#reading;
+    const stayAtStart = () => {
+      this.#first = 0;
+    };
+    for (const act of READER_ACTS) scroller.addEventListener(act, stayAtStart, { passive: true });
+    document.addEventListener("keydown", (event) => this.#key(event));
   }
 
-  async #readPart(): Promise<void> {
-    try {
-      const response = await this.#fetchRange(this.#next);
-      if (response.status === 416) {
-        this.#show(new Uint8Array(), true);
-        return;
-      }
-      if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
-      const part = new Uint8Array(await response.arrayBuffer());
-      // A server without ranges sends the whole file at once.
-      const whole = response.status === 200;
-      this.#total = whole
-        ? part.length
-        : (contentRangeTotal(response.headers.get("content-range")) ?? this.#total);
-      this.#next += part.length;
-      const last = whole || part.length === 0 || (this.#total !== undefined && this.#next >= this.#total);
-      this.#show(part, last);
-    } catch (error) {
-      this.#fail(error);
+  #key(event: KeyboardEvent): void {
+    if (event.target instanceof HTMLInputElement || event.altKey || event.shiftKey) return;
+    const isCommand = event.ctrlKey || event.metaKey;
+    if (isCommand && event.key.toLowerCase() === "a") {
+      event.preventDefault();
+      this.#selection.selectAll();
+    }
+    // In a large file the browser knows only the ends of what is loaded.
+    if (!this.#isShown || this.#file.isSmall) return;
+    if (event.key === "Home") {
+      event.preventDefault();
+      void this.#window.goTo({ byte: this.#file.start, fraction: 0 });
+    } else if (event.key === "End") {
+      event.preventDefault();
+      void this.#goToEnd();
     }
   }
 
-  /** Says why the read failed and offers Retry, which reads the part again with a new URL. */
+  /** The end the file has now, not when it was looked at last. */
+  async #goToEnd(): Promise<void> {
+    try {
+      await this.#bytes.refresh();
+    } catch (error) {
+      this.#fail(error);
+      return;
+    }
+    await this.#window.goTo({ byte: this.#file.end, fraction: 1 });
+  }
+
+  /** Reads the file and shows it where the reader was. */
+  async open(): Promise<void> {
+    this.#hasBroken = false;
+    try {
+      await this.#file.open(this.#first);
+    } catch (error) {
+      this.#fail(error);
+      return;
+    }
+    scroller.classList.toggle("large", !this.#file.isSmall);
+    const target: Target = { byte: Math.min(this.#first, this.#file.end), fraction: 0 };
+    if (!(await this.#window.goTo(target))) return;
+    this.#isShown = true;
+    if (this.#file.isBinary)
+      chrome.note("This looks like a binary file: shown as text, control characters as symbols.");
+    this.#update();
+  }
+
   #fail(error: unknown): void {
-    this.#failed = true;
+    if (error instanceof FileReplaced) {
+      this.#first = this.#isShown ? this.#view.place.byte : this.#first;
+      this.#isShown = false;
+      chrome.fail("The file has changed.", { retry: true });
+      return;
+    }
     const reason = error instanceof Error ? error.message : String(error);
-    this.#chrome.fail(`The file could not be read: ${reason}`, {
-      retry: true,
-      status: this.#next === 0 ? "Not read" : this.#status,
-    });
+    const status = this.#isShown ? this.#status() : "Not read";
+    chrome.fail(`The file could not be read: ${reason}`, { retry: true, status });
   }
 
   /** Reads again after a failure (the server is back, the connection too) with a new URL. */
-  async retry(): Promise<void> {
-    if (!this.#failed) return;
-    this.#failed = false;
-    this.#access.forget();
-    await this.readMore();
-  }
-
-  /** One part; the SDK's `fileAccess` renews an expired URL (the same rule on every page). */
-  #fetchRange(start: number): Promise<Response> {
-    const end = start + CHUNK_BYTES - 1;
-    return this.#access.fetch((url) =>
-      fetch(url, {
-        headers: { Range: `bytes=${String(start)}-${String(end)}` },
-        credentials: "omit",
-        signal: AbortSignal.timeout(PART_TIMEOUT_MS),
-      }),
-    );
-  }
-
-  #show(part: Uint8Array, last: boolean): void {
-    const decoded = this.#decoding.push(part, last);
-    if (decoded.reset) text.textContent = decoded.text;
-    else text.append(decoded.text);
-    this.#done = last;
-    more.hidden = last;
-    const read = this.#total === undefined ? size(this.#next) : `${size(this.#next)} of ${size(this.#total)}`;
-    const encoding = decoded.encoding === "utf-8" ? "UTF-8" : "Windows-1252";
-    this.#status = last ? `${size(this.#next)} · ${encoding}` : `${read} read · ${encoding}`;
-    this.#chrome.status(this.#status);
-    if (decoded.binary) {
-      this.#chrome.note("This looks like a binary file: shown as text, control characters as symbols.");
-    } else if (decoded.encoding === "windows-1252") {
-      this.#chrome.note("This file is not valid UTF-8: shown as Windows-1252.");
+  async #retry(): Promise<void> {
+    this.#forgetUrl();
+    if (!this.#isShown) await this.open();
+    else {
+      await this.#window.retry();
+      this.#update();
     }
+  }
+
+  /** Once before the next paint, however much changed. */
+  #update(): void {
+    if (this.#isUpdating) return;
+    this.#isUpdating = true;
+    requestAnimationFrame(() => {
+      this.#isUpdating = false;
+      if (this.#isShown) this.#show();
+    });
+  }
+
+  #show(): void {
+    void this.#window.fill();
+    this.#selection.look();
+    if (this.#window.isGoing) return;
+    const { byte } = this.#view.place;
+    this.#page.saveState(() => ({ byte: this.#view.place.byte }));
+    const seen: Seen = {
+      top: byte,
+      bottom: this.#view.byteAt(scroller.clientHeight),
+      start: this.#file.start,
+      end: this.#file.end,
+    };
+    const isSmall = this.#file.isSmall;
+    barElement.hidden = isSmall;
+    placeText.hidden = isSmall;
+    if (!isSmall) {
+      this.#bar.show(seen);
+      placeText.textContent = this.#nameOf(positionOf(seen));
+    }
+    chrome.status(this.#status());
+    if (this.#file.isBinary) return;
+    if (this.#file.encoding === "windows-1252")
+      chrome.note("This file is not valid UTF-8: shown as Windows-1252.");
+    else if (this.#hasBroken) chrome.note("Some bytes are no valid text: shown as \ufffd.");
+  }
+
+  #status(): string {
+    return `${sizeText(this.#file.end)} · ${ENCODING_NAMES[this.#file.encoding]}`;
+  }
+
+  #nameOf(position: number): string {
+    const { byte } = targetOf(position, this.#file);
+    return `${String(Math.round(position * 100))} %, ${sizeText(byte)}`;
   }
 }
 
 async function start(): Promise<void> {
   const opened = await openViewer(window, { region: scroller, chrome, noFile: "No file to show." });
   if (opened === undefined) return;
-  const reader = new FileReader(fileAccess(opened.page, opened.file.path), chrome);
-  const place = new TextPlace(scroller, text, opened.page);
-  chrome.onRetry(() => void reader.retry().then(() => place.restore(reader)));
-  await reader.readMore();
-  await place.restore(reader);
-  // The next part is read when the end of the text comes into view.
-  const observer = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) {
-      void reader.readMore().then(() => {
-        if (reader.done) observer.disconnect();
-      });
-    }
-  });
-  observer.observe(more);
+  chrome.status(READING_TEXT);
+  await new TextPage(opened.page, opened.file.path).open();
 }
 
 void start();

@@ -222,7 +222,7 @@ export class Viewers {
 
   /** The text viewer's status line (size, encoding) and its note (an encoding fallback). */
   statusOf(fileName: string): Locator {
-    return this.page(fileName, "Text viewer").getByRole("status");
+    return this.page(fileName, "Text viewer").getByRole("status", { name: "File", exact: true });
   }
 
   noteOf(fileName: string): Locator {

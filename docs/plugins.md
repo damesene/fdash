@@ -772,7 +772,7 @@ the file it shows: after `page.showing` of another file fdash has none, so save 
 then. fdash keeps it on the device with the tab, does not look into it, and hands it to a later version of
 your plugin as well, so check its shape. Do not save file content or secrets in it. On an fdash without
 the capability `saveState` does nothing. Save a place that holds in a window of another size: the text
-viewer saves the number of characters above the first line in view, not pixels.
+viewer saves the byte of the file at the top of the view, not pixels.
 
 A page never waits forever: a call fdash has not answered within 20 s
 (`FRAME_CALL_TIMEOUT_MS`) rejects with a `FrameCallError` (`IO_ERROR`), and fdash shows the

@@ -1,0 +1,145 @@
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { Viewers } from "./viewers.ts";
+
+interface Box {
+  readonly left: number;
+  readonly top: number;
+}
+
+/** An element as far as the text at a point of it is asked for (the e2e code has no DOM types). */
+interface Scroller {
+  getBoundingClientRect(): Box;
+  readonly clientHeight: number;
+  readonly ownerDocument: {
+    elementFromPoint(x: number, y: number): { readonly textContent: string | null } | null;
+  };
+}
+
+/** The text viewer on a file it does not load whole: what is seen of it, and the bar that stands for all of it. */
+export class LargeText {
+  readonly #page: Page;
+  readonly #fileName: string;
+
+  constructor(page: Page, fileName: string) {
+    this.#page = page;
+    this.#fileName = fileName;
+  }
+
+  get #frame(): FrameLocator {
+    return new Viewers(this.#page).page(this.#fileName, "Text viewer");
+  }
+
+  get text(): Locator {
+    return this.#frame.getByRole("main");
+  }
+
+  get bar(): Locator {
+    return this.#frame.getByRole("scrollbar", { name: "Place in the file", exact: true });
+  }
+
+  /** What is selected, said under the text. */
+  get selected(): Locator {
+    return this.#frame.getByRole("status", { name: "Selection", exact: true });
+  }
+
+  /** The text of the row \`down\` pixels under the top of the view. */
+  async #rowAt(down: number): Promise<string> {
+    return this.text.evaluate((element: Scroller, y) => {
+      const { left, top } = element.getBoundingClientRect();
+      const row = element.ownerDocument.elementFromPoint(
+        left + 80,
+        top + (y < 0 ? element.clientHeight + y : y),
+      );
+      return (row?.textContent ?? "").split("\n")[0] ?? "";
+    }, down);
+  }
+
+  /** The number the line at the top says of itself. */
+  async firstLine(): Promise<number> {
+    return Number(/^Line (\d+) /.exec(await this.#rowAt(2))?.[1] ?? 0);
+  }
+
+  async expectFirstLine(line: number): Promise<void> {
+    await expect.poll(() => this.firstLine()).toBe(line);
+  }
+
+  /** The line at the top is one of these. */
+  async expectFirstLineIn(from: number, to: number): Promise<void> {
+    await expect.poll(() => this.firstLine()).toBeGreaterThanOrEqual(from);
+    expect(await this.firstLine()).toBeLessThanOrEqual(to);
+  }
+
+  /** The line at the bottom of the view starts with this. */
+  async expectLastRow(text: string): Promise<void> {
+    await expect.poll(() => this.#rowAt(-14)).toBe(text);
+  }
+
+  /** Drags the thumb from where it is by a part of the bar's length. */
+  async dragBar(part: number, options: { readonly steps?: number } = {}): Promise<void> {
+    const box = await this.bar.boundingBox();
+    if (box === null) throw new Error("The bar is not shown");
+    const position = Number(await this.bar.getAttribute("aria-valuenow")) / 100;
+    const [x, y] = [box.x + box.width / 2, box.y + 16 + position * (box.height - 32)];
+    await this.#page.mouse.move(x, y);
+    await this.#page.mouse.down();
+    await this.#page.mouse.move(x, y + part * box.height, { steps: options.steps ?? 1 });
+  }
+
+  async drop(): Promise<void> {
+    await this.#page.mouse.up();
+  }
+
+  /** Presses the bar near its lower end. */
+  async pressUnderThumb(): Promise<void> {
+    const box = await this.bar.boundingBox();
+    if (box === null) throw new Error("The bar is not shown");
+    await this.#page.mouse.click(box.x + box.width / 2, box.y + box.height - 4);
+  }
+
+  /** The bar tells a position of the file, in percent. */
+  async expectPosition(from: number, to = from): Promise<void> {
+    const percent = async () => Number(await this.bar.getAttribute("aria-valuenow"));
+    await expect.poll(percent).toBeGreaterThanOrEqual(from);
+    expect(await percent()).toBeLessThanOrEqual(to);
+  }
+
+  /** The ranges of files that are read from now on. */
+  recordRanges(): readonly { readonly from: number; readonly to: number }[] {
+    const ranges: { from: number; to: number }[] = [];
+    this.#page.on("request", (request) => {
+      const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers().range ?? "");
+      if (range !== null) ranges.push({ from: Number(range[1]), to: Number(range[2]) });
+    });
+    return ranges;
+  }
+
+  /** How many characters of the file the page holds in its text. */
+  async loadedCharacters(): Promise<number> {
+    return this.text.evaluate(
+      (element: { textContent: string | null }) => (element.textContent ?? "").length,
+    );
+  }
+
+  /** Copies what is selected and answers it as an editor would paste it. */
+  async copied(): Promise<string> {
+    return this.text.evaluate((element: { ownerDocument: object }) => {
+      const view = element.ownerDocument as {
+        execCommand(name: string): boolean;
+        addEventListener(
+          type: "copy",
+          listener: (event: CopyEvent) => void,
+          options: { once: boolean },
+        ): void;
+      };
+      interface CopyEvent {
+        readonly clipboardData: { getData(type: string): string } | null;
+      }
+      let text = "";
+      view.addEventListener("copy", (event) => (text = event.clipboardData?.getData("text/plain") ?? ""), {
+        once: true,
+      });
+      view.execCommand("copy");
+      return text;
+    });
+  }
+}

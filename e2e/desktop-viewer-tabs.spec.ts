@@ -198,8 +198,8 @@ test("a reload shows the viewer again with the focus in its page, and Back close
   await app.left.expectCursor(HELLO);
 });
 
-/** Far enough into `large.txt` that its second part has to be read first. */
-const FAR = /"offset":5\d{5}\b/;
+/** The end of `large.txt`. */
+const FAR = /"byte":5\d{5}\b/;
 
 test("a key pressed in the text before it is where it was keeps the reader where they are", async ({
   page,
@@ -215,7 +215,7 @@ test("a key pressed in the text before it is where it was keeps the reader where
   await reads.expectHeld();
   await app.viewers.pressInPage("large.txt", TEXT_VIEWER, "Home");
   await reads.release();
-  await expect(app.viewers.statusOf("large.txt")).toHaveText(/^256 KiB of/);
+  await expect(app.viewers.statusOf("large.txt")).toHaveText("566.4 KiB · UTF-8");
   await place.expectAt(0);
 });
 

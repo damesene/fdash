@@ -1,0 +1,108 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures/test.ts";
+import { HUGE_LINE_BYTES, HUGE_LINES, hugeLine, writeHugeText } from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+import { LargeText } from "./pages/large-text.ts";
+import { ViewerPlace } from "./pages/viewer-place.ts";
+
+/** A text file the viewer does not load whole: any place of it is a moment away, and its bar stands for all of it. */
+const HUGE = "huge.txt";
+
+async function view(app: FdashApp, page: Page): Promise<LargeText> {
+  writeHugeText();
+  await app.open();
+  await app.left.goTo("/work/texts");
+  await app.left.expectFolder("texts");
+  await app.left.cursorTo(HUGE);
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen(HUGE, "Text viewer");
+  return new LargeText(page, HUGE);
+}
+
+test("End, Home and the bar go anywhere in a large file with little of it loaded", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  await text.expectPosition(0);
+  await expect(app.viewers.statusOf(HUGE)).toHaveText("3.9 MiB · UTF-8");
+
+  await app.viewers.pressInPage(HUGE, "Text viewer", "End");
+  await text.expectLastRow(hugeLine(HUGE_LINES));
+  await text.expectPosition(100);
+
+  await app.viewers.pressInPage(HUGE, "Text viewer", "Control+Home");
+  await text.expectFirstLine(1);
+
+  await text.dragBar(0.4, { steps: 20 });
+  await text.expectPosition(35, 45);
+  await text.expectFirstLineIn(0.35 * HUGE_LINES, 0.45 * HUGE_LINES);
+  await text.drop();
+  // It stays at the text it shows.
+  const line = await text.firstLine();
+  await text.expectPosition(
+    Math.floor((line / HUGE_LINES) * 100) - 1,
+    Math.ceil((line / HUGE_LINES) * 100) + 1,
+  );
+  expect(await text.loadedCharacters()).toBeLessThan(512 * 1024);
+
+  await text.pressUnderThumb();
+  await expect.poll(() => text.firstLine()).toBeGreaterThan(line);
+  expect(await text.firstLine()).toBeLessThan(line + 100);
+});
+
+test("the text goes on without a gap as it is scrolled", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  let line = 1;
+  for (let step = 0; step < 60; step += 1) {
+    await app.mouse.wheelOver(text.text, 1500);
+    await expect.poll(() => text.firstLine()).toBeGreaterThan(line);
+    line = await text.firstLine();
+  }
+  expect(line).toBeGreaterThan(4000);
+  expect(await text.loadedCharacters()).toBeLessThan(512 * 1024);
+  for (let step = 0; step < 60; step += 1) await app.mouse.wheelOver(text.text, -1500);
+  await text.expectFirstLine(1);
+});
+
+test("a reload shows the place in a large file without reading what lies before it", async ({ page }) => {
+  const app = new FdashApp(page);
+  const place = new ViewerPlace(page);
+  const text = await view(app, page);
+  await text.dragBar(0.6);
+  await text.drop();
+  await text.expectFirstLineIn(0.5 * HUGE_LINES, 0.75 * HUGE_LINES);
+  const line = await text.firstLine();
+  await place.whenKept(new RegExp(`"byte":${String((line - 1) * HUGE_LINE_BYTES)}\\b`));
+  const ranges = text.recordRanges();
+  await app.history.reload();
+  await text.expectFirstLine(line);
+  // The beginning tells the encoding.
+  expect(ranges).toContainEqual({ from: 0, to: 8191 });
+  const near = line * HUGE_LINE_BYTES - 1024 * 1024;
+  expect(ranges.every(({ from }) => from === 0 || from > near)).toBe(true);
+});
+
+test("select all of a large file says that it is only the loaded part", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  await app.viewers.pressInPage(HUGE, "Text viewer", "Control+a");
+  await expect(text.selected).toHaveText(
+    /^Only the loaded part is selected: [\d.]+ KiB of 3\.9 MiB\. Download the file to get all of it\.$/,
+  );
+  const note = await text.selected.textContent();
+  const first = await text.copied();
+  expect(first.startsWith(`${hugeLine(1)}\n${hugeLine(2)}\n`)).toBe(true);
+  await expect(text.selected).toHaveText(/^Copied [\d.]+ KiB, not the whole file$/);
+
+  // What is loaded by scrolling is not selected.
+  for (let step = 0; step < 10; step += 1) await app.mouse.wheelOver(text.text, 1500);
+  expect(await text.copied()).toBe(first);
+  expect(note).toContain(`${(first.length / 1024).toFixed(1).replace(/\.0$/, "")} KiB of`);
+
+  await app.viewers.pressInPage(HUGE, "Text viewer", "End");
+  await text.expectLastRow(hugeLine(HUGE_LINES));
+  await expect(text.selected).toHaveText("");
+});

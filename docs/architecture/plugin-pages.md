@@ -180,8 +180,7 @@ Web side:
   without a call on an older fdash), `FrameHost` takes it only from a viewer and only for a file of
   the folder the viewer was opened in, and web-core `followShownFile` changes the file of the viewer's tab (its
   name and the frame's follow, the page stays loaded) and puts the cursor of the tab it came from on it when that tab lists it, so closing the viewer leaves the cursor there.
-- `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
-  decisions-log for its reading and decoding rules.
+- `plugins/text-viewer` is a page only (no server entry) that shows a text file of any size: [text-viewer.md](text-viewer.md).
 - `plugins/image-viewer` is a page too: each image is a `Picture` (`src/picture.ts`) drawn in one
   layout box: the ThumbHash placeholder (`src/placeholder.ts`), a rendition sized to the stage,
   the original from a capability URL when zoom needs it or at once when it is not larger

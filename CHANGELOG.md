@@ -13,6 +13,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - For plugin authors: a viewer can ask fdash for a line of a text file of any size, by its number or by a place in it, and for the places or the number of matches of a text (`page.text(path)`, plugin API 0.6.1).
 
+- The text viewer shows files of any size. It opens a log of several hundred MB at once, at any place, and keeps only the text around that place in memory. The scrollbar stands for the whole file, and Home and End go to its ends.
+- The text viewer reads UTF-16 files that start with a byte order mark.
+- "Select all" in a large text file says that it selected only the loaded part, and how much that is.
+
 ### Changed
 
 - Settings are one window with categories and a search over everything, keyboard shortcuts and plugins included. The window keeps its size, and on a phone it fills the screen.

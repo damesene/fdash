@@ -159,6 +159,20 @@ export function workNames(folder: string): string[] {
   return readdirSync(join(WORK_ROOT, folder)).sort();
 }
 
+/** How many lines `writeHugeText` writes, and how many bytes each has. */
+export const HUGE_LINES = 150_000;
+export const HUGE_LINE_BYTES = 27;
+
+/** A line of `huge.txt`: it says its own number. */
+export const hugeLine = (line: number) => `Line ${String(line).padStart(6, "0")} of a huge file`;
+
+/** `work/texts/huge.txt`, too large for the text viewer to load all of it (4 MB of numbered lines). */
+export function writeHugeText(): void {
+  writeViewerFiles();
+  const lines = Array.from({ length: HUGE_LINES }, (_, index) => `${hugeLine(index + 1)}\n`);
+  writeFileSync(join(WORK_ROOT, "texts", "huge.txt"), lines.join(""));
+}
+
 /**
  * Files for the viewers in `work/texts`: plain UTF-8, a large file read in parts (580 kB of numbered
  * lines), text that is not UTF-8, a binary file and a log two viewers open.

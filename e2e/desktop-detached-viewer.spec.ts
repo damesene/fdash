@@ -11,8 +11,8 @@ import { ViewerPlace } from "./pages/viewer-place.ts";
 const HELLO = "hello.txt";
 const LARGE = "large.txt";
 const TEXT_VIEWER = "Text viewer";
-/** Far enough into `large.txt` that its second part has to be read first. */
-const FAR = /"offset":5\d{5}\b/;
+/** The end of `large.txt`. */
+const FAR = /"byte":5\d{5}\b/;
 
 // The app's window looks at times whether the other one is still there.
 test.use({ realClock: true });

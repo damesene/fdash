@@ -1059,3 +1059,6 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: A scan that hangs or dies is `IO_ERROR` with `details.reason` `unresponsive` or `crashed`, a file changed meanwhile `CONFLICT` with `sourceChanged`. Reason: a page can say what happened and ask again without reading messages.
 - 2026-12-26: `HEAD` on the routes of text scans answers its headers without a scan. Reason: the headers do not depend on the file, and a scan that nobody hears is work for nothing.
 - 2026-12-26: `FrameCallError` of the SDK has `details`. Reason: a page tells a changed file from a broken one by them.
+- 2026-12-26: Steps 3 and 5 of the large text viewer are one commit. Reason: classes nobody uses yet fail `knip`.
+- 2026-12-26: A small text file is read whole before its first paint, with its parts asked for side by side (before: 256 KiB first). Reason: all of it decides the encoding, and the text never changes under the reader.
+- 2026-12-26: The bar of a large file has the name "Place in the file", and the position beside the status line is no live region. Reason: a screen reader would speak at every step of scrolling.
