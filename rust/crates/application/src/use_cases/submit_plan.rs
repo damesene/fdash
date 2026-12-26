@@ -1,5 +1,7 @@
 //! Turns a pending plan into a queued job.
 
+use std::collections::BTreeSet;
+
 use fdash_domain::{
     DomainError, DomainErrorCode, JobId, NewJob, PlanId, UserIdentity, create_plan_job,
 };
@@ -7,6 +9,15 @@ use fdash_domain::{
 use super::plan_checks::checked_plan;
 use crate::JobView;
 use crate::ports::AccessAction;
+
+/// What the user chose in the preview, by the indexes of the operations.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PlanChoices {
+    /// Left out.
+    pub excluded: BTreeSet<usize>,
+    /// Edits that may separate a file from its other names; without it such a file stays as it is.
+    pub separate_links: BTreeSet<usize>,
+}
 
 use_case! {
     /// Turns a pending plan into a queued job (brief 9). Idempotent by plan id (ADR-0017, G38): the
@@ -17,12 +28,11 @@ use_case! {
 }
 
 impl SubmitPlan {
-    /// `excluded_operations`: indexes of operations the user left out in the preview.
     pub async fn execute(
         &self,
         identity: &UserIdentity,
         plan_id: &PlanId,
-        excluded_operations: &[usize],
+        choices: &PlanChoices,
     ) -> Result<JobView, DomainError> {
         let deps = &self.deps;
         let action = AccessAction::Control;
@@ -35,12 +45,13 @@ impl SubmitPlan {
         }
         let stored = deps.plans.get(plan_id, &identity.id).await?;
         let operations = stored.plan.operations.len();
-        if excluded_operations.iter().any(|index| *index >= operations) {
-            let message = "An excluded operation index is out of range";
+        let mut chosen = choices.excluded.iter().chain(&choices.separate_links);
+        if chosen.any(|index| *index >= operations) {
+            let message = "An index of an operation is out of range";
             return Err(DomainError::new(DomainErrorCode::ValidationError, message));
         }
-        let excluded = excluded_operations.iter().copied().collect();
-        let plan = checked_plan(deps, identity, stored.plan.without(&excluded)).await?;
+        let plan = stored.plan.separating_links(&choices.separate_links);
+        let plan = checked_plan(deps, identity, plan.without(&choices.excluded)).await?;
         let new = NewJob {
             id,
             owner_id: identity.id.clone(),

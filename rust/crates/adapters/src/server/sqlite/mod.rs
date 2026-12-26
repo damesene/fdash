@@ -10,6 +10,7 @@ mod job_row;
 mod label_codec;
 mod left_files;
 mod migrations;
+mod file_edit_codec;
 mod plan_codec;
 mod plugin_kv_store;
 mod report_codec;

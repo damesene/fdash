@@ -1,4 +1,4 @@
-//! Receives the contents of `writeFile` operations.
+//! Receives the contents of `writeFile` operations, and the new bytes of those that change a file.
 
 use std::collections::HashMap;
 
@@ -12,7 +12,7 @@ type TakeStream<'a> = &'a dyn Fn(u64) -> Option<Box<dyn IncomingStream>>;
 
 /// The `writeFile` contents of a plan job (P-13, worker protocol 6): the plan names each one's size and
 /// digest, the bytes come on the binary streams `writeFileStreams` names, one per `writeFile` operation. A
-/// content longer than announced is refused while it arrives; `plan_from_dto` checks the size and
+/// content longer than announced (of an edit: than its new bytes) is refused while it arrives; `plan_from_dto` checks the size and
 /// digest of what was received.
 pub(super) fn receive_write_file_contents(
     job: &WorkerJobPlan,
@@ -26,7 +26,10 @@ pub(super) fn receive_write_file_contents(
     let operations = job.plan.operations.iter().enumerate();
     let expected: Vec<_> = operations
         .filter_map(|(index, operation)| match operation {
-            OperationDto::WriteFile(write) => Some((index, write.size)),
+            OperationDto::WriteFile(write) => {
+                let edit = write.edit.as_ref();
+                Some((index, edit.map_or(write.size, |edit| edit.new_bytes)))
+            }
             _ => None,
         })
         .collect();

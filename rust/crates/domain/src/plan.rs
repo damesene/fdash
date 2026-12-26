@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use fdash_json::WireText;
 
 use crate::conflict::ConflictPolicy;
+use crate::file_edit::FileEdit;
 use crate::ids::PlanId;
 use crate::operation::Operation;
 
@@ -32,6 +33,15 @@ impl Plan {
             || self.operations.iter().any(|operation| {
                 matches!(operation, Operation::Delete { .. } | Operation::EditFile(_))
             })
+    }
+
+    /// The operations that change a file, with their indexes.
+    pub fn edits(&self) -> impl Iterator<Item = (usize, &FileEdit)> {
+        let operations = self.operations.iter().enumerate();
+        operations.filter_map(|(index, operation)| match operation {
+            Operation::EditFile(edit) => Some((index, &**edit)),
+            _ => None,
+        })
     }
 
     /// A copy of the plan in which the edits at the given indexes may separate a file from its other

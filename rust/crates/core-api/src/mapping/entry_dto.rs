@@ -68,6 +68,7 @@ mod tests {
             identity: None,
             born: None,
             born_uncertain: false,
+            links: None,
         }
     }
 

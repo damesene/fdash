@@ -21,6 +21,7 @@ fn file() -> Entry {
         identity: Some("1:10".to_owned()),
         born: Some("7".to_owned()),
         born_uncertain: false,
+        links: None,
     }
 }
 

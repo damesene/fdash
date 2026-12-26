@@ -268,5 +268,6 @@ pub(super) fn new_file(path: &VfsPath, size: Option<u64>, mtime_ms: i64) -> Entr
         identity: None,
         born: None,
         born_uncertain: false,
+        links: None,
     }
 }

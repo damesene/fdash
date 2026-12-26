@@ -1,10 +1,11 @@
 //! `InMemoryVfs` for blocking code.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use bytes::Bytes;
 use fdash_domain::{
-    DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, VfsPath,
+    DirectoryListing, DomainError, DomainErrorCode, Entry, EntryKind, RootCapabilities, VfsPath,
 };
 
 use super::super::recording::lock;
@@ -73,7 +74,9 @@ impl BlockingVfs for InMemoryVfs {
         let born = identity.is_some().then(|| node.born(self.creation_times));
         let (born, born_uncertain) = born.unzip();
         let entry = node.entry(path.clone());
+        let is_file = entry.kind == EntryKind::File;
         Ok(Entry {
+            links: is_file.then(|| node.links.load(Ordering::Relaxed)),
             size: entry.size.filter(|_| self.tells_sizes),
             born,
             born_uncertain: born_uncertain.unwrap_or_default(),

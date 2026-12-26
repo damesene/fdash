@@ -90,6 +90,7 @@ fn entry(json: &Json) -> Entry {
         identity: mark.identity,
         born: mark.born,
         born_uncertain: mark.born_uncertain,
+        links: None,
     }
 }
 

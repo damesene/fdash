@@ -7,6 +7,7 @@ mod file;
 mod file_time;
 mod item_looks;
 mod link_walk;
+mod not_carried;
 #[cfg(target_os = "linux")]
 mod linux;
 mod resolve_error;
@@ -18,8 +19,9 @@ pub use file::File;
 pub use file_time::FileTime;
 pub use item_looks::ItemLooks;
 #[cfg(target_os = "linux")]
-pub use linux::{Folder, Root};
+pub use linux::{Folder, HeldFile, NewVersion, Root};
+pub use not_carried::NotCarried;
 pub use resolve_error::ResolveError;
 pub use stats::{ItemKind, ItemLook, Stats};
 #[cfg(windows)]
-pub use windows::{Folder, Root, Volume, drive_letters, volume_at};
+pub use windows::{Folder, HeldFile, NewVersion, Root, Volume, drive_letters, volume_at};

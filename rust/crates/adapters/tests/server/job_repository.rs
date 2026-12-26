@@ -513,6 +513,7 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             identity: source.identity,
             born: source.born,
             born_uncertain: source.born_uncertain,
+            links: None,
         };
         assert!(!intent.has_landed(Some(&same), None));
 

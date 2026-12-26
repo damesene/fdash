@@ -64,6 +64,6 @@ pub(super) fn run_plan_job(
 
 fn received(job: &WorkerJobPlan, context: &JobContext) -> Result<(JobId, Plan), DomainError> {
     let contents = receive_write_file_contents(job, &|id| context.take_stream(id))?;
-    let plan = plan_from_dto(&job.plan, &contents)?;
+    let plan = plan_from_dto(&job.plan, &contents, &job.file_edits)?;
     Ok((JobId::parse(&job.id)?, plan))
 }

@@ -2,8 +2,8 @@
 
 use fdash_application::ports::JobRepository;
 use fdash_domain::{
-    ClipboardMode, ConflictPolicy, DownloadRun, Job, JobDraft, JobLabel, JobStatus,
-    PlanTemplateDraft, TemplateOperation, TransferDraft, UploadConflictPolicy, UploadFileSpec,
+    ClipboardMode, ConflictPolicy, DownloadRun, EditChange, EditPiece, ExpectedFile, FileContent,
+    FileEdit, FilePart, Job, JobDraft, JobLabel, JobStatus, Operation, Plan, PlanTemplateDraft, TemplateOperation, TransferDraft, UploadConflictPolicy, UploadFileSpec,
     UploadRun, create_download_job, create_upload_job,
 };
 
@@ -49,6 +49,59 @@ fn a_job_with_an_unreadable_plan_or_steps_of_another_format_is_not_resumable() {
             assert!(reason.contains(part), "{reason}");
             assert_eq!(job.plan.is_some(), has_plan);
         }
+    });
+}
+
+/// What the user agreed to in the preview is what runs after a restart, with every number of it.
+#[test]
+fn an_edit_of_a_file_is_stored_whole() {
+    let part = FilePart {
+        offset: 1,
+        length: 9,
+        sha256: [0xc3; 32],
+    };
+    let old = EditPiece::Old {
+        offset: 10,
+        length: 1 << 40,
+    };
+    let picture = EditPiece::File {
+        path: path("/media").child(&byte_name()),
+        part,
+    };
+    let new = |length| EditPiece::New { length };
+    let zeros = EditPiece::Zeros { length: 5 };
+    let expected = ExpectedFile {
+        size: (1 << 40) + 10,
+        mtime_ms: -3,
+        parts: vec![part],
+    };
+    let change = |before: Option<&str>, after: Option<&str>| EditChange {
+        label: "Title".to_owned(),
+        before: before.map(Into::into),
+        after: after.map(Into::into),
+    };
+    let mut edit = FileEdit::new(
+        path("/media").child(&byte_name()),
+        expected,
+        vec![new(2), zeros, picture, old, new(1)],
+        FileContent::new(vec![0, 255, 7]),
+        vec![change(None, Some("a")), change(Some("b"), None)],
+        true,
+    );
+    edit.links = Some(3);
+    edit.may_separate_links = true;
+    let mut plain = edit.clone();
+    (plain.links, plain.may_separate_links, plain.keep_time) = (None, false, false);
+    run(async {
+        let db = JobDatabase::new();
+        let mut job = plan_job("edit");
+        let plan = Plan {
+            operations: [edit, plain].map(|edit| Operation::EditFile(edit.into())).into(),
+            ..(**job.plan.as_ref().unwrap()).clone()
+        };
+        job.plan = Some(plan.into());
+        db.jobs.save(&job).await.unwrap();
+        assert_eq!(db.jobs.get(&id("edit")).await.unwrap().plan, job.plan);
     });
 }
 

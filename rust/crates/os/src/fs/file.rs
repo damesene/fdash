@@ -14,6 +14,16 @@ impl File {
         Self(file)
     }
 
+    #[cfg(target_os = "linux")]
+    pub(super) fn fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        std::os::fd::AsFd::as_fd(&self.0)
+    }
+
+    #[cfg(windows)]
+    pub(super) fn handle(&self) -> std::os::windows::io::BorrowedHandle<'_> {
+        std::os::windows::io::AsHandle::as_handle(&self.0)
+    }
+
     pub fn stats(&self) -> io::Result<Stats> {
         #[cfg(target_os = "linux")]
         return super::linux::stats_of_open(&self.0);
