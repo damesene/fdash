@@ -154,6 +154,13 @@
         flex: 1 1 14em;
         max-width: 30em;
       }
+      /* On a phone the field has a row of its own, and what is said does not move the text. */
+      @media (max-width: 40rem) {
+        #find-field {
+          flex-basis: 100%;
+          max-width: none;
+        }
+      }
       ::highlight(found) {
         background: var(--fd-selected-bg, Mark);
         color: var(--fd-fg, MarkText);
