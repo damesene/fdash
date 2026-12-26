@@ -16,6 +16,7 @@ use super::folder_markers::FolderMarkers;
 use super::folder_views::FolderViews;
 use super::kept_sources::KeptSources;
 use super::progress_tracker::ProgressTracker;
+use super::replace_file::LostParts;
 use super::step_window::StepWindow;
 use super::target_names::NameAnswers;
 use super::types::{ConflictAnswer, ExecutionInput, WhenCancelled};
@@ -41,6 +42,8 @@ pub(super) struct ExecutionState<'a> {
     /// Steps recorded as done whose result is gone.
     pub(super) repeated: HashSet<StepRef>,
     pub(super) warnings: Vec<WireText>,
+    /// Told at the end, once for each kind.
+    pub(super) lost_parts: LostParts,
     /// Operations whose folder could not be checked against its target in the scan phase.
     pub(super) unmarked: HashSet<usize>,
     pub(super) items_skipped: u64,
@@ -51,7 +54,7 @@ pub(super) struct ExecutionState<'a> {
 #[derive(Debug, Clone)]
 pub(super) struct StartedStep {
     seq: u64,
-    operation_index: usize,
+    pub(super) operation_index: usize,
     step_ref: StepRef,
     /// The temporary file of a step that writes; `None` also when its target is a root.
     pub(super) partial: Option<VfsPath>,
@@ -95,6 +98,7 @@ impl<'a> ExecutionState<'a> {
             kept: KeptSources::new(input),
             repeated: HashSet::new(),
             warnings: Vec::new(),
+            lost_parts: LostParts::default(),
             unmarked: HashSet::new(),
             items_skipped: 0,
             seq: 0,

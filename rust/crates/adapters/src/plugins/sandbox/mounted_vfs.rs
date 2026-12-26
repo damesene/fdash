@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, ByteSource, BytesReader, FileWriter, ListOptions, OpenedContent,
+    BlockingVfs, ByteReader, ByteSource, BytesReader, FileReplacement, FileWriter, ListOptions, OpenedContent,
     ReadOptions, RenameOptions, VfsProvider, WriteOptions,
 };
 use fdash_domain::{
@@ -92,6 +92,14 @@ impl BlockingVfs for MountedVfs {
         self.write(path, &mut BytesReader::new(Bytes::new()), options)?;
         let message = "A mount cannot be written in pieces";
         Err(DomainError::new(DomainErrorCode::Unsupported, message))
+    }
+
+    fn open_to_replace(&self, path: &VfsPath) -> Result<Box<dyn FileReplacement>, DomainError> {
+        let message = "This root is read-only";
+        Err(
+            DomainError::new(DomainErrorCode::RootReadOnly, message)
+                .with_details([("path", path.to_string().into())]),
+        )
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

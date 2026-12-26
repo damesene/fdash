@@ -1,0 +1,174 @@
+//! The edit of an existing file (ADR-0049): checked, written beside it as a whole, and put in its place.
+
+use fdash_application::ports::{FileReplacement, NewTime, OriginalFile};
+use fdash_domain::{
+    DomainError, DomainErrorCode, FileEdit, IntendedStep, StepIntent, StepRef, VfsPath,
+};
+use fdash_json::Json;
+
+use super::earlier_attempts::Begun;
+use super::edit_content::{is_expected, is_result, write_pieces};
+use super::execution_state::{ExecutionState, SkipReason, StartedStep, StepPaths};
+use super::item_steps::invalid_target;
+use super::simple_operations::new_file;
+
+/// What becomes of the file.
+#[derive(Debug)]
+enum Edited {
+    Now,
+    /// By an earlier attempt that could not report it.
+    Before,
+    /// It stays as it is, and the user was told.
+    LeftAlone,
+}
+
+impl ExecutionState<'_> {
+    /// Does an edit. A file that is not the expected one, is held by a program, or cannot be written by this
+    /// user stays as it is with a warning, and the job goes on: the others of a plan do not depend on it.
+    /// A full or broken disk ends the job. In every case the file at the path is whole: the old one or the
+    /// new one.
+    pub(super) fn edit_file(&mut self, index: usize, edit: &FileEdit) -> Result<(), DomainError> {
+        let step_ref = StepRef::new(index, &[]);
+        let path = &edit.path;
+        let started = self.start_step(index, &step_ref, Some(path), Some(path));
+        let edited = match self.edit_or_refuse(&started, &step_ref, edit) {
+            Err(error) if concerns_only_the_file(&error) => {
+                self.leave_file(reason_of(&error), &edit.path);
+                Ok(Edited::LeftAlone)
+            }
+            edited => edited,
+        };
+        let paths = StepPaths::only_target(&edit.path);
+        match edited {
+            Ok(Edited::Now) => self.finish_step(&started, paths, edit.new_size()),
+            Ok(Edited::Before) => {
+                self.progress.add_bytes(edit.new_size());
+                self.finish_step(&started, paths, edit.new_size());
+            }
+            Ok(Edited::LeftAlone) => {
+                self.skip_step(&started, paths, SkipReason::Kept);
+                self.progress.add_items(1);
+            }
+            Err(error) => {
+                self.fail_step(&started, paths, &error);
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+
+    fn edit_or_refuse(
+        &mut self,
+        started: &StartedStep,
+        step_ref: &StepRef,
+        edit: &FileEdit,
+    ) -> Result<Edited, DomainError> {
+        let path = &edit.path;
+        let file = self.provider(path)?.open_to_replace(path)?;
+        let original = file.original();
+        if !is_expected(self, &*file, &edit.expected)? {
+            let begun = self.begun_before(step_ref);
+            if let Some(Begun { intent, .. }) = begun
+                && is_result(self, &*file, edit, intent)?
+            {
+                return Ok(Edited::Before);
+            }
+            self.leave_file("it is not the file the plan was made for any more", path);
+            return Ok(Edited::LeftAlone);
+        }
+        if let Some(reason) = refusal(edit, original) {
+            self.leave_file(reason, path);
+            return Ok(Edited::LeftAlone);
+        }
+        // Says itself why.
+        if self.must_keep(path) {
+            return Ok(Edited::LeftAlone);
+        }
+        self.write_edit(started, step_ref, edit, file)?;
+        Ok(Edited::Now)
+    }
+
+    fn write_edit(
+        &mut self,
+        started: &StartedStep,
+        step_ref: &StepRef,
+        edit: &FileEdit,
+        file: Box<dyn FileReplacement>,
+    ) -> Result<(), DomainError> {
+        let path = &edit.path;
+        let now = self.input.clock.now();
+        let (time, mtime_ms) = if edit.keep_time {
+            (NewTime::Keep, file.original().mtime_ms)
+        } else {
+            (NewTime::At(now), now)
+        };
+        // Recorded as it will be, so that a resumed job recognises it.
+        let result = new_file(path, Some(edit.new_size()), mtime_ms);
+        let existing = self.stat(path)?;
+        self.intend(&[IntendedStep {
+            operation_index: started.operation_index,
+            step_ref: step_ref.clone(),
+            source: path.clone(),
+            target: path.clone(),
+            intent: StepIntent::new(&result, Some(&existing), now),
+        }])?;
+        let partial = started.partial.as_ref();
+        let partial = partial.ok_or_else(|| invalid_target(path))?;
+        self.replace_file(file, path, partial, time, |state, file| {
+            write_pieces(state, file, edit)
+        })
+    }
+
+    fn leave_file(&mut self, reason: &str, path: &VfsPath) {
+        self.warn(&format!("Not changed, because {reason}"), path);
+    }
+}
+
+fn refusal(edit: &FileEdit, original: OriginalFile) -> Option<&'static str> {
+    if original.is_read_only {
+        Some("it is read-only")
+    } else if edit.is_left_out(original.links) {
+        Some("it has other names (hard links), which would keep the old content")
+    } else {
+        None
+    }
+}
+
+/// Whether the error says something about this one file, and not about the disk or the job.
+fn concerns_only_the_file(error: &DomainError) -> bool {
+    use DomainErrorCode as Code;
+    match error.code {
+        Code::NotFound
+        | Code::NotADirectory
+        | Code::PermissionDenied
+        | Code::ValidationError
+        | Code::Unsupported
+        | Code::OutsideRoot => true,
+        Code::IoError => {
+            let reason = io_reason(error);
+            matches!(reason, Some("changed" | "EBUSY" | "ETXTBSY" | "loop"))
+        }
+        _ => false,
+    }
+}
+
+fn io_reason(error: &DomainError) -> Option<&str> {
+    match error.details.as_ref()?.get("reason")? {
+        Json::Text(reason) => reason.as_str(),
+        _ => None,
+    }
+}
+
+fn reason_of(error: &DomainError) -> &'static str {
+    match error.code {
+        DomainErrorCode::NotFound | DomainErrorCode::NotADirectory => "it is not there any more",
+        DomainErrorCode::PermissionDenied => "the filesystem does not allow it",
+        DomainErrorCode::ValidationError => "it is a link or no file",
+        DomainErrorCode::Unsupported => {
+            "the system keeps it in a special way (encrypted, or not on this disk)"
+        }
+        DomainErrorCode::OutsideRoot => "its path leads outside the root",
+        _ if io_reason(error) == Some("changed") => "it, or a file it takes something from, was changed or is gone",
+        _ => "another program uses it",
+    }
+}

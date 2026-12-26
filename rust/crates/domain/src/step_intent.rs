@@ -154,7 +154,7 @@ impl ItemMark {
     }
 
     /// Same kind, size and time; a link is made anew when it is copied, so its time says nothing.
-    fn looks_like(&self, entry: &Entry) -> bool {
+    pub fn looks_like(&self, entry: &Entry) -> bool {
         entry.kind == self.kind
             && (self.kind == EntryKind::Symlink
                 || entry.size == self.size

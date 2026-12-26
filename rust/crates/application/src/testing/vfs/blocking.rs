@@ -11,9 +11,10 @@ use fdash_domain::{
 use super::super::recording::lock;
 use super::super::tree::{Node, NodeKind, length};
 use super::new_file::NewFile;
+use super::replacing::MemoryReplacement;
 use super::{InMemoryVfs, STEP, refused};
 use crate::ports::{
-    BlockingVfs, ByteReader, BytesReader, CancelSignal, FileWriter, ListOptions, OpenedContent,
+    BlockingVfs, ByteReader, BytesReader, CancelSignal, FileReplacement, FileWriter, ListOptions, OpenedContent,
     OpenedFile, ReadOptions, RenameOptions, WriteOptions,
 };
 
@@ -149,6 +150,10 @@ impl BlockingVfs for InMemoryVfs {
     ) -> Result<Box<dyn FileWriter>, DomainError> {
         self.check_write(path, options)?;
         Ok(Box::new(NewFile::new(self, path, options)))
+    }
+
+    fn open_to_replace(&self, path: &VfsPath) -> Result<Box<dyn FileReplacement>, DomainError> {
+        Ok(Box::new(MemoryReplacement::open(self, path)?))
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, RootId, VfsPath};
 
 use super::{
-    ByteReader, FileWriter, ListOptions, OpenedContent, ReadOptions, RenameOptions, WriteOptions,
+    ByteReader, FileReplacement, FileWriter, ListOptions, OpenedContent, ReadOptions, RenameOptions, WriteOptions,
 };
 
 /// Access to the files of one root for code that may wait: the job worker, and the thread pool that
@@ -38,6 +38,10 @@ pub trait BlockingVfs: fmt::Debug + Send + Sync {
         path: &VfsPath,
         options: &WriteOptions,
     ) -> Result<Box<dyn FileWriter>, DomainError>;
+    /// Opens an existing file to make a new version of it, which replaces it when it is complete
+    /// (ADR-0049). A link is refused; a file that a program has open to write, or another job replaces, is
+    /// an `IO_ERROR` with the reason `EBUSY`.
+    fn open_to_replace(&self, path: &VfsPath) -> Result<Box<dyn FileReplacement>, DomainError>;
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError>;
     fn rename(
         &self,
