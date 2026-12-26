@@ -10,8 +10,8 @@ use fdash_application::ports::{
 use fdash_application::testing::{Recording, test_path};
 use fdash_application::{CoreEvent, RestartJobs};
 use fdash_domain::{
-    EntryKind, IntendedStep, ItemMark, JobStatus, JobStep, Proof, RecordedOutcome, StepIntent,
-    StepRef,
+    EntryKind, FolderChange, IntendedStep, ItemMark, JobFolder, JobStatus, JobStep, Proof,
+    RecordedOutcome, StepIntent, StepRef,
 };
 
 use super::support::{ONE, TestJobs, copying, done_step};
@@ -110,6 +110,7 @@ fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
                 born: None,
                 born_uncertain: false,
             },
+            replaced: false,
             lookalike: true,
             emptied: false,
             copied: true,
@@ -125,10 +126,16 @@ fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
         ..done_step()
     };
     let steps = vec![step(1), step(2)];
+    let folder = JobFolder {
+        operation_index: 2,
+        path: test_path("/media/old"),
+        change: FolderChange::Removed,
+    };
     for event in [
         WorkerEvent::StepsDone(vec![done(0)]),
         WorkerEvent::StepsIntended { batch: 7, steps },
         WorkerEvent::StepsDone(vec![done(1)]),
+        WorkerEvent::FoldersChanged(vec![folder.clone()]),
     ] {
         worker.last_events.push(event);
     }
@@ -147,6 +154,10 @@ fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
     let recorded = recorded.unwrap().steps.into_iter();
     let outcomes: Vec<_> = recorded.map(|step| step.outcome).collect();
     assert_eq!(outcomes, [ended(0), ended(1), started]);
+    // For a later undo.
+    let kept = test.store.ended_steps_of(&running.id);
+    assert_eq!(kept[1], (done(1), Some(step(1).intent)));
+    assert_eq!(test.store.folders_of(&running.id), [folder]);
     assert_eq!(test.status(&running), JobStatus::Interrupted);
     // The task that listened to the worker has ended with it.
     test.tasks.settle();

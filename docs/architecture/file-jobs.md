@@ -298,6 +298,23 @@ A controlled restart and a shutdown (`docker stop`) ask each worker to stop firs
 and answered too, in the order they came with the steps before them, because the worker waits for the
 answer before it removes a source.
 
+### Kept for a later undo
+
+Undo of a finished job (ADR-0055) is not built yet, but every job already keeps what it will need. None of it changes what a
+resume, a retry or a cancel does: `recorded_steps` leaves the intent of a `done` step with a source out, as if it were gone.
+
+- **The intent of a done step** stays: the mark of the item that was moved, and `replaced` when another item was in its place (not its own
+  name in another case). A delete keeps none.
+- **`ending`**: `renamed`, `copied` or `walked` (a folder that was gone through item by item), only when it is certain.
+- **`made`**: the mark of a written file and of the copy that a move between disks made, as they are after the last change. The
+  move looks at its copy anyway; a written file costs one more look. A copy on its own has none yet.
+- **Folders** besides the steps (domain `JobFolder`): those the job made, with their mark, and those it removed because they were emptied.
+  The worker sends them (`foldersChanged`) before the steps that ended, and waits for no answer, so a kill can lose the last ones.
+  A `mkdir` of a folder that exists records none; nor do uploads and the files of plugin operations.
+
+A retry gets all of it with the recorded steps. `step_records.rs` (`fdash-job-runtime`) kills jobs before and after every change, lets them go on and
+takes them back with nothing but these records.
+
 ## A skipped item stays
 
 A later operation of a plan may rely on an earlier one: copy `a.txt`, then delete it. Nothing deletes or

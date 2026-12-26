@@ -55,6 +55,8 @@ const ItemMarkSchema = z.object({
 /** What a step was about to do, recorded before it began (domain `StepIntent`). */
 const StepIntentSchema = z.object({
   source: ItemMarkSchema,
+  /** The step puts its item in the place of another one, which is lost. */
+  replaced: z.literal(true).optional(),
   lookalike: z.literal(true).optional(),
   emptied: z.literal(true).optional(),
   copied: z.literal(true).optional(),
@@ -355,6 +357,18 @@ export const WorkerStepSchema = z.object({
   status: z.enum(["done", "skipped", "failed"]),
   bytes: z.number().nonnegative(),
   errorCode: ErrorCodeSchema.optional(),
+  /** How a copied, moved or renamed item came to its target (domain `StepEnding`), where that is known. */
+  ending: z.enum(["renamed", "copied", "walked"]).optional(),
+  /** What the step made, as it was found right after it: of a written file and a move between disks. */
+  made: ItemMarkSchema.optional(),
+});
+
+/** A folder a job made or removed besides its steps (domain `JobFolder`). */
+export const WorkerJobFolderSchema = z.object({
+  operationIndex: z.int().nonnegative(),
+  path: VfsPathSchema,
+  /** The folder it made; absent when it removed one. */
+  made: ItemMarkSchema.optional(),
 });
 
 export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
@@ -377,6 +391,8 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
     partial: VfsPathSchema.optional(),
   }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
+  /** Nobody waits for it: a folder that is not recorded is one that no undo touches (ADR-0055). */
+  z.object({ type: z.literal("foldersChanged"), folders: z.array(WorkerJobFolderSchema).min(1) }),
   /**
    * Steps about to begin (brief 7.4). The worker changes nothing for them until the supervisor has
    * stored them and answered `intentsRecorded` with the same `batch`.

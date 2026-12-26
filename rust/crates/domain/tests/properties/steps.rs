@@ -19,6 +19,7 @@ fn intent() -> StepIntent {
             born: None,
             born_uncertain: false,
         },
+        replaced: false,
         lookalike: false,
         emptied: false,
         copied: false,
@@ -37,6 +38,8 @@ fn step(status: JobStepStatus) -> JobStep {
         status,
         bytes: 1,
         error_code: None,
+        ending: None,
+        made: None,
     }
 }
 

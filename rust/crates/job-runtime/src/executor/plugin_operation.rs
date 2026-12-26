@@ -57,8 +57,8 @@ pub(super) fn run_plugin_operation(
     }
     drop(scope);
     let paths = StepPaths {
-        source: None,
         target: operation.declared_outputs.first(),
+        ..StepPaths::default()
     };
     match ran {
         Ok(()) => state.finish_step(&started, paths, 0),

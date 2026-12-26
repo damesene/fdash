@@ -15,9 +15,9 @@ use fdash_application::testing::{
 };
 use fdash_application::use_cases::{UseCaseDeps, UseCases};
 use fdash_domain::{
-    ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, IntendedStep, Job, JobId,
-    JobProgress, JobStatus, JobStep, NewJob, Operation, Plan, StepRef, UserId, UserIdentity,
-    VfsPath, create_plan_job,
+    ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, IntendedStep, Job, JobFolder,
+    JobId, JobProgress, JobStatus, JobStep, NewJob, Operation, Plan, StepIntent, StepRef, UserId,
+    UserIdentity, VfsPath, create_plan_job,
 };
 use fdash_job_runtime::executor::{
     ConflictAnswer, ExecutionInput, ExecutionOutcome, ExecutionReporter, RecordedSteps,
@@ -192,6 +192,7 @@ impl KillableJob {
             job: self,
             cancel: &cancel,
             unconfirmed: Mutex::default(),
+            folders: Mutex::default(),
             partials,
         };
         let outcome = execute_plan(&ExecutionInput {
@@ -210,6 +211,20 @@ impl KillableJob {
         // A worker that ends by itself still tells everything.
         reporter.arrive();
         outcome
+    }
+
+    /// Every ended step, with what it was about to do.
+    pub(crate) fn ended_steps(&self) -> Vec<(JobStep, Option<StepIntent>)> {
+        self.jobs.ended_steps_of(&self.id)
+    }
+
+    /// Steps that no worker reported as ended.
+    pub(crate) fn begun_steps(&self) -> Vec<IntendedStep> {
+        self.jobs.intents_of(&self.id)
+    }
+
+    pub(crate) fn folders(&self) -> Vec<JobFolder> {
+        self.jobs.folders_of(&self.id)
     }
 
     fn recorded(&self) -> RecordedSteps {
@@ -281,6 +296,7 @@ struct Reporter<'a> {
     job: &'a KillableJob,
     cancel: &'a CancelSource,
     unconfirmed: Mutex<Vec<JobStep>>,
+    folders: Mutex<Vec<JobFolder>>,
     /// Temporary files the worker announced.
     partials: &'a Mutex<Vec<VfsPath>>,
 }
@@ -293,6 +309,8 @@ impl Reporter<'_> {
             runtime, jobs, id, ..
         } = self.job;
         runtime.block_on(jobs.save_steps(id, &steps)).unwrap();
+        let folders = std::mem::take(&mut *self.folders.lock().unwrap());
+        runtime.block_on(jobs.save_folders(id, &folders)).unwrap();
     }
 }
 
@@ -305,6 +323,10 @@ impl ExecutionReporter for Reporter<'_> {
 
     fn step_done(&self, step: &JobStep) {
         self.unconfirmed.lock().unwrap().push(step.clone());
+    }
+
+    fn folder_changed(&self, folder: &JobFolder) {
+        self.folders.lock().unwrap().push(folder.clone());
     }
 
     fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) -> bool {

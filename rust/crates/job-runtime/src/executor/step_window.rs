@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use fdash_domain::{
-    DomainError, Entry, IntendedStep, RootKey, StepIntent, StepRef, VfsPath, loose_name_key,
+    DomainError, Entry, IntendedStep, RootKey, StepEnding, StepIntent, StepRef, VfsPath,
+    loose_name_key,
 };
 
 use super::execution_state::{ExecutionState, SkipReason, StartedStep, StepPaths};
@@ -55,8 +56,8 @@ pub(super) enum StepAction {
     /// A rename in its folder.
     Rename,
     /// An earlier attempt made this copy, whose contents are those of the source: only the source is
-    /// left to remove.
-    Finish(Entry),
+    /// left to remove. `replaced`: that attempt put it in the place of another file.
+    Finish { copy: Entry, replaced: bool },
 }
 
 /// A step on one file or link, with everything decided, ready to run.
@@ -83,7 +84,18 @@ impl PreparedStep {
             step_ref: self.step_ref.clone(),
             source: self.source.path.clone(),
             target: self.target.to.clone(),
-            intent: StepIntent::new(source, self.replaced.as_ref(), now),
+            intent: StepIntent {
+                replaced: self.replaces_another(),
+                ..StepIntent::new(source, self.replaced.as_ref(), now)
+            },
+        }
+    }
+
+    /// Whether another item is lost by it, which the item itself under another case of its name is not.
+    fn replaces_another(&self) -> bool {
+        match self.action {
+            StepAction::Finish { replaced, .. } => replaced,
+            _ => self.target.overwrite,
         }
     }
 
@@ -175,7 +187,7 @@ impl ExecutionState<'_> {
                 return Err(error);
             }
             Ok(StepEnd::Copied) if step.removes_source => copied.push((step, started)),
-            Ok(end) => self.end_step(&step, &started, end),
+            Ok(end) => self.end_step(&step, &started, end, None),
         }
         Ok(())
     }
@@ -195,12 +207,12 @@ impl ExecutionState<'_> {
         let mut result = Ok(());
         for (step, started) in copied {
             let compared = match &step.action {
-                StepAction::Finish(copy) => Some((&step.source, copy)),
+                StepAction::Finish { copy, .. } => Some((&step.source, copy)),
                 _ => None,
             };
             let removed = self.remove_copied_source(&step.source, &step.target.to, compared);
             match removed {
-                Ok(()) => self.end_step(step, started, StepEnd::Copied),
+                Ok(made) => self.end_step(step, started, StepEnd::Copied, Some(&made)),
                 Err(error) => {
                     self.fail_step(started, step.paths(), &error);
                     result = result.and(Err(error));
@@ -231,18 +243,26 @@ impl ExecutionState<'_> {
         }
     }
 
-    fn end_step(&mut self, step: &PreparedStep, started: &StartedStep, end: StepEnd) {
-        let bytes = match end {
+    /// `made`: the copy of a move.
+    fn end_step(
+        &mut self,
+        step: &PreparedStep,
+        started: &StartedStep,
+        end: StepEnd,
+        made: Option<&Entry>,
+    ) {
+        let (bytes, ending) = match end {
             StepEnd::Kept => {
                 step.tally.set_partly();
                 self.skip_step(started, step.paths(), SkipReason::Kept);
                 self.progress.add_items(1);
                 return;
             }
-            StepEnd::Copied => step.source.size.unwrap_or(0),
-            StepEnd::Renamed => 0,
+            StepEnd::Copied => (step.source.size.unwrap_or(0), StepEnding::Copied),
+            StepEnd::Renamed => (0, StepEnding::Renamed),
         };
-        self.finish_step(started, step.paths(), bytes);
+        let paths = step.paths().ending(ending).made(made);
+        self.finish_step(started, paths, bytes);
     }
 
     /// One request per root, so a disk can write the files of a group together.

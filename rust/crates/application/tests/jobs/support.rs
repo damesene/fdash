@@ -241,6 +241,8 @@ pub(crate) fn done_step() -> JobStep {
         status: JobStepStatus::Done,
         bytes: 5,
         error_code: None,
+        ending: None,
+        made: None,
     }
 }
 

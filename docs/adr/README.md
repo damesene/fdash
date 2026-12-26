@@ -63,7 +63,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0051](0051-the-core-searches-and-counts-lines-of-text-files.md) | The core searches and counts lines of text files for a viewer                 | Accepted (2026-12-25)                                                       |
 | [0052](0052-a-plugins-page-changes-its-settings.md)              | A plugin's page changes the settings of its plugin                            | Accepted (2026-12-25)                                                       |
 | [0053](0053-settings-for-every-device-and-for-the-phone.md)      | Settings have one value for every device and may have another for the phone   | Proposed (2026-12-26)                                                       |
-| [0055](0055-undo-of-finished-jobs.md) | Undo of a finished job is a guarded plan built from its recorded steps | Accepted (owner, 2026-12-26); its records are built |
+| [0055](0055-undo-of-finished-jobs.md)                            | Undo of a finished job is a guarded plan built from its recorded steps        | Accepted (owner, 2026-12-26); its records are built                         |
 
 ADRs required in milestone M0 (brief section 15.5):
 

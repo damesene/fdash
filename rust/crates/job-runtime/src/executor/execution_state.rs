@@ -6,8 +6,8 @@ use std::sync::Arc;
 use fdash_application::ports::{BlockingVfs, ListOptions};
 use fdash_application::{Question, list_all_entries_blocking};
 use fdash_domain::{
-    DomainError, DomainErrorCode, Entry, EntryName, IntendedStep, JobStep, JobStepStatus, StepRef,
-    VfsPath, partial_file_name,
+    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, FolderChange, IntendedStep,
+    ItemMark, JobFolder, JobStep, JobStepStatus, StepEnding, StepRef, VfsPath, partial_file_name,
 };
 use fdash_json::{Json, WireText};
 
@@ -69,11 +69,13 @@ pub(super) enum SkipReason {
     Kept,
 }
 
-/// What is recorded of an ended step.
+/// What is recorded of an ended step: where it took its item, where it put it, and how.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct StepPaths<'p> {
     pub(super) source: Option<&'p VfsPath>,
     pub(super) target: Option<&'p VfsPath>,
+    pub(super) ending: Option<StepEnding>,
+    pub(super) made: Option<&'p Entry>,
 }
 
 impl<'p> StepPaths<'p> {
@@ -81,7 +83,18 @@ impl<'p> StepPaths<'p> {
         Self {
             source: Some(source),
             target: Some(target),
+            ..Self::default()
         }
+    }
+
+    pub(super) fn ending(self, ending: impl Into<Option<StepEnding>>) -> Self {
+        let ending = ending.into();
+        Self { ending, ..self }
+    }
+
+    /// `made` as it was found after the step, `None` when that cannot be told.
+    pub(super) fn made(self, made: Option<&'p Entry>) -> Self {
+        Self { made, ..self }
     }
 }
 
@@ -259,6 +272,31 @@ impl<'a> ExecutionState<'a> {
             status,
             bytes,
             error_code,
+            ending: paths.ending,
+            made: paths.made.map(ItemMark::of),
+        });
+    }
+
+    /// Records the folder that operation `operation_index` has just made at `path`. One that cannot be looked up
+    /// is not recorded: an undo then leaves it.
+    pub(super) fn folder_made(&self, operation_index: usize, path: &VfsPath) {
+        if let Ok(folder) = self.stat(path)
+            && folder.kind == EntryKind::Directory
+        {
+            let change = FolderChange::Made(ItemMark::of(&folder));
+            self.report_folder(operation_index, path, change);
+        }
+    }
+
+    pub(super) fn folder_removed(&self, operation_index: usize, path: &VfsPath) {
+        self.report_folder(operation_index, path, FolderChange::Removed);
+    }
+
+    fn report_folder(&self, operation_index: usize, path: &VfsPath, change: FolderChange) {
+        self.input.reporter.folder_changed(&JobFolder {
+            operation_index,
+            path: path.clone(),
+            change,
         });
     }
 

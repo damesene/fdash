@@ -32,5 +32,6 @@ mod repeated_creation_time;
 mod replaced_copy;
 mod resumed_plan;
 mod step_order;
+mod step_records;
 mod support;
 mod target_names;

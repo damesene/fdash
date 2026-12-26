@@ -26,6 +26,8 @@ fn step(seq: u64) -> JobStep {
         status: JobStepStatus::Done,
         bytes: 4096,
         error_code: None,
+        ending: None,
+        made: None,
     }
 }
 

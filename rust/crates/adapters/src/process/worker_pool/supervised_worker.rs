@@ -20,7 +20,9 @@ use super::announced_partials::AnnouncedPartials;
 use super::compiled_forms::CompiledForms;
 use super::download_stream::DownloadStream;
 use super::handle::{Command, WorkerLink};
-use super::messages::{answer_message, log_level, step_started, steps_intended, worker_result};
+use super::messages::{
+    answer_message, folders_changed, log_level, step_started, steps_intended, worker_result,
+};
 use super::options::WorkerPoolOptions;
 use super::plugin_jobs::serve_store_request;
 use super::recorded_steps::RecordedStepPager;
@@ -238,6 +240,9 @@ impl SupervisedWorker {
                     }
                 }
                 self.link.emit(WorkerEvent::StepsDone(steps));
+            }
+            WorkerToSupervisor::FoldersChanged(message) => {
+                self.link.emit(folders_changed(&message)?);
             }
             WorkerToSupervisor::StepsIntended(message) => {
                 self.link.emit(steps_intended(&message)?);

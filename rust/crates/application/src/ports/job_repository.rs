@@ -4,8 +4,8 @@ use std::fmt;
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, IntendedStep, Job, JobId, JobStatus, JobStep, PlanId, RecordedStep, StepRef,
-    UserId, VfsPath,
+    DomainError, IntendedStep, Job, JobFolder, JobId, JobStatus, JobStep, PlanId, RecordedStep,
+    StepRef, UserId, VfsPath,
 };
 use fdash_json::WireText;
 
@@ -130,6 +130,10 @@ pub trait JobRepository: fmt::Debug + Send + Sync {
     /// Records ended steps of a job in one batch; each replaces what was recorded of its ref.
     async fn save_steps(&self, job_id: &JobId, steps: &[JobStep]) -> Result<(), DomainError>;
 
+    /// Records folders the job made or removed, atomic per batch; each replaces what was recorded of the same
+    /// folder in the same operation. Only an undo reads them (ADR-0055), a resume does not.
+    async fn save_folders(&self, job_id: &JobId, folders: &[JobFolder]) -> Result<(), DomainError>;
+
     /// Records steps about to begin, atomic per batch. Durable when it returns: the job changes
     /// nothing before that.
     async fn save_intents(&self, job_id: &JobId, steps: &[IntendedStep])
@@ -147,7 +151,7 @@ pub trait JobRepository: fmt::Debug + Send + Sync {
     ) -> Result<RecordedStepPage, DomainError>;
 
     /// Records every step `recorded_steps` answers for `from` as one of `to` too (a retry goes on after
-    /// them). In parts, so a job of millions of steps holds nobody up: until it returns, or after an
+    /// them), with all that is kept of it, and the folders. In parts, so a job of millions of steps holds nobody up: until it returns, or after an
     /// error, `to` may have some of them only and must not run.
     async fn copy_recorded_steps(&self, from: &JobId, to: &JobId) -> Result<(), DomainError>;
 

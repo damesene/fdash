@@ -112,6 +112,8 @@ fn recorded_steps_come_page_by_page_without_the_failed_ones() {
         status,
         bytes: 0,
         error_code: None,
+        ending: None,
+        made: None,
     };
     let recorded = |index: usize, outcome| RecordedStep {
         step_ref: StepRef::new(index, &[]),

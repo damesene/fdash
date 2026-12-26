@@ -103,6 +103,7 @@ impl Coordination {
             while let Some(event) = worker.events.next_claimed().await {
                 match event {
                     WorkerEvent::StepsDone(steps) => self.record_steps(id, &steps).await,
+                    WorkerEvent::FoldersChanged(folders) => self.record_folders(id, &folders).await,
                     WorkerEvent::Log(lines) => self.record_lines(id, lines.take()).await,
                     WorkerEvent::StepsIntended { batch, steps } => {
                         self.record_intents(id, &*worker.handle, batch, &steps)

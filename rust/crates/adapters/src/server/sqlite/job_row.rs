@@ -74,6 +74,7 @@ pub(super) fn job_from_row(row: &Row<'_>) -> rusqlite::Result<StoredJob> {
         Some(problems.join("; ")).filter(|reason| !reason.is_empty() && explicit_reason.is_none());
     let text = |column| row.get::<_, Option<String>>(column);
     let retried_as = text("retried_as")?.map(|id| JobId::parse(&id));
+    let undoes = text("undoes")?.map(|id| JobId::parse(&id));
     let job = Job {
         id: named(row, "id", |id| JobId::parse(id).ok())?,
         kind: named(row, "kind", JobKind::from_text)?,
@@ -93,6 +94,8 @@ pub(super) fn job_from_row(row: &Row<'_>) -> rusqlite::Result<StoredJob> {
         attempt: natural(row, "attempt")?,
         not_resumable: explicit_reason.or_else(|| derived_reason.clone()),
         retried_as: retried_as.and_then(Result::ok),
+        undoes: undoes.and_then(Result::ok),
+        keeps_marks: row.get("marked")?,
     };
     Ok(StoredJob {
         job,
@@ -166,10 +169,11 @@ pub(super) fn save_job(connection: &Connection, job: &Job) -> rusqlite::Result<(
     let mut save = connection.prepare_cached(
         "INSERT INTO jobs (id, kind, status, owner_id, label, plan_json, draft_json, task_json,
            progress_json, error_json, result_json, attempt, created_at, started_at, finished_at,
-           step_ref_format, not_resumable, retried_as, label_json, quiet)
+           step_ref_format, not_resumable, retried_as, label_json, quiet, undoes, marked)
          VALUES (:id, :kind, :status, :owner_id, :label, :plan, :draft, :task, :progress, :error,
            :result, :attempt, :created_at, :started_at, :finished_at, :step_ref_format,
-           :not_resumable, :retried_as, :label_json, coalesce(:quiet, 0))
+           :not_resumable, :retried_as, :label_json, coalesce(:quiet, 0), :undoes,
+           :marked)
          ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, status = excluded.status,
            owner_id = excluded.owner_id, label = excluded.label, plan_json = excluded.plan_json,
            draft_json = excluded.draft_json, task_json = excluded.task_json,
@@ -178,7 +182,7 @@ pub(super) fn save_job(connection: &Connection, job: &Job) -> rusqlite::Result<(
            created_at = excluded.created_at, started_at = excluded.started_at,
            finished_at = excluded.finished_at, not_resumable = excluded.not_resumable,
            retried_as = excluded.retried_as, label_json = excluded.label_json,
-           quiet = coalesce(:quiet, quiet)",
+           quiet = coalesce(:quiet, quiet), undoes = excluded.undoes, marked = excluded.marked",
     )?;
     save.execute(named_params! {
         ":id": job.id.as_str(),
@@ -200,6 +204,8 @@ pub(super) fn save_job(connection: &Connection, job: &Job) -> rusqlite::Result<(
         ":not_resumable": not_resumable,
         ":retried_as": job.retried_as.as_ref().map(JobId::as_str),
         ":label_json": label_json,
+        ":undoes": job.undoes.as_ref().map(JobId::as_str),
+        ":marked": job.keeps_marks,
         // Unknown for a task that cannot be read, which stays what it was.
         ":quiet": job.task.as_deref().map(|task| task.is_quiet),
     })?;

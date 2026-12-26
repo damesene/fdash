@@ -185,6 +185,11 @@ pub struct Job {
     /// Set on a failed job the user retried: the id of the new job that runs its plan again
     /// (`job_retry.rs`). The failed job stays in the history; the jobs bar shows only the retry.
     pub retried_as: Option<JobId>,
+    /// The finished job this one takes back (ADR-0055). Nothing creates such a job yet.
+    pub undoes: Option<JobId>,
+    /// Whether everything an undo has to know was recorded of its steps from the first one on. Not of a job
+    /// that an older version made, nor of a retry of one.
+    pub keeps_marks: bool,
 }
 
 impl Job {
@@ -228,6 +233,8 @@ impl NewJob {
             attempt: 1,
             not_resumable: None,
             retried_as: None,
+            undoes: None,
+            keeps_marks: true,
         }
     }
 }

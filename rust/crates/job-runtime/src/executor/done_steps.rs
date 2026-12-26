@@ -311,6 +311,7 @@ impl<'s, 'a> DoneSteps<'s, 'a> {
         intent.as_ref().is_none_or(|intent| {
             let written = StepIntent {
                 source: intent.source.clone(),
+                replaced: false,
                 lookalike: false,
                 emptied: false,
                 copied: false,

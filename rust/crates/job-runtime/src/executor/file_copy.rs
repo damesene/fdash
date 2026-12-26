@@ -73,7 +73,7 @@ impl ExecutionState<'_> {
         placed
     }
 
-    /// Removes the source of a move that copied, as the last step. It is kept when it is the copy
+    /// Removes the source of a move that copied, as the last step, and answers the copy. The source is kept when it is the copy
     /// itself (two mounts lead to one item, `CYCLE`), when it changed since the copy began, or when the
     /// copy differs. `compared`: for a copy made by an earlier attempt, both items (the source,
     /// the copy) as they were when their contents were found to be the same.
@@ -82,7 +82,7 @@ impl ExecutionState<'_> {
         entry: &Entry,
         target: &VfsPath,
         compared: Option<(&Entry, &Entry)>,
-    ) -> Result<(), DomainError> {
+    ) -> Result<Entry, DomainError> {
         let source = self.stat(&entry.path)?;
         let copy = self.stat(target)?;
         if source.identity.is_some() && source.identity == copy.identity {
@@ -101,7 +101,8 @@ impl ExecutionState<'_> {
             }
             Comparison::Unreadable(error) => return Err(error),
         }
-        self.provider(&entry.path)?.remove(&entry.path, false)
+        self.provider(&entry.path)?.remove(&entry.path, false)?;
+        Ok(copy)
     }
 
     /// The copy has the same size, and the same checksum when configured. One made by an earlier
