@@ -25,14 +25,26 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// True for every plugin plan and every plan containing a delete. Derived, so it always fits the
+    /// True for every plugin plan and every plan containing a delete or an edit. Derived, so it always fits the
     /// operations.
     pub fn requires_confirmation(&self) -> bool {
         matches!(self.origin, PlanOrigin::Plugin { .. })
-            || self
-                .operations
-                .iter()
-                .any(|operation| matches!(operation, Operation::Delete { .. }))
+            || self.operations.iter().any(|operation| {
+                matches!(operation, Operation::Delete { .. } | Operation::EditFile(_))
+            })
+    }
+
+    /// A copy of the plan in which the edits at the given indexes may separate a file from its other
+    /// names (the user ticked them in the preview).
+    #[must_use]
+    pub fn separating_links(&self, agreed: &BTreeSet<usize>) -> Self {
+        let mut plan = self.clone();
+        for (index, operation) in plan.operations.iter_mut().enumerate() {
+            if let Operation::EditFile(edit) = operation {
+                edit.may_separate_links = agreed.contains(&index);
+            }
+        }
+        plan
     }
 
     /// A copy of the plan without the operations at the given indexes (the user deselected them in

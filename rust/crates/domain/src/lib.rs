@@ -11,6 +11,8 @@ mod entry;
 mod entry_name;
 mod errors;
 mod file_content;
+mod file_edit;
+mod file_edit_rules;
 mod identity;
 mod ids;
 mod job;
@@ -53,6 +55,8 @@ pub use entry::{DirectoryListing, Entry, EntryKind, Symlink};
 pub use entry_name::{EntryName, readable_text};
 pub use errors::{DomainError, DomainErrorCode};
 pub use file_content::FileContent;
+pub use file_edit::{EditChange, EditPiece, ExpectedFile, FileEdit, FilePart, Sha256Sum};
+pub use file_edit_rules::{MAX_EDIT_CHANGES, MAX_EDIT_PIECES, MAX_EDIT_TEXT, MAX_PLAN_EDIT_BYTES};
 pub use identity::UserIdentity;
 pub use ids::{JobId, PlanId, ProviderId, RootId, UserId};
 pub use job::{

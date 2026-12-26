@@ -6,6 +6,8 @@ use std::fmt;
 use fdash_json::{Json, from_integer};
 
 use crate::errors::{DomainError, DomainErrorCode};
+use crate::file_edit::FileEdit;
+use crate::file_edit_rules::{MAX_PLAN_EDIT_BYTES, problems_of};
 use crate::mount::{mount_chain, path_lineage};
 use crate::operation::{Operation, OutputKind, PluginOperation};
 use crate::path_key::{path_contains, path_key};
@@ -23,7 +25,7 @@ pub struct PlanValidationContext<'a> {
     /// archive) or directories (a folder to unpack into), from the plugin's manifest; `None` for an
     /// unknown operation.
     pub plugin_output_kind: &'a dyn Fn(&str, &str) -> Option<OutputKind>,
-    /// Maximum size of `WriteFile` content in bytes.
+    /// Maximum size of `WriteFile` content and of the new bytes of an edit.
     pub max_write_file_bytes: u64,
 }
 
@@ -72,7 +74,8 @@ impl PlanValidationContext<'_> {
 /// operation removed (all compared with the root's case sensitivity), no root is moved, renamed or
 /// deleted, and `WriteFile` content is within limits. Paths in mounted roots depend on their source
 /// file: removing it or an ancestor removes them, and reading from an archive that an earlier
-/// operation writes is rejected. A plugin operation declares at least one output, and no output lies
+/// operation writes is rejected. An edited file is not written by an earlier operation, because the edit
+/// was made for what the plugin read. A plugin operation declares at least one output, and no output lies
 /// inside one of its inputs.
 ///
 /// On failure returns `VALIDATION_ERROR` with every issue in `details.issues`, so a preview can show
@@ -85,6 +88,7 @@ pub fn validate_plan(plan: &Plan, context: &PlanValidationContext<'_>) -> Result
         targets: HashMap::new(),
         removed: HashSet::new(),
         written: HashSet::new(),
+        edit_bytes: 0,
     };
     if plan.operations.is_empty() {
         check.invalid("The plan has no operations");
@@ -110,6 +114,8 @@ struct PlanCheck<'a> {
     targets: HashMap<String, i64>,
     removed: HashSet<String>,
     written: HashSet<String>,
+    /// What the edits so far carry.
+    edit_bytes: usize,
 }
 
 impl PlanCheck<'_> {
@@ -142,6 +148,7 @@ impl PlanCheck<'_> {
                 self.invalid("The new name equals the current name");
             }
             Operation::WriteFile { content, .. } => self.content_size(content.len()),
+            Operation::EditFile(edit) => self.file_edit(edit),
             Operation::Plugin(plugin) => self.plugin_operation(plugin),
             Operation::Mkdir { .. } | Operation::Rename { .. } | Operation::Delete { .. } => {}
         }
@@ -164,6 +171,7 @@ impl PlanCheck<'_> {
             | Operation::Rename { path, .. }
             | Operation::Delete { path }
             | Operation::WriteFile { path, .. } => vec![path],
+            Operation::EditFile(edit) => edit.sources().iter().collect(),
             Operation::Plugin(plugin) => plugin
                 .inputs
                 .iter()
@@ -210,6 +218,35 @@ impl PlanCheck<'_> {
             self.invalid(format!(
                 "Content of {bytes} bytes exceeds the limit of {limit}"
             ));
+        }
+    }
+
+    fn file_edit(&mut self, edit: &FileEdit) {
+        for problem in problems_of(edit, self.context.max_write_file_bytes) {
+            self.invalid(problem);
+        }
+        let before = self.edit_bytes;
+        let bytes = edit.new_bytes().saturating_add(edit.text_bytes());
+        self.edit_bytes = before.saturating_add(bytes);
+        if before <= MAX_PLAN_EDIT_BYTES && self.edit_bytes > MAX_PLAN_EDIT_BYTES {
+            self.invalid(format!(
+                "The edits of a plan carry more than {MAX_PLAN_EDIT_BYTES} bytes"
+            ));
+        }
+        let context = self.context;
+        let path = &edit.path;
+        if path.mount().is_some() {
+            self.invalid(format!(
+                "'{path}' lies in an opened file and cannot be edited"
+            ));
+        }
+        if self.written.contains(&context.key(path)) {
+            self.invalid(format!("'{path}' is written by an earlier operation"));
+        }
+        let key = context.key(path);
+        let mut other_files = edit.sources().iter().skip(1);
+        if other_files.any(|other| context.key(other) == key) {
+            self.invalid(format!("A piece of '{path}' names the file itself"));
         }
     }
 

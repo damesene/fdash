@@ -145,7 +145,10 @@ fn core_label(operations: &[Operation]) -> Option<JobLabel> {
             items: items(),
             target: path.parent()?,
         }),
-        Operation::Rename { .. } | Operation::WriteFile { .. } | Operation::Plugin(_) => None,
+        Operation::Rename { .. }
+        | Operation::WriteFile { .. }
+        | Operation::EditFile(_)
+        | Operation::Plugin(_) => None,
     }
 }
 
@@ -157,6 +160,6 @@ fn worked_on(operation: &Operation) -> Option<&VfsPath> {
         | Operation::Rename { path, .. }
         | Operation::Delete { path }
         | Operation::Mkdir { path } => Some(path),
-        Operation::WriteFile { .. } | Operation::Plugin(_) => None,
+        Operation::WriteFile { .. } | Operation::EditFile(_) | Operation::Plugin(_) => None,
     }
 }
