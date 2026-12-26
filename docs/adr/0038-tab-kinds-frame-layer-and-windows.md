@@ -264,7 +264,7 @@ Rejected:
 - **Jobs by their plugin instead of by who started them:** two tabs of one plugin in two windows would both ask.
 - **The whole shell, or a third layout, in the window:** a second place for every rule of the shell.
 
-**Proposed wording for the brief, section 8.7** (for the owner to approve; the brief is unchanged). In "Viewers are tabs", in place of "A viewer's tab
+**Wording for the brief, section 8.7** (approved by the owner on 2026-12-26 and in the brief). In "Viewers are tabs", in place of "A viewer's tab
 can move to a window of its own and back.":
 
 > The tab of a viewer or of a plugin, a described screen as well as a web page, can move to a window of its own and back. What the user was doing goes
