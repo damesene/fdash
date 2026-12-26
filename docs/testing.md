@@ -155,7 +155,7 @@ and the output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits f
 calls `assert_built` (`tests/support/node_build.rs`) first, which says when the build is missing, older than its sources or has type
 errors. That code counts as an input of `pnpm check:rust` (`NODE_INPUTS` in `tooling/rust/check.mjs`).
 
-The job workers of a conformance case with a bad disk (one that hangs, sleeps, refuses calls with an error, is another device or holds the worker at a
+The job workers of a conformance case with a bad disk (one that hangs, sleeps, refuses calls with an error, stores something else than what is written, is another device or holds the worker at a
 rename) are an executable of their own with the cargo feature `disk-faults` (`adapters/src/vfs/disk_faults.rs`). It gets
 its parameters in `FDASH_TEST_DISK`; without the feature it refuses them and the test fails. The suite builds it into
 `rust/target/disk-faults`, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature), and

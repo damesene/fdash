@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
-import { at, type EditOperation, editOf, submitOperations } from "../harness/operations.ts";
+import { at, type EditOperation, editIntoPadding, editOf, submitOperations } from "../harness/operations.ts";
 import { jobIn, resume, retry, stopped, succeeded } from "../harness/requests.ts";
 import { until } from "../harness/until.ts";
 import type { StopPoint } from "../harness/worker-disk.ts";
@@ -12,6 +12,8 @@ const SONGS = ["1.song", "2.song"] as const;
 const MUSIC = "music ".repeat(400_000);
 const OLD = `old ${MUSIC}`;
 const NEW = `new title ${MUSIC}`;
+const PADDED = `TAG:a${"\0".repeat(10)}${MUSIC}`;
+const GROWN = `TAG:newa${"\0".repeat(7)}${MUSIC}`;
 /** More file calls than a job makes for both songs. */
 const MANY_CALLS = 400;
 
@@ -20,15 +22,21 @@ describe("the edit of a file", { timeout: 120_000 }, () => {
   const core = useTestedCore({ plugins: true, workerDisk: true });
   let count = 0;
 
-  async function songs() {
+  /** `padded`: the edits grow a tag into its padding, so that the new files look like the old ones. */
+  async function songs({ padded = false } = {}) {
     count += 1;
     const name = `songs${count}`;
     const folder = join(core().media, name);
     await mkdir(folder);
     const edits: EditOperation[] = [];
     for (const song of SONGS) {
-      await writeFile(join(folder, song), OLD);
-      edits.push(await editOf(join(folder, song), at("media", name, song), 3, "new title"));
+      const [file, path] = [join(folder, song), at("media", name, song)];
+      await writeFile(file, padded ? PADDED : OLD);
+      edits.push(
+        padded
+          ? await editIntoPadding(file, path, "new", { offset: 4, padding: 12 })
+          : await editOf(file, path, 3, "new title"),
+      );
     }
     return { folder, edits };
   }
@@ -36,7 +44,13 @@ describe("the edit of a file", { timeout: 120_000 }, () => {
   /** What each song is; anything but the two whole files is told apart. */
   const stateOf = async (folder: string) => {
     const contents = await Promise.all(SONGS.map((song) => readFile(join(folder, song), "utf8")));
-    return contents.map((text) => (text === OLD ? "old" : text === NEW ? "new" : `broken (${text.length})`));
+    const stateOfText = (text: string) =>
+      text === OLD || text === PADDED
+        ? "old"
+        : text === NEW || text === GROWN
+          ? "new"
+          : `broken (${text.length})`;
+    return contents.map(stateOfText);
   };
 
   /** Runs the edits to `point` and kills the worker or the server; answers the job, or none if it ended before. */
@@ -96,13 +110,20 @@ describe("the edit of a file", { timeout: 120_000 }, () => {
     },
   );
 
-  it.each(["stopAt", "stopAfter"] as const)(
-    "knows after a kill at the rename (%s) what it did",
-    async (moment) => {
-      const { folder, edits } = await songs();
-      const id = await killAt(edits, { [moment]: SONGS[0] } as unknown as StopPoint, "worker");
+  it.each([
+    { moment: "stopAt", victim: "worker", padded: false },
+    { moment: "stopAfter", victim: "worker", padded: false },
+    { moment: "stopAt", victim: "worker", padded: true },
+    { moment: "stopAfter", victim: "worker", padded: true },
+    { moment: "stopAt", victim: "server", padded: true },
+    { moment: "stopAfter", victim: "server", padded: true },
+  ] as const)(
+    "knows after a kill of the $victim at the rename ($moment, padded: $padded) what it did",
+    async ({ moment, victim, padded }) => {
+      const { folder, edits } = await songs({ padded });
+      const id = await killAt(edits, { [moment]: SONGS[0] } as unknown as StopPoint, victim);
       expect(await stateOf(folder)).toEqual([moment === "stopAt" ? "old" : "new", "old"]);
-      expect((await goOn(id ?? "", "worker")).result?.warnings ?? []).toEqual([]);
+      expect((await goOn(id ?? "", victim)).result?.warnings ?? []).toEqual([]);
       await expectDone(folder);
     },
   );

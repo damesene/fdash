@@ -30,6 +30,9 @@ export interface EditOperation {
     readonly parts: readonly [{ readonly offset: number; readonly length: number; readonly sha256: string }];
   };
   readonly text: string;
+  /** The whole new file; without it, `text` stands for the checked part. `null` is `text`. */
+  readonly pieces?: readonly (null | { readonly offset: number; readonly length: number })[];
+  readonly keepTime?: true;
 }
 
 /** The edit that replaces the first `length` bytes of a file of the disk, as it is now, by `text`. */
@@ -43,6 +46,31 @@ export async function editOf(
   const sha256 = createHash("sha256").update(content.subarray(0, length)).digest("hex");
   const parts = [{ offset: 0, length, sha256 }] as const;
   return { type: "editFile", path, expected: { size, mtimeMs: Math.floor(mtimeMs), parts }, text };
+}
+
+/**
+ * The edit that puts `text` at `offset` of a file and takes as many of the zeros at `padding` away, so that the
+ * file keeps its size, its time and what the plan checks of it: nothing but the content tells it from the old one.
+ */
+export async function editIntoPadding(
+  file: string,
+  path: VfsPathDto,
+  text: string,
+  { offset, padding }: { readonly offset: number; readonly padding: number },
+): Promise<EditOperation> {
+  const { size, mtimeMs } = await stat(file);
+  const { length } = Buffer.from(text);
+  const sha256 = createHash("sha256").update(Buffer.alloc(length)).digest("hex");
+  const parts = [{ offset: padding, length, sha256 }] as const;
+  const rest = padding + length;
+  const pieces = [
+    { offset: 0, length: offset },
+    null,
+    { offset, length: padding - offset },
+    { offset: rest, length: size - rest },
+  ];
+  const expected = { size, mtimeMs: Math.floor(mtimeMs), parts };
+  return { type: "editFile", path, expected, text, pieces, keepTime: true };
 }
 
 /** A path in its wire form: the root, then the names (`at("media", "in", "a.txt")`). */
@@ -75,14 +103,14 @@ function operationOfPlugin(operation: TestOperation) {
     case "mkdir":
       return { tag: operation.type, val: { path: ofPlugin(operation.path) } };
     case "editFile": {
-      const { expected, text } = operation;
+      const { expected, text, keepTime = false } = operation;
       const [{ length }] = expected.parts;
-      const pieces = [
-        { tag: "new", val: { tag: "text", val: text } },
-        { tag: "old", val: { offset: length, length: expected.size - length } },
-      ];
+      const whole = operation.pieces ?? [null, { offset: length, length: expected.size - length }];
+      const pieces = whole.map((old) =>
+        old === null ? { tag: "new", val: { tag: "text", val: text } } : { tag: "old", val: old },
+      );
       const changes = [{ label: "Beginning", after: text }];
-      const val = { path: ofPlugin(operation.path), expected, pieces, changes, keepTime: false };
+      const val = { path: ofPlugin(operation.path), expected, pieces, changes, keepTime };
       return { tag: "editFile", val };
     }
     case "writeFile":
