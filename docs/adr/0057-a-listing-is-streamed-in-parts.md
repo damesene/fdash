@@ -1,6 +1,6 @@
-# ADR-0056: A listing is streamed in parts
+# ADR-0057: A listing is streamed in parts
 
-- **Status:** Proposed. Plan and measurements: [listing-in-parts-plan.md](../progress/listing-in-parts-plan.md).
+- **Status:** Accepted (owner, 2026-12-26). Plan and measurements: [listing-in-parts-plan.md](../progress/listing-in-parts-plan.md).
 - **Date:** 2026-12-26
 
 ## Context
@@ -19,7 +19,11 @@ filter, marks and the cursor work on all entries, in web-core now and in one Rus
 3. The client keeps all entries and shows them when the last part is there. There is one way for folders of every size.
 4. Rows are formatted when they are drawn, never for the whole folder.
 5. The HTTP transport compresses JSON and JSON lines. The desktop link does not.
-6. The route is an addition after HTTP 6.3.0.
+6. The `end` carries a tag of the content. A client that sends it back with `known` gets `same` instead of the parts when
+   nothing changed.
+7. The scrollbar stands for the real size of the folder: its length and place follow the number of rows and the row
+   height, in folders of any size (owner's condition).
+8. The route is an addition after HTTP 6.3.0.
 
 ## Alternatives considered
 

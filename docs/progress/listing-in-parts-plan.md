@@ -1,9 +1,9 @@
 # Large folders: a listing in parts
 
-Plan, 2026-12-26, on `dev` at `8a72fba3`, with [ADR-0056](../adr/0056-a-listing-is-streamed-in-parts.md) (Proposed). Nothing is
-built. "Measured" is a throwaway trial on the Windows workstation: release core, headless Chromium, private memory of
-one process, medians. Two other agents used the machine, so times moved by up to 1.8 times between series; compare within a
-table. Memory hardly moved. "Estimate" is not measured.
+Plan, 2026-12-26, on `dev` at `8a72fba3`, with [ADR-0057](../adr/0057-a-listing-is-streamed-in-parts.md) (Accepted by the
+owner on 2026-12-26, answers in section 9). It merges after 0.11.0; section 10 says what is built. "Measured" is a
+throwaway trial on the Windows workstation: release core, headless Chromium, private memory of one process, medians. Two
+other agents used the machine, so times moved by up to 1.8 times between series; compare within a table. Memory hardly moved. "Estimate" is not measured.
 
 Sizes are guesses of changed lines with tests: S under 300, M 300 to 1,000, L 1,000 to 2,000.
 
@@ -217,11 +217,19 @@ Steps 1 and 4 do not depend on the others. Nothing here has to be in HTTP 6.3.0 
 
 ## 9. Questions for the owner
 
+Answered on 2026-12-26: all as recommended. Nothing of this goes into 0.11.0. Condition: the scrollbar has to match the real
+size of the folder as well as possible, shown by tests of its length and place, of jumps, reload, filter and density.
+
 1. **Is about 155 MB instead of 225 MB for the page enough, or must it be near 85 MB, which only pages (B) give?**
    Recommended: enough. B costs most of the listing logic, twice, and moves part of the memory to the core.
-2. **Step 1 before 0.11.0?** Recommended: yes. It is small, touches no API and removes a third of the waiting.
+2. **Step 1 before 0.11.0?** Recommended: yes. It is small, touches no API and removes a third of the waiting. (Decided
+   otherwise with the answers: after it.)
 3. **Compression in the core (step 4) or only in the Caddy example?** Recommended: in the core, so every installation has
    it; a line in the example can come at once.
 4. **"Nothing changed" (step 6) with steps 2 and 3?** Recommended: yes for the tag in the route, so the contract is complete;
    the web app may use it later.
 5. **Rows only when the folder is complete, with a running count before?** Recommended: yes, so rows never jump.
+
+## 10. What is built
+
+Nothing yet.
