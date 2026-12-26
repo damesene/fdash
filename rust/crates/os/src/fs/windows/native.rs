@@ -3,7 +3,9 @@
 use std::ffi::OsStr;
 use std::io;
 use std::os::windows::ffi::OsStrExt as _;
-use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
+use std::os::windows::io::{
+    AsHandle as _, AsRawHandle, BorrowedHandle, FromRawHandle as _, OwnedHandle,
+};
 use std::ptr;
 
 use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
@@ -33,14 +35,40 @@ pub(super) enum Disposition {
     Create,
 }
 
-/// Opens the item `name` in `folder`, or the folder itself for an empty name. A link is opened itself.
-/// `options` are further `FILE_*` options of `NtCreateFile`.
+/// How an item is opened.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Opening {
+    pub(super) access: Access,
+    /// What others may open it for meanwhile: `FILE_SHARE_READ`, ...
+    pub(super) share: u32,
+    pub(super) disposition: Disposition,
+    /// Further `FILE_*` options of `NtCreateFile`.
+    pub(super) options: u32,
+}
+
+/// Opens the item `name` in `folder`, or the folder itself for an empty name, and lets everybody else open
+/// it too. A link is opened itself.
 pub(super) fn open_at(
     folder: &OwnedHandle,
     name: &OsStr,
     access: Access,
     disposition: Disposition,
     options: u32,
+) -> io::Result<OwnedHandle> {
+    let opening = Opening {
+        access,
+        share: FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        disposition,
+        options,
+    };
+    open_with(folder.as_handle(), name, &opening)
+}
+
+/// Opens the item `name` in `folder`; also the stream `:name` of an open file.
+pub(super) fn open_with(
+    folder: BorrowedHandle<'_>,
+    name: &OsStr,
+    opening: &Opening,
 ) -> io::Result<OwnedHandle> {
     let mut handle = ptr::null_mut();
     let mut status_block = IO_STATUS_BLOCK::default();
@@ -49,17 +77,17 @@ pub(super) fn open_at(
         unsafe {
             NtCreateFile(
                 &raw mut handle,
-                access | SYNCHRONIZE,
+                opening.access | SYNCHRONIZE,
                 attributes,
                 &raw mut status_block,
                 ptr::null(),
                 FILE_ATTRIBUTE_NORMAL,
-                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                match disposition {
+                opening.share,
+                match opening.disposition {
                     Disposition::Open => FILE_OPEN,
                     Disposition::Create => FILE_CREATE,
                 },
-                options
+                opening.options
                     | FILE_OPEN_REPARSE_POINT
                     | FILE_OPEN_FOR_BACKUP_INTENT
                     | FILE_SYNCHRONOUS_IO_NONALERT,
@@ -81,7 +109,7 @@ pub(super) fn query_by_name(
     let mut found = FILE_STAT_INFORMATION::default();
     let size = u32::try_from(size_of_val(&found)).map_err(io::Error::other)?;
     let mut status_block = IO_STATUS_BLOCK::default();
-    let status = by_name(folder, name, |attributes| {
+    let status = by_name(folder.as_handle(), name, |attributes| {
         // SAFETY: every pointer is to a value that lives until the call returns, the size is that of
         // `found`, whose type belongs to the class; the folder is open.
         unsafe {
@@ -99,7 +127,7 @@ pub(super) fn query_by_name(
 
 /// Makes a call that takes the item `name` in `folder`, or the folder itself for an empty name.
 fn by_name(
-    folder: &OwnedHandle,
+    folder: BorrowedHandle<'_>,
     name: &OsStr,
     call: impl FnOnce(*const OBJECT_ATTRIBUTES) -> NTSTATUS,
 ) -> io::Result<NTSTATUS> {
@@ -122,31 +150,52 @@ fn by_name(
     Ok(call(&raw const attributes))
 }
 
-/// Renames the open `item` to `name` in `folder`. A replaced file goes at once, also when it is open.
+/// Which of the two requests to rename a filesystem answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RenameRequest {
+    /// A replaced file goes at once, also when it is open.
+    Posix,
+    /// The older one, which replaces no open file: FAT and some network shares know only that.
+    Plain,
+}
+
+/// Renames the open `item` to `name` in `folder`.
 pub(super) fn rename_to(
-    item: &OwnedHandle,
-    folder: &OwnedHandle,
+    item: &impl AsRawHandle,
+    folder: BorrowedHandle<'_>,
     name: &OsStr,
     replace: bool,
 ) -> io::Result<()> {
+    rename_by(item, folder, name, replace)?.1
+}
+
+/// [`rename_to`], which also tells how the filesystem took it.
+pub(super) fn rename_by(
+    item: &impl AsRawHandle,
+    folder: BorrowedHandle<'_>,
+    name: &OsStr,
+    replace: bool,
+) -> io::Result<(RenameRequest, io::Result<()>)> {
     let flags = if replace {
         FILE_RENAME_REPLACE_IF_EXISTS
     } else {
         0
     };
     let posix = flags | FILE_RENAME_POSIX_SEMANTICS;
-    match set_name(item, folder, name, posix, FileRenameInformationEx)? {
-        // The filesystem (FAT, a network share) knows only the older request.
-        STATUS_INVALID_PARAMETER | STATUS_NOT_SUPPORTED | STATUS_INVALID_INFO_CLASS => {
-            checked(set_name(item, folder, name, flags, FileRenameInformation)?)
-        }
-        status => checked(status),
-    }
+    Ok(
+        match set_name(item, folder, name, posix, FileRenameInformationEx)? {
+            STATUS_INVALID_PARAMETER | STATUS_NOT_SUPPORTED | STATUS_INVALID_INFO_CLASS => {
+                let status = set_name(item, folder, name, flags, FileRenameInformation)?;
+                (RenameRequest::Plain, checked(status))
+            }
+            status => (RenameRequest::Posix, checked(status)),
+        },
+    )
 }
 
 fn set_name(
-    item: &OwnedHandle,
-    folder: &OwnedHandle,
+    item: &impl AsRawHandle,
+    folder: BorrowedHandle<'_>,
     name: &OsStr,
     flags: u32,
     class: i32,
@@ -181,7 +230,7 @@ fn set_name(
     })
 }
 
-fn checked(status: NTSTATUS) -> io::Result<()> {
+pub(super) fn checked(status: NTSTATUS) -> io::Result<()> {
     if status >= 0 {
         return Ok(());
     }

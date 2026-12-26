@@ -214,7 +214,7 @@ impl Worker {
             SupervisorToWorker::RecordedSteps(page) => return self.recorded_steps(&page),
             SupervisorToWorker::Cancel(_) => return self.cancel(),
             SupervisorToWorker::IntentsRecorded(recorded) => {
-                context.steps.recorded(recorded.batch);
+                context.steps.recorded(recorded.batch, !recorded.failed);
             }
             SupervisorToWorker::Answer(answer) => {
                 let resolution = Answer::Conflict {

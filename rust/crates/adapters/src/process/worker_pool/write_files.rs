@@ -1,4 +1,4 @@
-//! The contents of `writeFile` operations, sent to the worker as byte streams.
+//! The contents of `writeFile` operations and the new bytes of edits, sent to the worker as byte streams.
 
 use std::sync::Arc;
 
@@ -20,8 +20,10 @@ impl WriteFileContents {
         let mut contents = Vec::new();
         let mut announced = Vec::new();
         for (index, operation) in plan.operations.iter().enumerate() {
-            let Operation::WriteFile { content, .. } = operation else {
-                continue;
+            let content = match operation {
+                Operation::WriteFile { content, .. } => content,
+                Operation::EditFile(edit) => &edit.content,
+                _ => continue,
             };
             let stream = process.open_stream();
             announced.push(WriteFileStream {

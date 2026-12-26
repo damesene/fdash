@@ -104,6 +104,7 @@ describe("plugin operations on the wire", () => {
           requiresConfirmation: false,
         },
         writeFileStreams: [],
+        fileEdits: [],
         roots: [
           { id: "media", capabilities: caps(true), provider: { type: "local", osPath: "/data/media" } },
         ],

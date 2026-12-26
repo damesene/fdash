@@ -7,6 +7,7 @@ use fdash_json::Json;
 
 use crate::entry_name::EntryName;
 use crate::file_content::FileContent;
+use crate::file_edit::FileEdit;
 use crate::vfs_path::VfsPath;
 
 /// One filesystem mutation. Operations are only ever executed by the core job runtime.
@@ -38,6 +39,8 @@ pub enum Operation {
         path: VfsPath,
         content: FileContent,
     },
+    /// A change of an existing file of any size (ADR-0049).
+    EditFile(Box<FileEdit>),
     Plugin(PluginOperation),
 }
 
@@ -74,6 +77,7 @@ text_enum! {
         Rename = "rename",
         Delete = "delete",
         WriteFile = "writeFile",
+        EditFile = "editFile",
         Plugin = "pluginOperation",
     }
 }
@@ -87,6 +91,7 @@ impl Operation {
             Self::Rename { .. } => OperationType::Rename,
             Self::Delete { .. } => OperationType::Delete,
             Self::WriteFile { .. } => OperationType::WriteFile,
+            Self::EditFile(_) => OperationType::EditFile,
             Self::Plugin(_) => OperationType::Plugin,
         }
     }
@@ -95,6 +100,7 @@ impl Operation {
     pub fn targets(&self) -> Cow<'_, [VfsPath]> {
         match self {
             Self::Mkdir { path } | Self::WriteFile { path, .. } => from_ref(path).into(),
+            Self::EditFile(edit) => from_ref(&edit.path).into(),
             Self::Copy { to, .. } | Self::Move { to, .. } => from_ref(to).into(),
             Self::Rename { path, new_name } => {
                 let target = path.parent().map(|parent| parent.child(new_name));
@@ -121,6 +127,7 @@ impl Operation {
             Self::Copy { from, .. } | Self::Move { from, .. } => from_ref(from),
             Self::Rename { path, .. } | Self::Delete { path } => from_ref(path),
             Self::Mkdir { .. } | Self::WriteFile { .. } => &[],
+            Self::EditFile(edit) => edit.sources(),
             Self::Plugin(operation) => &operation.inputs,
         }
     }

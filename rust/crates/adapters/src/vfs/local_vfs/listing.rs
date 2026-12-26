@@ -127,6 +127,7 @@ impl LocalVfs {
             identity: None,
             born: None,
             born_uncertain: false,
+            links: None,
             path,
         }
     }
@@ -240,6 +241,7 @@ fn with_identity(entry: Entry, stats: &Stats) -> Entry {
         identity: identity_of(stats),
         born,
         born_uncertain,
+        links: Some(stats.links),
         ..entry
     }
 }

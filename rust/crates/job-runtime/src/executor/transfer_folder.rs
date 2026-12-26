@@ -39,7 +39,7 @@ impl Transfer<'_, '_> {
             is_source,
             ..
         } = match self.state.decide(entry, to, self.taking())? {
-            Decision::Write(destination) => destination,
+            Decision::Write(destination) => *destination,
             Decision::Skip(reason) => return self.skip(item, to, None, reason),
         };
         let moves = self.mode == TransferMode::Move;

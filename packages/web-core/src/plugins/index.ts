@@ -42,6 +42,18 @@ export { type FrameRenditionAnswer, frameRendition } from "./frame-rendition.ts"
 export { FRAME_THEME_TOKENS } from "./frame-theme-tokens.ts";
 export { mayOpenAsFolder } from "./mount-match.ts";
 export { pageSettings, pageSettingsProblem } from "./page-settings.ts";
+export { editedBytes, editOf, linkedEdits } from "./plan-edits.ts";
+export {
+  isPlanRowIn,
+  type PlanChange,
+  type PlanFilter,
+  type PlanFilterId,
+  type PlanGroup,
+  type PlanNotice,
+  type PlanRow,
+  planFilters,
+  planRows,
+} from "./plan-outline.ts";
 export {
   newlyAutoDisabled,
   orderedPlugins,

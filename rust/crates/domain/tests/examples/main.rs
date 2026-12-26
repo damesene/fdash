@@ -8,6 +8,7 @@ mod conflict;
 mod content_probe;
 mod download_job;
 mod entry_name;
+mod file_edit;
 mod job_factory;
 mod job_label;
 mod job_retry;

@@ -93,10 +93,10 @@ impl Transfer<'_, '_> {
         let decision = if renames || can_copy(self.state, &entry, &to) {
             self.state.decide(&entry, &to, self.taking())?
         } else {
-            Decision::Write(Destination::free(to.clone()))
+            Decision::Write(Destination::free(to.clone()).into())
         };
         let destination = match decision {
-            Decision::Write(destination) => destination,
+            Decision::Write(destination) => *destination,
             Decision::Skip(reason) => return self.skip(item, &to, Some(&entry), reason),
         };
         // The items of a folder being walked are named through it, never through a link in it.

@@ -58,7 +58,8 @@ two items are the same.
 A step has one of three recorded states (`job_steps`, schema version 8): `started`, `done`, `skipped`.
 Before it changes anything, the worker sends the step's target and an intent (domain `StepIntent`:
 kind, size, time, identity and creation time of the source, and `lookalike` when the target already held an item
-like it) as `stepsIntended`, and waits for `intentsRecorded`, sent when SQLite has it. Steps that ended
+like it) as `stepsIntended`, and waits for `intentsRecorded`, sent when SQLite has it. An `editFile` sends its
+intent only right before the rename (see "Replacing a file by its new version"). Steps that ended
 go out before new intents, on the same ordered channel, so what a step did is stored before a later
 one uses its names again (`one` renamed to `three`, then `two` to `one`). A delete after another kind
 of step is recorded the same way, because it may remove that step's result; deletes before it that
@@ -323,6 +324,76 @@ another root or a link. A `writeFile` names no source, so its skip protects noth
 copy that keeps its size and its time (within 2 s) is not seen. When a plan copies a copy and deletes both
 sources, a lost second copy is not made again from the first source; what is left of the sources is kept.
 
+## Replacing a file by its new version
+
+An `editFile` (ADR-0049, `executor/edit_file.rs`) and a `writeFile` over an existing file go through one port,
+`FileReplacement` (`local_vfs/replacing.rs`). At every moment the path holds the whole old file or the whole new one;
+nothing is written into the old one.
+
+1. **Open and hold.** The user has to be allowed to write the file, although the rename alone would not ask that: Linux asks
+   `faccessat`, Windows the access list by opening it to write. The new version gets the name that the folder holds, so a
+   plan that names `A.MP3` does not rename `a.mp3`; the name of the plan must then still stand for that same file. The file is opened without following a link. Windows: no other program may write to it meanwhile, and one
+   that has it open to write already makes the file "busy". Linux: `flock`, which only fdash heeds, and a lease, which
+   tells that a program wants to write (only on own files and local filesystems).
+2. **Compare with the plan.** Size, time, and the SHA-256 of every `expected` part.
+3. **Write beside it** under the announced partial name, then carry over what belongs to the file, sync, and read it back from the
+   disk to compare it with the hash of what was written (`verifyFailed`).
+4. **Record the intent** of an edit: the SHA-256 of the whole new file and the mark of the old one (`EditMarks`). SQLite syncs this
+   record to the disk (`lasting_transaction`), so that a power cut does not lose it after the rename. Without the record there is
+   no rename, and the job fails.
+5. **Look again** by name: the same item with the same size, modification and change time, and nobody waiting to write. Then
+   rename over it at once, and sync the folder (Windows: the file).
+
+| Belongs to the file                       | Linux                                                       | Windows                             |
+| ----------------------------------------- | ----------------------------------------------------------- | ----------------------------------- |
+| Mode or attributes, access list           | carried (the access list as extended attribute)             | carried, also hidden and system     |
+| Owner and group                           | carried when the server may give files away, else a warning | carried when it may, else a warning |
+| Extended attributes, alternate streams    | carried, a warning for each kind the filesystem refuses     | carried                             |
+| Creation time                             | cannot be set                                               | carried                             |
+| File number, hard links, short name (8.3) | new                                                         | new                                 |
+
+What could not be carried is told once per kind, with the first file and the number of the others.
+
+**Nobody gets more access than before.** On Windows a new version whose access list does not have the entries of the old one is not put in
+place: an edit leaves the file, and a `writeFile` takes the older way below, with its warning. Where the filesystem refuses the rights to change owner and
+access list (a network share with the permission "Change"), the partial file is opened without them, and the same rule decides.
+
+**What leaves one file as it is, with a warning, and lets the job go on:** changed since the plan, gone, held by a program, read-only,
+a link, forbidden, encrypted or not on this disk, more than one name (hard links) without the user's choice (`separateHardLinks`),
+and a `file` piece whose source changed. A full or failing disk ends the job. The free space is asked for the largest new
+file, not for all of them, because each old one goes before the next begins.
+
+**After a kill** the partial file is removed as every other. Size, time and the checked parts do not tell the old file from the new one: with
+`keepTime`, a tag that grows into its padding keeps all three. So a resumed or retried edit asks its record:
+
+| Recorded             | Found                                                     | Result                   |
+| -------------------- | --------------------------------------------------------- | ------------------------ |
+| no intent            | the file that the plan expects                            | made: no rename happened |
+| no intent            | another one                                               | left, with a warning     |
+| an intent with marks | the SHA-256 of the whole file is that of the new one      | done                     |
+| an intent with marks | certainly the old file (its mark), as the plan expects it | made                     |
+| an intent with marks | anything else                                             | left, with a warning     |
+| an intent without    | anything                                                  | left, with a warning     |
+
+When the file cannot be opened or read then (a program holds it), it stays too, and the warning does not say that it was not changed.
+
+The checksum needs no file numbers or creation times, so it holds on FAT and network shares too. A `writeFile` needs none of this: its
+content is all in the plan, so doing it twice makes the same file. Only an edit reads what it replaces.
+
+Known limits:
+
+- On Linux a program that opens the old file between the last look and the rename (some microseconds), or any time on a
+  filesystem without leases, keeps the old file open, and what it writes is lost with it.
+- FAT and some network shares on Windows replace no open file. There, and only when the rename says that the open file is the reason, the old file is let go and looked at again, so the
+  same gap exists.
+- A change that keeps size, modification time and the checked parts is not seen before the job; during it, Linux shows it by the
+  change time and Windows forbids it.
+- Reading back may be answered by the disk's own cache, and a disk that confirms a sync it did not do can lose the new file in a power cut.
+- When the sync after the rename fails (`notSynced`), the step fails although the new file is in place; a retry sees that by the checksum.
+- A resume reads the whole file of an interrupted edit once.
+- Where the system cannot hold and replace the file at all, a `writeFile` falls back to the older way (partial file and rename)
+  and warns that permissions and attributes were not kept. An edit never does.
+
 ## Groups of steps
 
 `StepWindow` runs files and links in groups of at most 64 steps or 8 MiB: one intent message and one
@@ -455,9 +526,11 @@ The job's thread has a stack of 64 MiB, because the executor goes down a tree by
 and on real folders),
 `repeated_creation_time` (the same where the new item has the creation time of the old one too),
 `dependent_operations` (later operations that rely on a step the kill or the user's file prevented),
-`folder_order` (a folder or link that goes after files in it), `step_order`, `fewer_calls`, and `killed_plan`, which kills
+`folder_order` (a folder or link that goes after files in it), `edited_file` and `edited_file_local` (edits, in memory and on real
+folders), `step_order`, `fewer_calls`, and `killed_plan`, which kills
 the job before and after every single change of its plans, resumes and expects the files of an undisturbed run.
-`rust/crates/adapters/tests/vfs/`: `overlapping_roots`, `item_identity`, `held_files`, `file_time`. With real workers
-the conformance cases `overlapping-roots`, `job-isolation` and `killed-worker`, and with `--faults` `killed-jobs`,
+`rust/crates/os/tests/`: what a new version takes over. `rust/crates/adapters/tests/vfs/`: `overlapping_roots`, `item_identity`, `held_files`, `file_time`. With real workers
+the conformance cases `edited-files`, `overlapping-roots`, `job-isolation` and `killed-worker`, and with `--faults` `killed-edits` (killed at
+every single file call), `killed-jobs`,
 `killed-retries`, `random-kills`, `hung-disk`, `sleeping-disk` and `slow-call`.
 A clean end of the server: `rust/crates/server/tests/shutdown.rs`; heartbeats and cancel: `rust/crates/server/tests/worker_files.rs`.

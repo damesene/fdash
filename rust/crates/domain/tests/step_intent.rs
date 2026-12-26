@@ -24,6 +24,7 @@ fn file(born: Option<&str>, born_uncertain: bool) -> Entry {
         identity: Some("1:10".to_owned()),
         born: born.map(str::to_owned),
         born_uncertain,
+        links: None,
     }
 }
 

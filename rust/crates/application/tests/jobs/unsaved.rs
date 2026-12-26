@@ -1,5 +1,7 @@
 //! The coordinator with a store that fails.
 
+use std::sync::atomic::Ordering;
+
 use fdash_application::ports::{JobScheduler, WorkerEvent};
 use fdash_application::testing::test_path;
 use fdash_domain::{
@@ -86,12 +88,22 @@ fn stores_the_steps_a_worker_is_about_to_begin_before_it_may() {
             emptied: false,
             copied: false,
             proof: Proof::Strong,
+            edit: None,
         },
     };
     let steps = vec![step.clone()];
-    test.emit(&copying, WorkerEvent::StepsIntended { batch: 7, steps });
+    let intended = |batch| WorkerEvent::StepsIntended {
+        batch,
+        steps: steps.clone(),
+    };
+    test.emit(&copying, intended(7));
     assert_eq!(test.store.intents_of(&copying.id), [step]);
-    assert_eq!(test.worker(&copying).recorded_batches.all(), [7]);
+    assert_eq!(test.worker(&copying).recorded_batches.all(), [(7, true)]);
+    // An edit is not made without its record, so the worker has to know.
+    test.store.refuses_intents.store(true, Ordering::SeqCst);
+    test.emit(&copying, intended(8));
+    let answered = test.worker(&copying).recorded_batches.all();
+    assert_eq!(answered, [(7, true), (8, false)]);
 }
 
 #[test]

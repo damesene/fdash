@@ -14,6 +14,8 @@ mod blocking;
 mod contents;
 mod new_file;
 mod provider;
+mod reading;
+mod replacing;
 mod target;
 
 use target::Target;

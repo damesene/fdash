@@ -6,6 +6,7 @@
 //! adds. Texts that the domain keeps as `String` (ids, step refs) are refused when they hold a lone
 //! surrogate; messages for people have U+FFFD in its place.
 
+mod file_edit_dto;
 mod job_event_dto;
 mod job_label_dto;
 mod numbers;
@@ -16,6 +17,7 @@ mod settings_values;
 mod step_record_dto;
 mod values;
 
+pub use file_edit_dto::{file_edits_to_dto, file_part, sha256_from_text, sha256_text};
 pub use job_event_dto::{
     error_from_dto, error_to_dto, progress_from_dto, progress_to_dto, question_from_dto,
     question_to_dto, result_to_dto, step_from_dto, step_to_dto, worker_result_from_dto,

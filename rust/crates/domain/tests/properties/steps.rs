@@ -23,6 +23,7 @@ fn intent() -> StepIntent {
         emptied: false,
         copied: false,
         proof: Proof::Strong,
+        edit: None,
     }
 }
 

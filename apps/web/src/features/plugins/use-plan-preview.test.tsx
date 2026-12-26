@@ -41,6 +41,20 @@ function setup() {
 }
 
 describe("usePlanPreview", () => {
+  it("names the files with other names that the user ticked, which the core leaves alone otherwise", async () => {
+    const { result, submitJob, decide, answer } = setup();
+    const costs = { oldSize: 1, newBytes: 1, bytesToWrite: 1 };
+    const edit = { ...costs, hardLinks: 2, takesFrom: [], changes: [], keepsTime: false };
+    const path = { rootId: "media", segments: ["a.mp3"] };
+    const operation = { type: "writeFile" as const, path, size: 1, sha256: "0".repeat(64), edit };
+    decide(false);
+    act(() => void result.current.showPlan({ ...plan, operations: [operation, operation] }));
+    decide(true, [1]);
+    const body = { planId: "plan-1", excludedOperations: [1], separateHardLinks: [0] };
+    expect(submitJob.mock.calls).toEqual([[{ body }]]);
+    await answer(started);
+  });
+
   it("keeps the plan with the reason when the core refuses it, and closes it once the job started", async () => {
     const { result, submitJob, notice, decide, answer } = setup();
     decide(true, [0]);

@@ -46,7 +46,7 @@ impl Destination {
 /// What to do with one item whose target may exist.
 #[derive(Debug, Clone)]
 pub(super) enum Decision {
-    Write(Destination),
+    Write(Box<Destination>),
     Skip(SkipReason),
 }
 
@@ -76,7 +76,7 @@ impl ExecutionState<'_> {
         let mut destination = Destination::free(to.clone());
         let existing = match self.stat(to) {
             Err(error) if error.code == DomainErrorCode::NotFound => {
-                return Ok(Decision::Write(destination));
+                return Ok(Decision::Write(destination.into()));
             }
             existing => existing?,
         };
@@ -86,12 +86,12 @@ impl ExecutionState<'_> {
             }
             destination.is_source = true;
             destination.existing = Some(existing);
-            return Ok(Decision::Write(destination));
+            return Ok(Decision::Write(destination.into()));
         }
         let are_folders = [source, &existing].map(|entry| entry.kind == EntryKind::Directory);
         if are_folders == [true, true] {
             destination.existing = Some(existing);
-            return Ok(Decision::Write(destination));
+            return Ok(Decision::Write(destination.into()));
         }
         let may_replace = !matches!(
             self.input.plan.conflict_policy,
@@ -112,7 +112,7 @@ impl ExecutionState<'_> {
             }
             ConflictResolution::Rename => destination.to = self.free_name(to)?,
         }
-        Ok(Decision::Write(destination))
+        Ok(Decision::Write(destination.into()))
     }
 
     /// Whether both paths lead to one directory entry; two hard links are two.

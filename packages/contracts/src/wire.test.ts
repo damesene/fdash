@@ -258,6 +258,7 @@ describe("worker IPC protocol", () => {
         attempt: 1,
         plan,
         writeFileStreams: [{ operationIndex: 1, stream: 1 }],
+        fileEdits: [],
         roots: [
           {
             id: "media",

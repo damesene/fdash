@@ -106,7 +106,7 @@ pub use retry_job::RetryJob;
 pub use send_upload_file::SendUploadFile;
 pub use start_draft::StartDraft;
 pub use stat_entry::StatEntry;
-pub use submit_plan::SubmitPlan;
+pub use submit_plan::{PlanChoices, SubmitPlan};
 pub use update_settings::UpdateSettings;
 pub use upload_file::{UploadConflict, UploadFile, UploadRequest};
 pub use user_data_store::{

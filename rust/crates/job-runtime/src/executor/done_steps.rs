@@ -25,7 +25,8 @@ use results::ResultNow;
 /// - One that is gone and cannot be made again is reported. Its source may then be the only one left,
 ///   so it is kept (`KeptSources`), also where a later step moved it.
 /// - A copy or an output that is there but is not what the job made is left alone, and its source kept.
-/// - A move or a rename leaves no source to do it again from, and a delete no result.
+/// - A move or a rename leaves no source to do it again from, a delete no result, and an edit has
+///   replaced what it was made from.
 pub(super) fn check_done_steps(state: &mut ExecutionState<'_>) -> Result<(), DomainError> {
     DoneSteps::new(state).check()
 }
@@ -118,7 +119,10 @@ impl<'s, 'a> DoneSteps<'s, 'a> {
                         }
                     }
                 }
-                Operation::Move { .. } | Operation::Rename { .. } | Operation::Delete { .. } => {}
+                Operation::Move { .. }
+                | Operation::Rename { .. }
+                | Operation::Delete { .. }
+                | Operation::EditFile(_) => {}
             }
             // Not walked again, so what stayed in it is counted here.
             if self.is_done(&StepRef::new(index, &[])) {
@@ -311,6 +315,7 @@ impl<'s, 'a> DoneSteps<'s, 'a> {
                 emptied: false,
                 copied: false,
                 proof: Proof::Strong,
+                edit: None,
             };
             written.has_landed(Some(output), None)
         })

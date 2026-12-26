@@ -169,8 +169,9 @@ impl Coordination {
         }
     }
 
-    /// Stores steps the worker is about to begin and tells it so. The job goes on also when they cannot
-    /// be stored: they only matter to a later resume, which then fails instead of guessing.
+    /// Stores steps the worker is about to begin and tells it whether they are. The job goes on also when
+    /// they cannot be stored: they only matter to a later resume, which then fails instead of guessing. An edit
+    /// is not made without its record.
     pub(super) async fn record_intents(
         &self,
         id: &JobId,
@@ -178,10 +179,11 @@ impl Coordination {
         batch: u64,
         steps: &[IntendedStep],
     ) {
-        if let Err(error) = self.deps.jobs.save_intents(id, steps).await {
+        let saved = self.deps.jobs.save_intents(id, steps).await;
+        worker.intents_recorded(batch, saved.is_ok());
+        if let Err(error) = saved {
             self.log_lost("Cannot record job steps", id, &error);
         }
-        worker.intents_recorded(batch);
     }
 
     /// Temporary files the worker could not remove are removed at the next start.

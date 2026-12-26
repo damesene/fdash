@@ -15,6 +15,7 @@ use fdash_domain::{
 };
 use fdash_json::{Json, WireText};
 
+use super::file_edit_codec::{StoredEdit, edit_from_stored, edit_to_stored};
 use crate::server::storage::stored::{NOT_EMPTY, Named, StoredName, TEXT, list, object, required};
 use crate::server::storage::versioned_format::VersionedFormat;
 
@@ -46,6 +47,7 @@ static OPERATION: Schema = tagged!("type":
     "rename" => [required("path", &VFS_PATH_SCHEMA), required("newName", &PATH_SEGMENT_SCHEMA)],
     "delete" => [required("path", &VFS_PATH_SCHEMA)],
     "writeFile" => [required("path", &VFS_PATH_SCHEMA), required("contentBase64", &TEXT)],
+    "editFile" => [required("edit", StoredEdit::SCHEMA)],
     "pluginOperation" => [
         required("pluginId", &TEXT),
         required("operationId", &TEXT),
@@ -67,11 +69,18 @@ stored_object! {
     }
 }
 
-/// An operation as stored: the wire form, but `writeFile` keeps its content, which the wire form
-/// leaves out (P-13).
+stored_object! {
+    struct StoredEditFile ["type" = "editFile"] {
+        required edit "edit": StoredEdit = StoredEdit::SCHEMA,
+    }
+}
+
+/// An operation as stored: the wire form, but `writeFile` keeps its content and an edit all of itself,
+/// which the wire form leaves out (P-13).
 #[derive(Debug, Clone, PartialEq)]
 enum StoredOperation {
     WriteFile(StoredWriteFile),
+    EditFile(StoredEditFile),
     Other(OperationDto),
 }
 
@@ -81,12 +90,16 @@ impl Wire for StoredOperation {
         if kind == Some(&"writeFile".into()) {
             return StoredWriteFile::read(json).map(Self::WriteFile);
         }
+        if kind == Some(&"editFile".into()) {
+            return StoredEditFile::read(json).map(Self::EditFile);
+        }
         OperationDto::read(json).map(Self::Other)
     }
 
     fn write<S: JsonSink>(&self, sink: &mut S) {
         match self {
             Self::WriteFile(operation) => operation.write(sink),
+            Self::EditFile(operation) => operation.write(sink),
             Self::Other(operation) => operation.write(sink),
         }
     }
@@ -142,6 +155,9 @@ fn operation_to_stored(operation: &Operation) -> StoredOperation {
             path: to_path_dto(path),
             content: STANDARD.encode(content.as_bytes()),
         }),
+        Operation::EditFile(edit) => StoredOperation::EditFile(StoredEditFile {
+            edit: edit_to_stored(edit),
+        }),
         other => StoredOperation::Other(operation_to_dto(other)),
     }
 }
@@ -185,6 +201,10 @@ fn operation_from_stored(stored: &StoredOperation) -> Result<Operation, DomainEr
                 content: FileContent::new(content),
             })
         }
-        StoredOperation::Other(operation) => operation_from_dto(operation, None),
+        StoredOperation::EditFile(stored) => {
+            let edit = edit_from_stored(&stored.edit)?;
+            Ok(Operation::EditFile(Box::new(edit)))
+        }
+        StoredOperation::Other(operation) => operation_from_dto(operation, None, None),
     }
 }

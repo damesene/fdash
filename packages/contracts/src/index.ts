@@ -16,6 +16,7 @@ export * from "./ipc/desktop-link.ts";
 export * from "./ipc/link-frames.ts";
 export * from "./ipc/repository-protocol.ts";
 export * from "./ipc/worker-protocol.ts";
+export * from "./ipc/worker-written-files.ts";
 export * from "./job-label.ts";
 export * from "./jobs.ts";
 export * from "./modules/index.ts";

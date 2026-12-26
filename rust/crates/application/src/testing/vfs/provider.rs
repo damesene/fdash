@@ -6,7 +6,7 @@ use futures_util::StreamExt as _;
 use futures_util::stream;
 
 use super::InMemoryVfs;
-use super::blocking::{check_signal, shrank};
+use super::reading::{check_signal, shrank};
 use crate::ports::{
     BlockingVfs, ByteSource, ListOptions, OpenedContent, ReadOptions, RenameOptions, VfsProvider,
     WriteOptions,

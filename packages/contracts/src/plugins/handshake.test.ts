@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { missingCapabilities, PLUGIN_CAPABILITIES, WITHDRAWN_PLUGIN_CAPABILITIES } from "./handshake.ts";
+import { CapabilityNameSchema } from "./manifest.ts";
 
 describe("plugin handshake", () => {
   it("names the capabilities a plugin needs but the host lacks, unknown ones included", () => {
@@ -21,6 +22,11 @@ describe("plugin handshake", () => {
       "operation.streams",
       "frame.v1",
     ]);
+  });
+
+  it("offers only names that a manifest may use", () => {
+    for (const name of PLUGIN_CAPABILITIES)
+      expect(CapabilityNameSchema.safeParse(name).success, name).toBe(true);
   });
 
   it("names an offered replacement for every withdrawn capability", () => {

@@ -552,7 +552,8 @@ async fn the_worker_hears_when_its_intents_are_stored_and_what_the_user_answered
     );
     assert_eq!(worker.process.messages(), [""; 0]);
     let handle = &worker.started.handle;
-    handle.intents_recorded(7);
+    handle.intents_recorded(7, true);
+    handle.intents_recorded(8, false);
     let answer = |answer| JobAnswer {
         question_id: "q".to_owned(),
         answer,
@@ -565,6 +566,7 @@ async fn the_worker_hears_when_its_intents_are_stored_and_what_the_user_answered
     settle().await;
     let expected = [
         r#"{"type":"intentsRecorded","batch":7}"#,
+        r#"{"type":"intentsRecorded","batch":8,"failed":true}"#,
         r#"{"type":"choice","questionId":"q","choice":"b"}"#,
         r#"{"type":"answer","questionId":"q","resolution":"skip","applyToAll":true}"#,
     ];

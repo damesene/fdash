@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use async_trait::async_trait;
 use fdash_application::ports::{Clock, PlanStore, StoredPlan};
 use fdash_domain::{
-    DomainError, DomainErrorCode, EntryName, Operation, Plan, PlanId, UserId, VfsPath,
+    DomainError, DomainErrorCode, EditPiece, EntryName, Operation, Plan, PlanId, UserId, VfsPath,
 };
 use fdash_json::WireText;
 
@@ -170,6 +170,11 @@ fn operation_bytes(operation: &Operation) -> usize {
         }
         Operation::Rename { path, new_name } => path_bytes(path) + name_bytes(new_name),
         Operation::WriteFile { path, content } => path_bytes(path) + content.len(),
+        Operation::EditFile(edit) => {
+            let paths: usize = edit.sources().iter().map(path_bytes).sum();
+            let parts = edit.pieces.len() + edit.expected.parts.len();
+            paths + parts * size_of::<EditPiece>() + edit.content.len() + edit.text_bytes()
+        }
         Operation::Plugin(operation) => {
             let paths = operation.inputs.iter().chain(&operation.declared_outputs);
             let input = operation.input.to_text().encode_utf16().count() * 2;

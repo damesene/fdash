@@ -3,6 +3,7 @@
 mod copied_steps;
 mod database;
 mod draft_codec;
+mod file_edit_codec;
 mod job_codec;
 mod job_list;
 mod job_repository;

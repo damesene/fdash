@@ -11,6 +11,7 @@ mod paging;
 mod plugin;
 mod streams;
 
+pub mod edits;
 pub mod files;
 pub mod outputs;
 pub mod source;

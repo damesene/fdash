@@ -1,6 +1,7 @@
 //! What a job records before a step, so that a resumed job can prove whether the step was done.
 
 use crate::entry::{Entry, EntryKind};
+use crate::file_edit::Sha256Sum;
 use crate::job_step::{JobStep, JobStepStatus, StepRef};
 use crate::vfs_path::VfsPath;
 
@@ -48,6 +49,17 @@ pub struct StepIntent {
     pub copied: bool,
     /// What an equal file number and creation time say later. Judged when the intent is made.
     pub proof: Proof,
+    /// Only of an edit (ADR-0049), whose new file is made from the old one and may look like it.
+    pub edit: Option<EditMarks>,
+}
+
+/// What tells the new file of an edit from the old one, recorded once the new one is complete and before
+/// it takes the name. An edit without them did not get that far.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditMarks {
+    /// Of all bytes of the new file.
+    pub result: Sha256Sum,
+    pub old: ItemMark,
 }
 
 /// Whether an equal file number and creation time prove that an item is the marked one.
@@ -154,7 +166,7 @@ impl ItemMark {
     }
 
     /// Same kind, size and time; a link is made anew when it is copied, so its time says nothing.
-    fn looks_like(&self, entry: &Entry) -> bool {
+    pub fn looks_like(&self, entry: &Entry) -> bool {
         entry.kind == self.kind
             && (self.kind == EntryKind::Symlink
                 || entry.size == self.size
@@ -241,6 +253,7 @@ impl StepIntent {
             emptied: false,
             copied: false,
             proof: Proof::Strong,
+            edit: None,
         }
     }
 
@@ -254,6 +267,19 @@ impl StepIntent {
             source,
             emptied: false,
             copied: false,
+            edit: None,
+        }
+    }
+
+    /// The intent, made at `now`, to put `new` with the content `result` in the place of `old`.
+    pub fn of_edit(new: &Entry, old: &Entry, result: Sha256Sum, now: i64) -> Self {
+        let old_mark = ItemMark::of(old);
+        Self {
+            edit: Some(EditMarks {
+                result,
+                old: old_mark,
+            }),
+            ..Self::new(new, Some(old), now)
         }
     }
 

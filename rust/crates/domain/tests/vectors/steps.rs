@@ -90,6 +90,7 @@ fn entry(json: &Json) -> Entry {
         identity: mark.identity,
         born: mark.born,
         born_uncertain: mark.born_uncertain,
+        links: None,
     }
 }
 
@@ -124,6 +125,7 @@ fn intent(json: &Json) -> StepIntent {
         emptied: option(json, "emptied").is_some(),
         copied: option(json, "copied").is_some(),
         proof: Proof::weak_if(option(json, "weak").is_some()),
+        edit: None,
     }
 }
 

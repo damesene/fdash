@@ -127,11 +127,11 @@ fn reparse_tag(handle: RawHandle) -> io::Result<u32> {
 }
 
 /// Asks for the information `class`, whose type is `T`: a structure of plain numbers.
-fn information<T: Default>(handle: RawHandle, class: i32) -> io::Result<T> {
+pub(super) fn information<T: Default>(handle: RawHandle, class: i32) -> io::Result<T> {
     let mut found = T::default();
     let size = u32::try_from(size_of::<T>()).map_err(io::Error::other)?;
-    // SAFETY: the handle is open; the pointer and the size are those of `found`, whose type both
-    // callers in this file take from the class, and any bits are valid in it.
+    // SAFETY: the handle is open; the pointer and the size are those of `found`, whose type every
+    // caller takes from the class, and any bits are valid in it.
     succeeded(unsafe {
         GetFileInformationByHandleEx(handle, class, (&raw mut found).cast(), size)
     })?;

@@ -171,8 +171,9 @@ pub trait WorkerHandle: fmt::Debug + Send + Sync {
     /// Forwards an answer to the worker's pending question.
     fn answer(&self, answer: JobAnswer);
 
-    /// Tells the worker that the steps of a `StepsIntended` event are stored, so it may begin them.
-    fn intents_recorded(&self, batch: u64);
+    /// Tells the worker that the steps of a `StepsIntended` event are stored, so it may begin them, or that
+    /// they could not be (`stored`): then it begins only those that a resumed job recognises without that.
+    fn intents_recorded(&self, batch: u64, stored: bool);
 
     /// Ends the worker for a restart: it is asked to stop, so it reports the steps it finished and
     /// removes its partial file, and is killed when it does not within a short grace period. Answers

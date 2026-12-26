@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use fdash_application::ports::{Clock as _, StoredPlan, VfsProvider as _};
 use fdash_application::testing::{FixedAccessPolicy, test_path};
-use fdash_application::use_cases::PlanRequest;
+use fdash_application::use_cases::{PlanChoices, PlanRequest};
 use fdash_domain::{
     ConflictPolicy, DomainError, DomainErrorCode, JobStatus, Operation, TransferKind,
 };
@@ -112,7 +112,9 @@ fn queues_a_job_named_after_the_plan_once_even_when_submitted_twice() {
     let test = recorded();
     let id = prepared(&test).plan.id.clone();
     let submit = || {
-        let submitted = test.use_cases.submit_plan.execute(&test.owner, &id, &[]);
+        let choices = PlanChoices::default();
+        let submitted = &test.use_cases.submit_plan;
+        let submitted = submitted.execute(&test.owner, &id, &choices);
         test.run(submitted).unwrap().job
     };
     let first = submit();
@@ -131,7 +133,11 @@ fn queues_a_job_named_after_the_plan_once_even_when_submitted_twice() {
 fn starts_one_job_when_the_same_plan_is_submitted_twice_at_the_same_time() {
     let test = Setup::new(roots);
     let id = prepared(&test).plan.id.clone();
-    let submit = || test.use_cases.submit_plan.execute(&test.owner, &id, &[]);
+    let choices = PlanChoices::default();
+    let submit = || {
+        let submit = &test.use_cases.submit_plan;
+        submit.execute(&test.owner, &id, &choices)
+    };
     let (first, second) = test.run(join(submit(), submit()));
     let job = job_id(id.as_str());
     assert_eq!(
@@ -147,8 +153,13 @@ fn leaves_out_deselected_operations_and_refuses_wrong_indexes_and_the_plans_of_o
     let test = recorded();
     let id = prepared(&test).plan.id.clone();
     let stranger = guest();
-    let submit =
-        |who, excluded: &[usize]| test.run(test.use_cases.submit_plan.execute(who, &id, excluded));
+    let submit = |who, excluded: &[usize]| {
+        let choices = PlanChoices {
+            excluded: excluded.iter().copied().collect(),
+            ..PlanChoices::default()
+        };
+        test.run(test.use_cases.submit_plan.execute(who, &id, &choices))
+    };
     assert_eq!(
         code(submit(&test.owner, &[5])),
         DomainErrorCode::ValidationError
@@ -170,6 +181,8 @@ fn checks_the_paths_again_at_submission() {
     let file = test_path("/media/docs/a.txt");
     let media = media.unwrap();
     test.run(media.remove(&file, false)).unwrap();
-    let submitted = test.use_cases.submit_plan.execute(&test.owner, &id, &[]);
+    let choices = PlanChoices::default();
+    let submitted = &test.use_cases.submit_plan;
+    let submitted = submitted.execute(&test.owner, &id, &choices);
     assert_eq!(code(test.run(submitted)), DomainErrorCode::NotFound);
 }

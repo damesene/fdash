@@ -30,6 +30,14 @@ describe("generated plugin runtime types", () => {
     expectTypeOf<z.infer<typeof schemas.DeleteOpSchema>>().toEqualTypeOf<types.DeleteOp>();
     expectTypeOf<z.infer<typeof schemas.FileContentSchema>>().toEqualTypeOf<types.FileContent>();
     expectTypeOf<z.infer<typeof schemas.WriteFileOpSchema>>().toEqualTypeOf<types.WriteFileOp>();
+    expectTypeOf<z.infer<typeof schemas.FilePartSchema>>().toEqualTypeOf<types.FilePart>();
+    expectTypeOf<z.infer<typeof schemas.ExpectedFileSchema>>().toEqualTypeOf<types.ExpectedFile>();
+    expectTypeOf<z.infer<typeof schemas.OldPieceSchema>>().toEqualTypeOf<types.OldPiece>();
+    expectTypeOf<z.infer<typeof schemas.ZerosPieceSchema>>().toEqualTypeOf<types.ZerosPiece>();
+    expectTypeOf<z.infer<typeof schemas.OtherFilePieceSchema>>().toEqualTypeOf<types.OtherFilePiece>();
+    expectTypeOf<z.infer<typeof schemas.EditPieceSchema>>().toEqualTypeOf<types.EditPiece>();
+    expectTypeOf<z.infer<typeof schemas.EditChangeSchema>>().toEqualTypeOf<types.EditChange>();
+    expectTypeOf<z.infer<typeof schemas.EditFileOpSchema>>().toEqualTypeOf<types.EditFileOp>();
     expectTypeOf<z.infer<typeof schemas.PluginOperationOpSchema>>().toEqualTypeOf<types.PluginOperationOp>();
     expectTypeOf<z.infer<typeof schemas.OperationSchema>>().toEqualTypeOf<types.Operation>();
     expectTypeOf<z.infer<typeof schemas.TargetPathSchema>>().toEqualTypeOf<types.TargetPath>();

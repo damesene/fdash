@@ -1,5 +1,6 @@
 //! Decides which calls to a root the heartbeat of a job watches (ADR-0040, 2).
 
+use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
@@ -118,6 +119,23 @@ impl WatchedRoot {
             call()
         };
         self.call(disk_use, folder, call)
+    }
+
+    /// What the disk stores of `bytes` in a file in `folder`: all of them, unless it is a simulated one.
+    #[cfg_attr(
+        not(feature = "disk-faults"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a simulated disk stores something else"
+        )
+    )]
+    pub(super) fn stored<'b>(&self, folder: &Path, bytes: &'b [u8]) -> Cow<'b, [u8]> {
+        #[cfg(feature = "disk-faults")]
+        if let Some((faults, root)) = self.faults.get() {
+            return faults.stored(&root.join(folder), bytes);
+        }
+        Cow::Borrowed(bytes)
     }
 
     /// Makes a rename between items with these names.

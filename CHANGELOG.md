@@ -9,10 +9,14 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ### Added
 
+- Plugins can propose changes inside existing files, such as the tags of songs. The preview tells of each file what the plugin says it changes (before and after), its old and new size, how much is written and which other files bytes come from, and nothing happens until you confirm. fdash writes the new file beside the old one, checks it and only then replaces the old one. A file that changed meanwhile or that another program uses stays as it is, with a warning.
+- The preview of a plugin's plan is made for hundreds of files: one line for each changed file, what a folder's files have in common said once, and the details behind an arrow. Counts at the top lead to hard links, files unlike the others and changes that the plugin does not explain; in long plans also to each kind of operation. The up and down arrow keys walk through the list.
+- A file with several names (hard links), such as a seeded download, is not ticked in that preview, because the change would separate the names. Tick it to change it anyway.
 - The server starts its output with the name fdash in large letters and its version. It goes to the standard error; the log on the standard output stays JSON, one object per line.
 
 ### Changed
 
+- When a plugin's plan writes over an existing file, the file keeps its permissions, owner and other attributes.
 - Settings are one window with categories and a search over everything, keyboard shortcuts and plugins included. The window keeps its size, and on a phone it fills the screen.
 - Every change in the settings is saved at once; there is no Save button any more. A change that could not be saved is marked at its category until you try it again or change it.
 - The plugins page shows one short row for each plugin, with a switch and the label "Built in" where it applies. Version, source, permissions, settings and "Remove…" are on the plugin's own page.

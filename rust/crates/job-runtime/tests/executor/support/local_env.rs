@@ -125,6 +125,20 @@ impl Place for LocalEnv {
             assert_eq!(error.kind(), ErrorKind::NotFound);
         }
         fs::write(&file, content).unwrap();
+        self.touch(
+            &format!("{root}/{}", path.trim_start_matches('/')),
+            mtime_ms,
+        );
+    }
+
+    fn put_folder(&self, root: &str, path: &str) {
+        fs::create_dir_all(self.path(root, path)).unwrap();
+    }
+}
+
+impl LocalEnv {
+    /// Gives a file, by its path with the root, the time that [`Place::put`] would.
+    pub(crate) fn touch(&self, path: &str, mtime_ms: i64) {
         let after_epoch = Duration::from_millis(mtime_ms.unsigned_abs());
         let time = if mtime_ms < 0 {
             SystemTime::UNIX_EPOCH - after_epoch
@@ -132,11 +146,10 @@ impl Place for LocalEnv {
             SystemTime::UNIX_EPOCH + after_epoch
         };
         let time = time - Duration::from_nanos(100);
-        let file = File::options().write(true).open(&file).unwrap();
+        let file = File::options()
+            .write(true)
+            .open(self.path("", path))
+            .unwrap();
         file.set_modified(time).unwrap();
-    }
-
-    fn put_folder(&self, root: &str, path: &str) {
-        fs::create_dir_all(self.path(root, path)).unwrap();
     }
 }

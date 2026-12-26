@@ -1,18 +1,21 @@
 //! `InMemoryVfs` for blocking code.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use bytes::Bytes;
 use fdash_domain::{
-    DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, VfsPath,
+    DirectoryListing, DomainError, DomainErrorCode, Entry, EntryKind, RootCapabilities, VfsPath,
 };
 
 use super::super::recording::lock;
 use super::super::tree::{Node, NodeKind, length};
 use super::new_file::NewFile;
+use super::reading::{FileReader, check_signal};
+use super::replacing::MemoryReplacement;
 use super::{InMemoryVfs, STEP, refused};
 use crate::ports::{
-    BlockingVfs, ByteReader, BytesReader, CancelSignal, FileWriter, ListOptions, OpenedContent,
+    BlockingVfs, ByteReader, BytesReader, FileReplacement, FileWriter, ListOptions, OpenedContent,
     OpenedFile, ReadOptions, RenameOptions, WriteOptions,
 };
 
@@ -73,7 +76,9 @@ impl BlockingVfs for InMemoryVfs {
         let born = identity.is_some().then(|| node.born(self.creation_times));
         let (born, born_uncertain) = born.unzip();
         let entry = node.entry(path.clone());
+        let is_file = entry.kind == EntryKind::File;
         Ok(Entry {
+            links: is_file.then(|| node.links.load(Ordering::Relaxed)),
             size: entry.size.filter(|_| self.tells_sizes),
             born,
             born_uncertain: born_uncertain.unwrap_or_default(),
@@ -146,6 +151,10 @@ impl BlockingVfs for InMemoryVfs {
     ) -> Result<Box<dyn FileWriter>, DomainError> {
         self.check_write(path, options)?;
         Ok(Box::new(NewFile::new(self, path, options)))
+    }
+
+    fn open_to_replace(&self, path: &VfsPath) -> Result<Box<dyn FileReplacement>, DomainError> {
+        Ok(Box::new(MemoryReplacement::open(self, path)?))
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {
@@ -289,40 +298,5 @@ impl InMemoryVfs {
         }
         target.put(node, Some(now));
         Ok(())
-    }
-}
-
-pub(super) fn check_signal(
-    signal: Option<&CancelSignal>,
-    message: &str,
-) -> Result<(), DomainError> {
-    if signal.is_some_and(CancelSignal::is_cancelled) {
-        return Err(DomainError::new(DomainErrorCode::Cancelled, message));
-    }
-    Ok(())
-}
-
-pub(super) fn shrank() -> DomainError {
-    DomainError::new(
-        DomainErrorCode::IoError,
-        "The file shrank while it was read",
-    )
-    .with_details([("reason", "changed".into())])
-}
-
-/// Like a real provider: a range past the end of the file fails when it is read there (it shrank).
-#[derive(Debug)]
-struct FileReader {
-    bytes: BytesReader,
-    shrank: bool,
-}
-
-impl ByteReader for FileReader {
-    fn read(&mut self, buffer: &mut [u8]) -> Result<usize, DomainError> {
-        let read = self.bytes.read(buffer)?;
-        if read == 0 && self.shrank && !buffer.is_empty() {
-            return Err(shrank());
-        }
-        Ok(read)
     }
 }

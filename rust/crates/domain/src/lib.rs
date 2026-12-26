@@ -11,6 +11,8 @@ mod entry;
 mod entry_name;
 mod errors;
 mod file_content;
+mod file_edit;
+mod file_edit_rules;
 mod identity;
 mod ids;
 mod job;
@@ -53,6 +55,8 @@ pub use entry::{DirectoryListing, Entry, EntryKind, Symlink};
 pub use entry_name::{EntryName, readable_text};
 pub use errors::{DomainError, DomainErrorCode};
 pub use file_content::FileContent;
+pub use file_edit::{EditChange, EditPiece, ExpectedFile, FileEdit, FilePart, Sha256Sum};
+pub use file_edit_rules::{MAX_EDIT_CHANGES, MAX_EDIT_PIECES, MAX_EDIT_TEXT, MAX_PLAN_EDIT_BYTES};
 pub use identity::UserIdentity;
 pub use ids::{JobId, PlanId, ProviderId, RootId, UserId};
 pub use job::{
@@ -99,8 +103,8 @@ pub use rendition_size_policy::{
 pub use root::{Root, RootCapabilities};
 pub use semver::{SemanticVersion, VersionRange, satisfies_range};
 pub use step_intent::{
-    FolderAtSource, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep, StepIntent,
-    ended_outcome, is_same_item, looks_copied,
+    EditMarks, FolderAtSource, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep,
+    StepIntent, ended_outcome, is_same_item, looks_copied,
 };
 pub use upload_job::{
     MAX_UPLOAD_ITEMS, UploadConflictPolicy, UploadFileSpec, UploadInterruption, UploadRun,

@@ -55,6 +55,58 @@ pub static DELETE_PLAN_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFi
     Field { name: "paths", required: true, schema: &Schema::List { item: &common::VFS_PATH_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }, LengthCheck { bound: Bound::Max, limit: 50_000, message: None }] } },
 ] };
 
+/// `EditChangeSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditChange {
+    pub label: WireText,
+    pub before: Option<WireText>,
+    pub after: Option<WireText>,
+}
+
+wire_object!(EditChange = EDIT_CHANGE_SCHEMA, [], {
+    required label "label",
+    optional before "before",
+    optional after "after",
+});
+
+pub static EDIT_CHANGE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "before", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "after", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+] };
+
+/// `FileEditSummarySchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileEditSummaryDto {
+    pub old_size: u64,
+    pub new_bytes: u64,
+    pub bytes_to_write: u64,
+    pub hard_links: Option<u64>,
+    pub takes_from: Vec<common::VfsPathDto>,
+    pub changes: Vec<EditChange>,
+    pub keeps_time: bool,
+}
+
+wire_object!(FileEditSummaryDto = FILE_EDIT_SUMMARY_SCHEMA, [], {
+    required old_size "oldSize",
+    required new_bytes "newBytes",
+    required bytes_to_write "bytesToWrite",
+    optional hard_links "hardLinks",
+    required takes_from "takesFrom",
+    required changes "changes",
+    required keeps_time "keepsTime",
+});
+
+pub static FILE_EDIT_SUMMARY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "oldSize", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "newBytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "bytesToWrite", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "hardLinks", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "takesFrom", required: true, schema: &Schema::List { item: &common::VFS_PATH_SCHEMA, checks: &[] } },
+    Field { name: "changes", required: true, schema: &Schema::List { item: &EDIT_CHANGE_SCHEMA, checks: &[] } },
+    Field { name: "keepsTime", required: true, schema: &Schema::Bool },
+] };
+
 /// `OperationSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OperationDto {
@@ -163,12 +215,14 @@ pub struct OperationWriteFile {
     pub path: common::VfsPathDto,
     pub size: u64,
     pub sha256: String,
+    pub edit: Option<FileEditSummaryDto>,
 }
 
 wire_object!(OperationWriteFile = OPERATION_WRITE_FILE_SCHEMA, ["type" = Literal::Text("writeFile")], {
     required path "path",
     required size "size",
     required sha256 "sha256",
+    optional edit "edit",
 });
 
 pub static OPERATION_WRITE_FILE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -176,6 +230,7 @@ pub static OPERATION_WRITE_FILE_SCHEMA: Schema = Schema::Object { others: OtherF
     Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
     Field { name: "size", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "sha256", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "edit", required: false, schema: &FILE_EDIT_SUMMARY_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

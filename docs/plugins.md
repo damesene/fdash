@@ -322,6 +322,7 @@ never reused.
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
 | `frame.tasks`          | `page.startTask()`, `page.onJob()`          |
 | `frame.kv`             | `page.kv` in a page                         |
+| `plan.edit`            | the operation `editFile` (plugin API 0.6.1) |
 
 ### Renditions
 
@@ -519,11 +520,54 @@ A plan is `{ title, operations, conflictPolicy }`; `conflictPolicy` is `ask`, `o
 | `rename`          | `{ path, newName }` (a segment)                   |
 | `delete`          | `{ path }`                                        |
 | `writeFile`       | `{ path, content }`, `content` `{ tag: "text"     | "base64", val }` |
+| `editFile`        | see [Changing a file](#changing-a-file)           |
 | `pluginOperation` | `{ operationId, input, inputs, declaredOutputs }` |
 
 A command returns a plan with `actions.submitPlan(plan)`, a task as `{ plan }`. fdash validates
 every operation (roots, permissions, targets), always shows the preview for a plugin's plan (each
 operation can be deselected) and runs it as a job.
+
+### Changing a file
+
+`editFile` (plugin API 0.6.1, capability `plan.edit`, range `^0.6.1`) changes a part of an existing file, such as the tags
+of a song. Your plugin still writes nothing: it says what the whole new file is, as pieces, and fdash makes it, compares it and puts it in
+the place of the old one.
+
+| Field      | Content                                                                                                                                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`     | the file; no link, and no file in an archive                                                                                                                                                                     |
+| `expected` | `size`, `mtimeMs`, and `parts` (`offset`, `length`, `sha256`) of what you read                                                                                                                                   |
+| `pieces`   | the new file in order: `old` (a range that stays), `new` (bytes), `zeros`, `file` (a range of another file)                                                                                                      |
+| `changes`  | `{ label, before?, after? }` for the preview, in words for the user; give the same thing the same `label` in every file: what most files of a folder share is said once, and a file with another value is marked |
+| `keepTime` | keep the modification time; a backup that compares size and time then misses the change, so say `false`                                                                                                          |
+
+- `old` pieces go forward and never overlap. **Every byte that you drop must lie in one of `parts`**, so nothing goes that you did not read.
+- A plan carries at most 1 MiB of new bytes per file and 32 MiB in all. A larger picture comes as a `file` piece.
+- When the file is not the expected one at the moment of writing, it stays and the job warns. Never repeat the plan by yourself then: read the file again.
+- **Read the result before you return it.** `editedFile` gives your own parser the new file before it exists. Compare the
+  tags, and that the sound begins with the same bytes.
+- **Leave padding.** This version of fdash copies the whole file for each edit. A later one is to change a file of unchanged layout in place,
+  without a copy. Use the padding of the format first, and grow by several KiB at once, in multiples of 4 KiB.
+
+```ts
+import { editedFile, expectedFile, fileReader, newPiece, pluginError } from "@fdash-app/plugin-sdk/server";
+
+// `readTag` and `makeTag` are yours: they know the format. The tag stands at the start and is `tag.length` long.
+const { size, mtimeMs } = await t.files.stat(path);
+const file = fileReader(t.files, path, size);
+const tag = await readTag(file);
+const pieces = [
+  newPiece(makeTag({ ...tag.fields, title: "New" }, tag.length)),
+  { tag: "old", val: { offset: tag.length, length: size - tag.length } },
+] as const;
+if ((await readTag(editedFile(file, pieces))).fields.title !== "New")
+  throw pluginError("invalidInput", "The new tag does not read back");
+const expected = await expectedFile(file, mtimeMs, [{ offset: 0, length: tag.length }]);
+const changes = [{ label: "Title", before: tag.fields.title, after: "New" }];
+operations.push({ tag: "editFile", val: { path, expected, pieces, changes, keepTime: false } });
+```
+
+In Rust the module `edits` of the SDK has the same: `HostFile`, `EditedFile`, `new_piece`, `file_part`, `expected_file`.
 
 ## Plugin operations and the download role
 

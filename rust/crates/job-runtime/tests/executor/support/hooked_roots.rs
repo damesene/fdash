@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use fdash_application::ports::{
-    BlockingRoots, BlockingVfs, ByteReader, FileWriter, ListOptions, OpenedContent, ReadOptions,
-    RenameOptions, WriteOptions,
+    BlockingRoots, BlockingVfs, ByteReader, CancelSignal, FileReplacement, FileWriter, ListOptions,
+    NewTime, NotCarried, OpenedContent, OriginalFile, ReadOptions, RenameOptions, WriteOptions,
 };
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, RootId, VfsPath,
@@ -65,6 +65,7 @@ pub(crate) struct HookedRoots {
     hides_devices: Arc<AtomicBool>,
     knows_same_entries: bool,
     syncs: bool,
+    loses: Option<NotCarried>,
     /// Bytes read from files.
     pub(crate) bytes_read: Arc<AtomicU64>,
 }
@@ -91,6 +92,7 @@ impl HookedRoots {
             hides_devices: Arc::default(),
             knows_same_entries: true,
             syncs: true,
+            loses: None,
             bytes_read: Arc::default(),
         }
     }
@@ -127,6 +129,12 @@ impl HookedRoots {
     /// and in which order, is proved by `step_order`.
     pub(crate) fn without_disk_sync(mut self) -> Self {
         self.syncs = false;
+        self
+    }
+
+    /// No new version of a file takes over `part` of the old one.
+    pub(crate) fn losing(mut self, part: NotCarried) -> Self {
+        self.loses = Some(part);
         self
     }
 
@@ -251,6 +259,16 @@ impl BlockingVfs for HookedVfs {
         self.roots.around(Call::Write, path, create)
     }
 
+    fn open_to_replace(&self, path: &VfsPath) -> Result<Box<dyn FileReplacement>, DomainError> {
+        let open = || self.inner.open_to_replace(path);
+        Ok(Box::new(HookedReplacement {
+            inner: self.roots.around(Call::Read, path, open)?,
+            roots: self.roots.clone(),
+            path: path.clone(),
+            partial: None,
+        }))
+    }
+
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {
         let symlink = || self.inner.symlink(path, target);
         self.roots.around(Call::Symlink, path, symlink)
@@ -280,6 +298,59 @@ impl BlockingVfs for HookedVfs {
     fn remove(&self, path: &VfsPath, recursive: bool) -> Result<(), DomainError> {
         let remove = || self.inner.remove(path, recursive);
         self.roots.around(Call::Remove, path, remove)
+    }
+}
+
+/// Asks around the calls that change something, with the path they change.
+#[derive(Debug)]
+struct HookedReplacement {
+    inner: Box<dyn FileReplacement>,
+    roots: HookedRoots,
+    path: VfsPath,
+    partial: Option<VfsPath>,
+}
+
+impl FileReplacement for HookedReplacement {
+    fn original(&self) -> OriginalFile {
+        self.inner.original()
+    }
+
+    fn read_original(&self, buffer: &mut [u8], position: u64) -> Result<usize, DomainError> {
+        let length = self.inner.read_original(buffer, position)?;
+        let read = &self.roots.bytes_read;
+        read.fetch_add(length as u64, Ordering::Relaxed);
+        Ok(length)
+    }
+
+    fn begin(&mut self, partial: &VfsPath) -> Result<(), DomainError> {
+        self.partial = Some(partial.clone());
+        let begin = || self.inner.begin(partial);
+        self.roots.around(Call::Write, partial, begin)
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> Result<(), DomainError> {
+        let partial = self.partial.as_ref().unwrap();
+        let write = || self.inner.write(bytes);
+        self.roots.around(Call::Write, partial, write)
+    }
+
+    fn seal(
+        &mut self,
+        time: NewTime,
+        signal: &CancelSignal,
+    ) -> Result<Vec<NotCarried>, DomainError> {
+        let partial = self.partial.as_ref().unwrap();
+        let seal = || self.inner.seal(time, signal);
+        let mut lost = self.roots.around(Call::Sync, partial, seal)?;
+        lost.extend(self.roots.loses);
+        Ok(lost)
+    }
+
+    fn put_in_place(self: Box<Self>) -> Result<(), DomainError> {
+        let Self {
+            inner, roots, path, ..
+        } = *self;
+        roots.around(Call::Rename, &path, || inner.put_in_place())
     }
 }
 

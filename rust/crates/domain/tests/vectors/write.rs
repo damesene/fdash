@@ -183,6 +183,7 @@ impl ToJson for Operation {
                 ("path", some(path)),
                 ("content", some(content.as_bytes())),
             ]),
+            Self::EditFile(_) => panic!("The recorded answers know no edit"),
             Self::Plugin(operation) => object([
                 ("type", kind),
                 ("pluginId", some(&operation.plugin_id)),

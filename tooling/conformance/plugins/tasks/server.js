@@ -125,6 +125,27 @@ export default {
         const operations = [{ tag: "mkdir", val: { path } }];
         return { plan: { title: "Create from-task", operations, conflictPolicy: "skip" } };
       },
+      /** Puts another title between the first `<` and `>` of each file, and keeps every other byte. */
+      async retag(call, { selection }) {
+        const operations = [];
+        for (const path of selection) {
+          const { size, mtimeMs } = await host.files.stat(call.id, path);
+          const head = await readAll(await host.files.read(call.id, path, 0, 64));
+          const [start, end] = [head.indexOf("<") + 1, head.indexOf(">")];
+          const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", head.subarray(0, end)));
+          const sha256 = Buffer.from(digest).toString("hex");
+          const expected = { size, mtimeMs, parts: [{ offset: 0, length: end, sha256 }] };
+          const pieces = [
+            { tag: "old", val: { offset: 0, length: start } },
+            { tag: "new", val: text("new title") },
+            { tag: "old", val: { offset: end, length: size - end } },
+          ];
+          const before = head.subarray(start, end).toString();
+          const changes = [{ label: "Title", before, after: "new title" }];
+          operations.push({ tag: "editFile", val: { path, expected, pieces, changes, keepTime: false } });
+        }
+        return { plan: { title: "Change titles", operations, conflictPolicy: "skip" } };
+      },
       async ask(call) {
         const choices = [
           { id: "a", label: "A" },

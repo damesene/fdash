@@ -5,8 +5,11 @@ use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use fdash_application::plugins::PluginPlanDraft;
 use fdash_contracts::plugin_runtime;
-use fdash_core_api::wire::plain_text;
-use fdash_domain::{ConflictPolicy, DomainError, FileContent, Operation, PluginOperation};
+use fdash_core_api::wire::{count_to_dto, file_part, plain_text};
+use fdash_domain::{
+    ConflictPolicy, DomainError, EditChange, EditPiece, ExpectedFile, FileContent, FileEdit,
+    Operation, PluginOperation,
+};
 use fdash_json::WireText;
 
 use super::paths::{from_runtime_path, from_runtime_paths, from_runtime_segment};
@@ -63,6 +66,7 @@ fn from_runtime_operation(
             path: from_runtime_path(write.val.path)?,
             content: file_content(&write.val.content),
         },
+        Runtime::EditFile(edit) => Operation::EditFile(Box::new(from_runtime_edit(edit.val)?)),
         Runtime::PluginOperation(run) => Operation::Plugin(PluginOperation {
             plugin_id: plugin_id.to_owned(),
             operation_id: plain_text(&run.val.operation_id)?,
@@ -74,14 +78,67 @@ fn from_runtime_operation(
 }
 
 fn file_content(content: &plugin_runtime::FileContent) -> FileContent {
+    FileContent::new(content_bytes(content))
+}
+
+fn content_bytes(content: &plugin_runtime::FileContent) -> Vec<u8> {
     match content {
-        plugin_runtime::FileContent::Text(text) => {
-            FileContent::new(text.val.to_string_lossy().as_bytes())
-        }
-        plugin_runtime::FileContent::Base64(encoded) => {
-            FileContent::new(decode_base64(&encoded.val))
-        }
+        plugin_runtime::FileContent::Text(text) => text.val.to_string_lossy().as_bytes().to_vec(),
+        plugin_runtime::FileContent::Base64(encoded) => decode_base64(&encoded.val),
     }
+}
+
+fn from_runtime_edit(edit: plugin_runtime::EditFileOp) -> Result<FileEdit, DomainError> {
+    use plugin_runtime::EditPiece as Runtime;
+    let part = |part: plugin_runtime::FilePart| {
+        let sha256 = plain_text(&part.sha256)?;
+        file_part(part.offset, part.length, &sha256)
+    };
+    let mut content = Vec::new();
+    let pieces = edit.pieces.into_iter().map(|piece| {
+        Ok(match piece {
+            Runtime::Old(old) => EditPiece::Old {
+                offset: old.val.offset,
+                length: old.val.length,
+            },
+            Runtime::New(new) => {
+                let bytes = content_bytes(&new.val);
+                let length = count_to_dto(bytes.len());
+                content.extend(bytes);
+                EditPiece::New { length }
+            }
+            Runtime::Zeros(zeros) => EditPiece::Zeros {
+                length: zeros.val.length,
+            },
+            Runtime::File(file) => EditPiece::File {
+                path: from_runtime_path(file.val.path)?,
+                part: part(file.val.part)?,
+            },
+        })
+    });
+    let pieces = pieces.collect::<Result<_, DomainError>>()?;
+    let changes = edit.changes.into_iter().map(|change| EditChange {
+        label: change.label.to_string_lossy().into(),
+        before: change.before.map(|text| text.to_string_lossy().into()),
+        after: change.after.map(|text| text.to_string_lossy().into()),
+    });
+    Ok(FileEdit::new(
+        from_runtime_path(edit.path)?,
+        ExpectedFile {
+            size: edit.expected.size,
+            mtime_ms: edit.expected.mtime_ms,
+            parts: edit
+                .expected
+                .parts
+                .into_iter()
+                .map(part)
+                .collect::<Result<_, _>>()?,
+        },
+        pieces,
+        FileContent::new(content),
+        changes.collect(),
+        edit.keep_time,
+    ))
 }
 
 /// Decodes as `Buffer.from(text, "base64")` does: both alphabets, other characters passed over, the
@@ -114,7 +171,7 @@ fn decode_base64(text: &WireText) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use fdash_contracts::Contract as _;
-    use fdash_domain::VfsPath;
+    use fdash_domain::{FilePart, VfsPath};
     use fdash_json::Json;
 
     use super::*;
@@ -156,6 +213,71 @@ mod tests {
             }),
         ];
         assert_eq!(draft.operations, expected);
+    }
+
+    #[test]
+    fn a_proposed_edit_is_the_whole_new_file() {
+        let path = |name: &str| {
+            format!(
+                r#"{{"rootId":"media","mounts":[],"segments":[{{"tag":"text","val":"{name}"}}]}}"#
+            )
+        };
+        let sha256 = "0f".repeat(32);
+        let edit = |sha256: &str| {
+            let text = format!(
+                r#"{{"title":"Tags","conflictPolicy":"ask","operations":[{{"tag":"editFile","val":{{
+                    "path":{},"keepTime":true,
+                    "expected":{{"size":100,"mtimeMs":5,"parts":[{{"offset":0,"length":10,"sha256":"{sha256}"}}]}},
+                    "pieces":[
+                        {{"tag":"new","val":{{"tag":"text","val":"é"}}}},
+                        {{"tag":"zeros","val":{{"length":4}}}},
+                        {{"tag":"file","val":{{"path":{},"part":{{"offset":1,"length":2,"sha256":"{sha256}"}}}}}},
+                        {{"tag":"old","val":{{"offset":10,"length":90}}}},
+                        {{"tag":"new","val":{{"tag":"base64","val":"aGk="}}}}
+                    ],
+                    "changes":[{{"label":"Title","before":"a"}}]
+                }}}}]}}"#,
+                path("a.mp3"),
+                path("a.jpg"),
+            );
+            let plan = plugin_runtime::Plan::parse(Json::parse(&text).unwrap()).unwrap();
+            from_runtime_plan(plan, "tags")
+        };
+        let part = |offset, length| FilePart {
+            offset,
+            length,
+            sha256: [0x0f; 32],
+        };
+        let expected = ExpectedFile {
+            size: 100,
+            mtime_ms: 5,
+            parts: vec![part(0, 10)],
+        };
+        let pieces = vec![
+            EditPiece::New { length: 2 },
+            EditPiece::Zeros { length: 4 },
+            EditPiece::File {
+                path: VfsPath::parse_text("/media/a.jpg").unwrap(),
+                part: part(1, 2),
+            },
+            EditPiece::Old {
+                offset: 10,
+                length: 90,
+            },
+            EditPiece::New { length: 2 },
+        ];
+        let changes = vec![EditChange {
+            label: "Title".to_owned(),
+            before: Some("a".to_owned()),
+            after: None,
+        }];
+        let at = VfsPath::parse_text("/media/a.mp3").unwrap();
+        let content = FileContent::new("éhi".as_bytes());
+        let wanted = FileEdit::new(at, expected, pieces, content, changes, true);
+        let draft = edit(&sha256).unwrap();
+        assert_eq!(draft.operations, [Operation::EditFile(Box::new(wanted))]);
+        assert!(edit("0f").is_err());
+        assert!(edit(&"xy".repeat(32)).is_err());
     }
 
     #[test]
