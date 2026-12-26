@@ -1,6 +1,7 @@
 //! The start of the core, and the server, which is the core with the HTTP and WebSocket transport. The
 //! desktop app's transport is in `crate::desktop`.
 
+mod banner;
 mod core;
 mod event_bus;
 mod plugin_adapters;
