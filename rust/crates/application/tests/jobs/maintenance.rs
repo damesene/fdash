@@ -121,6 +121,7 @@ fn page_task(id: &str, status: JobStatus, is_quiet: bool, finished_at: i64) -> J
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
         is_quiet,
+        device: None,
     };
     let label = job("any", Vec::new()).label;
     Job {

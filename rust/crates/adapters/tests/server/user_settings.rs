@@ -2,26 +2,25 @@
 
 use fdash_adapters::server::JsonUserSettingsRepository;
 use fdash_application::ports::UserSettingsRepository;
-use fdash_application::{
-    ActionBarOrder, HomeFolderChange, Revisioned, Theme, UserSettings, UserSettingsPatch,
-};
-use fdash_domain::{DomainError, DomainErrorCode, UserId, VfsPath};
-use fdash_json::WireText;
+use fdash_application::{Revisioned, SettingsDocument};
+use fdash_domain::{DomainError, DomainErrorCode, UserId};
+use fdash_json::Json;
 use futures_util::future::join;
 
-use crate::folder::{ConfigFolder, code, detail};
+use crate::folder::{ConfigFolder, code, detail, settings};
 use crate::run;
 
 const FILE: &str = "users/owner/settings.json";
 
-/// What the Node core stored for the defaults in version 1, without the braces around it.
+/// What the Node core stored for the defaults in version 1, without the braces around it, but with another
+/// theme and key.
 const VERSION_1: &str = concat!(
     r#""theme":"dark","dateFormat":"locale","sizeFormat":"binary","keymap":{"view.refresh":["F9"]},"#,
     r#""defaultConflictPolicy":"ask","newTabLocation":"home","defaultViewMode":"details","#,
     r#""defaultSort":{"key":"name","dir":"asc"},"showHidden":false"#
 );
 
-type Stored = Result<Revisioned<UserSettings>, DomainError>;
+type Stored = Result<Revisioned<SettingsDocument>, DomainError>;
 
 struct Setup {
     folder: ConfigFolder,
@@ -35,8 +34,17 @@ impl Setup {
         Self { folder, repository }
     }
 
-    fn update(&self, patch: &UserSettingsPatch, base: u64) -> Stored {
-        run(self.repository.update(&UserId::owner(), patch, base))
+    /// Settings stored in an older version.
+    fn stored(version: u32, revision: u32, settings: &str) -> Self {
+        let test = Self::new();
+        let start = format!(r#""schemaVersion":{version},"revision":{revision}"#);
+        let content = format!(r#"{{{start},"settings":{{{settings}}}}}"#);
+        test.folder.write(FILE, &content);
+        test
+    }
+
+    fn save(&self, settings: SettingsDocument, base: u64) -> Stored {
+        run(self.repository.save(&UserId::owner(), settings, base))
     }
 
     fn get(&self) -> Stored {
@@ -44,137 +52,120 @@ impl Setup {
     }
 
     /// The settings as another start reads them.
-    fn reread(&self) -> Revisioned<UserSettings> {
+    fn reread(&self) -> Revisioned<SettingsDocument> {
         let repository = JsonUserSettingsRepository::new(self.folder.path());
         run(repository.get(&UserId::owner())).unwrap()
     }
 }
 
-fn theme(theme: Theme) -> UserSettingsPatch {
-    UserSettingsPatch {
-        theme: Some(theme),
-        ..UserSettingsPatch::default()
-    }
-}
-
-fn shown_with_home(home: &VfsPath) -> UserSettingsPatch {
-    UserSettingsPatch {
-        show_hidden: Some(true),
-        home_folder: HomeFolderChange::Set(home.clone()),
-        ..UserSettingsPatch::default()
-    }
+fn theme(theme: &str) -> SettingsDocument {
+    settings(&format!(r#"{{"theme":"{theme}"}}"#), "{}")
 }
 
 #[test]
-fn it_answers_defaults_at_revision_0_before_anything_is_stored() {
+fn it_answers_revision_0_before_anything_is_stored() {
     assert_eq!(Setup::new().get(), Ok(Revisioned::default()));
+}
+
+#[test]
+fn it_answers_nothing_chosen_as_an_empty_document() {
+    let test = Setup::new();
+    assert_eq!(test.get().unwrap().value, settings("{}", "{}"));
+    assert!(!test.folder.exists(FILE));
 }
 
 #[test]
 fn a_change_is_stored_with_the_next_revision_and_read_back_after_a_restart() {
     let test = Setup::new();
-    let home = VfsPath::parse_text("/media/Movies").unwrap();
-    let saved = test.update(&shown_with_home(&home), 0).unwrap();
+    let values = r#"{"showHidden":true,"homeFolder":{"rootId":"media","segments":["Movies"]}}"#;
+    let phone = r#"{"density":"comfortable","thumbnails.shown":false}"#;
+    let saved = test.save(settings(values, phone), 0).unwrap();
     assert_eq!(saved.revision, 1);
-    assert_eq!(saved.value.home_folder, Some(home));
-    assert!(saved.value.show_hidden);
+    assert_eq!(saved.value, settings(values, phone));
     assert_eq!(test.reread(), saved);
-    let stored = test.folder.json(FILE);
-    let start = r#"{"schemaVersion":3,"revision":1,"settings":{"#;
-    assert!(stored.starts_with(start), "{stored}");
-    let home = r#""homeFolder":{"rootId":"media","segments":["Movies"]}"#;
-    assert!(stored.contains(home), "{stored}");
+    let sets = format!(r#""values":{values},"sets":{{"phone":{phone}}}"#);
+    let stored = format!(r#"{{"schemaVersion":4,"revision":1,{sets}}}"#);
+    assert_eq!(test.folder.json(FILE), stored);
     assert_eq!(test.folder.names("users/owner"), ["settings.json"]);
 }
 
 #[test]
-fn a_removed_home_folder_leaves_the_other_settings() {
-    let test = Setup::new();
-    let home = VfsPath::parse_text("/media/Movies").unwrap();
-    test.update(&shown_with_home(&home), 0).unwrap();
-    let remove = UserSettingsPatch {
-        home_folder: HomeFolderChange::Remove,
-        ..UserSettingsPatch::default()
-    };
-    assert_eq!(test.update(&remove, 1).unwrap().value.home_folder, None);
-    let reread = test.reread().value;
-    assert_eq!((reread.home_folder, reread.show_hidden), (None, true));
-    assert!(!test.folder.json(FILE).contains("homeFolder"));
-}
-
-#[test]
-fn the_action_bar_order_is_stored_and_read_back() {
-    let test = Setup::new();
-    let action_bar = ActionBarOrder {
-        browsing: vec!["view.refresh".into(), "folder.create".into()],
-        selection: vec!["entry.delete".into()],
-    };
-    let patch = UserSettingsPatch {
-        action_bar: Some(action_bar.clone()),
-        ..UserSettingsPatch::default()
-    };
-    test.update(&patch, 0).unwrap();
-    assert_eq!(test.reread().value.action_bar, action_bar);
-}
-
-#[test]
 fn stored_lists_beyond_the_request_limits_are_read() {
-    let test = Setup::new();
     let ids = (0..250).map(|index| format!("plugin.p.{}{index}", "x".repeat(210)));
     let ids: Vec<String> = ids.collect();
     let list = format!(r#"["{}"]"#, ids.join(r#"",""#));
-    let action_bar = format!(r#""actionBar":{{"browsing":{list},"selection":[]}}"#);
-    let settings = format!("{{{VERSION_1},{action_bar}}}");
-    let content = format!(r#"{{"schemaVersion":2,"revision":3,"settings":{settings}}}"#);
-    test.folder.write(FILE, &content);
-    let ids: Vec<WireText> = ids.into_iter().map(WireText::from).collect();
-    assert_eq!(test.get().unwrap().value.action_bar.browsing, ids);
+    let action_bar = format!(r#"{{"browsing":{list},"selection":[]}}"#);
+    let content = format!(r#"{VERSION_1},"actionBar":{action_bar}"#);
+    let test = Setup::stored(2, 3, &content);
+    let read = test.get().unwrap().value.values;
+    assert_eq!(read.get("actionBar").map(Json::to_text), Some(action_bar));
 }
 
 #[test]
-fn a_version_1_file_keeps_its_settings_and_gets_the_default_action_bar() {
-    let test = Setup::new();
-    let content = format!(r#"{{"schemaVersion":1,"revision":4,"settings":{{{VERSION_1}}}}}"#);
-    test.folder.write(FILE, &content);
-    let expected = UserSettings {
-        theme: Theme::Dark,
-        keymap: [("view.refresh", vec!["F9".into()])].into_iter().collect(),
-        ..UserSettings::default()
-    };
-    let read = test.get().unwrap();
-    assert_eq!((&read.value, read.revision), (&expected, 4));
+fn an_older_file_keeps_what_was_chosen_and_nothing_of_the_defaults() {
+    let version_2 = format!(r#"{VERSION_1},"actionBar":{{"browsing":[],"selection":[]}}"#);
+    let version_3 = format!(r#"{version_2},"defaultViewers":{{}}"#);
+    let chosen = r#"{"theme":"dark","keymap":{"view.refresh":["F9"]}}"#;
+    for (version, content) in [(1, VERSION_1), (2, &version_2), (3, &version_3)] {
+        let test = Setup::stored(version, 4, content);
+        let read = test.get().unwrap();
+        assert_eq!((read.value, read.revision), (settings(chosen, "{}"), 4));
+        // Only a change writes the current version.
+        let version = format!(r#"{{"schemaVersion":{version},"#);
+        assert!(test.folder.json(FILE).starts_with(&version));
+        test.save(theme("light"), 4).unwrap();
+        let stored = r#"{"schemaVersion":4,"revision":5,"values":{"theme":"light"},"sets":{}}"#;
+        assert_eq!(test.folder.json(FILE), stored);
+    }
+}
 
-    // The next change writes the current version.
-    let show = UserSettingsPatch {
-        show_hidden: Some(true),
-        ..UserSettingsPatch::default()
-    };
-    test.update(&show, 4).unwrap();
-    let stored = test.folder.json(FILE);
-    let start = r#"{"schemaVersion":3,"revision":5,"settings":{"theme":"dark","#;
-    assert!(stored.starts_with(start), "{stored}");
-    let action_bar = r#""actionBar":{"browsing":[],"selection":[]}"#;
-    assert!(stored.contains(action_bar), "{stored}");
+#[test]
+fn an_older_file_keeps_its_home_folder() {
+    let home = r#""homeFolder":{"rootId":"media","segments":["Movies",{"bytes":"Yv8="}]}"#;
+    let test = Setup::stored(3, 1, &format!("{VERSION_1},{home}"));
+    let values = format!(r#"{{"theme":"dark","keymap":{{"view.refresh":["F9"]}},{home}}}"#);
+    assert_eq!(test.get().unwrap().value, settings(&values, "{}"));
+}
+
+#[test]
+fn a_file_of_which_the_content_is_no_settings_is_refused() {
+    let contents = [
+        r#"{"schemaVersion":3,"revision":1}"#,
+        r#"{"schemaVersion":3,"revision":1,"settings":{"theme":"sepia"}}"#,
+        r#"{"schemaVersion":4,"revision":1,"values":{}}"#,
+        r#"{"schemaVersion":4,"revision":1,"values":{"showHidden":"yes"},"sets":{}}"#,
+        r#"{"schemaVersion":4,"revision":1,"values":{},"sets":{"phone":{"theme":"sepia"}}}"#,
+    ];
+    for content in contents {
+        let test = Setup::new();
+        test.folder.write(FILE, content);
+        assert_eq!(
+            code(&test.get()),
+            Some(DomainErrorCode::IoError),
+            "{content}"
+        );
+        assert!(test.save(theme("dark"), 1).is_err());
+        assert_eq!(test.folder.read(FILE), content);
+    }
 }
 
 #[test]
 fn a_change_based_on_an_old_revision_is_refused_and_writes_nothing() {
     let test = Setup::new();
-    test.update(&theme(Theme::Dark), 0).unwrap();
-    let stale = test.update(&theme(Theme::Light), 0);
+    test.save(theme("dark"), 0).unwrap();
+    let stale = test.save(theme("light"), 0);
     assert_eq!(code(&stale), Some(DomainErrorCode::Conflict));
     assert_eq!(detail(&stale, "currentRevision"), "1");
-    assert_eq!(test.get().unwrap().value.theme, Theme::Dark);
+    assert_eq!(test.get().unwrap().value, theme("dark"));
 }
 
 #[test]
 fn one_of_two_concurrent_changes_of_the_same_revision_wins() {
     let test = Setup::new();
     let owner = UserId::owner();
-    let (dark, light) = (theme(Theme::Dark), theme(Theme::Light));
     let both = join(
-        test.repository.update(&owner, &dark, 0),
-        test.repository.update(&owner, &light, 0),
+        test.repository.save(&owner, theme("dark"), 0),
+        test.repository.save(&owner, theme("light"), 0),
     );
     let (first, second) = run(both);
     assert_ne!(first.is_ok(), second.is_ok());
@@ -188,7 +179,7 @@ fn an_unreadable_file_is_reported_and_not_replaced() {
     let read = test.get();
     assert_eq!(code(&read), Some(DomainErrorCode::IoError));
     assert_eq!(detail(&read, "file"), format!(r#""{FILE}""#));
-    assert!(test.update(&theme(Theme::Dark), 0).is_err());
+    assert!(test.save(theme("dark"), 0).is_err());
     assert_eq!(test.folder.read(FILE), "{ not json");
 }
 
@@ -196,7 +187,7 @@ fn an_unreadable_file_is_reported_and_not_replaced() {
 fn a_start_checks_every_file_and_names_the_invalid_one() {
     let test = Setup::new();
     assert_eq!(run(test.repository.verify_all()), Ok(()));
-    test.update(&theme(Theme::Dark), 0).unwrap();
+    test.save(theme("dark"), 0).unwrap();
     assert_eq!(run(test.repository.verify_all()), Ok(()));
     test.folder.write("users/guest/settings.json", "{ not json");
     let verified = run(test.repository.verify_all());
@@ -220,7 +211,7 @@ fn a_failed_write_is_reported_without_the_os_path() {
     // The temporary file of the first write already exists, so creating it fails.
     let temporary = format!("users/owner/.settings.json.{}-1.tmp", std::process::id());
     test.folder.write(&temporary, "");
-    let update = test.update(&theme(Theme::Dark), 0);
+    let update = test.save(theme("dark"), 0);
     assert_eq!(code(&update), Some(DomainErrorCode::IoError));
     assert_eq!(detail(&update, "reason"), r#""EEXIST""#);
     let folder = test.folder.path().file_name().unwrap().to_str().unwrap();
@@ -231,7 +222,7 @@ fn a_failed_write_is_reported_without_the_os_path() {
 fn a_file_that_cannot_be_read_at_all_is_reported_every_time() {
     let test = Setup::new();
     test.folder.write(&format!("{FILE}/inside"), "");
-    let update = test.update(&theme(Theme::Dark), 0);
+    let update = test.save(theme("dark"), 0);
     assert_eq!(code(&update), Some(DomainErrorCode::IoError));
     assert_eq!(detail(&update, "reason"), r#""EISDIR""#);
     let folder = test.folder.path().file_name().unwrap().to_str().unwrap();

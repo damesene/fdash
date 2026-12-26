@@ -1,213 +1,173 @@
 //! Personal settings to and from the API.
 
-use fdash_application::Revisioned;
-use fdash_application::{
-    ActionBarOrder, DateFormat, HomeFolderChange, NewTabLocation, SizeFormat, Sort, SortDirection,
-    SortKey, Theme, UserSettings, UserSettingsPatch, ViewMode,
+use fdash_application::{Revisioned, SettingsChange, SettingsDocument};
+use fdash_contracts::{
+    MODULE_SETTINGS, ReadError, SettingsSetQuery, UserSettingsPatch, UserSettingsResponse,
+    UserSettingsResponseSets, Wire,
 };
-use fdash_contracts as dto;
-use fdash_contracts::Contract as _;
-use fdash_domain::{DomainError, DomainErrorCode};
-use fdash_json::{Json, Record};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode};
+use fdash_json::{Json, JsonObject, WireText};
 
-use super::values::map_values;
-use crate::wire::{conflict_policy_from_dto, conflict_policy_to_dto, from_path_dto, to_path_dto};
+use crate::wire::{default_settings, from_path_dto, settings_fields, settings_of};
 
-/// The two directions: an answer and a patch have types of their own in the contracts.
-macro_rules! setting {
-    ($to:ident, $from:ident: $name:ident, $answer:ident, $patch:ident { $($variant:ident),+ }) => {
-        use dto::{$answer, $patch};
-        map_values!($to: $name => $answer { $($variant),+ });
-        map_values!($from: $patch => $name { $($variant),+ });
-    };
+/// The set a request names; Everywhere without one.
+pub(crate) fn settings_set(query: &SettingsSetQuery) -> Option<DeviceKind> {
+    query.set.then_some(DeviceKind::Phone)
 }
 
-setting!(theme_to_dto, theme_from_dto:
-    Theme, UserSettingsTheme, UserSettingsPatchTheme { System, Light, Dark });
-setting!(date_format_to_dto, date_format_from_dto:
-    DateFormat, UserSettingsDateFormat, UserSettingsPatchDateFormat { Locale, Iso });
-setting!(size_format_to_dto, size_format_from_dto:
-    SizeFormat, UserSettingsSizeFormat, UserSettingsPatchSizeFormat { Binary, Decimal });
-setting!(new_tab_to_dto, new_tab_from_dto:
-    NewTabLocation, UserSettingsNewTabLocation, UserSettingsPatchNewTabLocation { Home, Current });
-setting!(view_mode_to_dto, view_mode_from_dto:
-    ViewMode, UserSettingsDefaultViewMode, UserSettingsPatchDefaultViewMode { Details, Compact });
-setting!(sort_key_to_dto, sort_key_from_dto:
-    SortKey, UserSettingsDefaultSortKey, UserSettingsPatchDefaultSortKey { Name, Ext, Size, Mtime });
-setting!(sort_dir_to_dto, sort_dir_from_dto:
-    SortDirection, UserSettingsDefaultSortDir, UserSettingsPatchDefaultSortDir { Asc, Desc });
-
-/// Personal settings as `GET` and `PATCH /me/settings` answer them (brief 13).
+/// Personal settings as `GET` and `PATCH /me/settings` answer them (brief 13): every setting has a value for
+/// Everywhere, and a set has what differs.
 pub(crate) fn to_settings_response(
-    settings: Revisioned<UserSettings>,
-) -> Result<dto::UserSettingsResponse, DomainError> {
+    settings: Revisioned<SettingsDocument>,
+) -> Result<UserSettingsResponse, DomainError> {
     let Revisioned { revision, value } = settings;
-    let viewers = value.default_viewers.iter();
-    Ok(dto::UserSettingsResponse {
+    let phone = value.set(DeviceKind::Phone).cloned().unwrap_or_default();
+    let everywhere = default_settings().into_iter().chain(usable(value.values));
+    let sets = UserSettingsResponseSets {
+        phone: read(usable(phone).collect())?,
+    };
+    Ok(UserSettingsResponse {
         revision,
-        settings: dto::UserSettingsDto {
-            theme: theme_to_dto(value.theme),
-            date_format: date_format_to_dto(value.date_format),
-            size_format: size_format_to_dto(value.size_format),
-            keymap: value.keymap,
-            default_conflict_policy: conflict_policy_to_dto(value.default_conflict_policy),
-            new_tab_location: new_tab_to_dto(value.new_tab_location),
-            default_view_mode: view_mode_to_dto(value.default_view_mode),
-            default_sort: dto::UserSettingsDefaultSort {
-                key: sort_key_to_dto(value.default_sort.key),
-                dir: sort_dir_to_dto(value.default_sort.dir),
-            },
-            show_hidden: value.show_hidden,
-            home_folder: value.home_folder.as_ref().map(to_path_dto),
-            action_bar: dto::ActionBarOrderDto {
-                browsing: value.action_bar.browsing,
-                selection: value.action_bar.selection,
-            },
-            default_viewers: viewers
-                .filter_map(|(extension, viewer)| {
-                    Some((extension.clone(), viewer.as_str()?.to_owned()))
-                })
-                .collect(),
-            ..defaults()?
-        },
-        sets: dto::UserSettingsResponseSets {
-            phone: dto::UserSettingsSetDto::parse(Json::Object(Record::default()))
-                .map_err(|_| not_stored())?,
-        },
+        settings: read(everywhere.collect())?,
+        sets,
     })
 }
 
-fn defaults() -> Result<dto::UserSettingsDto, DomainError> {
-    let defaults = Json::parse(dto::USER_SETTINGS_DEFAULTS).map_err(|_| not_stored())?;
-    dto::UserSettingsDto::parse(defaults).map_err(|_| not_stored())
+/// Without the settings of modules that are gone, and those of which a module no longer takes the value.
+fn usable(fields: JsonObject) -> impl Iterator<Item = (WireText, Json)> {
+    let fields = fields.into_iter();
+    fields.filter(|(key, value)| !is_of_module(key) || takes(key, value))
 }
 
-/// Sets and the settings of API 6.3.0 are answered and not stored yet (ADR-0053).
-pub(crate) fn not_stored() -> DomainError {
-    DomainError::new(
-        DomainErrorCode::Unsupported,
-        "This setting is not stored yet",
-    )
+fn is_of_module(key: &WireText) -> bool {
+    key.to_string_lossy().contains('.')
 }
 
-/// The settings a `PATCH /me/settings` body changes; `homeFolder: null` removes the home folder.
-pub(crate) fn to_settings_patch(
-    body: dto::UserSettingsPatch,
-) -> Result<UserSettingsPatch, DomainError> {
-    let is_new = body.layout.is_some()
-        || body.input.is_some()
-        || body.density.is_some()
-        || body.mouse_selection.is_some()
-        || body.right_button.is_some()
-        || body.new_tab_start.is_some()
-        || body.touch_drop.is_some()
-        || body.modules.is_some();
-    if is_new {
-        return Err(not_stored());
+fn takes(key: &WireText, value: &Json) -> bool {
+    let mut settings = MODULE_SETTINGS.iter();
+    settings.any(|(name, schema)| key == *name && schema.check(Some(value)).is_empty())
+}
+
+/// The stored values were checked when they were read.
+fn read<T: Wire>(fields: JsonObject) -> Result<T, DomainError> {
+    let failed = |error: ReadError| {
+        DomainError::new(
+            DomainErrorCode::IoError,
+            format!("Unusable settings: {error}"),
+        )
+    };
+    T::read(Json::Object(settings_of(fields))).map_err(failed)
+}
+
+/// The change a `PATCH /me/settings` body asks for; `null` puts a setting back.
+pub(crate) fn to_settings_change(
+    set: Option<DeviceKind>,
+    body: &UserSettingsPatch,
+) -> Result<SettingsChange, DomainError> {
+    if let Some(Some(home)) = &body.home_folder {
+        from_path_dto(home)?;
     }
-    let home_folder = match &body.home_folder {
-        None => HomeFolderChange::Keep,
-        Some(None) => HomeFolderChange::Remove,
-        Some(Some(path)) => HomeFolderChange::Set(from_path_dto(path)?),
+    let Json::Object(settings) = body.to_json() else {
+        return Err(refused("Settings must be an object"));
     };
-    let viewers = |viewers: Record<String>| {
-        let viewers = viewers.iter();
-        viewers
-            .map(|(extension, viewer)| (extension.clone(), viewer.as_str().into()))
-            .collect()
+    let fields = settings_fields(settings);
+    let is_unknown = |(key, value): &&(WireText, Json)| {
+        let known = MODULE_SETTINGS.iter().any(|(name, _)| key == *name);
+        is_of_module(key)
+            && !(if *value == Json::Null {
+                known
+            } else {
+                takes(key, value)
+            })
     };
-    Ok(UserSettingsPatch {
-        theme: body
-            .theme
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(theme_from_dto),
-        date_format: body
-            .date_format
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(date_format_from_dto),
-        size_format: body
-            .size_format
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(size_format_from_dto),
-        keymap: body
-            .keymap
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?,
-        default_conflict_policy: body
-            .default_conflict_policy
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(conflict_policy_from_dto),
-        new_tab_location: body
-            .new_tab_location
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(new_tab_from_dto),
-        default_view_mode: body
-            .default_view_mode
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(view_mode_from_dto),
-        default_sort: body
-            .default_sort
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(|sort| Sort {
-                key: sort_key_from_dto(sort.key),
-                dir: sort_dir_from_dto(sort.dir),
-            }),
-        show_hidden: body
-            .show_hidden
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?,
-        home_folder,
-        action_bar: body
-            .action_bar
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(|order| ActionBarOrder {
-                browsing: order.browsing,
-                selection: order.selection,
-            }),
-        default_viewers: body
-            .default_viewers
-            .map(|value| value.ok_or_else(not_stored))
-            .transpose()?
-            .map(viewers),
-    })
+    let unknown: Vec<_> = fields.iter().filter(is_unknown).collect();
+    if !unknown.is_empty() {
+        let problems = unknown.into_iter().map(|(key, _)| {
+            let message = "No such setting of a module, or not one of its values";
+            let problem = [("key", key.clone().into()), ("message", message.into())];
+            Json::Object(problem.into_iter().collect())
+        });
+        return Err(refused("Some values are not valid")
+            .with_details([("problems", Json::List(problems.collect()))]));
+    }
+    Ok(SettingsChange::of(set, fields))
+}
+
+fn refused(message: &str) -> DomainError {
+    DomainError::new(DomainErrorCode::ValidationError, message)
 }
 
 #[cfg(test)]
 mod tests {
-    use fdash_application::{HomeFolderChange, Theme};
-    use fdash_contracts::{Contract as _, UserSettingsPatch};
-    use fdash_json::Json;
+    use fdash_application::{Revisioned, SettingsChange, SettingsDocument};
+    use fdash_contracts::{Contract as _, UserSettingsPatch, Wire as _};
+    use fdash_domain::{DeviceKind, DomainError};
+    use fdash_json::{Json, JsonObject};
 
-    use super::to_settings_patch;
+    use super::{to_settings_change, to_settings_response};
 
-    fn patch(body: &str) -> fdash_application::UserSettingsPatch {
+    fn object(text: &str) -> JsonObject {
+        Json::parse(text).unwrap().as_object().unwrap().clone()
+    }
+
+    fn change(body: &str) -> Result<SettingsChange, DomainError> {
         let body = UserSettingsPatch::parse(Json::parse(body).unwrap()).unwrap();
-        to_settings_patch(body).unwrap()
+        to_settings_change(None, &body)
     }
 
     #[test]
-    fn changes_only_what_a_patch_names() {
-        let changed = patch(r#"{"theme":"dark"}"#);
-        assert_eq!(changed.theme, Some(Theme::Dark));
-        assert_eq!(changed.show_hidden, None);
-        assert_eq!(changed.home_folder, HomeFolderChange::Keep);
-    }
-
-    #[test]
-    fn removes_the_home_folder_with_null() {
-        let removed = patch(r#"{"homeFolder":null}"#);
-        assert_eq!(removed.home_folder, HomeFolderChange::Remove);
-        let set = patch(r#"{"homeFolder":{"rootId":"media","segments":["a"]}}"#);
-        assert!(
-            matches!(set.home_folder, HomeFolderChange::Set(path) if path.to_string() == "/media/a")
+    fn a_change_has_the_fields_it_names_and_null_puts_one_back() {
+        let body = r#"{"theme":"dark","homeFolder":null,"modules":{"thumbnails.shown":false}}"#;
+        let fields = change(body).unwrap().fields;
+        let expected = [
+            ("theme", Some("dark".into())),
+            ("homeFolder", None),
+            ("thumbnails.shown", Some(Json::Bool(false))),
+        ];
+        assert_eq!(fields, expected.into_iter().collect());
+        let back = change(r#"{"modules":{"thumbnails.shown":null}}"#).unwrap();
+        assert_eq!(
+            back.fields,
+            [("thumbnails.shown", None)].into_iter().collect()
         );
+    }
+
+    #[test]
+    fn a_change_of_an_unknown_setting_of_a_module_is_refused() {
+        for module in [
+            r#""gone.shown":true"#,
+            r#""thumbnails.shown":"no""#,
+            r#""gone.shown":null"#,
+        ] {
+            let refused = change(&format!(r#"{{"modules":{{{module}}}}}"#)).unwrap_err();
+            assert!(
+                refused.details.unwrap().get("problems").is_some(),
+                "{module}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_answer_has_every_setting_and_in_a_set_only_what_differs() {
+        let values = r#"{"theme":"dark","gone.shown":1,"thumbnails.shown":"odd","unknown":1}"#;
+        let phone = r#"{"density":"comfortable","thumbnails.shown":false}"#;
+        let settings = Revisioned {
+            revision: 3,
+            value: SettingsDocument {
+                values: object(values),
+                sets: [(DeviceKind::Phone.as_str(), object(phone))]
+                    .into_iter()
+                    .collect(),
+            },
+        };
+        let answer = to_settings_response(settings).unwrap().to_json();
+        let answer = answer.as_object().unwrap();
+        let everywhere = answer.get("settings").and_then(Json::as_object).unwrap();
+        assert_eq!(everywhere.get("theme"), Some(&"dark".into()));
+        assert_eq!(everywhere.get("density"), Some(&"compact".into()));
+        let modules = Json::Object(object(r#"{"thumbnails.shown":true}"#));
+        assert_eq!(everywhere.get("modules"), Some(&modules));
+        let sets = r#"{"phone":{"density":"comfortable","modules":{"thumbnails.shown":false}}}"#;
+        assert_eq!(answer.get("sets").unwrap().to_text(), sets);
     }
 }

@@ -7,6 +7,7 @@
       "header of a change": "x-fdash: 1",
       "header of a repeated change": "idempotency-key: ^[A-Za-z0-9_-]{8,128}$",
       "header of a revision": "if-match: \"7\"",
+      "header of the kind of device": "x-fdash-device: ^[a-z][a-z0-9-]{0,31}$",
       "headers of versions": "x-fdash-api-version, x-fdash-build",
       "GET /health": "a question, answers JSON, identity none",
       "GET /me": "a question, answers JSON",

@@ -4,9 +4,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::DomainError;
 
-use super::{PluginPages, PluginSourceKnown, PluginView};
+use super::{PluginCaller, PluginPages, PluginSourceKnown, PluginView};
 use crate::ports::{GuestExport, PluginGuestAnswer, PluginGuestCall, PluginRegistry};
 
 /// Changes plugins; implemented by `PluginManager`. Errors: `NOT_FOUND` for an unknown plugin.
@@ -38,7 +38,7 @@ pub trait PluginHosts: fmt::Debug + Send + Sync {
         &self,
         plugin_id: &str,
         call: PluginGuestCall,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
     ) -> Result<PluginGuestAnswer, DomainError>;
 
     /// Keeps an active plugin's host from idle shutdown until the lease is dropped, while work started
@@ -60,7 +60,7 @@ impl dyn PluginHosts {
         &self,
         plugin_id: &str,
         export: E,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
     ) -> Result<E::Answer, DomainError> {
         let answer = self.call_export(plugin_id, export.into(), caller).await?;
         E::answer(plugin_id, answer)

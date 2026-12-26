@@ -206,6 +206,9 @@ async fn reply_to(api: &CoreApi, call: DesktopClientMessageCall) -> String {
         idempotency_key: asked
             .idempotency_key
             .map(|key| key.to_string_lossy().into_owned()),
+        device: asked
+            .device
+            .map(|device| device.to_string_lossy().into_owned()),
     };
     let answer = api.call(route, request, &RequestMeta::default()).await;
     let answered = answer.map(|answer| answer.text);

@@ -50,9 +50,10 @@ pub(super) async fn invoke_command(api: &Context, mut input: Input) -> Handled {
         ..PluginCommandContext::default()
     };
     let PluginCommandParams { id, command_id } = input.params()?;
+    let caller = input.plugin_caller()?;
     let commands = &api.use_cases.invoke_plugin_command;
     let command_id = name(&command_id);
-    let outcome = commands.execute(input.caller()?, &id, &command_id, context);
+    let outcome = commands.execute(&caller, &id, &command_id, context);
     Ok(Reply::new(command_result_to_dto(outcome.await?)))
 }
 
@@ -62,9 +63,10 @@ pub(super) async fn start_task(api: &Context, mut input: Input) -> Handled {
         title,
     } = input.body()?;
     let PluginTaskParams { id, task_id } = input.params()?;
+    let caller = input.plugin_caller()?;
     let tasks = &api.use_cases.start_plugin_task;
     let task_id = name(&task_id).into_owned();
-    let started = tasks.execute(input.caller()?, &id, task_id, given, title);
+    let started = tasks.execute(&caller, &id, task_id, given, title);
     Ok(Reply::new(view_to_job_dto(&started.await?)))
 }
 

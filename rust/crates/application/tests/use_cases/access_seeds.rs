@@ -200,7 +200,8 @@ async fn seed_waiting(test: &PluginCore) -> Result<(), DomainError> {
     assert_eq!(packages.stage_install(upload).await?.token, STAGED_TOKEN);
     packages.stage_remove(PLUGIN, false).await?;
     let invoke = &test.use_cases.invoke_plugin_command;
-    let opened = invoke.execute(&test.owner, PLUGIN, COMMAND, command_context());
+    let caller = (&test.owner).into();
+    let opened = invoke.execute(&caller, PLUGIN, COMMAND, command_context());
     // Under the policy that refuses everything there is no form.
     if let Ok(PluginCommandOutcome::Form(form)) = opened.await {
         assert_eq!(form.id, FORM);

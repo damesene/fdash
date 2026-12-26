@@ -221,6 +221,7 @@ fn page_task(id: &str, status: JobStatus, owner_id: UserId, at: i64) -> Job {
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
         is_quiet: true,
+        device: None,
     };
     let label = JobLabel::Text {
         text: "Scan".into(),

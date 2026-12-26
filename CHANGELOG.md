@@ -12,6 +12,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - Settings are one window with categories and a search over everything, keyboard shortcuts and plugins included. The window keeps its size, and on a phone it fills the screen.
 - Every change in the settings is saved at once; there is no Save button any more.
 - The plugins page shows one short row for each plugin, with a switch and the label "Built in" where it applies. Version, source, permissions, settings and "Remove…" are on the plugin's own page.
+- **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
 
 ## 0.10.0 - 2026-12-25
 

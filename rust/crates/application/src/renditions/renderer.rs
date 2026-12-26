@@ -266,7 +266,7 @@ impl Renderer {
             formats: OUTPUT_FORMATS.into(),
         };
         let hosts = &self.deps.plugin_hosts;
-        let rendition = match hosts.call(plugin_id, render, identity).await {
+        let rendition = match hosts.call(plugin_id, render, &identity.into()).await {
             Ok(rendition) => read_all(rendition).await,
             Err(error) => Err(error),
         };

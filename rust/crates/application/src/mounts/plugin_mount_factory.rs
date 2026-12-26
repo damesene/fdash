@@ -178,7 +178,8 @@ impl HostMountCalls {
 
     async fn call<E: GuestExport>(&self, export: E) -> Result<E::Answer, DomainError> {
         let hosts = &self.deps.hosts;
-        hosts.call(&self.plugin_id, export, &self.deps.caller).await
+        let caller = (&self.deps.caller).into();
+        hosts.call(&self.plugin_id, export, &caller).await
     }
 
     async fn call_open_mount<E: GuestExport + Clone>(

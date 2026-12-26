@@ -12,6 +12,7 @@ mod numbers;
 mod path_dto;
 mod plan_dto;
 mod plugin_index_dto;
+mod settings_values;
 mod step_record_dto;
 mod values;
 
@@ -33,6 +34,8 @@ pub use plugin_index_dto::{
     index_package_to_dto, plugin_index_from_dto, plugin_index_to_dto, repository_problem_from_dto,
     repository_problem_to_dto,
 };
+pub use settings_values::{check_stored_settings, default_settings};
+pub(crate) use settings_values::{settings_fields, settings_of};
 pub use step_record_dto::{
     intended_step_from_dto, intended_step_to_dto, recorded_intent_from_dto, recorded_step_from_dto,
     recorded_step_to_dto,

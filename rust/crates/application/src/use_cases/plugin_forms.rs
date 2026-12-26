@@ -6,7 +6,9 @@ use fdash_domain::{DomainError, DomainErrorCode, FormCheck, FormSchema, FormValu
 use fdash_json::{Json, JsonObject, WireText};
 
 use super::{InvokePluginCommand, PluginCommandOutcome, UseCaseDeps};
-use crate::plugins::{NewForm, PendingForms, PluginCommandContext, PluginFormRequest, PluginView};
+use crate::plugins::{
+    NewForm, PendingForms, PluginCaller, PluginCommandContext, PluginFormRequest, PluginView,
+};
 use crate::ports::AccessAction;
 
 /// A plugin form as the client shows it: no submit command, no plugin context.
@@ -109,11 +111,12 @@ impl SubmitPluginForm {
 
     pub async fn execute(
         &self,
-        identity: &UserIdentity,
+        caller: &PluginCaller,
         plugin_id: &str,
         form_id: &str,
         values: &Json,
     ) -> Result<PluginCommandOutcome, DomainError> {
+        let identity = &caller.identity;
         self.deps
             .check_plugin(identity, AccessAction::Control, plugin_id)
             .await?;
@@ -136,9 +139,7 @@ impl SubmitPluginForm {
         };
         let command = &form.submit_command;
         let commands = &self.commands;
-        commands
-            .execute(identity, plugin_id, command, context)
-            .await
+        commands.execute(caller, plugin_id, command, context).await
     }
 }
 

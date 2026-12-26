@@ -145,6 +145,7 @@ mod tests {
             input: Json::parse(r#"{"secret":"x"}"#).unwrap(),
             plugin_version: "2.0.0".to_owned(),
             is_quiet: false,
+            device: None,
         };
         let label = JobLabel::Plugin {
             plugin_id: "checksums".to_owned(),
