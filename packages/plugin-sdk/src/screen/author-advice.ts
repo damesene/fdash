@@ -1,6 +1,17 @@
 import type { ScreenMessage } from "@fdash-app/contracts";
 import type { Description } from "./description.ts";
+import { isPromise } from "./handler-runs.ts";
 import { relabelled, renamedRecord } from "./message-places.ts";
+import type { Handled } from "./part.ts";
+
+interface Look {
+  /** The drawing that the user interface has. */
+  readonly told: Description | undefined;
+  /** How everything is by now. */
+  readonly now: () => Description | undefined;
+  /** The last message. */
+  readonly heard: number;
+}
 
 /** What the log tells the author of a screen that works, but loses what users do. Each once, as it comes again and again. */
 export class AuthorAdvice {
@@ -18,6 +29,32 @@ export class AuthorAdvice {
     this.#warn(relabelled(told, drawing, id));
   }
 
+  /**
+   * The user did something with a row, which is answered at once, but it has an effect on the details only after a wait. Until then the
+   * user types into those before.
+   */
+  watched(type: string, handled: Handled, look: () => Look): Handled {
+    if (isPromise(handled)) void this.#watch(type, handled, look);
+    return handled;
+  }
+
+  async #watch(type: string, handled: PromiseLike<unknown>, look: () => Look): Promise<void> {
+    const handler = { cursor: "onCursor", select: "onSelect", open: "onOpen" }[type];
+    if (handler === undefined || this.#told.has("late")) return;
+    // The answer is drawn before anything else goes on.
+    await Promise.resolve();
+    const { told, heard } = look();
+    await Promise.resolve(handled).catch(() => undefined);
+    const after = look();
+    const now = after.heard === heard ? after.now() : undefined;
+    if (now === undefined || recordsOf(told) === recordsOf(now) || this.#told.has("late")) return;
+    this.#told.add("late");
+    const what = `${handler} waited for something before it changed the \`key\` of the details`;
+    this.#warn(
+      `${what}, so what is typed meanwhile is stored in the record before. Change it first, then wait`,
+    );
+  }
+
   /** Typing changed the `key` of the details, so the field the user is in went away. */
   typed(
     messages: readonly ScreenMessage[],
@@ -33,3 +70,11 @@ export class AuthorAdvice {
     this.#warn(problem);
   }
 }
+
+/** What the details of all splits are of. */
+const recordsOf = (drawing: Description | undefined): string =>
+  JSON.stringify(
+    [...(drawing?.elements.values() ?? [])].flatMap((one) =>
+      one.type === "split" ? [one.details?.record ?? null] : [],
+    ),
+  );

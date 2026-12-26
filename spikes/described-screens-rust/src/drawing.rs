@@ -35,7 +35,10 @@ impl<S> Clone for Drawing<S> {
 }
 
 impl<S> Describer<S> for Drawing<S> {
-    fn add(&mut self, id: &str, element: Value) {
+    fn add(&mut self, id: &str, mut element: Value) {
+        if self.named.contains(id) && element.get("value").is_some() {
+            element["keyed"] = json!(true);
+        }
         self.order.push(id.to_owned());
         self.elements.insert(id.to_owned(), element);
     }

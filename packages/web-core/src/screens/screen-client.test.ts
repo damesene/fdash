@@ -212,6 +212,46 @@ describe("ScreenClient", () => {
     expect(bench.client.snapshot().view?.drafts.size).toBe(0);
   });
 
+  it("keeps what was typed when the plugin describes its screen wrongly on the way back", async () => {
+    const bench = await started();
+    bench.client.session?.change("0", "Ada");
+    await bench.settle();
+    bench.tell("s1", { ended: { error: crash() } });
+    await bench.pass(500);
+    bench.tell("s2", {
+      update: {
+        version: 1,
+        answers: 0,
+        whole: true,
+        elements: [
+          { type: "screen", id: "root", children: ["0"] },
+          { type: "section", id: "0", title: "Itself", children: ["0"] },
+        ],
+      },
+    });
+    expect(bench.phase.kind).toBe("ended");
+    expect(bench.client.isAhead).toBe(true);
+    bench.client.retry(false);
+    await bench.settle();
+    bench.draw("s3");
+    expect(bench.client.session?.view.drafts.get("0")?.value).toBe("Ada");
+  });
+
+  it("asks before the page goes away while what was typed cannot be sent", async () => {
+    const bench = await started();
+    bench.client.session?.change("0", "Ada");
+    await bench.settle();
+    expect(bench.client.isAhead).toBe(false);
+    bench.onSend = { ok: false, error: { kind: "network", message: "offline" } };
+    bench.answer("s1", 2, 1, "Ada");
+    bench.client.session?.change("0", "Ada L");
+    await bench.settle();
+    expect(bench.client.isAhead).toBe(true);
+    bench.onSend = OK;
+    await bench.pass(2_000);
+    expect(bench.client.isAhead).toBe(false);
+  });
+
   it("tells what was typed when its field is not there again, until it comes", async () => {
     const bench = await started();
     bench.client.session?.change("0", "Ada");

@@ -1,9 +1,7 @@
-import type { ScreenMessage, ScreenUpdate } from "@fdash-app/contracts";
 import { screen, ui } from "@fdash-app/plugin-sdk/screen";
-import { ScreenSession } from "@fdash-app/web-core";
 import * as fc from "fast-check";
 import { expect, it } from "vitest";
-import { TestSession } from "../../../packages/plugin-sdk/src/testing/test-session.ts";
+import { SlowLine } from "./slow-line.ts";
 
 interface Track {
   readonly id: string;
@@ -63,87 +61,9 @@ function library() {
   return { definition, tracks, wanted: () => wanted };
 }
 
-/** A user in front of a screen whose plugin is `delay` ms away in each direction. */
-class SlowLine {
-  readonly library = library();
-  readonly #plugin = new TestSession(this.library.definition, {}, {});
-  readonly #delay: number;
-  readonly user: ScreenSession;
-  #now = 0;
-  #n = 0;
-  #heard = 0;
-  /** What is on its way, by when it arrives. */
-  #coming: { readonly at: number; readonly message?: ScreenMessage; readonly update?: ScreenUpdate }[] = [];
-
-  constructor(delay: number) {
-    this.#delay = delay;
-    this.user = new ScreenSession(
-      (message) => {
-        this.#n += 1;
-        this.#coming.push({ at: this.#now + this.#delay, message: { ...message, n: this.#n } });
-        return this.#n;
-      },
-      () => undefined,
-    );
-  }
-
-  async wait(ms: number): Promise<void> {
-    const end = this.#now + ms;
-    while (this.#now < end || this.#coming.some(({ at }) => at <= end)) {
-      const [next] = this.#coming.sort((one, other) => one.at - other.at);
-      if (next !== undefined && next.at <= this.#now) {
-        this.#coming.shift();
-        if (next.message !== undefined) this.#plugin.session.receive([next.message]);
-        if (next.update !== undefined) expect(this.user.update(next.update).ok).toBe(true);
-        await this.#pass(0);
-      } else await this.#pass(Math.min(10, end - this.#now, (next?.at ?? end) - this.#now));
-    }
-  }
-
-  /** Until all is said, answered and drawn. */
-  async settle(): Promise<void> {
-    await this.wait(2 * this.#delay + 100);
-    for (let turn = 0; turn < 1_000 && !this.user.isSettled; turn += 1) await this.wait(100);
-    expect(this.user.isSettled).toBe(true);
-  }
-
-  async #pass(ms: number): Promise<void> {
-    await this.#plugin.pass(ms);
-    this.#now += ms;
-    this.#take();
-  }
-
-  #take(): void {
-    for (const update of this.#plugin.updates.slice(this.#heard))
-      this.#coming.push({ at: this.#now + this.#delay, update });
-    this.#heard = this.#plugin.updates.length;
-  }
-
-  id(label: string): string {
-    const found = [...this.user.view.screen.elements.values()].find(
-      (one) => "label" in one && one.label === label,
-    );
-    return found?.id ?? "";
-  }
-
-  shown(label: string): string {
-    const element = this.user.view.screen.elements.get(this.id(label));
-    const own = element?.type === "textField" ? element.value : "";
-    return String(this.user.view.drafts.get(this.id(label))?.value ?? own);
-  }
-
-  /** Types letter by letter; the first one takes the place of the text, as after Tab. */
-  async type(label: string, text: string, gaps: () => number): Promise<void> {
-    let isFirst = true;
-    for (const letter of text) {
-      const old = this.shown(label);
-      const value = isFirst ? letter : old + letter;
-      this.user.change(this.id(label), value, { from: isFirst ? 0 : old.length, caret: value.length });
-      expect(this.shown(label)).toBe(value);
-      isFirst = false;
-      await this.wait(gaps());
-    }
-  }
+function started(delay: number) {
+  const { definition, ...stored } = library();
+  return Object.assign(new SlowLine(definition, delay), { library: stored });
 }
 
 const delays = fc.integer({ min: 0, max: 1_000 });
@@ -157,7 +77,7 @@ const next = (gaps: readonly number[]) => {
 it("takes every letter of a search that filters rows away", async () => {
   await fc.assert(
     fc.asyncProperty(delays, speeds, async (delay, speed) => {
-      const line = new SlowLine(delay);
+      const line = started(delay);
       await line.settle();
       await line.type("Search", "hello", next(speed));
       expect(line.shown("Search")).toBe("hello");
@@ -171,7 +91,7 @@ it("takes every letter of a search that filters rows away", async () => {
 it("stores a title typed after moving some rows in the last of them", async () => {
   await fc.assert(
     fc.asyncProperty(delays, speeds, fc.nat(300), async (delay, speed, pause) => {
-      const line = new SlowLine(delay);
+      const line = started(delay);
       const gap = next(speed);
       await line.settle();
       for (const at of [1, 2, 3]) {
@@ -203,7 +123,7 @@ it("stores a title typed after moving some rows in the last of them", async () =
 it("stores fields that are filled one after the other right after rows were selected", async () => {
   await fc.assert(
     fc.asyncProperty(delays, fc.nat(30), fc.boolean(), async (delay, gap, isKnown) => {
-      const line = new SlowLine(delay);
+      const line = started(delay);
       await line.settle();
       const table = line.id("Tracks");
       line.user.act({ type: "select", id: table, row: "t1", to: "t3", selected: true, only: true });

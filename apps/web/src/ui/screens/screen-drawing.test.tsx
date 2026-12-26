@@ -84,6 +84,26 @@ function show(...elements: ScreenElement[]) {
 const DIALOG: ScreenElement = { type: "dialog", id: "sure", title: "Sign in again", children: ["yes"] };
 const YES: ScreenElement = { type: "button", id: "yes", label: "Yes", style: "primary" };
 
+const SONGS: ScreenElement = {
+  type: "table",
+  id: "songs",
+  label: "Songs",
+  columns: [{ key: "t", title: "Title" }],
+  rowCount: 2,
+  followsCursor: true,
+};
+const SONG_ROWS: readonly ScreenRow[] = ["a", "b"].map((key) => ({ key, cells: [key] }));
+/** The details of a song, with its title to type in. */
+const details = (key: string, value: string): ScreenElement[] => [
+  { type: "textField", id: `split.details${key}.0`, label: "Title", value },
+  {
+    type: "split",
+    id: "split",
+    main: ["songs"],
+    details: { open: true, record: key, title: key, children: [`split.details${key}.0`] },
+  },
+];
+
 describe("a described screen", () => {
   it("leaves the focus in a field when another one appears before it", () => {
     const { update } = show(field("Title"), root("Title"));
@@ -95,28 +115,8 @@ describe("a described screen", () => {
   });
 
   it("keeps the focus in a field of the details, with the letters typed before the next record was there", () => {
-    const songs: ScreenElement = {
-      type: "table",
-      id: "songs",
-      label: "Songs",
-      columns: [{ key: "t", title: "Title" }],
-      rowCount: 2,
-      followsCursor: true,
-    };
-    const details = (key: string, value: string): ScreenElement[] => [
-      { type: "textField", id: `split.details${key}.0`, label: "Title", value },
-      {
-        type: "split",
-        id: "split",
-        main: ["songs"],
-        details: { open: true, title: key, children: [`split.details${key}.0`] },
-      },
-    ];
-    const { said, session, update } = show(songs, ...details("a", "First"), root("split"));
-    update(
-      [],
-      ["a", "b"].map((key) => ({ key, cells: [key] })),
-    );
+    const { said, session, update } = show(SONGS, ...details("a", "First"), root("split"));
+    update([], SONG_ROWS);
     const title = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
     act(() => session.cursorTo("songs", 1));
     title.focus();
@@ -129,6 +129,25 @@ describe("a described screen", () => {
     expect(title.ownerDocument.activeElement).toBe(title);
     expect([title.value, title.selectionStart]).toEqual(["S-econd", 2]);
     expect(said.at(-1)).toMatchObject({ type: "change", id: "split.detailsb.0", value: "S-econd" });
+  });
+
+  it("leaves what an undo brought back in the field of the next record", () => {
+    const { session, update } = show(SONGS, ...details("a", "First"), root("split"));
+    update([], SONG_ROWS);
+    const title = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+    const type = (from: number, value: string, selectionStart: number, selectionEnd: number) => {
+      title.setSelectionRange(from, title.value.length);
+      title.dispatchEvent(new InputEvent("beforeinput", { bubbles: true }));
+      fireEvent.input(title, { target: { value, selectionStart, selectionEnd } });
+    };
+    act(() => session.cursorTo("songs", 1));
+    title.focus();
+    type(0, "", 0, 0);
+    // The browser chooses all that comes back.
+    type(0, "First", 0, 5);
+    expect(title.value).toBe("First");
+    update(details("b", "Second"));
+    expect(title.value).toBe("First");
   });
 
   it("says whose dialog it is, and closes it although the plugin keeps it", async () => {

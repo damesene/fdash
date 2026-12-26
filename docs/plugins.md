@@ -988,7 +988,8 @@ ui.table("Contacts", contacts, {
   `onOpen`, and back to `false` in `onClose`: with little room the details cover the list, and moving the cursor should not do that.
 - **`key` says which record the details are of**: the key of the row, or the keys of all rows they are of (`chosen.map(({ id }) => id)`, in any order). What
   is typed before the details of the next row are here goes into that row once they are; what comes too late for its own record never goes into
-  another one, and fdash says so with the text. Set what `key` is made of at once in `onCursor` and `onSelect`, before any `await`.
+  another one, and fdash says so with the text. Set what `key` is made of at once in `onCursor` and `onSelect`, before any `await`; the log of the plugin warns otherwise.
+  What is typed in the moment after a button that leads to another record by itself is told as not stored, because nobody knows whom it was meant for.
 - **`key` must not contain what is edited.** A file whose name the user types keeps its path as it was read, not as it will be: with a new `key` after each letter
   the fields are those of another record, so the user is thrown out of them. The log of the plugin warns when typing changes `key`. The same goes for `rowKey`.
 - Fields of a record in a dialog or in the screen itself need the same: put them into `ui.step(record.id, parts)` when the record can change under the user.

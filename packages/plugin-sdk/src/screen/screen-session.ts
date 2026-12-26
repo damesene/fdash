@@ -1,9 +1,10 @@
 import type { ScreenMessage, ScreenOpening, ScreenUpdate, ScreenUserMessage } from "@fdash-app/contracts";
 import { AuthorAdvice } from "./author-advice.ts";
 import { changesOf } from "./changes.ts";
+import { Closing } from "./closing.ts";
 import { Description, type Known, type TopBanner } from "./description.ts";
 import { ElementAges } from "./element-ages.ts";
-import { HandlerRuns, isPromise, messageOf } from "./handler-runs.ts";
+import { HandlerRuns, messageOf } from "./handler-runs.ts";
 import { KeyNames } from "./key-names.ts";
 import { IS_INPUT, notDrawn, placeOf, typedIn } from "./message-places.ts";
 import type { AtCell, Handled } from "./part.ts";
@@ -38,7 +39,7 @@ export class ScreenSession {
   readonly #ages = new ElementAges();
   readonly #names = new KeyNames();
   /** Dialogs whose `onClose` is at work. */
-  readonly #closing = new Set<string>();
+  readonly #closing = new Closing();
   readonly #advice = new AuthorAdvice((advice) => this.#host.log.write("warn", advice));
   /** The last view threw, so its state is no good to begin with. */
   #isViewBroken = false;
@@ -211,18 +212,21 @@ export class ScreenSession {
     const { id } = message;
     const atCell: AtCell = (row, column, handler) =>
       this.#runs.runAside(handler, { id, row, inRow: column, isButton: false });
-    const handler = () => listener(atCell);
+    const handler = () => this.#advice.watched(message.type, listener(atCell), this.#look);
     const isClose = message.type === "dismiss";
-    this.#runs.run(isClose ? () => this.#closed(id, handler()) : handler, placeOf(message, drawing));
+    this.#runs.run(isClose ? () => this.#closing.until(id, handler()) : handler, placeOf(message, drawing));
     if (message.type === "press" || message.type === "open") this.#ages.pressed(message, this.#version);
   }
 
-  /** What was closed counts as closing until the author is done with it. */
-  #closed(id: string, handled: Handled): Handled {
-    if (!isPromise(handled)) return handled;
-    this.#closing.add(id);
-    return Promise.resolve(handled).finally(() => this.#closing.delete(id));
-  }
+  /** What the user was told last, and how everything is now. */
+  readonly #look = () => ({
+    told: this.#told,
+    heard: this.#heard,
+    now: () => {
+      this.#isStale = true;
+      return this.#newest();
+    },
+  });
 
   /** The drawing of how everything is now; `undefined` while the screen opens or when it failed. */
   #newest(): Description | undefined {

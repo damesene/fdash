@@ -34,6 +34,8 @@ export class Outbox {
   /** How many messages go at once; fewer while the core refuses some, until it is known which one. */
   #atOnce = MOST_AT_ONCE;
   #isSending = false;
+  /** The last request did not arrive. */
+  #hasFailed = false;
   #isOpen = false;
   #isClosed = false;
   #cancelTimer: () => void = () => undefined;
@@ -59,6 +61,11 @@ export class Outbox {
     this.#isOpen = true;
     this.#later(ALIVE_MS);
     void this.#go();
+  }
+
+  /** Something waits because the core cannot be reached. */
+  get isStuck(): boolean {
+    return this.#hasFailed && !this.isEmpty;
   }
 
   /** The core has taken everything. */
@@ -99,6 +106,7 @@ export class Outbox {
     const messages = this.#waiting.slice(0, this.#atOnce);
     const sent = await this.#send(messages);
     this.#isSending = false;
+    this.#hasFailed = !sent.ok;
     if (this.#isClosed) return;
     if (sent.ok) {
       this.#waiting = this.#waiting.slice(messages.length);

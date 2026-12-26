@@ -108,7 +108,12 @@ export class ScreenClient {
 
   /** Something typed cannot be sent yet, so the user should not leave the page. */
   get isAhead(): boolean {
-    return this.session?.isAhead === true || (this.#left !== undefined && this.#left.unstored().length > 0);
+    const { session } = this;
+    if (session?.isAhead === true) return true;
+    // Before the first drawing the session before still has what was typed.
+    const waiting =
+      session === undefined ? this.#left : this.#now?.outbox.isStuck === true ? session : undefined;
+    return waiting !== undefined && waiting.unstored().length > 0;
   }
 
   /** The page goes away now. */
@@ -179,7 +184,7 @@ export class ScreenClient {
     this.#unsubscribe();
     const { session } = this.#now ?? {};
     this.#leave();
-    const left = (session ?? this.#left)?.unstored() ?? [];
+    const left = this.#left?.unstored() ?? [];
     this.#left = undefined;
     const { host } = this.#deps;
     for (const notice of session?.view.notices ?? []) if (notice.n > this.#noticesSeen) host.tell(notice);
@@ -272,12 +277,12 @@ export class ScreenClient {
         return;
       }
       if (this.#left !== undefined) opening.session.goOnFrom(this.#left);
-      this.#left = undefined;
       const taken = opening.session.update(read.data);
       if (!taken.ok) {
         this.#isWrong(taken.problem);
         return;
       }
+      this.#left = undefined;
       for (const call of taken.calls) {
         if (opening.calls.has(call.id)) continue;
         opening.calls.add(call.id);

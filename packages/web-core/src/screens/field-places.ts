@@ -8,34 +8,47 @@ export interface DetailsPlaces {
   /** The place of an element in the details, by its id. */
   readonly placeOf: ReadonlyMap<string, string>;
   readonly idAt: ReadonlyMap<string, string>;
+  /** The record that the details with a place are of. */
+  readonly recordOf: ReadonlyMap<string, string>;
 }
 
-/** Another record has other ids, but the same fields: a place is the type and the label in one split. */
+/** Another record has other ids, but the same fields: a place is the type and the label, inside the same sections of one split. */
 export function detailsPlaces({ elements }: Elements): DetailsPlaces {
   const known = PLACES.get(elements);
   if (known !== undefined) return known;
   const placeOf = new Map<string, string>();
   const idAt = new Map<string, string>();
-  const take = (split: string, id: string) => {
+  const recordOf = new Map<string, string>();
+  const take = (inside: readonly string[], record: string, id: string) => {
     const element = elements.get(id);
     if (element === undefined || placeOf.has(id)) return;
-    const name = [split, element.type, nameOf(element)];
+    const name = [...inside, element.type, nameOf(element)];
     let place = JSON.stringify(name);
     for (let nth = 1; idAt.has(place); nth += 1) place = JSON.stringify([...name, nth]);
     placeOf.set(id, place);
     idAt.set(place, id);
-    for (const child of childrenOf(element)) take(split, child);
+    recordOf.set(place, record);
+    // Two sections may have fields with the same label.
+    const within = element.type === "section" ? [...inside, element.title] : inside;
+    for (const child of childrenOf(element)) take(within, record, child);
   };
   for (const { type, ...split } of elements.values()) {
     if (type !== "split" || !("details" in split) || placeOf.has(split.id)) continue;
-    for (const id of split.details?.children ?? []) take(split.id, id);
+    const { record = "", children = [] } = split.details ?? {};
+    for (const id of children) take([split.id], record, id);
   }
-  const places = { placeOf, idAt };
+  const places = { placeOf, idAt, recordOf };
   PLACES.set(elements, places);
   return places;
 }
 
 const PLACES = new WeakMap<ReadonlyMap<string, ScreenElement>, DetailsPlaces>();
+
+/** Whether what stands at the place of a field is still that field, and not another one that took its place. */
+export const isSameField = (now: ScreenElement | undefined, then: ScreenElement | undefined): boolean =>
+  now !== undefined &&
+  now.type === then?.type &&
+  (labelOf(now) === labelOf(then) || ("keyed" in now && now.keyed === true));
 
 const nameOf = (element: ScreenElement) => ("title" in element ? element.title : labelOf(element));
 

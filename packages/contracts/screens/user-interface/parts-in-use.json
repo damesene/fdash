@@ -24,7 +24,7 @@
           {
             "type": "split",
             "id": "s",
-            "details": { "title": "One", "open": true, "children": ["c2", "save"] },
+            "details": { "record": "\"one\"", "title": "One", "open": true, "children": ["c2", "save"] },
             "main": ["c1", "t"]
           },
           { "type": "cards", "id": "c2", "label": "Found", "items": [{ "key": "b", "title": "B" }] },
@@ -46,7 +46,12 @@
         "version": 2,
         "answers": 0,
         "elements": [
-          { "type": "split", "id": "s", "details": { "title": "One", "children": [] }, "main": ["c1", "t"] }
+          {
+            "type": "split",
+            "id": "s",
+            "details": { "record": "\"one\"", "title": "One", "children": [] },
+            "main": ["c1", "t"]
+          }
         ]
       },
       "covered": { "63": false },

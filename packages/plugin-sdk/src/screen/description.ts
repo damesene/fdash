@@ -73,7 +73,8 @@ export class Description implements Describer {
   add(element: ScreenElement): void {
     if (this.elements.size >= SCREEN_LIMITS.elements)
       throw new Error(`A screen has at most ${SCREEN_LIMITS.elements} elements; show many things in a table`);
-    this.elements.set(element.id, element);
+    const isKeyed = this.#named.has(element.id) && "value" in element;
+    this.elements.set(element.id, isKeyed ? { ...element, keyed: true } : element);
   }
 
   nameOf(keys: string | number | readonly (string | number)[]): string {

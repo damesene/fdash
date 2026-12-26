@@ -46,7 +46,8 @@ export function useTypedAt(options: {
       const at = from.current;
       from.current = null;
       isAll.current = false;
-      const { selectionStart: after } = field;
+      // After an undo what came back is chosen, and the caret stands behind it.
+      const { selectionEnd: after } = field;
       return at === null || after === null ? undefined : { from: at, caret: after };
     },
   };

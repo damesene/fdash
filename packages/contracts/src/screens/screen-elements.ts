@@ -43,9 +43,13 @@ export const ScreenPictureSchema = z.discriminatedUnion("from", [
 ]);
 
 /** What all fields have. */
+/** The author named it, so it is the same one with another label; without this another label makes it another field. */
+const Keyed = z.literal(true).optional();
+
 const field = {
   id: ScreenElementIdSchema,
   label: Label,
+  keyed: Keyed,
   /** A line below the field; `error` takes its place. */
   info: Label.optional(),
   error: Label.optional(),
@@ -159,6 +163,8 @@ export const ScreenElementSchema = z.discriminatedUnion("type", [
     /** Absent: nothing is chosen. */
     details: z
       .object({
+        /** Names the record or records they are of: another one is never called the same in one session. */
+        record: ScreenElementIdSchema,
         title: Label,
         children: Ids,
         /** Buttons at the title. */
@@ -262,6 +268,7 @@ export const ScreenElementSchema = z.discriminatedUnion("type", [
     type: z.literal("filter"),
     id: ScreenElementIdSchema,
     label: Label,
+    keyed: Keyed,
     value: Key,
     options: z
       .array(

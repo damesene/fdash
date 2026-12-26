@@ -8,7 +8,7 @@ import {
   type ScreenCellPlace,
   textProblem,
 } from "./drafts.ts";
-import { detailsPlaces } from "./field-places.ts";
+import { detailsPlaces, isSameField } from "./field-places.ts";
 import { Latest } from "./latest.ts";
 import type { ScreenNews } from "./notices.ts";
 import type { Unnumbered } from "./outbox.ts";
@@ -22,7 +22,8 @@ import type { Unstored } from "./unstored.ts";
 export class TypedTexts {
   readonly #say: (message: Unnumbered) => number;
   readonly #tell: (news: ScreenNews) => void;
-  readonly #changes = new Latest<Draft>();
+  /** `seen`: the drawing it was typed into, as the plugin takes it only for what stood there then. */
+  readonly #changes = new Latest<{ readonly draft: Draft; readonly seen: number }>();
   readonly #returned = new Set<string>();
   #drafts: ReadonlyMap<string, Draft> = new Map();
 
@@ -41,39 +42,53 @@ export class TypedTexts {
     return this.#changes.isBusy;
   }
 
-  typeInField(screen: ScreenDescription, id: string, value: DraftValue, caret?: number): void {
+  typeInField(
+    screen: ScreenDescription,
+    id: string,
+    value: DraftValue,
+    { caret, seen = screen.version }: { readonly caret?: number | undefined; readonly seen?: number } = {},
+  ): void {
     const element = screen.elements.get(id);
     if (element === undefined) return;
     const isText = element.type === "textField" && typeof value === "string";
     const problem = isText ? textProblem(element, value, SCREEN_LIMITS.text) : undefined;
-    this.#type(screen, id, { value, ...withProblem(problem), ...(caret === undefined ? {} : { caret }) });
+    this.#type(id, { value, ...withProblem(problem), ...(caret === undefined ? {} : { caret }) }, seen);
   }
 
-  typeInCell(screen: ScreenDescription, cell: ScreenCellPlace, value: string): void {
+  typeInCell(screen: ScreenDescription, cell: ScreenCellPlace, value: string, seen = screen.version): void {
     const columns = elementOf(screen, cell.table, "table")?.columns;
     const column = columns?.find(({ key }) => key === cell.column);
     const problem = column === undefined ? undefined : textProblem(column, value, SCREEN_LIMITS.label);
-    this.#type(screen, cellKey(cell), { cell, value, ...withProblem(problem) });
+    this.#type(cellKey(cell), { cell, value, ...withProblem(problem) }, seen);
   }
 
   /** What was kept back goes now, before something that builds on it. */
-  sendHeld(screen: ScreenDescription): void {
-    for (const [key, change] of this.#changes.flush()) this.#send(screen, key, change);
+  sendHeld(): void {
+    for (const [key, change] of this.#changes.flush()) this.#send(key, change);
   }
 
   /** The plugin has answered all messages up to `answers` and describes `screen`. */
   answered(answers: number, before: ScreenDescription, screen: ScreenDescription): void {
-    for (const [key, change] of this.#changes.answered(answers)) this.#send(screen, key, change);
     const drafts = new Map(this.#drafts);
-    for (const [key, draft] of drafts) {
-      const place = placeNow(key, draft, before, screen);
-      const isDone = !this.#changes.isWaiting(key) && draft.problem === undefined && !place.isRefused;
-      if (place.isThere && !isDone) continue;
-      if (!place.isThere) this.#tellLost(key, draft, before);
+    const forget = (key: string) => {
       drafts.delete(key);
       this.#returned.delete(key);
       this.#changes.forget(key);
+    };
+    // First what has no place any more, or the text would go to what stands there now.
+    for (const [key, draft] of this.#drafts) {
+      if (placeNow(key, draft, before, screen).isThere) continue;
+      this.#tellLost(key, draft, before);
+      forget(key);
     }
+    for (const [key, change] of this.#changes.answered(answers)) this.#send(key, change);
+    for (const [key, draft] of drafts)
+      if (
+        !this.#changes.isWaiting(key) &&
+        draft.problem === undefined &&
+        !placeNow(key, draft, before, screen).isRefused
+      )
+        forget(key);
     if (drafts.size !== this.#drafts.size) this.#drafts = drafts;
   }
 
@@ -113,12 +128,16 @@ export class TypedTexts {
     return true;
   }
 
-  #type(screen: ScreenDescription, key: string, draft: Draft): void {
+  #type(key: string, draft: Draft, seen: number): void {
     this.#drafts = new Map(this.#drafts).set(key, draft);
-    if (draft.problem === undefined && this.#changes.offer(key, draft)) this.#send(screen, key, draft);
+    if (draft.problem === undefined && this.#changes.offer(key, { draft, seen }))
+      this.#send(key, { draft, seen });
   }
 
-  #send({ version: seen }: ScreenDescription, key: string, { cell, value }: Draft): void {
+  #send(
+    key: string,
+    { draft: { cell, value }, seen }: { readonly draft: Draft; readonly seen: number },
+  ): void {
     const n =
       cell === undefined
         ? this.#say({ type: "change", id: key, seen, value })
@@ -154,8 +173,8 @@ function placeNow(
 ): { readonly isThere: boolean; readonly isRefused: boolean } {
   if (place === undefined) {
     const field = screen.elements.get(key);
-    const isThere = field !== undefined && field.type === before.elements.get(key)?.type;
-    return { isThere, isRefused: isThere && "refused" in field && field.refused === true };
+    const isThere = isSameField(field, before.elements.get(key));
+    return { isThere, isRefused: field !== undefined && "refused" in field && field.refused === true };
   }
   const { table, row, column } = place;
   const element = elementOf(screen, table, "table");

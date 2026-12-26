@@ -49,10 +49,10 @@ export class SessionBefore {
   #hasPlace(screen: ScreenDescription, one: Unstored): boolean {
     if (one.ahead === undefined) return this.#texts.putBack(screen, one);
     // Without a row to look for, nobody knows whether these details are the right ones.
-    if (one.ahead.goneTo === undefined) return false;
+    if (typeof one.ahead.goneTo !== "object") return false;
     const found = placeOfTyped(one.ahead, screen, this.#texts.drafts);
     if (found === undefined) return false;
-    this.#texts.typeInField(screen, found.id, found.draft.value, found.draft.caret);
+    this.#texts.typeInField(screen, found.id, found.draft.value, found.draft);
     return true;
   }
 }

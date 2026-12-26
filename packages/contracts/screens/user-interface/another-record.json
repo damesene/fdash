@@ -48,6 +48,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"a\"",
               "title": "Film",
               "children": ["0.details\"a\".0", "0.details\"a\".1"],
               "open": true
@@ -242,6 +243,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"b\"",
               "title": "Film",
               "children": ["0.details\"b\".0", "0.details\"b\".1"],
               "open": true
@@ -312,6 +314,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"c\"",
               "title": "Film",
               "children": ["0.details\"c\".0", "0.details\"c\".1"],
               "open": true
