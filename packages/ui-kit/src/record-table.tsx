@@ -85,6 +85,7 @@ export function RecordTable(props: RecordTableProps) {
     scroll,
     place,
     loaded: rowCount > 0,
+    rowIdAt: (index) => rowAt(index)?.id,
     cursorIndex: cursor.index,
     cursorAsked: cursor.asked,
     height,

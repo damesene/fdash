@@ -230,6 +230,9 @@ on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
 **A list that is not on screen** keeps its place: ui-kit `useListPlace` stores the row at the top of a
 tab's list when it goes away (`ListPlacesProvider`, above the layouts, while the page lives) and brings it
 back, whichever component draws it then. A cursor that moved meanwhile comes into view.
+Rows are compared by their id: when files come or go above the view, the same row stays at the top (looked for at most 200
+rows away; a list at its start stays there), and a cursor out of view stays out of it. A command that opens something at the
+cursor (inline rename, the file menu) asks for the cursor with `moveTo`, so the list shows it.
 Its rows are formatted as they are drawn (`FileList` asks `rowAt(index)`), so a folder's size costs nothing there.
 Rows that scroll into view are drawn in the elements of rows that went away (ui-kit `row-slots.ts`): a row in view, the cursor's
 row and the row pressed last keep their own, and state inside a row carries a `key` of its file (`row-reuse.test.tsx`).

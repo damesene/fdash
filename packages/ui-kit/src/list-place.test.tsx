@@ -48,7 +48,11 @@ interface Shown {
   readonly cursor?: number;
   readonly twoLine?: boolean;
   readonly asked?: number;
+  /** The rows by name; without it `rows` of them, "row 0" and on. */
+  readonly names?: readonly string[];
 }
+
+const NAMES = Array.from({ length: 100 }, (_, index) => `row ${index}`);
 
 /** An app that shows one list at a time, or none. */
 function app() {
@@ -60,9 +64,9 @@ function app() {
         <FileList
           label="Files"
           {...rowsOf(
-            Array.from({ length: shown.rows ?? 100 }, (_, index) => ({
-              id: `row-${index}`,
-              name: `row ${index}`,
+            (shown.names ?? NAMES.slice(0, shown.rows ?? 100)).map((name) => ({
+              id: name,
+              name,
               ext: "",
               size: "",
               modified: "",
@@ -216,6 +220,52 @@ describe("the place of a list", () => {
     it.show({ id: "b", cursor, asked: 7 });
     it.show({ id: "a", cursor, asked: 1 });
     expect(it.top()).toBe(40);
+  });
+
+  it("keeps its rows in view when others come or go above them, with the cursor out of view left there", () => {
+    const it = app();
+    it.show({ id: "a", cursor: 5 });
+    it.userScrollsTo(40.5);
+    const more = ["new 0", "new 1", ...NAMES];
+    it.show({ id: "a", cursor: 7, names: more });
+    expect(it.top()).toBe(42.5);
+    it.show({ id: "a", cursor: 5 });
+    expect(it.top()).toBe(40.5);
+    // Behind another tab meanwhile.
+    it.show(null);
+    it.show({ id: "a", cursor: 7, names: more });
+    expect(it.top()).toBe(42.5);
+    // The row under the cursor went away, and the next one is under it.
+    it.show({ id: "a", cursor: 7, names: more.toSpliced(7, 1) });
+    expect(it.top()).toBe(41.5);
+  });
+
+  it("stays at its start when rows come there", () => {
+    const it = app();
+    it.show({ id: "a", cursor: 0 });
+    it.show({ id: "a", cursor: 1, names: ["new", ...NAMES] });
+    expect(it.top()).toBe(0);
+  });
+
+  it("keeps a cursor in view that stands below a new row, and follows one that moves to another row then", () => {
+    const it = app();
+    it.show({ id: "a", cursor: 45 });
+    it.userScrollsTo(40);
+    const names = ["new", ...NAMES];
+    it.show({ id: "a", cursor: 46, names });
+    expect(it.top()).toBe(41);
+    it.show({ id: "a", cursor: 60, names });
+    expect(it.top()).toBe(60 + 1 - VISIBLE);
+  });
+
+  it("keeps the row at its number when it went away itself, and shows the cursor in another order", () => {
+    const it = app();
+    it.show({ id: "a", cursor: 5 });
+    it.userScrollsTo(40);
+    it.show({ id: "a", cursor: 5, names: NAMES.toSpliced(40, 1) });
+    expect(it.top()).toBe(40);
+    it.show({ id: "a", cursor: 94, content: "folder, turned around", names: NAMES.toReversed() });
+    expect(it.top()).toBe(94 + 1 - VISIBLE);
   });
 
   it("keeps a cursor in view that would leave it with higher rows", () => {

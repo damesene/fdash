@@ -7,8 +7,8 @@
 import type { InputMode } from "../layout/layout-policy.ts";
 import { isEntryRow, isFolder } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
-import { activeFolder, activeTab, type EntryNameDto, type PanelIndex } from "../workspace/workspace-state.ts";
-import type { BrowseContext } from "./browse-context.ts";
+import { activeFolder, activeTab, type PanelIndex } from "../workspace/workspace-state.ts";
+import { type BrowseContext, moveTo } from "./browse-context.ts";
 
 /** The entry an inline rename edits: the row of the active panel's tab, which gets the cursor. */
 export interface InlineRename {
@@ -38,8 +38,7 @@ export function inlineRenameOf(context: BrowseContext): InlineRename | null {
   return { panel, tabId: tab.id, name: row.name, folder: isFolder(row) };
 }
 
-/** The cursor goes to the edited row, so the row is in view and stays where the editor is. */
+/** The cursor goes to the edited row and the list shows it, so nobody renames a file out of view. */
 export function cursorToEdited(context: BrowseContext, inline: InlineRename): void {
-  const name: EntryNameDto = inline.name;
-  context.dispatch({ type: "setCursor", name });
+  moveTo(context, inline.name);
 }

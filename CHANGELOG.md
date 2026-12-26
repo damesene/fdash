@@ -21,6 +21,8 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - Large folders open faster and take less memory, in the browser and on the server: the list comes in parts, and the status line counts what has arrived. Over the network it is compressed, and a folder in which nothing changed is not sent again. The scrollbar reaches the last file also in folders of several hundred thousand files, and other touch sizes keep your place in the list.
 - Home, End and the other cursor keys show the cursor again when you scrolled away from it, also when it is on the first or last row already and stays there.
+- Rename (F2) and the menu of a file opened with the keyboard scroll to the file they are for. After you had scrolled away, the name was edited out of view.
+- Files that appear or go above what you are looking at no longer move the list, or make it jump to the cursor.
 - A list no longer jumps back to the cursor when only its height changes: another window size, a turned phone, a bar that appears under it.
 
 ## 0.11.0 - 2026-12-26

@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures/test.ts";
-import { WORK_ROOT } from "./fixtures/work-root.ts";
+import { WORK_ROOT, writeManyFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { InlineRenameEditor } from "./pages/inline-rename.ts";
+import { ListScrollbar } from "./pages/list-scrollbar.ts";
 
 /**
  * Rename on a desktop edits the name in its row (owner decision 2026-12-22, Total Commander
@@ -53,6 +54,39 @@ test("F2 selects the base name, F2 toggles it with the whole name, Ctrl+A select
   await app.left.click("README");
   await app.press("F2");
   await editor.expectSelection("README", "README", "README");
+});
+
+test("F2 and the context menu key show the file they are for when the list was scrolled away from it", async ({
+  page,
+}) => {
+  writeManyFiles("many", 3000);
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/many");
+  const editor = new InlineRenameEditor(app.left);
+  const scrollbar = new ListScrollbar(app.left.list);
+  await scrollbar.expectReal(3001);
+  await app.press("Home");
+  await app.press("ArrowDown");
+  await scrollbar.dragTo(0.5);
+  await scrollbar.expectReal(3001);
+  await app.press("F2");
+  await editor.expectOpen("file-001.txt");
+  await expect.poll(() => scrollbar.topRow()).toBe(1);
+  await app.press("Escape");
+  await editor.expectClosed("file-001.txt");
+
+  await scrollbar.dragTo(0.5);
+  await scrollbar.expectReal(3001);
+  await app.press("Shift+F10");
+  const menu = await app.menus.placeOf("File actions");
+  // The list has no roles while the menu is open.
+  await app.press("Escape");
+  await app.menus.expectClosed("File actions");
+  await expect.poll(() => scrollbar.topRow()).toBe(1);
+  const row = await app.left.row("file-001.txt").boundingBox();
+  const below = menu.y - ((row?.y ?? 0) + (row?.height ?? 0));
+  expect(Math.abs(below), "the menu opened right below the row").toBeLessThan(row?.height ?? 0);
 });
 
 test("Enter renames, the row shows the new name and the cursor stays on it", async ({ page }) => {

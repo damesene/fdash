@@ -19,6 +19,7 @@ function view(focusToken: number, options: { readonly shown?: boolean; readonly 
           label="Files"
           {...rowsOf([])}
           cursorIndex={-1}
+          cursorAsked={0}
           active={active}
           columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}
           sort={{ key: "name", dir: "asc" }}

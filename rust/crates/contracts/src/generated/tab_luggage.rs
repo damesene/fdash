@@ -517,17 +517,23 @@ pub static TAB_LUGGAGE_PLACES_ITEM_SCHEMA: Schema = Schema::Object { others: Oth
 pub struct TabLuggagePlacesItemPlace {
     pub content: WireText,
     pub row: f64,
+    pub top_id: Option<WireText>,
     pub cursor_index: i64,
+    pub cursor_id: Option<WireText>,
 }
 
 wire_object!(TabLuggagePlacesItemPlace = TAB_LUGGAGE_PLACES_ITEM_PLACE_SCHEMA, [], {
     required content "content",
     required row "row",
+    optional top_id "topId",
     required cursor_index "cursorIndex",
+    optional cursor_id "cursorId",
 });
 
 pub static TAB_LUGGAGE_PLACES_ITEM_PLACE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "content", required: true, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "row", required: true, schema: &Schema::Number { whole: false, checks: &[] } },
+    Field { name: "topId", required: false, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "cursorIndex", required: true, schema: &Schema::Number { whole: true, checks: &[] } },
+    Field { name: "cursorId", required: false, schema: &Schema::Text { format: None, checks: &[] } },
 ] };

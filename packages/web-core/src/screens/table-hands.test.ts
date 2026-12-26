@@ -6,15 +6,15 @@ import { TableHands } from "./table-hands.ts";
 const ROOM = { isNarrow: false, away: new Map() };
 
 /** The keys and what they lead to are shared cases: packages/contracts/screens/user-interface/table-hands.json. */
-function songs() {
+function songs(more: { readonly selection?: "rows" } = {}) {
   const said: ScreenMessage[] = [];
   const session = new ScreenSession(
     (message) => said.push({ ...message, n: said.length + 1 }),
     () => undefined,
   );
-  const table = { type: "table", id: "0", label: "Songs", rowCount: 1 } as const;
+  const table = { type: "table", id: "0", label: "Songs", rowCount: 1, ...more } as const;
   const columns = [{ key: "Title", title: "Title", editable: true as const }];
-  const rows = [{ key: "a", cells: ["A"] }];
+  const rows = [{ key: "a", cells: ["A"], ...(more.selection && { selected: false }) }];
   session.update({
     version: 1,
     answers: 0,
@@ -72,4 +72,28 @@ it("counts the keys that ask for the cursor, also where it stays, so the table s
   }
   hands.press(0, "Title", { ctrl: false, shift: false });
   expect(hands.cursorAsked).toBe(6);
+});
+
+it("asks for the cursor for a cell that is edited and for the menu of a row", () => {
+  const { hands } = songs();
+  hands.key(ENTER, 10);
+  expect(hands.cursorAsked).toBe(1);
+  hands.endEdit("escape");
+  hands.key({ ...ENTER, key: "x" }, 10);
+  expect(hands.cursorAsked).toBe(2);
+  hands.endEdit("escape");
+  hands.key({ ...ENTER, key: "ContextMenu" }, 10);
+  expect(hands.cursorAsked).toBe(3);
+  // A double-click is where the cell is.
+  hands.open(0, "Title");
+  expect(hands.cursorAsked).toBe(3);
+});
+
+it("asks for the cursor when a tick goes on to the next row, also from the last one", () => {
+  const { said, hands } = songs({ selection: "rows" });
+  hands.key({ ...ENTER, key: "Insert" }, 10);
+  expect(said).toMatchObject([{ type: "select" }]);
+  expect(hands.cursorAsked).toBe(1);
+  hands.key({ ...ENTER, key: " " }, 10);
+  expect(hands.cursorAsked).toBe(1);
 });

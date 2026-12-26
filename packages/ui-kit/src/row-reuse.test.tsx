@@ -71,6 +71,7 @@ function setup(view: View, more: Partial<FileListProps> = {}) {
         count={1000}
         rowAt={rowAt}
         cursorIndex={0}
+        cursorAsked={0}
         active
         columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}
         sort={{ key: "name", dir: "asc" }}

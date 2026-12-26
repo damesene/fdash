@@ -16,7 +16,10 @@ import { renderWithApp } from "../../test-support/render.tsx";
 import { ScreenBoundary } from "./screen-boundary.tsx";
 import { ScreenDrawing } from "./screen-drawing.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const SCREEN = { id: "books", pluginId: "shelf", pluginName: "Shelf", pluginVersion: "1" } as ScreenOption;
 const field = (id: string, value = ""): ScreenElement => ({ type: "textField", id, label: id, value });
@@ -198,6 +201,30 @@ describe("a described screen", () => {
     drawn.update([], [row("a", true), row("b", false)]);
     fireEvent.click(screen.getByRole("gridcell", { name: "b" }));
     expect(drawn.said.filter(({ type }) => type === "select")).toMatchObject(said);
+  });
+
+  it("shows the cursor of a table that was scrolled away when a key asks for it", () => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    const keys = Array.from({ length: 90 }, (_, index) => `song ${index}`);
+    const table: ScreenElement = {
+      type: "table",
+      id: "songs",
+      label: "Songs",
+      columns: [{ key: "t", title: "Title", editable: true }],
+      rowCount: keys.length,
+    };
+    const { update } = show(table, root("songs"));
+    update(
+      [],
+      keys.map((key) => ({ key, cells: [key] })),
+    );
+    const grid = screen.getByRole("grid", { name: "Songs" });
+    for (const key of ["Home", "F2"]) {
+      fireEvent.scroll(grid, { target: { scrollTop: 1000 } });
+      expect(grid.scrollTop).toBe(1000);
+      fireEvent.keyDown(grid, { key });
+      expect(grid.scrollTop).toBe(0);
+    }
   });
 
   it("says below a table what is wrong with the cell under the cursor", () => {

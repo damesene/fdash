@@ -106,6 +106,7 @@ describe("FileList with an editor", () => {
         label="Files"
         {...rowsOf([row("a.txt"), row("b.txt")])}
         cursorIndex={1}
+        cursorAsked={0}
         active
         columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}
         sort={{ key: "name", dir: "asc" }}

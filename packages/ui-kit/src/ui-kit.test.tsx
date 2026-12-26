@@ -41,6 +41,7 @@ function fileList(
     label: "Files in Movies",
     ...rowsOf([row("a.mkv"), row("b.mkv", { selected: true }), row("c.mkv")]),
     cursorIndex: 0,
+    cursorAsked: 0,
     active: true,
     columns: { name: "Name", ext: "Ext", size: "Size", mtime: "Modified" },
     sort: { key: "name", dir: "asc" },

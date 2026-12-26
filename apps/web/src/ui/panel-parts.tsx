@@ -121,8 +121,10 @@ export function TabList(props: TabListProps) {
     },
     [viewportRef, onListElement],
   );
-  // Rows of a narrowed view are others: a place among them is none in the whole folder, and the cursor comes into view.
-  const listed = `${textOf(folder.location)}${view.narrowed === null ? "" : " narrowed"}`;
+  // Rows of a narrowed view are others, and so are rows in another order: a place among them is none here, and the
+  // cursor comes into view.
+  const { key, dir } = folder.sort;
+  const listed = `${textOf(folder.location)} ${key} ${dir}${view.narrowed === null ? "" : " narrowed"}`;
   const folderName = crumbsOf(folder.location, props.roots, t("panel.roots")).at(-1)?.label ?? "";
 
   if (view.status === "error") {

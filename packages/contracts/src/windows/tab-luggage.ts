@@ -21,7 +21,13 @@ export const CarriedTextSchema = z.object({
 export type CarriedText = z.infer<typeof CarriedTextSchema>;
 
 /** Where a list was scrolled to. */
-const CarriedPlaceSchema = z.object({ content: z.string(), row: z.number(), cursorIndex: z.int() });
+const CarriedPlaceSchema = z.object({
+  content: z.string(),
+  row: z.number(),
+  topId: z.string().optional(),
+  cursorIndex: z.int(),
+  cursorId: z.string().optional(),
+});
 
 export const CarriedTableSchema = z.object({
   id: Id,

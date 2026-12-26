@@ -198,7 +198,7 @@ describe("file commands", () => {
     expect(asked).toEqual([{ mode: "copy", items: [item("a.txt")] }]);
   });
 
-  it("edits a rename inline on fine input, on the one target, and moves the cursor to it", async () => {
+  it("edits a rename inline on fine input, on the one target, and shows the cursor on it", async () => {
     const { registry, context, dispatch, requested } = setup(docs, out);
     dispatch({ type: "select", names: ["c.txt"], mode: "replace" });
     dispatch({ type: "setCursor", name: "a.txt" });
@@ -207,7 +207,10 @@ describe("file commands", () => {
     expect(requested).toEqual([
       { kind: "rename", item: item("c.txt"), inline: { panel: 0, tabId, name: "c.txt", folder: false } },
     ]);
-    expect(folderIn(context().workspace.panels[0].tabs[0]).cursor).toBe("c.txt");
+    expect(folderIn(context().workspace.panels[0].tabs[0])).toMatchObject({
+      cursor: "c.txt",
+      cursorAsked: 1,
+    });
   });
 
   it("edits a rename in the dialog on coarse input", async () => {

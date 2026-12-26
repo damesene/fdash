@@ -323,8 +323,10 @@ describe("browse commands", () => {
     expect(registry.isEnabled("entry.openInNewTab", context())).toBe(false);
   });
 
-  it("opens the context menu through the shell", async () => {
-    const { registry, context } = setup();
+  it("opens the context menu through the shell, at the cursor's row, which the list shows", async () => {
+    const { registry, context, state } = setup();
+    const asked = () => activeFolder(state())?.cursorAsked;
+    expect(asked()).toBe(0);
     expect(registry.isEnabled("entry.contextMenu", context())).toBe(false);
     let opened = 0;
     await registry.execute("entry.contextMenu", {
@@ -334,6 +336,7 @@ describe("browse commands", () => {
       },
     });
     expect(opened).toBe(1);
+    expect(asked()).toBe(1);
   });
 
   it("goes to the buttons of the active panel, where two are shown", async () => {

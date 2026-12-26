@@ -34,6 +34,7 @@ export class InlineRenameEditor {
     const row = await this.#rows.row(name).boundingBox();
     const field = await this.field(name).boundingBox();
     if (row === null || field === null) throw new Error(`The row ${name} or its field is not shown`);
+    await expect(this.field(name), "the field is in view").toBeInViewport();
     const middle = field.y + field.height / 2;
     expect(middle, "the field lies over its row").toBeGreaterThanOrEqual(row.y);
     expect(middle, "the field lies over its row").toBeLessThanOrEqual(row.y + row.height);

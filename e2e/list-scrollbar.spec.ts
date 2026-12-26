@@ -103,6 +103,28 @@ test("every row says its own file, however the list is scrolled", async ({ page 
   }
 });
 
+test("the files in view stay when others come above them, and the cursor out of view with them", async ({
+  page,
+}) => {
+  const scrollbar = await openLarge(page);
+  const focus = new WindowFocus(page);
+  await scrollbar.dragTo(0.5);
+  await scrollbar.expectReal(ROWS);
+  const row = await scrollbar.topRow();
+  for (const [added, change] of [
+    [1, () => writeFileSync(join(WORK_ROOT, "many", "aaa.txt"), "")],
+    [0, () => rmSync(join(WORK_ROOT, "many", "aaa.txt"))],
+  ] as const) {
+    await focus.lose();
+    change();
+    await focus.regain();
+    await scrollbar.expectReal(ROWS + added);
+    expect(await scrollbar.topRow()).toBe(row + added);
+    expect((await scrollbar.names()).get(row + added)).toBe(nameOf(row));
+    await page.clock.runFor(10_000);
+  }
+});
+
 test("the thumb follows a folder that was loaded again with other files", async ({ page }) => {
   const scrollbar = await openLarge(page);
   const focus = new WindowFocus(page);

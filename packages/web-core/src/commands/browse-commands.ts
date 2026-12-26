@@ -13,6 +13,7 @@ import {
   cursorRow,
   listsEntries,
   listsFolder,
+  moveTo,
   rows,
 } from "./browse-context.ts";
 import { variant } from "./command-look.ts";
@@ -102,7 +103,12 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.entry.contextMenu",
     icon: "contextMenu",
     isEnabled: (context) => listsEntries(context) && context.openContextMenu !== undefined,
-    run: (context) => context.openContextMenu?.(),
+    run: (context) => {
+      // The menu opens at the cursor's row, so that has to be in view.
+      const row = cursorRow(context);
+      if (row !== undefined) moveTo(context, row.name);
+      context.openContextMenu?.();
+    },
   },
   {
     id: "view.sortMenu",

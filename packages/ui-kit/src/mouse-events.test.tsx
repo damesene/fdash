@@ -33,6 +33,7 @@ function renderList(events: ListPointerEvent[]) {
         label="Files"
         {...rowsOf(rows)}
         cursorIndex={0}
+        cursorAsked={0}
         active
         columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}
         sort={{ key: "name", dir: "asc" }}

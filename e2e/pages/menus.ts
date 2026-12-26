@@ -28,6 +28,14 @@ export class CommandMenus {
     await expect(this.named(title)).toBeVisible();
   }
 
+  /** Where the open menu is. */
+  async placeOf(title: string): Promise<Box> {
+    await this.expectOpen(title);
+    const box = await this.named(title).boundingBox();
+    if (box === null) throw new Error(`The menu ${title} is not shown`);
+    return box;
+  }
+
   async expectClosed(title: string): Promise<void> {
     await expect(this.named(title)).toBeHidden();
   }

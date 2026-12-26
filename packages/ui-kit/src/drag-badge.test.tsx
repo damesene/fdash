@@ -74,6 +74,7 @@ describe("FileList while dragging", () => {
           label="Files in work"
           {...rowsOf([row("a"), row("b"), row("c")])}
           cursorIndex={0}
+          cursorAsked={0}
           dropIndex={2}
           active
           columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}

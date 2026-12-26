@@ -59,7 +59,7 @@ export interface FileListProps {
   /** Index of the row under the cursor; -1 when there is none. */
   readonly cursorIndex: number;
   /** Changes whenever a key asks for the cursor: it comes into view then, also where it stays (Home on the first row). */
-  readonly cursorAsked?: number;
+  readonly cursorAsked: number;
   /**
    * Whether the list belongs to the active panel: its cursor is drawn as the active one, whether
    * or not the list has keyboard focus at the moment (Total Commander style; no frame).
@@ -137,9 +137,9 @@ export function FileList(props: FileListProps) {
   useEffect(() => onPageSize(pageRows), [pageRows, onPageSize]);
 
   const loaded = count > 0;
-  const { place } = props;
-  const { cursorAsked = 0 } = props;
-  useListPlace({ scroll, place, loaded, cursorIndex, cursorAsked, height, rowHeight });
+  const { place, cursorAsked } = props;
+  const rowIdAt = (index: number) => rowAt(index)?.id;
+  useListPlace({ scroll, place, loaded, rowIdAt, cursorIndex, cursorAsked, height, rowHeight });
 
   const { focusToken, active } = props;
   const requested = useRef(false);
@@ -165,7 +165,8 @@ export function FileList(props: FileListProps) {
     wasEditing.current = editing;
   }, [editing]);
 
-  // The row pressed last: a click, a second one, a drag or a finger still on it belongs to its element.
+  // The row pressed last: a click, a second one, a drag or a finger still on it belongs to its element. With two fingers
+  // only the row of the second one is held; no gesture of the list has two.
   const heldRow = useRef<string | undefined>(undefined);
   const rows = rendered.flatMap((index) => {
     const row = rowAt(index);

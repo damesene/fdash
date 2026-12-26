@@ -82,7 +82,8 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
             was: (text) => t("screens.was", { text }),
           }}
           editor={editor}
-          place={{ id: placeId(tabId, id), content: id, places }}
+          // Rows in another order are others: the cursor comes into view.
+          place={{ id: placeId(tabId, id), content: sortedAs(element), places }}
           focusToken={0}
           onSort={(key) =>
             session()?.act({
@@ -108,6 +109,9 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
     </div>
   );
 }
+
+const sortedAs = ({ id, sort }: Table) =>
+  sort === undefined ? id : `${id} ${sort.column}${sort.descending ? " descending" : ""}`;
 
 /** What is wrong with the cell under the cursor, or with its row, for who has no pointer to rest on it and for who hears it. */
 function CellProblem(props: {
