@@ -8,6 +8,7 @@ import {
   sameSetting,
   settingsTargetOf,
   valuesIn,
+  withChange,
   withPatch,
 } from "./settings-sets.ts";
 import type { StoredUserSettings } from "./stored-user-settings.ts";
@@ -55,27 +56,62 @@ describe("the values that hold", () => {
 });
 
 describe("a change", () => {
-  it("is sent for Everywhere as it is", () => {
-    const patch = { keymap: { "entry.view": ["F9"] }, theme: null } as const;
-    const change = { keymap: { "entry.view": [...patch.keymap["entry.view"]] }, theme: patch.theme };
-    expect(patchToSend(stored({ keymap: { "entry.copy": ["F10"] } }), "everywhere", change)).toBe(change);
+  const both = stored(
+    { keymap: { "entry.view": ["F9"], "entry.copy": ["F10"] }, defaultViewers: { ".log": "a.a" } },
+    { keymap: { "entry.move": ["Alt+M"] }, defaultViewers: { ".txt": "b.b" } },
+  );
+
+  it("sends the maps of shortcuts and viewers whole, with only its own entries changed", () => {
+    const change = {
+      theme: null,
+      keymap: { "entry.view": ["F3", "Alt+V"], "entry.copy": null },
+      defaultViewers: { ".md": "c.c" },
+    };
+    expect(patchToSend(both, "everywhere", change)).toEqual({
+      theme: null,
+      keymap: { "entry.view": ["F3", "Alt+V"] },
+      defaultViewers: { ".log": "a.a", ".md": "c.c" },
+    });
+    expect(patchToSend(both, "phone", change)).toEqual({
+      theme: null,
+      keymap: { "entry.move": ["Alt+M"], "entry.view": ["F3", "Alt+V"] },
+      defaultViewers: { ".txt": "b.b", ".md": "c.c" },
+    });
+    expect(patchToSend(both, "phone", { layout: "dual" })).toEqual({ layout: "dual" });
   });
 
-  it("sends a set only the shortcuts and viewers that differ from Everywhere", () => {
-    const both = stored({
-      keymap: { "entry.view": ["F9"], "entry.copy": ["F10"] },
+  it("puts all of them back with null alone", () => {
+    const change = { keymap: null, defaultViewers: null };
+    for (const target of ["everywhere", "phone"] as const) {
+      expect(patchToSend(both, target, change)).toEqual(change);
+    }
+    expect(withChange(both, "phone", change).sets.phone).toEqual({});
+  });
+
+  it("gives a set no entry that Everywhere has as well, be it by default", () => {
+    const copy = [...(DEFAULT_DESKTOP_KEYMAP["entry.copy"] ?? [])];
+    const change = {
+      // View has the keys of Everywhere, rename fdash's own; copy has other keys Everywhere.
+      keymap: {
+        "entry.view": ["F9"],
+        "entry.rename": [...(DEFAULT_DESKTOP_KEYMAP["entry.rename"] ?? [])],
+        "entry.copy": copy,
+      },
       defaultViewers: { ".log": "a.a" },
-    });
-    const patch = {
-      keymap: { "entry.view": ["F9"], "entry.move": ["Alt+M"] },
-      defaultViewers: { ".log": "a.a", ".txt": "b.b" },
     };
-    // Copy has other keys Everywhere and none here: its default ones.
-    expect(patchToSend(both, "phone", patch)).toEqual({
-      keymap: { "entry.move": ["Alt+M"], "entry.copy": DEFAULT_DESKTOP_KEYMAP["entry.copy"] },
+    expect(patchToSend(both, "phone", change)).toEqual({
+      keymap: { "entry.move": ["Alt+M"], "entry.copy": copy },
       defaultViewers: { ".txt": "b.b" },
     });
-    expect(effectiveValues(withPatch(both, "phone", patch), "phone")).toMatchObject(patch);
+    expect(valuesIn(withChange(both, "phone", change), "phone").keymap).toEqual({
+      "entry.view": ["F9"],
+      "entry.move": ["Alt+M"],
+    });
+  });
+
+  it("may depend on what the core has when it is sent", () => {
+    const next = ({ revision }: StoredUserSettings) => ({ keymap: { "entry.view": [`F${revision}`] } });
+    expect(patchToSend(stored(), "everywhere", next)).toEqual({ keymap: { "entry.view": ["F3"] } });
   });
 
   it("shows Everywhere before the core answers, null being the default", () => {

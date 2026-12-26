@@ -11,8 +11,23 @@ import { DEFAULT_DESKTOP_KEYMAP } from "../keymap/keymap.ts";
 import { type DeviceKind, settingsSetOf } from "./device-kind.ts";
 import type { StoredUserSettings } from "./stored-user-settings.ts";
 
-/** A change of the user's settings; `null` puts a setting back. */
+/** A change of the user's settings as the core takes it; `null` puts a setting back. */
 export type UserSettingsPatch = RouteBody<typeof routes.updateSettings>;
+
+/** The entries of a map to change, `null` for one to put back; `null` alone puts all of them back. */
+export type EntryChanges<V> = Readonly<Record<string, V | null>> | null;
+
+/**
+ * A change of the user's settings as the user made it: of shortcuts and viewers only the entries it is about. The core
+ * takes those maps as a whole ({@link patchToSend}), and what this device knows of the others may be old.
+ */
+export type UserSettingsChange = Omit<UserSettingsPatch, "keymap" | "defaultViewers"> & {
+  readonly keymap?: EntryChanges<readonly string[]>;
+  readonly defaultViewers?: EntryChanges<string>;
+};
+
+/** A change, or what it is for the settings the core has when it is sent. */
+export type SettingsEdit = UserSettingsChange | ((latest: StoredUserSettings) => UserSettingsChange);
 
 /** The values a change belongs to: those for every device, or those of a set. */
 export type SettingsTarget = "everywhere" | SettingsSet;
@@ -58,34 +73,61 @@ export function pluginValuesIn(stored: StoredPluginValues, target: SettingsTarge
 }
 
 /**
- * What to send so that `target` has the values of `patch`. The keys and viewers in a patch are all that shall hold
- * there ({@link valuesIn}, changed); a set takes only the entries that differ from Everywhere. A command with other
- * keys Everywhere and none in the patch has its default ones there. A viewer chosen Everywhere cannot be missing.
+ * What to send for a change, made on what the core has now. The maps of shortcuts and viewers go out whole: what
+ * `target` has of its own, changed. A set takes no entry that Everywhere has as well.
  */
 export function patchToSend(
-  { settings }: StoredUserSettings,
+  stored: StoredUserSettings,
   target: SettingsTarget,
-  patch: UserSettingsPatch,
+  edit: SettingsEdit,
 ): UserSettingsPatch {
-  if (target === "everywhere") return patch;
-  const { keymap, defaultViewers } = patch;
-  const sent = { ...patch };
-  if (keymap != null) {
-    const cleared = Object.keys(settings.keymap).filter((id) => !(id in keymap));
-    const all = { ...keymap, ...Object.fromEntries(cleared.map((id) => [id, defaultKeys(id)])) };
-    sent.keymap = differing(all, settings.keymap);
-  }
-  if (defaultViewers != null) sent.defaultViewers = differing(defaultViewers, settings.defaultViewers);
-  return sent;
+  const change = typeof edit === "function" ? edit(stored) : edit;
+  const { settings } = stored;
+  const { keymap, defaultViewers, ...sent } = change;
+  const isEverywhere = target === "everywhere";
+  const own: UserSettingsSetDto = isEverywhere ? settings : stored.sets[target];
+  const keysOf = (id: string) => (isEverywhere ? undefined : (settings.keymap[id] ?? defaultKeys(id)));
+  const viewerOf = (id: string) => (isEverywhere ? undefined : settings.defaultViewers[id]);
+  return {
+    ...sent,
+    ...(keymap === undefined ? {} : { keymap: withEntries(own.keymap, keymap, keysOf, (keys) => [...keys]) }),
+    ...(defaultViewers === undefined
+      ? {}
+      : { defaultViewers: withEntries(own.defaultViewers, defaultViewers, viewerOf, (viewer) => viewer) }),
+  };
 }
 
-/** The settings as the core will answer them after the change, so that it shows before the core answers. */
+/** The entries of a map after a change, without a changed one that `base` has as well. */
+function withEntries<V, W>(
+  own: Readonly<Record<string, W>> | undefined,
+  changes: EntryChanges<V>,
+  baseOf: (id: string) => W | undefined,
+  toStored: (value: V) => W,
+): Record<string, W> | null {
+  if (changes === null) return null;
+  const others = Object.entries(own ?? {}).filter(([id]) => !(id in changes));
+  const changed = Object.entries(changes).flatMap(([id, value]): [string, W][] =>
+    value === null || sameSetting(value, baseOf(id)) ? [] : [[id, toStored(value)]],
+  );
+  return Object.fromEntries([...others, ...changed]);
+}
+
+/** The settings with a change that is not stored yet, so that it shows before the core has answered. */
+export function withChange(
+  stored: StoredUserSettings,
+  target: SettingsTarget,
+  edit: SettingsEdit,
+): StoredUserSettings {
+  return withPatch(stored, target, patchToSend(stored, target, edit));
+}
+
+/** The settings as the core answers them after a patch. */
 export function withPatch(
   stored: StoredUserSettings,
   target: SettingsTarget,
   patch: UserSettingsPatch,
 ): StoredUserSettings {
-  const { modules, ...sent } = patchToSend(stored, target, patch);
+  const { modules, ...sent } = patch;
   if (target === "everywhere") {
     const { homeFolder, ...settings } = { ...stored.settings, ...orElse(sent, USER_SETTINGS_DEFAULTS) };
     return {
@@ -125,14 +167,6 @@ export function sameSetting(a: unknown, b: unknown): boolean {
     keys.length === Object.keys(right).length &&
     keys.every((key) => key in right && sameSetting(left[key], right[key]))
   );
-}
-
-/** The entries that are not the same in `base`. */
-function differing<V>(
-  values: Readonly<Record<string, V>>,
-  base: Readonly<Record<string, V>>,
-): Record<string, V> {
-  return Object.fromEntries(Object.entries(values).filter(([key, value]) => !sameSetting(value, base[key])));
 }
 
 /** The values, a `null` replaced by the default. */

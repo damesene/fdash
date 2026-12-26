@@ -10,15 +10,19 @@ export {
 } from "./setting-field.ts";
 export { decodeSettingsCopy, encodeSettingsCopy, type SettingsCopy } from "./settings-copy.ts";
 export {
+  type EntryChanges,
   effectivePluginValues,
   effectiveValues,
   patchToSend,
   pluginValuesIn,
+  type SettingsEdit,
   type SettingsTarget,
   sameSetting,
   settingsTargetOf,
+  type UserSettingsChange,
   type UserSettingsPatch,
   valuesIn,
+  withChange,
   withPatch,
 } from "./settings-sets.ts";
 export type { StoredUserSettings } from "./stored-user-settings.ts";

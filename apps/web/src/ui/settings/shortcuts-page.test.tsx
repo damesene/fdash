@@ -91,7 +91,7 @@ describe("ShortcutsPage", () => {
     expect(screen.queryByRole("button", { name: "Reset all" })).toBeNull();
   });
 
-  it("ignores and drops stored chords of commands that no longer exist (M4-3)", () => {
+  it("ignores stored chords of commands that do not exist now and leaves them alone (M4-3)", () => {
     const { row, press, onSave, chords } = open({
       "file.copyTo": ["F9"],
       "entry.copy": ["Ctrl+Shift+C"],
@@ -100,10 +100,15 @@ describe("ShortcutsPage", () => {
     press("F9");
     expect(within(row("Rename")).queryByRole("alert")).toBeNull();
     expect(chords("Rename")).toEqual(["F2", "Shift+F6", "F9"]);
-    expect(onSave).toHaveBeenCalledWith({
-      "entry.copy": ["Ctrl+Shift+C"],
-      "entry.rename": ["F2", "Shift+F6", "F9"],
-    });
+    expect(onSave).toHaveBeenCalledWith({ "entry.rename": ["F2", "Shift+F6", "F9"] });
+  });
+
+  it("puts one command back alone, and all of them without naming any", () => {
+    const { page, row, onSave } = open({ "entry.copy": ["Ctrl+Shift+C"], "entry.rename": ["F9"] });
+    fireEvent.click(within(row("Copy")).getByRole("button", { name: /^Reset Copy/ }));
+    expect(onSave).toHaveBeenLastCalledWith({ "entry.copy": null });
+    fireEvent.click(within(page).getByRole("button", { name: "Reset all" }));
+    expect(onSave).toHaveBeenLastCalledWith(null);
   });
 
   it("follows keys that were changed elsewhere, and not what it saved itself", () => {

@@ -2,7 +2,7 @@
  * What the window of the settings shows, as data (docs/progress/settings-plan.md): its categories, the rows of the
  * app and of plugins, what a change sends, and the search. No drawing, so another frontend needs only that.
  */
-export { type KeymapIn, keymapIn, keymapPatch } from "./keymap-in.ts";
+export { type KeymapIn, keymapChanges, keymapIn } from "./keymap-in.ts";
 export {
   type PluginKeyRow,
   type PluginRows,

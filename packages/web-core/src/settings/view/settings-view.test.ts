@@ -6,13 +6,13 @@ import {
 } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { ENABLED_MODULES } from "../../modules/registry.ts";
-import { type SettingsTarget, type UserSettingsPatch, valuesIn, withPatch } from "../settings-sets.ts";
+import { type SettingsTarget, type UserSettingsChange, valuesIn, withChange } from "../settings-sets.ts";
 import type { StoredUserSettings } from "../stored-user-settings.ts";
 import { USER_SETTING_FIELDS } from "../user-setting-fields.ts";
 import {
   appStanding,
+  keymapChanges,
   keymapIn,
-  keymapPatch,
   pluginRows,
   pluginSettingChange,
   SETTINGS_CATEGORIES,
@@ -81,13 +81,13 @@ describe("the rows of the settings", () => {
       const back = one.back(values);
       const own = storedWith({}, withoutNull(back));
       expect(one.isIn(own.sets.phone), one.id).toBe(true);
-      expect(one.isIn(withPatch(own, "phone", back).sets.phone), one.id).toBe(false);
+      expect(one.isIn(withChange(own, "phone", back).sets.phone), one.id).toBe(false);
     }
   });
 });
 
 /** A set in which what the change puts back has some value. */
-function withoutNull(patch: UserSettingsPatch): StoredUserSettings["sets"]["phone"] {
+function withoutNull(patch: UserSettingsChange): StoredUserSettings["sets"]["phone"] {
   const { modules, ...fields } = patch;
   const filled = (record: object) => Object.fromEntries(Object.keys(record).map((key) => [key, "own"]));
   return { ...filled(fields), ...(modules === undefined ? {} : { modules: filled(modules) }) };
@@ -144,15 +144,15 @@ describe("the shortcuts of the values shown", () => {
     });
   });
 
-  it("send only what differs from Everywhere, also a command without keys or with fdash's own", () => {
-    const own = (overrides: Record<string, string[]>) =>
-      withPatch(stored, "phone", keymapPatch(stored, "phone", overrides)).sets.phone.keymap;
-    expect(own({ "entry.move": ["F6"], "folder.create": [] })).toEqual({
+  it("are changed by the commands that differ, also one that has no keys now", () => {
+    const { overrides } = keymapIn(stored, "phone");
+    const changes = keymapChanges(overrides, { "entry.move": ["F6"], "folder.create": [] });
+    expect(changes).toEqual({ "entry.copy": null, "entry.move": ["F6"], "folder.create": [] });
+    expect(withChange(stored, "phone", { keymap: changes }).sets.phone.keymap).toEqual({
       "entry.move": ["F6"],
       "folder.create": [],
     });
-    expect(own({})).toBeUndefined();
-    expect(keymapPatch(stored, "everywhere", {})).toEqual({ keymap: {} });
+    expect(keymapChanges(overrides, overrides)).toEqual({});
   });
 });
 
@@ -188,10 +188,14 @@ describe("the viewers chosen for good", () => {
 
   it("are put back alone, the others stay", () => {
     const log = viewer(".log", "phone");
-    const after = withPatch(stored, "phone", log.back(valuesIn(stored, "phone")));
+    const after = withChange(stored, "phone", log.back(valuesIn(stored, "phone")));
     expect(after.sets.phone.defaultViewers).toEqual({ ".png": "image.view" });
     const everywhere = viewer(".log", "everywhere");
-    expect(everywhere.back(stored.settings)).toEqual({ defaultViewers: {} });
+    expect(everywhere.back(stored.settings)).toEqual({ defaultViewers: { ".log": null } });
+    expect(everywhere.change(stored.settings, "lines.view")).toEqual({
+      defaultViewers: { ".log": "lines.view" },
+    });
+    expect(everywhere.change(stored.settings, "")).toEqual({ defaultViewers: { ".log": null } });
     expect(appStanding(everywhere, stored, "everywhere")).toEqual({
       value: "text.view",
       changed: true,

@@ -146,6 +146,96 @@ describe("the plugins page (brief 8.8, 11.11)", () => {
     expect(calls).toEqual([]);
   });
 
+  /** The core with a plugin that has a text and a number, whose values it keeps; `accepts` a change or not. */
+  function withValues(values: Record<string, string>, accepts: () => boolean = () => true) {
+    const { client } = core([{ ...crashed, hasSettings: true }]);
+    const schema: PluginSettingsResponseDto["schema"] = {
+      type: "object",
+      properties: {
+        folder: { type: "string", title: "Folder name", default: "{title}" },
+        count: { type: "integer", title: "Count", default: 5 },
+      },
+    };
+    let now: PluginSettingsResponseDto = { revision: 1, schema, values, sets: { phone: {} }, secrets: {} };
+    client.getPluginSettings = async () => ({ ok: true, value: now });
+    client.updatePluginSettings = async ({ body, query }) => {
+      if (!accepts()) return { ok: false, error: { kind: "network", message: "offline" } };
+      const changed = (own: typeof now.values) =>
+        Object.fromEntries(
+          Object.entries({ ...own, ...body.values }).filter(([, value]) => value !== null),
+        ) as typeof now.values;
+      now = {
+        ...{ ...now, revision: now.revision + 1 },
+        ...(query?.set === undefined
+          ? { values: changed(now.values) }
+          : { sets: { phone: changed(now.sets.phone) } }),
+      };
+      return { ok: true, value: now };
+    };
+    return client;
+  }
+  const type = (field: HTMLElement, value: string) => {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+  };
+  const status = () => screen.getByTestId("settings-status").textContent;
+
+  it("shows what holds in an emptied field once it is saved, also when that is what held before", async () => {
+    show(withValues({}));
+    await openPlugin("Movies");
+    const folder = await screen.findByRole("textbox", { name: "Folder name" });
+    type(folder, "");
+    await waitFor(() => expect(status()).toBe("Saved"));
+    await waitFor(() => expect(folder).toHaveProperty("value", "{title}"));
+    // For the phone that is the value of Everywhere.
+    type(folder, "abc");
+    fireEvent.click(await screen.findByRole("radio", { name: "Phone" }));
+    const onPhone = screen.getByRole("textbox", { name: "Folder name" });
+    await waitFor(() => expect(onPhone).toHaveProperty("value", "abc"));
+    type(onPhone, "");
+    await waitFor(() => expect(onPhone).toHaveProperty("value", "abc"));
+    expect(status()).toBe("Saved");
+  });
+
+  it("is searched with one request for the settings of all plugins", async () => {
+    const client = withValues({});
+    const read = client.getPluginSettings;
+    let requests = 0;
+    client.listPluginSettings = async () => {
+      requests += 1;
+      const answer = await read?.({ params: { id: "movies" } });
+      if (answer?.ok !== true) throw new Error("No settings");
+      return { ok: true, value: { items: [{ pluginId: "movies", settings: answer.value }] } };
+    };
+    const { search } = show(client);
+    search("folder name");
+    expect(await screen.findByRole("textbox", { name: "Folder name" })).toHaveProperty("value", "{title}");
+    expect(requests).toBe(1);
+  });
+
+  it("keeps what was typed and is not saved, also when its page is left", async () => {
+    let isReached = false;
+    const { go } = show(withValues({}, () => isReached));
+    await openPlugin("Movies");
+    type(await screen.findByRole("textbox", { name: "Count" }), "many");
+    type(screen.getByRole("textbox", { name: "Folder name" }), "abc");
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    go("Appearance");
+    expect(screen.getByRole("alert").textContent).toContain("Not saved: Movies: Folder name");
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    const folder = await screen.findByRole("textbox", { name: "Folder name" });
+    expect(folder).toHaveProperty("value", "abc");
+    expect(screen.getByRole("textbox", { name: "Count" })).toHaveProperty("value", "many");
+    isReached = true;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(folder.getAttribute("aria-invalid")).not.toBe("true"));
+    expect(folder).toHaveProperty("value", "abc");
+    expect(status()).toBe("Not saved");
+    type(screen.getByRole("textbox", { name: "Count" }), "");
+    await waitFor(() => expect(status()).toBe("Saved"));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Count" })).toHaveProperty("value", "5"));
+  });
+
   it("lists each plugin with why it does not run and a switch; its page has the facts and the actions", async () => {
     const { calls, client } = core([enabled, crashed]);
     show(client);

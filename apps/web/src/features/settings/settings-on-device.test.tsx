@@ -6,6 +6,7 @@ import {
   type DeviceStateStore,
   encodeSettingsCopy,
   type StoredUserSettings,
+  type UserSettingsChange,
   type UserSettingsPatch,
   withPatch,
 } from "@fdash-app/web-core";
@@ -37,6 +38,9 @@ function core(start: StoredUserSettings, options: { reachable?: boolean; accepts
       if (options.accepts === false) {
         return { ok: false, error: { kind: "api", code: "UNSUPPORTED", message: "no" } };
       }
+      if (call.revision !== stored.revision) {
+        return { ok: false, error: { kind: "api", code: "CONFLICT", message: "changed" } };
+      }
       stored = {
         ...withPatch(stored, call.query?.set ?? "everywhere", call.body),
         revision: stored.revision + 1,
@@ -44,7 +48,11 @@ function core(start: StoredUserSettings, options: { reachable?: boolean; accepts
       return { ok: true, value: stored };
     },
   } as unknown as CoreClient;
-  return { client, sent };
+  /** Another browser changes them. */
+  const changeElsewhere = (change: UserSettingsPatch) => {
+    stored = { ...withPatch(stored, "everywhere", change), revision: stored.revision + 1 };
+  };
+  return { client, sent, changeElsewhere, stored: () => stored };
 }
 
 const stored = (revision: number, change: Partial<StoredUserSettings> = {}): StoredUserSettings => ({
@@ -79,6 +87,7 @@ function start(options: {
   readonly screen?: DeviceScreen;
   readonly copy?: unknown;
   readonly old?: unknown;
+  readonly takenOver?: boolean;
 }) {
   let screen = options.screen ?? { touch: false, width: 1920, height: 1080 };
   const listeners = new Set<() => void>();
@@ -91,10 +100,15 @@ function start(options: {
   });
   const copies: unknown[] = [];
   let kept = options.old;
+  let takenOver = options.takenOver ?? false;
   const device: DeviceStateStore = {
     load: () => kept,
     save: (state) => {
       kept = state;
+    },
+    areSettingsTakenOver: () => takenOver,
+    rememberSettingsTakenOver: () => {
+      takenOver = true;
     },
   };
   const seen: Seen = { themes: [] };
@@ -112,8 +126,9 @@ function start(options: {
     themes: seen.themes,
     copies,
     kept: () => kept,
+    takenOver: () => takenOver,
     shown: () => seen.shown,
-    save: (patch: UserSettingsPatch) => act(async () => seen.save?.(patch)),
+    save: (change: UserSettingsChange) => act(async () => seen.save?.(change)),
     turnInto: (next: DeviceScreen) =>
       act(() => {
         screen = next;
@@ -162,6 +177,23 @@ describe("the copy for the first paint", () => {
     expect(sent).toMatchObject([{ revision: 9 }]);
   });
 
+  it("puts none of its shortcuts and viewers into a change made before the core has answered", async () => {
+    const chosen = { defaultViewers: { ".log": "p.b" }, keymap: { "entry.move": ["F7"] } };
+    const known = { defaultViewers: { ".log": "p.a" }, keymap: { "entry.copy": ["F6"] } };
+    const { client, sent } = core(stored(9, { settings: { ...USER_SETTINGS_DEFAULTS, ...chosen } }));
+    const copy = encodeSettingsCopy(stored(4, { settings: { ...USER_SETTINGS_DEFAULTS, ...known } }));
+    const app = start({ client, copy, screen: PHONE });
+    await app.save({ defaultViewers: { ".md": "p.m" }, keymap: { "entry.delete": ["F9"] } });
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent).toEqual([
+      {
+        query: { set: "phone" },
+        body: { defaultViewers: { ".md": "p.m" }, keymap: { "entry.delete": ["F9"] } },
+        revision: 9,
+      },
+    ]);
+  });
+
   it("stays when the core is not reached", async () => {
     const { client } = core(stored(9), { reachable: false });
     const app = start({ client, copy: encodeSettingsCopy(stored(4, { settings: dark })) });
@@ -188,5 +220,41 @@ describe("the settings the browser kept itself", () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     await act(async () => undefined);
     expect(app.kept()).toBe(old);
+    expect(app.takenOver()).toBe(false);
+  });
+
+  it("leave what another browser took over at the same moment", async () => {
+    const { client, sent, changeElsewhere, stored: now } = core(stored(1));
+    const read = client.getSettings.bind(client);
+    let isFirst = true;
+    const app = start({
+      client: {
+        ...client,
+        getSettings: async () => {
+          const answer = await read();
+          // The other browser is faster than this one's change.
+          if (isFirst) changeElsewhere({ layout: "single" });
+          isFirst = false;
+          return answer;
+        },
+      },
+      old,
+    });
+    await waitFor(() => expect(app.takenOver()).toBe(true));
+    expect(sent).toHaveLength(2);
+    expect(now().settings).toMatchObject({ layout: "single", density: "comfortable" });
+  });
+
+  it("are not taken over again when a tab with an older fdash writes them once more", async () => {
+    const { client, sent } = core(stored(3));
+    const app = start({ client, old, takenOver: true });
+    await waitFor(() => expect(app.kept()).toEqual({ schemaVersion: 10, split: 30, lastTouchDrop: "move" }));
+    expect(sent).toEqual([]);
+  });
+
+  it("are done with in a browser that has none", async () => {
+    const app = start({ client: core(stored(1)).client });
+    await waitFor(() => expect(app.takenOver()).toBe(true));
+    expect(app.kept()).toBeUndefined();
   });
 });

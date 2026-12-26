@@ -1,5 +1,5 @@
 import type { UserSettingsDto, UserSettingsSetDto, VfsPathDto } from "@fdash-app/contracts";
-import type { UserSettingsPatch } from "../settings-sets.ts";
+import type { UserSettingsChange } from "../settings-sets.ts";
 
 /** A text of a row: a key of the app's strings, or the words themselves (a plugin's own). */
 export type SettingText = { readonly key: string } | { readonly words: string };
@@ -38,9 +38,9 @@ export interface SettingRowModel {
 export interface AppSettingRow extends SettingRowModel {
   readonly read: (values: UserSettingsDto) => SettingValue;
   /** What to send so that values that were `values` have `value`; `null` for one the setting cannot have. */
-  readonly change: (values: UserSettingsDto, value: SettingValue) => UserSettingsPatch | null;
+  readonly change: (values: UserSettingsDto, value: SettingValue) => UserSettingsChange | null;
   /** What puts it back: Everywhere to the default, for the phone to the value of Everywhere. */
-  readonly back: (values: UserSettingsDto) => UserSettingsPatch;
+  readonly back: (values: UserSettingsDto) => UserSettingsChange;
   /** Whether a set has a value of its own for it. */
   readonly isIn: (set: UserSettingsSetDto) => boolean;
   /** Whether it applies now; one that does not is shown, but cannot be changed. */

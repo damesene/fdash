@@ -1,16 +1,15 @@
 // @vitest-environment happy-dom
 import { USER_SETTINGS_DEFAULTS, type VfsPathDto } from "@fdash-app/contracts";
-import type { CoreClient, StoredUserSettings } from "@fdash-app/web-core";
+import type {
+  CoreClient,
+  StoredUserSettings,
+  UserSettingsChange,
+  UserSettingsPatch,
+} from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
-import {
-  type SettingsPatch,
-  saveSettings,
-  useSaveSettings,
-  useSavingSettings,
-  useSettings,
-} from "./use-settings.ts";
+import { saveSettings, useSaveSettings, useSavingSettings, useSettings } from "./use-settings.ts";
 
 afterEach(cleanup);
 
@@ -43,28 +42,76 @@ function fakeCore(start: number) {
   return { client, sent };
 }
 
-const change = { patch: { theme: "dark" }, target: "everywhere" } as const;
+const change = { edit: { theme: "dark" }, target: "everywhere" } as const;
 const at = (revision: number): StoredUserSettings => ({ revision, settings, sets });
 
 describe("saveSettings", () => {
-  it("names the set and is made again for what the core has after a conflict", async () => {
+  /** A core that answers `CONFLICT` to anything not based on `now`, and what it was sent. */
+  function changedElsewhere(now: StoredUserSettings) {
     const calls: unknown[] = [];
-    const now = { ...at(5), settings: { ...settings, keymap: { "entry.view": ["F9"] } } };
     const client = {
       getSettings: async () => ({ ok: true, value: now }),
       updateSettings: async (call: { readonly revision: number }) => {
         calls.push(call);
-        return call.revision === 5
+        return call.revision === now.revision
           ? { ok: true, value: now }
           : { ok: false, error: { kind: "api", code: "CONFLICT", message: "changed" } };
       },
     } as unknown as CoreClient;
-    const patch = { keymap: { "entry.view": ["F9"], "entry.copy": ["F10"] } };
-    await saveSettings(client, { patch, target: "phone" }, at(4));
+    return { client, calls };
+  }
+  const old = {
+    ...at(4),
+    settings: { ...settings, defaultViewers: { ".log": "p.a" }, keymap: { "entry.copy": ["F6"] } },
+  };
+  // Another device chose another viewer for .log and keys for a command meanwhile.
+  const now = {
+    ...at(5),
+    settings: {
+      ...settings,
+      defaultViewers: { ".log": "p.b" },
+      keymap: { "entry.copy": ["F6"], "entry.move": ["F7"] },
+    },
+  };
+
+  it("keeps the shortcuts and viewers changed elsewhere when it is made again after a conflict", async () => {
+    const { client, calls } = changedElsewhere(now);
+    const edit = { keymap: { "entry.delete": ["F9"] }, defaultViewers: { ".md": "p.m" } };
+    await saveSettings(client, { edit, target: "everywhere" }, old);
     expect(calls).toEqual([
-      { query: { set: "phone" }, body: patch, revision: 4 },
-      { query: { set: "phone" }, body: { keymap: { "entry.copy": ["F10"] } }, revision: 5 },
+      {
+        body: {
+          keymap: { "entry.copy": ["F6"], "entry.delete": ["F9"] },
+          defaultViewers: { ".log": "p.a", ".md": "p.m" },
+        },
+        revision: 4,
+      },
+      {
+        body: {
+          keymap: { "entry.copy": ["F6"], "entry.move": ["F7"], "entry.delete": ["F9"] },
+          defaultViewers: { ".log": "p.b", ".md": "p.m" },
+        },
+        revision: 5,
+      },
     ]);
+  });
+
+  it("names the set and gives it nothing that was not changed for it", async () => {
+    const { client, calls } = changedElsewhere(now);
+    const edit = { defaultViewers: { ".md": "p.m" } };
+    await saveSettings(client, { edit, target: "phone" }, old);
+    const body = { defaultViewers: { ".md": "p.m" } };
+    expect(calls).toEqual([
+      { query: { set: "phone" }, body, revision: 4 },
+      { query: { set: "phone" }, body, revision: 5 },
+    ]);
+  });
+
+  it("sends nothing when the core has it already", async () => {
+    const { client, sent } = fakeCore(2);
+    const nothing = { edit: () => ({}), target: "everywhere" } as const;
+    expect(await saveSettings(client, nothing, at(2))).toMatchObject({ stored: { revision: 2 } });
+    expect(sent).toEqual([]);
   });
 
   it("saves based on the revision it was given", async () => {
@@ -85,10 +132,10 @@ describe("saveSettings", () => {
 function slowCore() {
   let stored = { revision: 1, settings: { ...settings } as Record<string, unknown>, sets };
   const waiting: ((accept: boolean) => void)[] = [];
-  const sent: { readonly body: SettingsPatch; readonly revision: number }[] = [];
+  const sent: { readonly body: UserSettingsPatch; readonly revision: number }[] = [];
   const client = {
     getSettings: async () => ({ ok: true, value: stored }),
-    updateSettings: (call: { readonly body: SettingsPatch; readonly revision: number }) => {
+    updateSettings: (call: { readonly body: UserSettingsPatch; readonly revision: number }) => {
       sent.push(call);
       return new Promise((resolve) => {
         waiting.push((accept) => {
@@ -124,9 +171,9 @@ async function shownSettings(client: CoreClient) {
     showsHome: (home?: VfsPathDto) =>
       waitFor(() => expect(result.current.query.data?.settings.homeFolder).toEqual(home)),
     revision: () => result.current.query.data?.revision,
-    save: (patch: SettingsPatch, name = "save") =>
+    save: (change: UserSettingsChange, name = "save") =>
       act(async () =>
-        result.current.save(patch, {
+        result.current.save(change, {
           onSuccess: ({ outcome }) => void ends.push(`${name}: ${outcome}`),
           onError: () => void ends.push(`${name}: failed`),
         }),
@@ -204,4 +251,30 @@ describe("useSaveSettings", () => {
       await waitFor(() => expect(shown.saving()).toBe(false));
     },
   );
+});
+
+it("a slow answer does not replace a newer one that came first", async () => {
+  const waiting: ((value: unknown) => void)[] = [];
+  const dark = { revision: 2, settings: { ...settings, theme: "dark" }, sets };
+  const client = {
+    getSettings: () => new Promise((resolve) => waiting.push(resolve)),
+    updateSettings: async () => ({ ok: true, value: dark }),
+  } as unknown as CoreClient;
+  const { result } = renderHookWithApp(() => {
+    const query = useSettings();
+    return { query, isFetching: query.isFetching, save: useSaveSettings() };
+  }, client);
+  const answer = (value: unknown) => act(async () => waiting.shift()?.({ ok: true, value }));
+  await answer(at(1));
+  await waitFor(() => expect(result.current.query.data?.revision).toBe(1));
+  act(() => void result.current.query.refetch());
+  await act(async () => result.current.save({ theme: "dark" }));
+  await waitFor(() => expect(result.current.query.data?.revision).toBe(2));
+  await answer(at(1));
+  await waitFor(() => expect(result.current.isFetching).toBe(false));
+  expect(result.current.query.data).toMatchObject({ revision: 2, settings: { theme: "dark" } });
+  // A core restored from a backup answers an older revision, and it holds.
+  act(() => void result.current.query.refetch());
+  await answer(at(1));
+  await waitFor(() => expect(result.current.query.data?.revision).toBe(1));
 });

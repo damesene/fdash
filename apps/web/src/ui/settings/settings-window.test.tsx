@@ -9,14 +9,15 @@ import { showSettings } from "../../test-support/settings-window.tsx";
 afterEach(cleanup);
 
 /** A core that keeps the settings; `answers` says how it takes each change (`true` when it runs out). */
-function core(answers: boolean[] = [], phone: UserSettingsSetDto = {}) {
+function core(answers: boolean[] | ((body: object) => boolean) = [], phone: UserSettingsSetDto = {}) {
   let stored: StoredUserSettings = { revision: 1, settings: DEFAULT_SETTINGS, sets: { phone } };
   const patches: unknown[] = [];
   const client: Partial<CoreClient> = {
     getSettings: async () => ({ ok: true, value: stored }),
     updateSettings: async ({ body, query }) => {
       patches.push(query?.set === undefined ? body : { [query.set]: body });
-      if (answers.shift() === false) return { ok: false, error: { kind: "network", message: "offline" } };
+      const accepts = typeof answers === "function" ? answers(body ?? {}) : answers.shift();
+      if (accepts === false) return { ok: false, error: { kind: "network", message: "offline" } };
       stored = withPatch(stored, query?.set ?? "everywhere", body ?? {});
       return { ok: true, value: stored };
     },
@@ -25,6 +26,7 @@ function core(answers: boolean[] = [], phone: UserSettingsSetDto = {}) {
 }
 
 const select = (name: string | RegExp) => screen.getByRole("combobox", { name });
+const status = () => screen.getByTestId("settings-status").textContent;
 const choose = (name: string | RegExp, value: string) =>
   fireEvent.change(select(name), { target: { value } });
 
@@ -32,9 +34,9 @@ describe("the settings", () => {
   it("save a change at once and say so", async () => {
     const { client, patches } = core();
     showSettings(client);
-    expect(screen.getByRole("status").textContent).toBe("Changes are saved at once.");
+    expect(status()).toBe("Changes are saved at once.");
     choose("Theme", "dark");
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saved"));
+    await waitFor(() => expect(status()).toBe("Saved"));
     expect(patches).toEqual([{ theme: "dark" }]);
     expect(select("Theme")).toHaveProperty("value", "dark");
   });
@@ -51,6 +53,79 @@ describe("the settings", () => {
     await waitFor(() => expect(select("Theme")).toHaveProperty("value", "dark"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(patches).toHaveLength(2);
+  });
+
+  it("do not say Saved while another change is not, and lead to it from anywhere", async () => {
+    const { client } = core((body) => !("theme" in body));
+    const { go, search, dialog } = showSettings(client);
+    choose("Theme", "dark");
+    await screen.findByRole("alert");
+    go("Files and tabs");
+    expect(screen.getByRole("alert").textContent).toContain("Not saved: Theme");
+    expect(
+      within(dialog()).getByRole("button", { name: "Appearance" }).getAttribute("aria-description"),
+    ).toContain("Not saved");
+    const hidden = screen.getByRole("switch", { name: /hidden/i });
+    fireEvent.click(hidden);
+    await waitFor(() => expect(hidden.getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(status()).toBe("Not saved"));
+    search("hidden");
+    fireEvent.click(await screen.findByRole("button", { name: "Show" }));
+    expect(select("Theme").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("keep what failed on a page without rows when something else is saved, and try it again", async () => {
+    let isReached = false;
+    const { client, patches } = core((body) => isReached || !("actionBar" in body));
+    const { go } = showSettings(client, {
+      commands: [{ id: "entry.copy", title: "Copy" }],
+      actionBar: {
+        ...{ slots: { browsing: 6, selection: 4 }, hasDraft: false, titleOf: (id) => id },
+        ...{ iconOf: () => "command", pluginCommandIds: ["plugin.x.y"], registered: () => true },
+      },
+    });
+    go("Action bar");
+    const isOnBar = () => screen.queryByRole("button", { name: "Remove plugin.x.y" }) !== null;
+    fireEvent.click(screen.getAllByRole("button", { name: "Add plugin.x.y" })[0] as HTMLElement);
+    expect(isOnBar()).toBe(true);
+    expect((await screen.findByRole("alert")).textContent).toContain("could not be saved");
+    await waitFor(() => expect(isOnBar()).toBe(false));
+    go("Keyboard shortcuts");
+    fireEvent.click(screen.getByRole("button", { name: "Remove F5" }));
+    await waitFor(() => expect(patches.at(-1)).toEqual({ keymap: { "entry.copy": [] } }));
+    await waitFor(() => expect(status()).toBe("Not saved"));
+    expect(screen.getByRole("alert").textContent).toContain("Not saved: Action bar");
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    isReached = true;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(status()).toBe("Saved"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(isOnBar()).toBe(true);
+  });
+
+  it("tell each shortcut that is not saved until it is changed again or all are put back", async () => {
+    const { client } = core((body) => !JSON.stringify(body).includes("entry.copy"));
+    const { go } = showSettings(client, {
+      commands: [
+        { id: "entry.copy", title: "Copy" },
+        { id: "entry.view", title: "View" },
+      ],
+    });
+    go("Keyboard shortcuts");
+    const removeFrom = (title: string) =>
+      fireEvent.click(
+        within(screen.getByRole("group", { name: title })).getAllByRole("button", {
+          name: /^Remove/,
+        })[0] as HTMLElement,
+      );
+    removeFrom("Copy");
+    expect((await screen.findByRole("alert")).textContent).toContain("Copy: The settings could not be saved");
+    removeFrom("View");
+    await waitFor(() => expect(status()).toBe("Not saved"));
+    expect(screen.getByRole("alert").textContent).toContain("Copy");
+    fireEvent.click(screen.getByRole("button", { name: "Reset all" }));
+    await waitFor(() => expect(status()).toBe("Saved"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("tell a failure as a message when the window is closed by then", async () => {
@@ -83,7 +158,7 @@ describe("the settings", () => {
       { notify: (text) => notices.push(text) },
     );
     choose("Theme", "dark");
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saved"));
+    await waitFor(() => expect(status()).toBe("Saved"));
     expect(notices.join()).toContain("changed elsewhere");
     expect(patches).toEqual([{ theme: "dark" }]);
   });
@@ -200,7 +275,11 @@ describe("the values for the phone", () => {
     choose("Theme", "dark");
     expect((await screen.findByRole("alert")).textContent).toContain("could not be saved");
     show("Everywhere");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(select("Theme").getAttribute("aria-invalid")).not.toBe("true");
+    expect(screen.getByRole("alert").textContent).toContain("Not saved: Theme");
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    isShown("Phone");
+    expect(select("Theme").getAttribute("aria-invalid")).toBe("true");
   });
 
   it("have shortcuts of their own, beginning with those of Everywhere", async () => {

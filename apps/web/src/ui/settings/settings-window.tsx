@@ -1,10 +1,10 @@
 import { type RootDto, USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
 import { Button, SettingsFrame, type SettingsFrameItem, type SettingsFramePage } from "@fdash-app/ui-kit";
 import {
+  type EntryChanges,
   type InputMode,
   type Keymap,
   keymapIn,
-  keymapPatch,
   restartAttention,
   SETTINGS_CATEGORIES,
   type SettingsCategoryId,
@@ -28,6 +28,7 @@ import { actionBarIn } from "./action-bar-in.ts";
 import { ActionBarPage, type ActionBarPageProps } from "./action-bar-page.tsx";
 import { AppSettingRows } from "./app-setting-rows.tsx";
 import { FileTypesPage } from "./file-types-page.tsx";
+import { saveActionBar, saveShortcuts } from "./page-saves.ts";
 import { PluginSwitch } from "./plugin-entry.tsx";
 import { PluginPage } from "./plugin-page.tsx";
 import { PluginQuestions, PluginsPage, type PluginsPageModules } from "./plugins-page.tsx";
@@ -38,7 +39,7 @@ import { SaveStatus, StripProblem } from "./settings-strip.tsx";
 import { ShortcutsPage } from "./shortcuts-page.tsx";
 import { useAppSettings } from "./use-app-settings.ts";
 import { usePluginsPage } from "./use-plugins-page.ts";
-import { useSettingsSaver } from "./use-settings-saver.ts";
+import { type SaveProblem, useSettingsSaver } from "./use-settings-saver.ts";
 import { useSettingsSearch } from "./use-settings-search.ts";
 
 export interface SettingsWindowProps {
@@ -64,9 +65,6 @@ export interface SettingsWindowProps {
 /** The settings before the core has answered. */
 const NOT_LOADED: StoredUserSettings = { revision: 0, settings: USER_SETTINGS_DEFAULTS, sets: { phone: {} } };
 
-/** Where a failure of a page without rows of its own is told: in the strip. */
-const STRIP = "strip";
-
 /**
  * The settings (docs/progress/settings-plan.md): a window that never changes its size, with categories, a search over
  * everything, and one page at a time. Every change is saved at once. What there is to set is web-core's
@@ -87,9 +85,9 @@ export function SettingsWindow(props: SettingsWindowProps) {
   const [target, setTarget] = useState<SettingsTarget>(() => settingsTargetOf(kind));
   const scope: SettingsScope = { target, show: setTarget };
   const stored = useSettings().data?.stored ?? NOT_LOADED;
-  const settings = useAppSettings(stored, scope, saver, notify);
-  const plugins = usePluginsPage(props.pickFiles, notify);
   const examples = useMemo(() => ({ date: formats.date(opened) }), [formats, opened]);
+  const settings = useAppSettings(stored, scope, saver, notify, examples);
+  const plugins = usePluginsPage(props.pickFiles, notify);
   const sources = useMemo(
     () => ({ commands, chordsOf: keymap.chordsOf, plugins: plugins.plugins, examples }),
     [commands, keymap, plugins.plugins, examples],
@@ -111,8 +109,7 @@ export function SettingsWindow(props: SettingsWindowProps) {
     commands,
     scope,
     keymap: keymapIn(stored, target),
-    onSave: (overrides: Record<string, string[]>) =>
-      settings.save(STRIP, keymapPatch(stored, target, overrides)),
+    onSave: (changes: EntryChanges<readonly string[]>) => saveShortcuts(t, settings, commands, changes),
   };
 
   const scoped = {
@@ -159,8 +156,8 @@ export function SettingsWindow(props: SettingsWindowProps) {
               key={target}
               {...props.actionBar}
               {...actionBarIn(t, stored, scope)}
-              onReset={() => settings.save(STRIP, { actionBar: null })}
-              onSave={(actionBar) => settings.save(STRIP, { actionBar })}
+              onReset={() => saveActionBar(t, settings, null)}
+              onSave={(move, onEnd) => saveActionBar(t, settings, move, onEnd)}
             />
           ),
         };
@@ -221,6 +218,7 @@ export function SettingsWindow(props: SettingsWindowProps) {
     : plugins.offers.updates.length > 0
       ? t("plugins.updateCount", { count: plugins.offers.updates.length })
       : undefined;
+  const unsaved = new Set(saver.problems.map(({ place }) => place.category));
   const items = SETTINGS_CATEGORIES.map((one): SettingsFrameItem => {
     const count = found?.counts.get(one.id);
     return {
@@ -230,10 +228,26 @@ export function SettingsWindow(props: SettingsWindowProps) {
       icon: one.icon,
       ...("separated" in one ? { separated: true } : {}),
       ...(count === undefined ? {} : { found: { count, label: t("settings.resultCount", { count }) } }),
-      ...(one.id === "plugins" ? { attention } : {}),
+      ...(unsaved.has(one.id)
+        ? { attention: t("settings.notSaved") }
+        : one.id === "plugins"
+          ? { attention }
+          : {}),
     };
   });
-  const problem = saver.problemOf(STRIP);
+  const isHere = ({ place }: SaveProblem) =>
+    found === null &&
+    place.category === category &&
+    place.plugin === plugin?.id &&
+    (place.target ?? target) === target;
+  // One that its row tells needs no more than the "Not saved" of the strip.
+  const problem =
+    saver.problems.find((one) => isHere(one) && !one.place.hasRow) ??
+    saver.problems.find((one) => !isHere(one));
+  const showProblem = ({ place }: SaveProblem) => {
+    open(place.category, place.plugin);
+    if (place.target !== undefined) setTarget(place.target);
+  };
   const onPlugins = category === "plugins" && found === null && restartAttention(plugins.restart);
 
   return (
@@ -262,7 +276,7 @@ export function SettingsWindow(props: SettingsWindowProps) {
         status={<SaveStatus status={saver.status} />}
         notice={
           problem !== undefined ? (
-            <StripProblem text={problem.text} onRetry={problem.retry} />
+            <StripProblem problem={problem} isHere={isHere(problem)} onShow={() => showProblem(problem)} />
           ) : onPlugins ? (
             <RestartNotice restart={plugins.restart} restartActions={plugins.restartActions} />
           ) : null

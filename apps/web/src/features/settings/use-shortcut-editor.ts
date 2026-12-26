@@ -4,7 +4,6 @@ import {
   type KeyInput,
   type KeymapIn,
   keymapOverrides,
-  knownOverrides,
   recordKey,
   removeChord,
   resetAll,
@@ -28,13 +27,7 @@ export function useShortcutEditor(
   commands: readonly ShortcutCommand[],
   compare: (a: string, b: string) => number,
 ) {
-  // Overrides of commands that no longer exist are dropped here, so saving removes them too.
-  const [initial] = useState(() =>
-    startShortcutEditor(
-      base,
-      knownOverrides(base, stored, (id) => commands.some((command) => command.id === id)),
-    ),
-  );
+  const [initial] = useState(() => startShortcutEditor(base, stored));
   const [editor, setEditor] = useState<ShortcutEditor>(initial);
   const sections = useMemo(
     () => shortcutSections(editor, commands, "", compare),

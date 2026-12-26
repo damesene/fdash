@@ -8,4 +8,10 @@ import type { StoredDeviceState } from "../layout/device-state.ts";
 export interface DeviceStateStore {
   load(): unknown;
   save(state: StoredDeviceState): void;
+  /**
+   * Whether the settings this device kept before they moved to the server were taken over (ADR-0053). Kept apart from
+   * the state: a tab with an fdash from before may write its settings there again.
+   */
+  areSettingsTakenOver(): boolean;
+  rememberSettingsTakenOver(): void;
 }

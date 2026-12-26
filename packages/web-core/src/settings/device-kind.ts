@@ -6,7 +6,10 @@ import type { SettingsSet } from "@fdash-app/contracts";
  */
 export type DeviceKind = "phone" | "computer";
 
-/** What is known of the device: a touch screen, and the size of the screen (not of the window) in CSS pixels. */
+/**
+ * What is known of the device: whether a finger is its main pointer, and the size of the screen (not of the window) in
+ * CSS pixels.
+ */
 export interface DeviceScreen {
   readonly touch: boolean;
   readonly width: number;
@@ -17,8 +20,9 @@ export interface DeviceScreen {
 const PHONE_BELOW_PX = 600;
 
 /**
- * A tablet and a small window are computers; turning a phone changes nothing, unfolding one does. The settings
- * "Panels" and "Controls for" have no say, as they may differ between the two themselves.
+ * A tablet, a small window and a notebook with a touch screen (its main pointer is the mouse) are computers; turning a
+ * phone changes nothing, unfolding one does. The settings "Panels" and "Controls for" have no say, as they may differ
+ * between the two themselves.
  */
 export function deviceKind({ touch, width, height }: DeviceScreen): DeviceKind {
   return touch && Math.min(width, height) < PHONE_BELOW_PX ? "phone" : "computer";

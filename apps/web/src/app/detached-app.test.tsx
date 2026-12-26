@@ -46,7 +46,12 @@ it("says no more that it has no tab once a busy main window sent it", async () =
     <DetachedApp
       client={client}
       platform={fakePlatform().platform}
-      deviceState={{ load: () => undefined, save: () => undefined }}
+      deviceState={{
+        load: () => undefined,
+        save: () => undefined,
+        areSettingsTakenOver: () => true,
+        rememberSettingsTakenOver: () => undefined,
+      }}
       link={link}
       i18n={createI18n()}
     />,

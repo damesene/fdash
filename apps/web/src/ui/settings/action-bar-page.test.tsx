@@ -2,13 +2,14 @@
 import {
   DEFAULT_ACTION_BAR_ORDER,
   ENABLED_MODULES,
+  encodeActionBarOrder,
   reorderActionBar,
   sameActionBarOrder,
 } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../../test-support/render.tsx";
-import { ActionBarPage } from "./action-bar-page.tsx";
+import { type ActionBarMove, ActionBarPage } from "./action-bar-page.tsx";
 
 afterEach(cleanup);
 
@@ -86,7 +87,9 @@ function open(
     registered: [],
   },
 ) {
+  /** What each change leaves stored. */
   const onSave = vi.fn();
+  const ends: ((stored: boolean) => void)[] = [];
   const onReset = vi.fn<() => void>();
   renderWithApp(
     <main>
@@ -101,7 +104,10 @@ function open(
         iconOf={() => "command"}
         pluginCommandIds={plugins.offered}
         registered={(id) => !id.startsWith("plugin.") || plugins.registered.includes(id)}
-        onSave={onSave}
+        onSave={(move: ActionBarMove, onEnd) => {
+          onSave(encodeActionBarOrder(move(order)));
+          ends.push(onEnd);
+        }}
       />
     </main>,
   );
@@ -109,7 +115,7 @@ function open(
   const list = (name: string) => within(page).getByRole("list", { name });
   /** The list's rows and its marker line, in order. */
   const parts = (name: string) => withMarker(list(name));
-  return { page, list, parts, onSave, onReset };
+  return { page, list, parts, onSave, onReset, ends };
 }
 
 describe("ActionBarPage", () => {
@@ -183,6 +189,22 @@ describe("ActionBarPage", () => {
     });
     fireEvent.click(within(list("While browsing")).getByRole("button", { name: "Remove Unpack here" }));
     expect(parts("While browsing")).not.toContain("Unpack here");
+  });
+
+  it("shows no order that could not be stored, and loses none that another one followed", () => {
+    const plugins = { offered: [UNPACK, SHA], registered: [UNPACK, SHA] };
+    const { page, parts, onSave, ends } = open(DEFAULT_ACTION_BAR_ORDER, false, plugins);
+    const add = (name: string) =>
+      fireEvent.click(within(page).getAllByRole("button", { name })[0] as HTMLElement);
+    add("Add Unpack here");
+    add("Add SHA-256");
+    const both = [...DEFAULT_ACTION_BAR_ORDER.browsing, UNPACK, SHA];
+    expect(onSave).toHaveBeenLastCalledWith({ browsing: both, selection: [] });
+    act(() => ends[0]?.(false));
+    expect(parts("While browsing").slice(-2)).toEqual(["Unpack here", "SHA-256"]);
+    act(() => ends[1]?.(false));
+    expect(parts("While browsing")).not.toContain("Unpack here");
+    expect(parts("While browsing")).not.toContain("SHA-256");
   });
 
   it("hides the command of a disabled plugin but keeps it in the saved list at its place", async () => {

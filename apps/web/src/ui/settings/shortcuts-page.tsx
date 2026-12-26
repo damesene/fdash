@@ -1,6 +1,9 @@
 import { SettingSection, type TextRange } from "@fdash-app/ui-kit";
 import {
+  type EntryChanges,
   type KeymapIn,
+  keymapChanges,
+  knownOverrides,
   nameCollator,
   type ShortcutCommand,
   type ShortcutRow as ShortcutRowModel,
@@ -19,8 +22,8 @@ export interface ShortcutsPageProps {
   /** The shortcuts of the values shown: what they start from and what is changed. */
   readonly keymap: KeymapIn;
   readonly scope: SettingsScope;
-  /** Stores the overrides. */
-  readonly onSave: (keymap: Record<string, string[]>) => void;
+  /** Stores the changes of these commands; `null` puts all of them back. */
+  readonly onSave: (changes: EntryChanges<readonly string[]>) => void;
   /** Only these commands, found by a search, with the part of the title to mark; the page's own texts are left out. */
   readonly only?: ReadonlyMap<string, TextRange | undefined>;
 }
@@ -32,8 +35,13 @@ export interface ShortcutsPageProps {
  * window, or not saved).
  */
 export function ShortcutsPage(props: ShortcutsPageProps) {
-  const { scope } = props;
-  const { base, overrides: keymap } = props.keymap;
+  const { scope, commands } = props;
+  const { base, overrides: stored } = props.keymap;
+  // Those of commands that no longer exist are none of this page's.
+  const keymap = useMemo(
+    () => knownOverrides(base, stored, (id) => commands.some((command) => command.id === id)),
+    [base, stored, commands],
+  );
   const own = useRef(keymap);
   const from = useRef(base);
   const [round, setRound] = useState(0);
@@ -47,24 +55,33 @@ export function ShortcutsPage(props: ShortcutsPageProps) {
     <ShortcutList
       key={`${scope.target} ${round}`}
       {...props}
-      onSave={(overrides) => {
+      keymap={{ ...props.keymap, overrides: keymap }}
+      onSave={(changes, overrides) => {
         own.current = overrides;
-        props.onSave(overrides);
+        props.onSave(changes);
       }}
     />
   );
 }
 
-function ShortcutList({ commands, keymap, scope, onSave, only }: ShortcutsPageProps) {
+interface ShortcutListProps extends Omit<ShortcutsPageProps, "onSave"> {
+  /** The changes and what they leave changed. */
+  readonly onSave: (changes: EntryChanges<readonly string[]>, overrides: KeymapIn["overrides"]) => void;
+}
+
+function ShortcutList({ commands, keymap, scope, onSave, only }: ShortcutListProps) {
   const { t, i18n } = useTranslation();
   const compare = useMemo(() => nameCollator(i18n.language).compare, [i18n.language]);
   const editor = useShortcutEditor(keymap, commands, compare);
   const { overrides } = editor;
   const saved = useRef(overrides);
+  const isResetAll = useRef(false);
   useEffect(() => {
     if (sameOverrides(overrides, saved.current)) return;
+    const changes = isResetAll.current ? null : keymapChanges(saved.current, overrides);
+    isResetAll.current = false;
     saved.current = overrides;
-    onSave(overrides);
+    onSave(changes, overrides);
   });
   const titleOf = (commandId: string) =>
     commands.find((command) => command.id === commandId)?.title ?? commandId;
@@ -87,7 +104,10 @@ function ShortcutList({ commands, keymap, scope, onSave, only }: ShortcutsPagePr
           reset={{
             text: t("shortcuts.resetAll"),
             disabled: Object.keys(overrides).length === 0,
-            onReset: editor.resetAll,
+            onReset: () => {
+              isResetAll.current = true;
+              editor.resetAll();
+            },
           }}
         />
       ) : null}

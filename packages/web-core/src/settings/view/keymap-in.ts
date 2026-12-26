@@ -1,5 +1,5 @@
 import { DEFAULT_DESKTOP_KEYMAP, type KeymapBindings } from "../../keymap/keymap.ts";
-import type { SettingsTarget, UserSettingsPatch } from "../settings-sets.ts";
+import { type EntryChanges, type SettingsTarget, sameSetting } from "../settings-sets.ts";
 import type { StoredUserSettings } from "../stored-user-settings.ts";
 
 /** The shortcuts of one set of values, as the page of shortcuts edits them. */
@@ -22,11 +22,11 @@ export function keymapIn({ settings, sets }: StoredUserSettings, target: Setting
       };
 }
 
-/** The change that leaves these commands changed in `target`, and no others (`patchToSend` takes it from there). */
-export function keymapPatch(
-  { settings }: StoredUserSettings,
-  target: SettingsTarget,
-  overrides: Record<string, string[]>,
-): UserSettingsPatch {
-  return { keymap: target === "everywhere" ? overrides : { ...settings.keymap, ...overrides } };
+/** What turns the commands changed `before` into those changed `after`: only the commands that differ. */
+export function keymapChanges(
+  before: KeymapBindings,
+  after: KeymapBindings,
+): NonNullable<EntryChanges<readonly string[]>> {
+  const ids = Object.keys({ ...before, ...after }).filter((id) => !sameSetting(before[id], after[id]));
+  return Object.fromEntries(ids.map((id) => [id, after[id] ?? null]));
 }

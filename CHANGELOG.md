@@ -14,7 +14,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 ### Changed
 
 - Settings are one window with categories and a search over everything, keyboard shortcuts and plugins included. The window keeps its size, and on a phone it fills the screen.
-- Every change in the settings is saved at once; there is no Save button any more.
+- Every change in the settings is saved at once; there is no Save button any more. A change that could not be saved is marked at its category until you try it again or change it.
 - The plugins page shows one short row for each plugin, with a switch and the label "Built in" where it applies. Version, source, permissions, settings and "Remove…" are on the plugin's own page.
 - Panels, controls, touch sizes, mouse, right button, new tabs by swiping, drop on touch and thumbnails are now settings of yours on the server, no longer of one browser. fdash takes over what you chose in a browser the first time you open it there; where two browsers differ, the first one wins.
 - A phone can have values of its own, for every setting, the settings of plugins, shortcuts and the action bar too. The switch "Everywhere | Phone" says which values you see; it starts with Phone on a phone. A changed value is marked, says what the other one is, and one press puts it back.

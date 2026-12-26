@@ -9,7 +9,6 @@ import { showTheme } from "./start-theme.ts";
 import { onWindowSignal } from "./window-signals.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
-const TOUCH_SCREEN = "(any-pointer: coarse)";
 
 /** `Platform` in a browser tab. */
 /** The page's own title, kept by `showFolderInTitle`. */
@@ -69,11 +68,11 @@ export const browserPlatform: Platform = {
 
   deviceScreen() {
     const { width, height } = window.screen;
-    return { touch: window.matchMedia(TOUCH_SCREEN).matches, width, height };
+    return { touch: window.matchMedia(COARSE_POINTER).matches, width, height };
   },
 
   onDeviceScreenChange(listener) {
-    const query = window.matchMedia(TOUCH_SCREEN);
+    const query = window.matchMedia(COARSE_POINTER);
     query.addEventListener("change", listener);
     // No event tells of another screen; the window gets another size with it.
     window.addEventListener("resize", listener);

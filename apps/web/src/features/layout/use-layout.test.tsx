@@ -68,7 +68,13 @@ function shell(width: number) {
 
 function memoryStore(stored?: unknown): DeviceStateStore & { saved: unknown[] } {
   const saved: unknown[] = [];
-  return { saved, load: () => stored, save: (settings) => void saved.push(settings) };
+  return {
+    saved,
+    load: () => stored,
+    save: (settings) => void saved.push(settings),
+    areSettingsTakenOver: () => true,
+    rememberSettingsTakenOver: () => undefined,
+  };
 }
 
 /** A core with the user's settings; `sent` are the changes it got. */

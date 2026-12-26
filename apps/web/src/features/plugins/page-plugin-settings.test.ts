@@ -29,10 +29,16 @@ function setup(device: DeviceKind = "computer") {
     secrets: { key: true },
   };
   const calls: string[] = [];
+  /** Holds back the next answer of a `get`, which is what is stored when it was asked. */
+  let held: Promise<void> | undefined;
   const client = {
     getPluginSettings: async (): Promise<ClientResult<PluginSettingsResponseDto>> => {
       calls.push("get");
-      return { ok: true, value: stored };
+      const value = stored;
+      const until = held;
+      held = undefined;
+      await until;
+      return { ok: true, value };
     },
     updatePluginSettings: async ({
       query,
@@ -56,6 +62,11 @@ function setup(device: DeviceKind = "computer") {
     calls,
     stored: () => stored,
     cached: () => queryClient.getQueryData<PluginSettingsResponseDto>(pluginSettingsKey("text-viewer")),
+    slowGet: () => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      held = promise;
+      return resolve;
+    },
     changeElsewhere: (values: PluginSettingsResponseDto["values"]) => {
       stored = { ...stored, revision: stored.revision + 1, values: { ...stored.values, ...values } };
     },
@@ -84,6 +95,18 @@ describe("the settings calls of a plugin's page", () => {
     changeElsewhere({ lines: false });
     expect(await page.saveSettings({ wrap: true })).toMatchObject({ value: { wrap: true, lines: false } });
     expect(calls).toEqual(["get", "patch 1", "get", "patch 2"]);
+  });
+
+  it("give way to a newer answer that came first", async () => {
+    const { page, cached, slowGet, changeElsewhere } = setup();
+    await page.settings();
+    changeElsewhere({ lines: false });
+    const answer = slowGet();
+    const read = page.settings();
+    await page.saveSettings({ wrap: true });
+    answer();
+    expect(await read).toEqual({ ok: true, value: { wrap: true, lines: false } });
+    expect(cached()).toMatchObject({ revision: 3, values: { wrap: true, lines: false } });
   });
 
   it("save quick changes one after the other", async () => {

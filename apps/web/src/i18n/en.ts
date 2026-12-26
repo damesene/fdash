@@ -692,6 +692,10 @@ export const EN = {
     savingNow: "Saving…",
     savedNow: "Saved",
     notSaved: "Not saved",
+    /** In the strip, on another page than the setting's. */
+    notSavedAt: "Not saved: {{name}}",
+    notSavedReason: "{{name}}: {{message}}",
+    showUnsaved: "Show",
     retry: "Try again",
     conflictRetried: "The settings were changed elsewhere; your change was applied on top.",
     invalidKeys: "Some key bindings in your settings are not valid and are ignored: {{keys}}",

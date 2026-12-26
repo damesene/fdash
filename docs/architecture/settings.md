@@ -22,7 +22,9 @@ page take turns, and the system's Back goes one step. `settings-window.tsx` hold
   `rowDifference` gives a row its mark, its note about the other set and its reset; pages that are one setting as a whole
   (action bar, shortcuts) have the same at the top (`page-reset.tsx`).
 - **Saving** (`use-settings-saver.ts`): every change is sent at once, one after the other, and shown before the core answers. Texts and
-  numbers are sent on Enter and on leaving the field. A failure stands at its row with "Try again"; the strip says "Saved".
+  numbers are sent on Enter and on leaving the field. A failure stands at its row with "Try again", or in the strip where a page has no rows
+  (`page-saves.ts`), with what was typed. The strip says "Saved" only when nothing is left unsaved: each problem has its place
+  (`SettingPlace`: category, plugin, set), its category has a dot, and from any other page the strip leads there.
 - **Plugins** (`plugins-page.tsx`, `plugin-entry.tsx`, `plugin-page.tsx`): one `EntryRow` of fixed height for each plugin, a page for one
   plugin with its facts, keys and settings (`use-plugin-values.ts`), and the restart in the strip.
 - **Shortcuts** (`shortcuts-page.tsx`, state in `features/settings/use-shortcut-editor.ts`), **action bar** (`action-bar-page.tsx`: two

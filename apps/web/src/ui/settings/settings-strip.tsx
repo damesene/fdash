@@ -1,7 +1,7 @@
 import { Button, Icon } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { SettingsSaver } from "./use-settings-saver.ts";
+import type { SaveProblem, SettingsSaver } from "./use-settings-saver.ts";
 
 /** What the strip below the page says about saving. */
 export function SaveStatus({ status }: { readonly status: SettingsSaver["status"] }): ReactNode {
@@ -23,21 +23,35 @@ export function SaveStatus({ status }: { readonly status: SettingsSaver["status"
   }
 }
 
-/** A failure that has no row of its own to stand at. */
+/**
+ * A change that is not saved, where the page shown does not tell it itself: of this page, with the reason and another
+ * try, or of another one, with the way there.
+ */
 export function StripProblem({
-  text,
-  onRetry,
+  problem: { text, retry, place },
+  isHere,
+  onShow,
 }: {
-  readonly text: string;
-  readonly onRetry: (() => void) | undefined;
+  readonly problem: SaveProblem;
+  readonly isHere: boolean;
+  readonly onShow: () => void;
 }) {
   const { t } = useTranslation();
+  const { name } = place;
   return (
     <div role="alert" className="flex min-w-0 flex-1 items-center gap-2 text-danger">
-      <span className="min-w-0 flex-1 leading-tight">{text}</span>
-      {onRetry === undefined ? null : (
-        <Button size="sm" onClick={onRetry}>
-          {t("settings.retry")}
+      <span className="min-w-0 flex-1 leading-tight">
+        {isHere ? t("settings.notSavedReason", { name, message: text }) : t("settings.notSavedAt", { name })}
+      </span>
+      {isHere ? (
+        retry === undefined ? null : (
+          <Button size="sm" onClick={retry}>
+            {t("settings.retry")}
+          </Button>
+        )
+      ) : (
+        <Button size="sm" onClick={onShow}>
+          {t("settings.showUnsaved")}
         </Button>
       )}
     </div>

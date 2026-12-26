@@ -10,7 +10,8 @@ describe("deviceKind", () => {
     ["a foldable, folded", true, 412, 915, "phone"],
     ["a foldable, unfolded", true, 720, 812, "computer"],
     ["a small screen without touch", false, 480, 320, "computer"],
-    ["a notebook with touch", true, 1536, 864, "computer"],
+    ["a notebook with a touch screen", false, 1536, 864, "computer"],
+    ["one of 1920 x 1080 shown at 200 %, which is as small as a phone", false, 960, 540, "computer"],
   ])("%s", (_name, touch, width, height, kind) => {
     expect(deviceKind({ touch, width, height })).toBe(kind);
   });

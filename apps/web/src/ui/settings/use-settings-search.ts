@@ -1,4 +1,4 @@
-import type { PluginDto, PluginSettingsResponseDto } from "@fdash-app/contracts";
+import type { PluginDto } from "@fdash-app/contracts";
 import type { TextRange } from "@fdash-app/ui-kit";
 import {
   type PluginRows,
@@ -12,12 +12,12 @@ import {
   type ShortcutCommand,
   searchSettings,
 } from "@fdash-app/web-core";
-import { useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useDeferredValue, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../../features/core-client-context.tsx";
-import { pluginSettingsQuery } from "../../features/plugins/plugin-settings-query.ts";
+import { allPluginSettingsQuery } from "../../features/plugins/plugin-settings-query.ts";
 import { settingText } from "./setting-item.tsx";
 
 type Marks = ReadonlyMap<string, TextRange | undefined>;
@@ -49,28 +49,19 @@ export function useSettingsSearch(query: string, sources: SettingsSearchSources)
   const searching = query.trim() !== "";
   const { plugins } = sources;
   // The settings of the plugins are read when something is searched for, not with every opening of the window.
-  const withSettings = useMemo(() => plugins.filter((plugin) => pluginActions(plugin).settings), [plugins]);
-  const stored = useQueries({
-    queries: withSettings.map((plugin) => ({
-      ...pluginSettingsQuery(client, plugin.id),
-      enabled: searching,
-    })),
-    combine: valuesOf,
-  });
+  const stored = useQuery({ ...allPluginSettingsQuery(client), enabled: searching }).data;
   const wanted = useDeferredValue(query);
   return useMemo(() => {
     if (!searching) return null;
-    const ofPlugins = withSettings.flatMap((plugin, index) => {
-      const settings = stored[index];
+    const ofPlugins = plugins.flatMap((plugin) => {
+      if (!pluginActions(plugin).settings) return [];
+      const settings = stored?.find(({ pluginId }) => pluginId === plugin.id)?.settings;
       return settings === undefined ? [] : [{ plugin, rows: pluginRows(plugin.id, settings, "everywhere") }];
     });
     const entries = [...appEntries(t, sources), ...pluginEntries(t, plugins, ofPlugins)];
     return found(searchSettings(entries, wanted, i18n.language), ofPlugins);
-  }, [searching, wanted, t, i18n.language, sources, plugins, withSettings, stored]);
+  }, [searching, wanted, t, i18n.language, sources, plugins, stored]);
 }
-
-const valuesOf = (results: readonly { readonly data: PluginSettingsResponseDto | undefined }[]) =>
-  results.map((result) => result.data);
 
 const PAGE = "page:";
 const COMMAND = "command:";

@@ -15,7 +15,7 @@ import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { listingsQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
-import { pluginSettingsKey } from "../plugins/plugin-settings-query.ts";
+import { allPluginSettingsKey, pluginSettingsKey } from "../plugins/plugin-settings-query.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
 import { restartQueryKey } from "../system/restart-keys.ts";
 import { userDataQueryKey } from "../user-data/user-data-sync.ts";
@@ -68,6 +68,7 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     return;
   }
   if (message.type === "plugin.settings.changed") {
+    void queryClient.invalidateQueries({ queryKey: allPluginSettingsKey });
     const key = pluginSettingsKey(message.payload.pluginId);
     const known = queryClient.getQueryData<PluginSettingsResponseDto>(key);
     if (known === undefined || known.revision < message.payload.revision) {

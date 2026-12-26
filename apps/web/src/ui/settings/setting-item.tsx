@@ -18,8 +18,8 @@ export interface SettingItemProps {
   readonly standing: SettingStanding;
   readonly scope: SettingsScope;
   readonly onReset: () => void;
-  /** `false` when there is nothing to save. */
-  readonly onChange: (value: SettingValue) => boolean;
+  /** `onStored` is called once the value is stored; `false` when there is nothing to save. */
+  readonly onChange: (value: SettingValue, onStored?: () => void) => boolean;
   /** Absent: it applies. */
   readonly applies?: boolean;
   readonly found?: TextRange | undefined;
@@ -97,7 +97,7 @@ export function SettingItem(props: SettingItemProps) {
           aria-describedby={about}
           checked={value === true}
           disabled={!applies}
-          onCheckedChange={onChange}
+          onCheckedChange={(on) => onChange(on)}
         />
       ));
     case "choice":
@@ -127,6 +127,7 @@ export function SettingItem(props: SettingItemProps) {
           attributes={attributes}
           kind={control.kind}
           value={value}
+          unsaved={problem?.value}
           onCommit={onChange}
         />
       ));
@@ -141,7 +142,7 @@ export function SettingItem(props: SettingItemProps) {
               aria-describedby={about}
               aria-label={t("settings.homeFolderChoose", { folder })}
               className="w-full justify-between border-control-border bg-list-bg font-normal coarse:h-(--fd-hit-area)"
-              onClick={() => folders?.choose(row, onChange)}
+              onClick={() => folders?.choose(row, (folder) => onChange(folder))}
             >
               <span className="min-w-0 truncate">{folder}</span>
               <Icon name="folder" className="size-(--fd-icon-size) shrink-0 text-muted-fg" />

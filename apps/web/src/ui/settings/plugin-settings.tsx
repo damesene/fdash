@@ -22,7 +22,11 @@ export interface PluginSettingsProps {
  */
 export function PluginSettings({ plugin, scope, saver, only }: PluginSettingsProps) {
   const { t } = useTranslation();
-  const { rows, error, change, reset, setKey, problemOf } = usePluginValues(plugin.id, scope, saver);
+  const { rows, error, change, reset, setKey, problemOf, keyProblemOf } = usePluginValues(
+    plugin,
+    scope,
+    saver,
+  );
   if (error !== null && rows === undefined) return <FormError>{failureText(t, error)}</FormError>;
   if (rows === undefined) return null;
   const shown = ({ id }: { readonly id: string }) => only === undefined || only.has(id);
@@ -33,8 +37,8 @@ export function PluginSettings({ plugin, scope, saver, only }: PluginSettingsPro
         key={row.id}
         row={row}
         found={only?.get(row.id)}
-        problem={problemOf(row)}
-        onChange={(value, done) => setKey(row.id, row.field, value, done)}
+        problem={keyProblemOf(row)}
+        onChange={(value, done) => setKey(row, value, done)}
       />
     ));
   const settings = rows.settings
@@ -47,7 +51,7 @@ export function PluginSettings({ plugin, scope, saver, only }: PluginSettingsPro
         scope={scope}
         found={only?.get(row.id)}
         problem={problemOf(row)}
-        onChange={(value) => change(row, value)}
+        onChange={(value, onStored) => change(row, value, onStored)}
         onReset={() => reset(row)}
       />
     ));

@@ -14,7 +14,6 @@ import {
   type ActionBarOrder,
   actionBarCandidates,
   addToActionBar,
-  encodeActionBarOrder,
   isPluginCommandId,
   moreStartsAt,
   presentActionBarList,
@@ -23,9 +22,12 @@ import {
   sameActionBarOrder,
   shownOnBar,
 } from "@fdash-app/web-core";
-import { useEffect, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageReset } from "./page-reset.tsx";
+
+/** A change of the lists, made on whatever they are when it is stored. */
+export type ActionBarMove = (order: ActionBarOrder) => ActionBarOrder;
 
 export interface ActionBarPageProps {
   /** The lists of the values shown. */
@@ -51,8 +53,8 @@ export interface ActionBarPageProps {
   readonly pluginCommandIds: readonly string[];
   /** Whether a command is registered now (a plugin command: its plugin is enabled). */
   readonly registered: (commandId: string) => boolean;
-  /** Stores the lists in the user settings (`actionBar`; the default order stored empty). */
-  readonly onSave: (stored: { browsing: string[]; selection: string[] }) => void;
+  /** Stores the lists with the move made; `onEnd` hears whether that worked. */
+  readonly onSave: (move: ActionBarMove, onEnd: (stored: boolean) => void) => void;
   /** What the button that puts the lists back says. */
   readonly resetText: string;
 }
@@ -79,16 +81,24 @@ export function ActionBarPage({
   resetText,
 }: ActionBarPageProps) {
   const { t } = useTranslation();
-  // A change shows before the settings bring it back, so a dropped item stays where it was dropped.
-  const [moved, setMoved] = useState<ActionBarOrder | null>(null);
-  const order = moved ?? saved;
-  useEffect(() => {
-    setMoved((current) => (current !== null && sameActionBarOrder(current, saved) ? null : current));
-  }, [saved]);
-  const change = (next: ActionBarOrder) => {
-    if (sameActionBarOrder(next, order)) return;
-    setMoved(next);
-    onSave(encodeActionBarOrder(next));
+  // A move shows before the settings bring it back, so a dropped item stays where it was dropped. Making it once more
+  // on lists that have it changes nothing. One that could not be stored shows no longer.
+  const [moves, setMoves] = useState<readonly ActionBarMove[]>([]);
+  const order = useMemo(() => moves.reduce((now, move) => move(now), saved), [moves, saved]);
+  const last = useRef(0);
+  const change = (move: ActionBarMove) => {
+    if (sameActionBarOrder(move(order), order)) return;
+    // With those still on their way, so that none is lost when one of them fails.
+    const all = [...moves, move];
+    last.current += 1;
+    const own = last.current;
+    setMoves(all);
+    onSave(
+      (now) => all.reduce((next, one) => one(next), now),
+      (stored) => {
+        if (stored || own === last.current) setMoves((now) => now.filter((one) => !all.includes(one)));
+      },
+    );
   };
   const item = (id: string) => ({ id, label: titleOf(id), icon: iconOf(id) });
   const list = (mode: ActionBarMode) => {
@@ -110,7 +120,7 @@ export function ActionBarPage({
                     <IconButton
                       label={t("actionBarSettings.remove", { item: label })}
                       variant="ghost"
-                      onClick={() => change(removeFromActionBar(order, mode, id))}
+                      onClick={() => change((now) => removeFromActionBar(now, mode, id))}
                     >
                       <Icon name="remove" />
                     </IconButton>
@@ -119,7 +129,12 @@ export function ActionBarPage({
               ),
             };
           })}
-          onMove={(id, to) => change(reorderPresentActionBar(order, mode, registered, shown.indexOf(id), to))}
+          onMove={(id, to) =>
+            change((now) => {
+              const from = presentActionBarList(now[mode], registered).indexOf(id);
+              return from < 0 ? now : reorderPresentActionBar(now, mode, registered, from, to);
+            })
+          }
           strings={{
             handle: (label) => t("actionBarSettings.sort.handle", { item: label }),
             instructions: t("actionBarSettings.sort.instructions"),
@@ -149,7 +164,7 @@ export function ActionBarPage({
           label={t("actionBarSettings.pluginCommands")}
           items={actionBarCandidates(order, mode, pluginCommandIds).map(item)}
           addLabel={(label) => t("actionBarSettings.add", { item: label })}
-          onAdd={(id) => change(addToActionBar(order, mode, id))}
+          onAdd={(id) => change((now) => addToActionBar(now, mode, id))}
         />
       </SettingSection>
     );
@@ -161,9 +176,10 @@ export function ActionBarPage({
         {...difference}
         reset={{
           text: resetText,
-          disabled: !changed && moved === null,
+          disabled: !changed && moves.length === 0,
           onReset: () => {
-            setMoved(null);
+            last.current += 1;
+            setMoves([]);
             onReset();
           },
         }}

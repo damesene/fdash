@@ -1,4 +1,4 @@
-import type { PluginDto, UserSettingsDto } from "@fdash-app/contracts";
+import type { PluginDto } from "@fdash-app/contracts";
 import type { InputMode } from "../../layout/layout-policy.ts";
 import { fileTypeTable } from "../../plugins/file-types.ts";
 import { viewersFor } from "../../plugins/viewers.ts";
@@ -45,28 +45,11 @@ export function viewerRows({ plugins, input, stored, target }: ViewerRowsQuery):
         ],
       },
       read: (values) => values.defaultViewers[extension] ?? NONE,
-      change: (values, value) =>
-        typeof value === "string"
-          ? { defaultViewers: withViewer(values.defaultViewers, extension, value) }
-          : null,
-      back: (values) => ({
-        defaultViewers: withViewer(
-          values.defaultViewers,
-          extension,
-          (target === "everywhere" ? undefined : everywhere[extension]) ?? NONE,
-        ),
-      }),
+      change: (_, value) =>
+        typeof value === "string" ? { defaultViewers: { [extension]: value === NONE ? null : value } } : null,
+      back: () => ({ defaultViewers: { [extension]: null } }),
       isIn: (set) => set.defaultViewers?.[extension] !== undefined,
       applies: () => true,
     };
   });
-}
-
-function withViewer(
-  viewers: UserSettingsDto["defaultViewers"],
-  extension: string,
-  id: string,
-): UserSettingsDto["defaultViewers"] {
-  const { [extension]: _, ...others } = viewers;
-  return id === NONE ? others : { ...others, [extension]: id };
 }

@@ -11,6 +11,7 @@ import {
 } from "@fdash-app/web-core";
 import type { QueryClient } from "@tanstack/react-query";
 import { CoreCallError } from "../core-call.ts";
+import { newestAnswer } from "../newest-answer.ts";
 import { frameAnswer } from "../viewers/frame-answer.ts";
 import { pluginSettingsKey, pluginSettingsQuery } from "./plugin-settings-query.ts";
 
@@ -51,13 +52,14 @@ export function pagePluginSettings(
     const problem = pageSettingsProblem(stored.value, values);
     if (problem !== undefined) return { ok: false, error: { code: "VALIDATION_ERROR", message: problem } };
     const set = settingsSetOf(deps.device());
+    const newest = newestAnswer<PluginSettingsResponseDto>(queryClient, key);
     const saved = await client.updatePluginSettings({
       params: { id: pluginId },
       query: set === undefined ? {} : { set },
       body: { values },
       revision: stored.value.revision,
     });
-    if (saved.ok) queryClient.setQueryData(key, saved.value);
+    if (saved.ok) queryClient.setQueryData(key, newest(saved.value));
     return answer(saved);
   };
 

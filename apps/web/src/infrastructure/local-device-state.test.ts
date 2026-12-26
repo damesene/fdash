@@ -27,6 +27,14 @@ describe("localDeviceState", () => {
     expect(decodeDeviceState(localDeviceState(storage).load())).toEqual(DEFAULT_DEVICE_STATE);
   });
 
+  it("remembers apart from the state that the settings were taken over", () => {
+    const storage = memoryStorage();
+    expect(localDeviceState(storage).areSettingsTakenOver()).toBe(false);
+    localDeviceState(storage).rememberSettingsTakenOver();
+    storage.items.set(DEVICE_STATE_KEY, JSON.stringify({ schemaVersion: 9, layout: "dual" }));
+    expect(localDeviceState(storage).areSettingsTakenOver()).toBe(true);
+  });
+
   it("keeps the state in memory when the storage refuses them", () => {
     const refusing: KeyValueStorage = {
       getItem: () => {
@@ -40,6 +48,9 @@ describe("localDeviceState", () => {
     const stored = encodeDeviceState({ ...DEFAULT_DEVICE_STATE, split: 30 });
     store.save(stored);
     expect(store.load()).toEqual(stored);
+    expect(store.areSettingsTakenOver()).toBe(false);
+    store.rememberSettingsTakenOver();
+    expect(store.areSettingsTakenOver()).toBe(true);
     const none = localDeviceState(null);
     none.save(stored);
     expect(none.load()).toEqual(stored);

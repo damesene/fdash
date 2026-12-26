@@ -3,11 +3,11 @@ import {
   type CoreClient,
   effectiveValues,
   patchToSend,
+  type SettingsEdit,
   type SettingsTarget,
   type StoredUserSettings,
   settingsTargetOf,
-  type UserSettingsPatch,
-  withPatch,
+  withChange,
 } from "@fdash-app/web-core";
 import {
   useIsMutating,
@@ -19,6 +19,7 @@ import {
 import { useCallback } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
+import { newestAnswer } from "../newest-answer.ts";
 import { useDeviceKind } from "./device-kind-context.tsx";
 
 export const settingsQueryKey = ["settings"] as const;
@@ -29,8 +30,6 @@ export const DEFAULT_SETTINGS: UserSettingsDto = USER_SETTINGS_DEFAULTS;
 
 /** The settings as the core answers them, each set by itself. */
 export type StoredSettings = StoredUserSettings;
-
-export type SettingsPatch = UserSettingsPatch;
 
 /** The user's settings as the app uses them. */
 export interface ShownSettings {
@@ -43,7 +42,7 @@ export interface ShownSettings {
 
 /** A change on its way, and the values it belongs to. */
 interface SettingsChange {
-  readonly patch: SettingsPatch;
+  readonly edit: SettingsEdit;
   readonly target: SettingsTarget;
 }
 
@@ -63,11 +62,14 @@ export function useSettings() {
   });
   return useQuery({
     queryKey: settingsQueryKey,
-    queryFn: async (): Promise<StoredSettings> => callValue(client.getSettings()),
+    queryFn: async ({ client: queries }): Promise<StoredSettings> => {
+      const newest = newestAnswer<StoredSettings>(queries, settingsQueryKey);
+      return newest(await callValue(client.getSettings()));
+    },
     staleTime: 60_000,
     select: useCallback(
       (answered: StoredSettings): ShownSettings => {
-        const stored = saving.reduce((now, change) => withPatch(now, change.target, change.patch), answered);
+        const stored = saving.reduce((now, change) => withChange(now, change.target, change.edit), answered);
         return { revision: stored.revision, settings: effectiveValues(stored, kind), stored };
       },
       [saving, kind],
@@ -86,24 +88,28 @@ interface SaveOptions {
   readonly onError?: (error: Error) => void;
 }
 
-export type SaveSettings = (patch: SettingsPatch, options?: SaveOptions) => void;
+export type SaveSettings = (edit: SettingsEdit, options?: SaveOptions) => void;
 
 /**
  * Saves a settings change based on the revision last read (ADR-0019). When another device changed
  * the settings meanwhile (`CONFLICT`), the current settings are read again and the same change is
- * applied on top of them once; a second conflict is reported.
+ * made on them once (`patchToSend` keeps what it is not about); a second conflict is reported. A change that
+ * has nothing to change is not sent.
  */
 export async function saveSettings(
   client: CoreClient,
-  { patch, target }: SettingsChange,
+  { edit, target }: SettingsChange,
   base: StoredSettings,
 ) {
-  const send = (stored: StoredSettings) =>
-    client.updateSettings({
+  const send = async (stored: StoredSettings) => {
+    const body = patchToSend(stored, target, edit);
+    if (Object.keys(body).length === 0) return { ok: true, value: stored } as const;
+    return client.updateSettings({
       ...(target === "everywhere" ? {} : { query: { set: target } }),
-      body: patchToSend(stored, target, patch),
+      body,
       revision: stored.revision,
     });
+  };
   const first = await send(base);
   if (first.ok) return { outcome: "saved" as SaveOutcome, stored: first.value };
   if (first.error.kind !== "api" || first.error.code !== "CONFLICT") throw new CoreCallError(first.error);
@@ -131,19 +137,21 @@ export function useSaveSettings(): SaveSettings {
     mutationKey: saveSettingsKey,
     scope: { id: "settings" },
     mutationFn: async (change: SettingsChange) => {
+      const newest = newestAnswer<StoredSettings>(queryClient, settingsQueryKey);
       const known = queryClient.getQueryState<StoredSettings>(settingsQueryKey);
       // A copy from the last start may be of any age: the change is based on what the core has now.
       const base =
         known?.data === undefined || known.dataUpdatedAt === 0
           ? await callValue(client.getSettings())
           : known.data;
-      return saveSettings(client, change, base);
+      const { outcome, stored } = await saveSettings(client, change, base);
+      queryClient.setQueryData(settingsQueryKey, newest(stored));
+      return { outcome };
     },
-    onSuccess: ({ stored }) => queryClient.setQueryData(settingsQueryKey, stored),
   });
   return useCallback(
-    (patch, { target = own, onSuccess, onError } = {}) => {
-      mutateAsync({ patch, target }).then(onSuccess, (error: Error) => onError?.(error));
+    (edit, { target = own, onSuccess, onError } = {}) => {
+      mutateAsync({ edit, target }).then(onSuccess, (error: Error) => onError?.(error));
     },
     [mutateAsync, own],
   );

@@ -7,7 +7,7 @@
  * settings (`modules`; version 6's thumbnails choice is not carried over). 8: adds viewerFullWindow. 9: drops it.
  */
 import { MODULE_SETTINGS, USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contracts";
-import { type SettingsTarget, sameSetting, type UserSettingsPatch } from "../settings/settings-sets.ts";
+import { type SettingsTarget, sameSetting, type UserSettingsChange } from "../settings/settings-sets.ts";
 import type { StoredUserSettings } from "../settings/stored-user-settings.ts";
 import { USER_SETTING_FIELDS } from "../settings/user-setting-fields.ts";
 import { DEFAULT_DEVICE_STATE, type DeviceState, decodeDeviceState, hasOldSettings } from "./device-state.ts";
@@ -44,7 +44,7 @@ export function settingsToTakeOver(
   stored: unknown,
   server: StoredUserSettings,
   target: SettingsTarget,
-): UserSettingsPatch {
+): UserSettingsChange {
   const old = decodeDeviceSettings(stored);
   const set = target === "everywhere" ? undefined : server.sets[target];
   const isChosen = (now: unknown, own: unknown, initial: unknown) =>
@@ -66,7 +66,7 @@ export function settingsToTakeOver(
     ...(modules.length === 0
       ? {}
       : { modules: Object.fromEntries(modules.map(([name]) => [name, old.modules[name]])) }),
-  } as UserSettingsPatch;
+  } as UserSettingsChange;
 }
 
 /**

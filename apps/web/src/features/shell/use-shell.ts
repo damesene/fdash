@@ -104,7 +104,7 @@ export function useShell(inputs: ShellInputs) {
     corner,
     status: notices.status,
     setQuestions,
-    saveSettingsPatch: notices.saveSettingsPatch,
+    saveSettingsChange: notices.saveSettingsChange,
     homeFolder,
     views: {
       showPlaces: () => menus.setMenu({ kind: "places" }),
