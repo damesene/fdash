@@ -1,8 +1,8 @@
 //! The operations on a single item, which need no walk through a folder.
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, IntendedStep, StepIntent, StepRef,
-    VfsPath,
+    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, IntendedStep, StepEnding,
+    StepIntent, StepRef, VfsPath,
 };
 
 use super::conflict_resolver::{Decision, Taking};
@@ -17,15 +17,15 @@ use super::types::WhenCancelled;
 impl<'p> StepPaths<'p> {
     pub(super) fn only_target(target: &'p VfsPath) -> Self {
         Self {
-            source: None,
             target: Some(target),
+            ..Self::default()
         }
     }
 
     fn only_source(source: &'p VfsPath) -> Self {
         Self {
             source: Some(source),
-            target: None,
+            ..Self::default()
         }
     }
 }
@@ -40,6 +40,7 @@ impl ExecutionState<'_> {
             let made = self.provider(path);
             let made = made.and_then(|provider| provider.mkdir(path, None));
             made.inspect_err(|error| self.fail_step(&started, paths, error))?;
+            self.folder_made(index, path);
         }
         self.finish_step(&started, paths, 0);
         Ok(())
@@ -62,14 +63,18 @@ impl ExecutionState<'_> {
         let mut source = self.stat(path);
         self.settle_items_in(&mut source)?;
         if let Some(begun @ Begun { target, .. }) = self.begun_before(&step_ref)
-            && let Ok(Remaining::Done | Remaining::Other) =
+            && let Ok(remaining @ (Remaining::Done(_) | Remaining::Other)) =
                 remaining_of(self, &step_ref, begun, &source, Taking::Rename)
         {
             if source.is_ok() {
                 self.leave_other(&step_ref, path, target);
             }
             let started = self.start_step(index, &step_ref, Some(path), None);
-            self.finish_step(&started, StepPaths::between(path, target), 0);
+            // This operation never copies.
+            let is_done = matches!(remaining, Remaining::Done(_));
+            let ending = is_done.then_some(StepEnding::Renamed);
+            let paths = StepPaths::between(path, target).ending(ending);
+            self.finish_step(&started, paths, 0);
             return Ok(());
         }
         let decided = source.and_then(|source| {

@@ -7,13 +7,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStep, JobStepStatus, RecordedStep,
-    StepRef,
+    DomainError, DomainErrorCode, IntendedStep, Job, JobFolder, JobId, JobStep, RecordedStep,
+    StepIntent, StepRef,
 };
 use futures_util::future::BoxFuture;
 
 use super::finished_jobs::{ended_page_tasks, list_finished};
-use super::recorded_steps::{Step, page_of};
+use super::recorded_steps::{Step, change_folders, end_steps, page_of};
 use super::recording::lock;
 use crate::plugins::ReportTable;
 use crate::ports::{
@@ -56,6 +56,7 @@ pub struct InMemoryJobRepository {
 struct Stored {
     job: Option<Job>,
     steps: BTreeMap<StepRef, Step>,
+    folders: Vec<JobFolder>,
     logs: Vec<JobLogEntry>,
     report: Option<ReportTable>,
     is_unsearched: bool,
@@ -96,6 +97,22 @@ impl InMemoryJobRepository {
             });
             begun.collect()
         })
+    }
+
+    /// What is kept of the ended steps of a job, with what each was about to do.
+    pub fn ended_steps_of(&self, id: &JobId) -> Vec<(JobStep, Option<StepIntent>)> {
+        self.look(id, |stored| {
+            let steps = stored.steps.values();
+            let ended = steps.filter_map(|step| match step {
+                Step::Ended(step, intent) => Some((step.clone(), intent.clone())),
+                Step::Begun(_) => None,
+            });
+            ended.collect()
+        })
+    }
+
+    pub fn folders_of(&self, id: &JobId) -> Vec<JobFolder> {
+        self.look(id, |stored| stored.folders.clone())
     }
 
     pub fn logs_of(&self, id: &JobId) -> Vec<JobLogEntry> {
@@ -168,19 +185,13 @@ impl JobRepository for InMemoryJobRepository {
     }
 
     async fn save_steps(&self, job_id: &JobId, steps: &[JobStep]) -> Result<(), DomainError> {
+        self.look(job_id, |stored| end_steps(&mut stored.steps, steps));
+        Ok(())
+    }
+
+    async fn save_folders(&self, job_id: &JobId, folders: &[JobFolder]) -> Result<(), DomainError> {
         self.look(job_id, |stored| {
-            for step in steps {
-                let begun = match stored.steps.get(&step.step_ref) {
-                    Some(Step::Begun(begun)) => Some(begun.intent.clone()),
-                    _ => None,
-                };
-                // A failed step stays as it was begun.
-                if step.status == JobStepStatus::Failed && begun.is_some() {
-                    continue;
-                }
-                let ended = Step::Ended(step.clone(), begun);
-                stored.steps.insert(step.step_ref.clone(), ended);
-            }
+            change_folders(&mut stored.folders, folders);
         });
         Ok(())
     }
@@ -229,12 +240,15 @@ impl JobRepository for InMemoryJobRepository {
             let message = "The disk is full";
             return Err(DomainError::new(DomainErrorCode::IoError, message));
         }
-        let steps = self.look(from, |stored| stored.steps.clone());
+        let (steps, folders) = self.look(from, |stored| {
+            let Stored { steps, folders, .. } = stored;
+            (steps.clone(), folders.clone())
+        });
         let recorded = steps
             .into_iter()
             .filter(|(_, step)| step.outcome().is_some());
         self.look(to, |stored| stored.steps.extend(recorded));
-        Ok(())
+        self.save_folders(to, &folders).await
     }
 
     async fn append_logs(

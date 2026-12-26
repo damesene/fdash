@@ -237,6 +237,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("WithdrawnIndexVersionSchema", &WITHDRAWN_INDEX_VERSION_SCHEMA, rewrite::<WithdrawnIndexVersion>),
     ("WorkerFileEditSchema", &WORKER_FILE_EDIT_SCHEMA, rewrite::<WorkerFileEdit>),
     ("WorkerIntendedStepSchema", &WORKER_INTENDED_STEP_SCHEMA, rewrite::<WorkerIntendedStep>),
+    ("WorkerJobFolderSchema", &WORKER_JOB_FOLDER_SCHEMA, rewrite::<WorkerJobFolder>),
     ("WorkerJobSchema", &WORKER_JOB_SCHEMA, rewrite::<WorkerJob>),
     ("WorkerPluginCodeSchema", &WORKER_PLUGIN_CODE_SCHEMA, rewrite::<WorkerPluginCode>),
     ("WorkerPluginSandboxSchema", &WORKER_PLUGIN_SANDBOX_SCHEMA, rewrite::<WorkerPluginSandbox>),

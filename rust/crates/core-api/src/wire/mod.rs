@@ -40,7 +40,8 @@ pub use plugin_index_dto::{
 pub use settings_values::{check_stored_settings, default_settings};
 pub(crate) use settings_values::{settings_fields, settings_of};
 pub use step_record_dto::{
-    intended_step_from_dto, intended_step_to_dto, recorded_intent_from_dto, recorded_step_from_dto,
+    intended_step_from_dto, intended_step_to_dto, job_folder_from_dto, job_folder_to_dto,
+    made_from_dto, made_to_dto, recorded_intent_from_dto, recorded_step_from_dto,
     recorded_step_to_dto,
 };
 pub use text_encoding::{text_encoding_from_dto, text_encoding_to_dto};

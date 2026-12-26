@@ -34,9 +34,12 @@ enum BornMatch {
 /// one it did not (brief 7.4). Without it, a source that is gone and a target that exists would only
 /// be a guess.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a fact of its own")]
 pub struct StepIntent {
     /// The item the step takes to its target.
     pub source: ItemMark,
+    /// The step puts its item in the place of another one, which is lost.
+    pub replaced: bool,
     /// The target held an item of the source's kind, size and time before the step, so finding one
     /// there later proves nothing.
     pub lookalike: bool,
@@ -249,6 +252,7 @@ impl StepIntent {
     pub fn of_folder(folder: &Entry) -> Self {
         Self {
             source: ItemMark::of(folder),
+            replaced: false,
             lookalike: false,
             emptied: false,
             copied: false,
@@ -263,6 +267,7 @@ impl StepIntent {
         let source = ItemMark::of(source);
         Self {
             proof: Proof::weak_if(may_repeat(source.born.as_deref(), now)),
+            replaced: replaced.is_some(),
             lookalike: replaced.is_some_and(|replaced| source.looks_like(replaced)),
             source,
             emptied: false,

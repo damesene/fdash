@@ -57,6 +57,22 @@ fn reports_progress_the_partial_file_the_steps_and_the_result() {
     assert_eq!(exit, WorkerExit::Completed);
 }
 
+/// A stop of the server between the two loses only steps, which the job meets again (ADR-0055).
+#[test]
+fn tells_of_the_folders_before_the_steps() {
+    let supervisor = Supervisor::new();
+    supervisor.media.seed_file("/in/b.txt", "b");
+    supervisor.media.seed_file("/out/in/old.txt", "old");
+    let (from, to) = (path(&["in"]), path(&["out", "in"]));
+    let merge = format!(r#"{{"type":"move","from":{from},"to":{to}}}"#);
+    supervisor.send(&start_plan(&[merge]));
+    let (messages, _) = supervisor.end();
+    assert_eq!(result_of(&messages), ("succeeded", None));
+    let types = types_of(&messages);
+    let last: Vec<_> = types.iter().rev().take(3).collect();
+    assert_eq!(last, ["result", "stepsDone", "foldersChanged"]);
+}
+
 #[test]
 fn writes_the_content_of_a_file_that_arrives_on_a_binary_stream() {
     let mut supervisor = Supervisor::new();

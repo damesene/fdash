@@ -1,11 +1,13 @@
 # Undo of a finished job
 
-Plan of 2026-12-26, design only. The decision is [ADR-0055](../adr/0055-undo-of-finished-jobs.md) (`Proposed`). Nothing is
-built and the brief is unchanged; the wording proposed for it is in section 11.
+Plan of 2026-12-26. The decision is [ADR-0055](../adr/0055-undo-of-finished-jobs.md) (`Accepted` by the owner, 2026-12-26). **Step 1,
+the records, is built** (section 13); nothing a user sees is. The brief is unchanged; the wording proposed for it is in section 11.
+Section 1 describes the code before step 1.
 
 Decided by the owner: a finished job can be taken back in the core, for every plugin and for a move or rename done by
 hand, after a preview that the user confirms. Deleted and overwritten files do not come back (a trash is another
-feature). Files changed or gone since are left out and named in the preview.
+feature). Files changed or gone since are left out and named in the preview. The order of the work: first moves, renames, new
+folders and small written files, always with a preview; copies later. The recommendations of section 12 hold.
 
 **The rule above all others: Undo touches only what the job itself made or moved, and only what is unchanged since.** In
 doubt it leaves the item alone and says so.
@@ -59,6 +61,7 @@ After a power cut the last transactions can be missing (`synchronous=NORMAL`). A
 | Conflict answers Skip and Rename                  | exactly  | Skipped: nothing happened, nothing to do. Numbered name: the recorded target is the real one.                                                                                                                                     |
 | Delete                                            | never    | Listed as "deleted for good". The other steps of the job can still go back.                                                                                                                                                       |
 | Plugin operation (pack, unpack, convert)          | never    | Its files stay: an archive may hold the last copy of what it was made from, and a packed folder is not recorded file by file. Section 9 has the wider variant.                                                                    |
+| Edit inside a file (`editFile`, ADR-0049)         | not yet  | Stays, and the preview says so. The step knows the old and the new file, but the old bytes are gone (section 13).                                                                                                                 |
 | Upload                                            | never    | The original is on another device and cannot be looked at.                                                                                                                                                                        |
 | Mounts, downloads, plugin tasks                   | none     | They change no files. A mounted archive is read-only.                                                                                                                                                                             |
 
@@ -299,7 +302,7 @@ jobs, so the preview has to name what is lost.
 
 ## 12. Questions for the owner
 
-Until they are answered the recommendation holds.
+The owner agreed to the recommendations on 2026-12-26.
 
 1. Should Undo also remove copies? **Yes, as the second step, and only while the original is still there.**
 2. Something in a moved folder changed since. Does the folder stay? **Yes, it stays and the preview names it, so your new files are never moved without you knowing.**
@@ -307,3 +310,49 @@ Until they are answered the recommendation holds.
 4. Does "Clear finished" also take away the chance to undo those jobs? **Yes, and its tooltip says so; otherwise Undo stays for 30 days.**
 5. Does undoing a single rename also show the preview? **Yes, always the same way; we can shorten it later if it annoys.**
 6. Is it fine that archives and unpacked files stay? **Yes, because an archive may hold the last copy of your files.**
+
+## 13. Step 1 as built
+
+What is kept is described in [File jobs](../architecture/file-jobs.md) ("Kept for a later undo") and
+[Stored state](../architecture/stored-state.md). What differs from the design above, or came out while building:
+
+- `end` is called `ending` (`end` is a word of SQL). It is recorded only when it is certain. A step without it, which a
+  resumed job found done on one disk, may go back only by a rename.
+- The folders are a message of their own (`foldersChanged`), sent right before the next `stepsDone`. Nobody waits for it. In the
+  other order, a stop of the server between the two would lose the folders for good: only a step that is not recorded is met again.
+- **A failed write leaves a record missing, never wrong.** When the server cannot store what a step is about to do, the job goes on as before, unless an earlier attempt
+  left another record of the same step. That one would stay and tell the wrong thing (that nothing was replaced), also to a
+  resume. Then the job fails before it touches the file, with the reason `notRecorded`, and can be retried.
+- What the records cannot rule out: a power cut can lose the newest transactions (`synchronous=NORMAL`) while the change on the disk
+  stays, so an older record of a retried step can survive; an identical file (size, time, contents) that the user put at the target while the job was down counts
+  as the job's; and `replaced` speaks of the last attempt only, not of what an earlier one replaced.
+- A copy that is found at its target after a stop has no `ending` when its source is gone: the user may have renamed it there.
+- `jobs.marked` is true for every new job, and a retry inherits it: with steps of an older job it has no marks for some of them. It does
+  not promise that every record could be stored.
+- Files that a plugin's operation writes, their folders and uploads are not recorded, because they never go back. A step
+  that deletes loses its mark as before.
+- **Edits do not go back yet.** Nothing more is recorded for `editFile`: its step already keeps the mark of the old file and the
+  checksum of the new one. What is missing are the old bytes, which take as much space as the edited parts, and a rule for how long to
+  keep them. That is a decision of its own.
+
+For steps 2 and 3, from killing the worker at every change and taking the job back with nothing but its records (`step_records.rs`):
+
+- A folder that was moved file by file can end while some of its steps stay `started`: their files were gone from the source when the job
+  went on. So an undo also reads the begun steps, and takes one whose source is gone and whose target proves it (`has_landed`).
+- A copy that a killed worker did not report has no `made`. It is known by kind, size and time only, so it may go back and is never
+  removed as "certainly the one".
+- An empty folder that a killed worker made and did not report can stand at the old place and block the rename of a folder back. Undo
+  leaves both and says so.
+
+**Measured** on 2026-12-26 (Windows 11, NTFS, release builds of the commit before and of this one, `pnpm bench:core`, four alternating
+rounds of 5 repetitions, 10,000 files of 1 KiB, median of 20; another agent worked on the machine):
+
+| Job                                                   | Before   | With records |         |
+| ----------------------------------------------------- | -------- | ------------ | ------- |
+| `copy-small-files`                                    | 7,114 ms | 7,176 ms     | + 0.9 % |
+| `merge-within-root` (new; a rename and step per file) | 4,288 ms | 4,272 ms     | - 0.4 % |
+| `move-within-root` (one rename of the folder)         | 20.3 ms  | 20.4 ms      | + 0.6 % |
+| `delete-small-files`                                  | 1,224 ms | 1,221 ms     | - 0.3 % |
+
+`fdash-server.exe` grew by 72 KB, from 32,653,312 to 32,724,992 bytes. **Not measured:** a move between two disks, whose steps
+carry one more mark (`made`), and a job on Linux.

@@ -147,6 +147,20 @@ pub(super) const MIGRATIONS: &[&str] = &[
     // is a column: reading it from `task_json` would parse the task's input. Few rows are in the index.
     "ALTER TABLE jobs ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0;
      CREATE INDEX jobs_quiet ON jobs (finished_at) WHERE quiet = 1;",
+    // 11 -> 12 (ADR-0055): what an undo will need. A done step keeps its `intent_json` and says how it ended and
+    // what it made; `job_folders` holds the folders a job made (with `made_json`) or removed. `marked` tells the
+    // jobs that recorded all of it from their first step on, which no older one did.
+    "ALTER TABLE jobs ADD COLUMN undoes TEXT;
+     ALTER TABLE jobs ADD COLUMN marked INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE job_steps ADD COLUMN ending TEXT;
+     ALTER TABLE job_steps ADD COLUMN made_json TEXT;
+     CREATE TABLE job_folders (
+       job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+       operation_index INTEGER NOT NULL,
+       path TEXT NOT NULL,
+       made_json TEXT,
+       PRIMARY KEY (job_id, operation_index, path)
+     ) WITHOUT ROWID;",
 ];
 
 /// Brings the schema to the latest version; a database newer than this build is refused.
@@ -281,6 +295,26 @@ mod tests {
     }
 
     #[test]
+    fn the_history_of_a_version_11_database_stays_and_its_jobs_have_no_marks() {
+        let steps = "INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes)
+             VALUES ('j1', 1, '0:', 0, '/media/a', '/media/b', 'done', 3);";
+        let (_folder, jobs) = old_database(11, steps);
+        run(async {
+            let job = jobs.get(&j1()).await.unwrap();
+            assert!(!job.keeps_marks);
+            let steps = jobs.ended_steps(&j1()).await.unwrap();
+            let [(step, intent)] = <[_; 1]>::try_from(steps).unwrap();
+            assert_eq!(
+                (step.bytes, step.ending, step.made, intent),
+                (3, None, None, None)
+            );
+            // Going on with it does not make its first steps known.
+            jobs.save(&job).await.unwrap();
+            assert_eq!(jobs.get(&j1()).await.unwrap(), job);
+        });
+    }
+
+    #[test]
     fn a_database_is_migrated_once_and_a_newer_one_is_refused() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("fdash.db");
@@ -289,12 +323,12 @@ mod tests {
         }
         let connection = Connection::open(&file).unwrap();
         let version = connection.query_row("SELECT version FROM schema_meta", [], |row| row.get(0));
-        assert_eq!(version, Ok(11));
+        assert_eq!(version, Ok(12));
         connection
             .execute("UPDATE schema_meta SET version = 99", [])
             .unwrap();
         let refused = open(&file).unwrap_err().to_string();
-        let expected = "fdash.db has schema version 99, newer than this fdash build reads (11)";
+        let expected = "fdash.db has schema version 99, newer than this fdash build reads (12)";
         assert_eq!(refused, expected);
     }
 

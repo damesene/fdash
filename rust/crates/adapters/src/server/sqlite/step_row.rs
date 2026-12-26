@@ -1,16 +1,20 @@
 //! Reads the rows of `job_steps`.
 
 use fdash_domain::{
-    DomainErrorCode, EntryKind, ItemMark, JobStep, JobStepStatus, Proof, RecordedOutcome,
-    RecordedStep, RootId, StepIntent, StepRef, VfsPath,
+    DomainErrorCode, EntryKind, FolderChange, ItemMark, JobFolder, JobStep, JobStepStatus, Proof,
+    RecordedOutcome, RecordedStep, RootId, StepEnding, StepIntent, StepRef, VfsPath,
 };
 use fdash_json::MAX_SAFE_INTEGER;
 use rusqlite::Row;
 
 use super::job_row::{named, natural};
-use super::step_intent_codec::intent_from_column;
+use super::step_intent_codec::{intent_from_column, made_from_column};
 
-/// A step as a resume reads it. A begun step that cannot be read is given an intent that matches
+/// What a resume reads of a step. A done one with a source tells only that it is done (domain `ended_outcome`).
+pub(super) const RECORDED_COLUMNS: &str = "ref, status, target,
+     CASE WHEN status = 'done' AND source IS NOT NULL THEN NULL ELSE intent_json END AS intent_json";
+
+/// A step as a resume reads it, of [`RECORDED_COLUMNS`]. A begun step that cannot be read is given an intent that matches
 /// nothing, so the step is done again and its end is never guessed.
 pub(super) fn recorded_step_from_row(row: &Row<'_>) -> rusqlite::Result<RecordedStep> {
     let step_ref = StepRef::from_recorded(row.get("ref")?);
@@ -38,8 +42,10 @@ pub(super) fn recorded_step_from_row(row: &Row<'_>) -> rusqlite::Result<Recorded
     Ok(RecordedStep { step_ref, outcome })
 }
 
-pub(super) fn step_from_row(row: &Row<'_>) -> rusqlite::Result<JobStep> {
+fn step_from_row(row: &Row<'_>) -> rusqlite::Result<JobStep> {
     let error_code: Option<String> = row.get("error_code")?;
+    let ending: Option<String> = row.get("ending")?;
+    let made: Option<String> = row.get("made_json")?;
     Ok(JobStep {
         seq: natural(row, "seq")?,
         operation_index: usize::try_from(natural(row, "operation_index")?).unwrap_or(usize::MAX),
@@ -49,7 +55,35 @@ pub(super) fn step_from_row(row: &Row<'_>) -> rusqlite::Result<JobStep> {
         status: named(row, "status", JobStepStatus::from_text)?,
         bytes: natural(row, "bytes")?,
         error_code: error_code.and_then(|code| DomainErrorCode::from_text(&code)),
+        ending: ending.and_then(|ending| StepEnding::from_text(&ending)),
+        made: made.and_then(|made| made_from_column(&made)),
     })
+}
+
+/// An ended step with what it was about to do, where that is kept.
+pub(super) fn ended_step_from_row(
+    row: &Row<'_>,
+) -> rusqlite::Result<(JobStep, Option<StepIntent>)> {
+    let intent: Option<String> = row.get("intent_json")?;
+    let intent = intent.and_then(|intent| intent_from_column(&intent));
+    Ok((step_from_row(row)?, intent))
+}
+
+/// `None` when the row cannot be read: then nothing is known of the folder.
+pub(super) fn folder_from_row(row: &Row<'_>) -> rusqlite::Result<Option<JobFolder>> {
+    let made: Option<String> = row.get("made_json")?;
+    let change = match made.map(|made| made_from_column(&made)) {
+        None => Some(FolderChange::Removed),
+        Some(made) => made.map(FolderChange::Made),
+    };
+    let index = usize::try_from(natural(row, "operation_index")?).unwrap_or(usize::MAX);
+    Ok(path(row, "path")?
+        .zip(change)
+        .map(|(path, change)| JobFolder {
+            operation_index: index,
+            path,
+            change,
+        }))
 }
 
 fn path(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<VfsPath>> {
@@ -75,6 +109,7 @@ fn unreadable_intent() -> StepIntent {
             born: None,
             born_uncertain: false,
         },
+        replaced: false,
         lookalike: false,
         emptied: false,
         copied: false,

@@ -9,9 +9,9 @@ use fdash_application::Question;
 use fdash_application::ports::{BlockingRoots, CancelSource, Clock};
 use fdash_application::testing::Recording;
 use fdash_domain::{
-    ConflictPolicy, ConflictResolution, DomainErrorCode, IntendedStep, JobId, JobProgress, JobStep,
-    JobStepStatus, Operation, Plan, PlanId, PlanOrigin, RecordedOutcome, StepRef, VfsPath,
-    ended_outcome,
+    ConflictPolicy, ConflictResolution, DomainErrorCode, IntendedStep, JobFolder, JobId,
+    JobProgress, JobStep, JobStepStatus, Operation, Plan, PlanId, PlanOrigin, RecordedOutcome,
+    StepRef, VfsPath, ended_outcome,
 };
 use fdash_job_runtime::executor::{
     ConflictAnswer, ExecutionInput, ExecutionOutcome, ExecutionReporter, ExecutionStatus, Mounts,
@@ -89,6 +89,7 @@ pub(crate) struct PlanRun {
     /// The temporary files of the started steps.
     pub(crate) partials: Vec<VfsPath>,
     pub(crate) steps: Vec<JobStep>,
+    pub(crate) folders: Vec<JobFolder>,
     pub(crate) intended: Vec<IntendedStep>,
     pub(crate) questions: Vec<Question>,
     pub(crate) warnings: Vec<String>,
@@ -141,6 +142,7 @@ struct Reporter<'a> {
     progress: Recording<JobProgress>,
     partials: Recording<VfsPath>,
     steps: Recording<JobStep>,
+    folders: Recording<JobFolder>,
     intended: Recording<IntendedStep>,
     questions: Recording<Question>,
     warnings: Recording<String>,
@@ -197,6 +199,10 @@ impl ExecutionReporter for Reporter<'_> {
         if let Some(outcome) = ended_outcome(step, begun) {
             recorded.insert(step.step_ref.clone(), outcome);
         }
+    }
+
+    fn folder_changed(&self, folder: &JobFolder) {
+        self.folders.push(folder.clone());
     }
 
     fn steps_intended(&self, steps: &[IntendedStep], _: WhenCancelled) -> bool {
@@ -257,6 +263,7 @@ pub(crate) fn run_on(
         progress: Recording::default(),
         partials: Recording::default(),
         steps: Recording::default(),
+        folders: Recording::default(),
         intended: Recording::default(),
         questions: Recording::default(),
         warnings: Recording::default(),
@@ -280,6 +287,7 @@ pub(crate) fn run_on(
         progress: reporter.progress.take(),
         partials: reporter.partials.take(),
         steps: reporter.steps.take(),
+        folders: reporter.folders.take(),
         intended: reporter.intended.take(),
         questions: reporter.questions.take(),
         warnings: reporter.warnings.take(),

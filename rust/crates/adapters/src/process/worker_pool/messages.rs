@@ -4,12 +4,12 @@ use fdash_application::ports::{LogLevel, WorkerEvent, WorkerResult};
 use fdash_application::{Answer, JobAnswer};
 use fdash_contracts::{
     SupervisorToWorker, SupervisorToWorkerAnswer, SupervisorToWorkerChoice,
-    WorkerToSupervisorLogLevel, WorkerToSupervisorResult, WorkerToSupervisorResultStatus,
-    WorkerToSupervisorStepStarted, WorkerToSupervisorStepsIntended,
+    WorkerToSupervisorFoldersChanged, WorkerToSupervisorLogLevel, WorkerToSupervisorResult,
+    WorkerToSupervisorResultStatus, WorkerToSupervisorStepStarted, WorkerToSupervisorStepsIntended,
 };
 use fdash_core_api::wire::{
-    conflict_resolution_to_dto, error_from_dto, from_path_dto, intended_step_from_dto, plain_text,
-    worker_result_from_dto,
+    conflict_resolution_to_dto, error_from_dto, from_path_dto, intended_step_from_dto,
+    job_folder_from_dto, plain_text, worker_result_from_dto,
 };
 use fdash_domain::{DomainError, Job, StepRef};
 
@@ -35,6 +35,14 @@ pub(super) fn steps_intended(
         batch: message.batch,
         steps: steps.collect::<Result<_, _>>()?,
     })
+}
+
+pub(super) fn folders_changed(
+    message: &WorkerToSupervisorFoldersChanged,
+) -> Result<WorkerEvent, DomainError> {
+    let folders = message.folders.iter().map(job_folder_from_dto);
+    let folders = folders.collect::<Result<_, _>>()?;
+    Ok(WorkerEvent::FoldersChanged(folders))
 }
 
 /// The job's result; a plugin task's invalid output fails the job as the plugin's error.

@@ -170,5 +170,7 @@ pub(crate) fn job(json: &Json) -> Job {
         attempt: count(field(json, "attempt")),
         not_resumable: option(json, "notResumable").map(|reason| text_of(reason, "reason")),
         retried_as: option(json, "retriedAs").map(|id| job_id(&text(id))),
+        undoes: None,
+        keeps_marks: true,
     }
 }

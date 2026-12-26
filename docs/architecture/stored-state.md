@@ -43,6 +43,13 @@ The server therefore never holds all steps of a job at once; the worker keeps th
 it runs. The column `intent_json` is a versioned format (`step_intent_codec.rs`); an intent that
 cannot be read proves nothing.
 
+**Records for a later undo** (ADR-0055, schema version 12, which keeps the history): `job_steps` has `ending` and `made_json`, and
+keeps `intent_json` of a done step (what they mean: [File jobs](file-jobs.md)); the query of `recorded_steps` hides the latter from a
+resume. The table `job_folders` holds the folders a job made (`made_json`) or removed (none), by operation and path. `jobs.marked` says
+that the job ran with these records (0 for older rows), `jobs.undoes` names the job an undo takes back; nothing sets it yet. A retry copies steps
+and folders in the same parts and inherits both columns. All of it is removed with the job. Only `ended_steps` and `folders` of
+`SqliteJobRepository` read it, for tests until undo is built.
+
 **Names a target root cannot store** (G45): `RootCapabilities.nameRules` (domain `NameRules`:
 `charset` `posix` or `windows`, `requiresUtf8`, `maxLength`; API 5.6 `RootDto`, worker protocol 9)
 says which names a root takes. `LocalRootRegistry` starts from the platform
