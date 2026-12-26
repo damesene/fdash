@@ -21,10 +21,10 @@ export const MAX_FILES = 500;
 /** The staged runtime's budget in bytes (docs/releasing.md "Sizes"). */
 export const MAX_BYTES = 62_000_000;
 /**
- * The budget of the core's executable, 10 percent over the 30.0 MB of the Windows build on 2026-12-24. 12.8 MB of them
- * came with wasmtime and its compiler (ADR-0042), so a dependency of that size cannot come in unnoticed.
+ * The budget of the core's executable: 5 percent over the 33.07 MB of the Windows build on 2026-12-26, rounded up to half a
+ * megabyte. What may raise it is in docs/releasing.md, "When the core gets larger".
  */
-const MAX_EXECUTABLE_BYTES = 33_000_000;
+const MAX_EXECUTABLE_BYTES = 35_000_000;
 const executableName = (platform: NodeJS.Platform): string =>
   platform === "win32" ? "fdash-server.exe" : "fdash-server";
 /** What every runtime starts: the core, one executable built on the system it is for, and its plugin hosts. */

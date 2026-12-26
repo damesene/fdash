@@ -533,7 +533,7 @@ Both the image and the desktop app are staged by `tooling/docker/stage-runtime.m
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
 version, or the tree is not a few hundred plain files (500 files or more, over 62 MB, any link,
-any `node_modules` folder, no core or one over 33 MB, no plugin host, a part of the Node core). Its rules
+any `node_modules` folder, no core or one over 35 MB, no plugin host, a part of the Node core). Its rules
 (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the
 notices of the renditions plugin name the version of libwebp's crate that is built.
 

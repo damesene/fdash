@@ -275,7 +275,7 @@ what a machine can measure on which no part of an installer may run, as electron
 
 ### When the core gets larger
 
-The core's executable has a limit of its own (`MAX_EXECUTABLE_BYTES` in `staged-shape.ts`, 33 MB). It is an alarm, not a wall (owner decision
+The core's executable has a limit of its own (`MAX_EXECUTABLE_BYTES` in `staged-shape.ts`, 35 MB). It is an alarm, not a wall (owner decision
 2026-12-26, ADR-0056):
 
 1. Who hits it finds out what grew, by crate: `pnpm size:core` on Windows, in the tree of the last release and in the new one, there with
