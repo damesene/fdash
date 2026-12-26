@@ -15,11 +15,7 @@ import { useState } from "react";
  * clamped to the window's width, followed live while dragging and kept when the drag ends, a key
  * moves it, or a double click resets it. The maths is web-core's (`split.ts`).
  */
-export function useSplit(
-  state: DeviceState,
-  save: (state: DeviceState) => void,
-  width: () => number,
-) {
+export function useSplit(state: DeviceState, save: (state: DeviceState) => void, width: () => number) {
   const [dragged, setDragged] = useState<number | null>(null);
   const available = width();
   const ratio = clampSplit(dragged ?? state.split, available, PANEL_MIN_WIDTH_PX);

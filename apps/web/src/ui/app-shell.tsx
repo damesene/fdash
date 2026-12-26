@@ -107,8 +107,7 @@ export function AppShell({
                   ) : null,
                   drag,
                   hold,
-                  rowDecorations: (props) =>
-                    modules.rowDecorators({ ...props, settings }),
+                  rowDecorations: (props) => modules.rowDecorators({ ...props, settings }),
                   inlineEditor,
                 }}
                 status={{

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
+import { USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contracts";
 import type { RowLeading } from "@fdash-app/ui-kit";
-import { DEFAULT_DEVICE_SETTINGS, type Row } from "@fdash-app/web-core";
+import type { Row } from "@fdash-app/web-core";
 import { act, cleanup, render } from "@testing-library/react";
 import { createElement, type ReactNode, useEffect } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -60,16 +62,16 @@ function List({ onLeading }: { readonly onLeading: (drawn: readonly ReactNode[])
 }
 
 describe("row decorations", () => {
-  it("draw the first module's decoration of a row, each module reading its own device setting", async () => {
+  it("draw the first module's decoration of a row, each module reading its own setting", async () => {
     const modules = renderHookWithApp(() =>
       useModules(new WorkspaceStore(), fakePlatform().platform, [
         decorating("a", [1]),
         decorating("b", [0, 1]),
       ]),
     ).result.current;
-    const shown = (device: typeof DEFAULT_DEVICE_SETTINGS) => {
+    const shown = (settings: UserSettingsDto) => {
       let drawn: readonly ReactNode[] = [];
-      const decorations: RowDecorations = (props) => modules.rowDecorators({ ...props, device });
+      const decorations: RowDecorations = (props) => modules.rowDecorators({ ...props, settings });
       render(
         <RowDecorationsProvider decorations={decorations}>
           <List onLeading={(value) => (drawn = value)} />
@@ -77,7 +79,7 @@ describe("row decorations", () => {
       );
       return () => drawn;
     };
-    const both = { ...DEFAULT_DEVICE_SETTINGS, modules: { "a.on": true, "b.on": true } };
+    const both = { ...USER_SETTINGS_DEFAULTS, modules: { "a.on": true, "b.on": true } };
     let drawn = shown(both);
     await act(async () => undefined);
     expect(drawn()).toEqual(["b", "a", null]);

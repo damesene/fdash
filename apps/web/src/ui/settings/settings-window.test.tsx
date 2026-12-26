@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { UserSettingsDto } from "@fdash-app/contracts";
-import type { CoreClient } from "@fdash-app/web-core";
+import type { UserSettingsSetDto } from "@fdash-app/contracts";
+import { type CoreClient, type StoredUserSettings, withPatch } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../../features/settings/use-settings.ts";
@@ -9,16 +9,16 @@ import { showSettings } from "../../test-support/settings-window.tsx";
 afterEach(cleanup);
 
 /** A core that keeps the settings; `answers` says how it takes each change (`true` when it runs out). */
-function core(answers: boolean[] = []) {
-  let settings: UserSettingsDto = DEFAULT_SETTINGS;
+function core(answers: boolean[] = [], phone: UserSettingsSetDto = {}) {
+  let stored: StoredUserSettings = { revision: 1, settings: DEFAULT_SETTINGS, sets: { phone } };
   const patches: unknown[] = [];
   const client: Partial<CoreClient> = {
-    getSettings: async () => ({ ok: true, value: { revision: 1, settings, sets: { phone: {} } } }),
-    updateSettings: async ({ body }) => {
-      patches.push(body);
+    getSettings: async () => ({ ok: true, value: stored }),
+    updateSettings: async ({ body, query }) => {
+      patches.push(query?.set === undefined ? body : { [query.set]: body });
       if (answers.shift() === false) return { ok: false, error: { kind: "network", message: "offline" } };
-      settings = { ...settings, ...body } as UserSettingsDto;
-      return { ok: true, value: { revision: 1, settings, sets: { phone: {} } } };
+      stored = withPatch(stored, query?.set ?? "everywhere", body ?? {});
+      return { ok: true, value: stored };
     },
   };
   return { client, patches };
@@ -88,18 +88,14 @@ describe("the settings", () => {
     expect(patches).toEqual([{ theme: "dark" }]);
   });
 
-  it("keep the settings of this device here, and the right button for the Total Commander mouse", async () => {
+  it("keep the right button for the Total Commander mouse", async () => {
     const { client, patches } = core();
-    const devices: unknown[] = [];
-    const { go } = showSettings(client, { onDeviceSettings: (settings) => devices.push(settings) });
+    const { go } = showSettings(client);
     go("Layout and input");
     expect(select("Right button")).toHaveProperty("disabled", false);
     choose("A click", "standard");
-    expect(select("Right button")).toHaveProperty("disabled", true);
-    choose("Panels", "single");
-    expect(devices.at(-1)).toMatchObject({ mouseSelection: "standard", layout: "single" });
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saved"));
-    expect(patches).toEqual([]);
+    await waitFor(() => expect(select("Right button")).toHaveProperty("disabled", true));
+    await waitFor(() => expect(patches).toEqual([{ mouseSelection: "standard" }]));
   });
 
   it("choose the home folder in the folder picker", async () => {
@@ -142,5 +138,104 @@ describe("the settings", () => {
     await waitFor(() => expect(dialog().textContent).toContain("Nothing in the settings matches"));
     go("Appearance");
     expect(select("Theme")).toBeTruthy();
+  });
+});
+
+describe("the values for the phone", () => {
+  const scope = () => within(screen.getByRole("radiogroup", { name: "Values for" }));
+  const isShown = (name: string) =>
+    expect(scope().getByRole("radio", { name })).toHaveProperty("checked", true);
+  const show = (name: string) => fireEvent.click(scope().getByRole("radio", { name }));
+
+  it("are changed alone, marked, and put back to those of Everywhere", async () => {
+    const { client, patches } = core();
+    const { go, dialog } = showSettings(client);
+    isShown("Everywhere");
+    go("Layout and input");
+    expect(dialog().textContent).toContain("These values hold on every device.");
+    show("Phone");
+    expect(dialog().textContent).toContain("Same as Everywhere until you change it here.");
+    choose("Touch sizes", "comfortable");
+    const changed = "Changed for the phone, everywhere Compact";
+    expect(await screen.findByRole("combobox", { name: "Touch sizes", description: changed })).toHaveProperty(
+      "value",
+      "comfortable",
+    );
+    // The switch stays where it is on another page.
+    go("Files and tabs");
+    isShown("Phone");
+    go("Layout and input");
+    show("Everywhere");
+    expect(select("Touch sizes")).toHaveProperty("value", "compact");
+    fireEvent.click(screen.getByRole("button", { name: "Phone: Comfortable" }));
+    isShown("Phone");
+    fireEvent.click(screen.getByRole("button", { name: "Reset Touch sizes to the value of Everywhere" }));
+    await waitFor(() => expect(select("Touch sizes")).toHaveProperty("value", "compact"));
+    expect(screen.queryByRole("button", { name: /^Reset Touch/ })).toBeNull();
+    expect(patches).toEqual([{ phone: { density: "comfortable" } }, { phone: { density: null } }]);
+  });
+
+  it("are the ones shown first on a phone", async () => {
+    const { client, patches } = core();
+    showSettings(client, { kind: "phone" });
+    isShown("Phone");
+    choose("Theme", "dark");
+    await waitFor(() => expect(patches).toEqual([{ phone: { theme: "dark" } }]));
+  });
+
+  it("reset a setting of Everywhere to its default", async () => {
+    const { client, patches } = core();
+    showSettings(client);
+    expect(screen.queryByRole("button", { name: /^Reset/ })).toBeNull();
+    choose("Theme", "dark");
+    fireEvent.click(await screen.findByRole("button", { name: "Reset Theme to the default" }));
+    await waitFor(() => expect(patches).toEqual([{ theme: "dark" }, { theme: null }]));
+    expect(select("Theme")).toHaveProperty("value", "system");
+  });
+
+  it("say at the value it belongs to that a change is not saved", async () => {
+    const { client } = core([false]);
+    showSettings(client);
+    show("Phone");
+    choose("Theme", "dark");
+    expect((await screen.findByRole("alert")).textContent).toContain("could not be saved");
+    show("Everywhere");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("have shortcuts of their own, beginning with those of Everywhere", async () => {
+    const { client, patches } = core();
+    const { go } = showSettings(client, { commands: [{ id: "entry.copy", title: "Copy" }] });
+    go("Keyboard shortcuts");
+    const copy = () => within(screen.getByRole("group", { name: "Copy" }));
+    show("Phone");
+    fireEvent.click(copy().getByRole("button", { name: "Remove F5" }));
+    await waitFor(() => expect(patches).toEqual([{ phone: { keymap: { "entry.copy": [] } } }]));
+    expect(screen.getByRole("group", { description: "Changed for the phone, everywhere F5" })).toBeTruthy();
+    show("Everywhere");
+    expect(copy().getByRole("button", { name: "Remove F5" })).toBeTruthy();
+    fireEvent.click(copy().getByRole("button", { name: "Phone: No shortcut" }));
+    fireEvent.click(copy().getByRole("button", { name: "Reset Copy to the value of Everywhere" }));
+    await waitFor(() => expect(patches.at(-1)).toEqual({ phone: { keymap: {} } }));
+    expect(copy().getByRole("button", { name: "Remove F5" })).toBeTruthy();
+  });
+
+  it("have an action bar of their own", async () => {
+    const actionBar = { browsing: ["view.refresh"], selection: [] };
+    const { client, patches } = core([], { actionBar });
+    const { go } = showSettings(client);
+    go("Action bar");
+    fireEvent.click(await screen.findByRole("button", { name: "Phone: another order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Same as Everywhere" }));
+    await waitFor(() => expect(patches).toEqual([{ phone: { actionBar: null } }]));
+    expect(screen.getByRole("button", { name: "Same as Everywhere" })).toHaveProperty("disabled", true);
+  });
+
+  it("have no switch where there are no settings", () => {
+    const { go } = showSettings(core().client);
+    for (const page of ["Plugins", "About fdash"]) {
+      go(page);
+      expect(screen.queryByRole("radiogroup", { name: "Values for" })).toBeNull();
+    }
   });
 });

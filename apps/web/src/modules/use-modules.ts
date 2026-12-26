@@ -1,4 +1,4 @@
-import type { PluginDto } from "@fdash-app/contracts";
+import type { PluginDto, UserSettingsDto } from "@fdash-app/contracts";
 import {
   type CommandRegistry,
   DEFAULT_INPUT,

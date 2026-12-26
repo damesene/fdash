@@ -1,9 +1,11 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
 import { MarkedText, type TextRange } from "./marked-text.tsx";
+import { SettingNote, type SettingNoteText } from "./setting-note.tsx";
 import { Tag } from "./tag.tsx";
 
 /** What the control of a row takes, so that the row's label names it and its texts describe it. */
@@ -21,7 +23,7 @@ export interface SettingRowProps {
   /** One line that explains the setting. */
   readonly description?: string | undefined;
   /** Stands in place of the explanation: what the other set of values has ("Everywhere: Compact"). */
-  readonly note?: ReactNode;
+  readonly note?: SettingNoteText | undefined;
   /** A word after the name of a setting that differs here ("Phone"). */
   readonly mark?: string | undefined;
   /** The button that puts the setting back; until there is something to put back the texts have its place. */
@@ -55,7 +57,15 @@ const COLUMNS = {
  */
 export function SettingRow({ controls = "one", children, ...row }: SettingRowProps) {
   const id = useId();
-  const text = row.note ?? row.description;
+  const { note, reset } = row;
+  const text = note ?? row.description;
+  // Both go away when they are pressed, so the focus goes to the row they belong to.
+  const element = useRef<HTMLDivElement>(null);
+  const andFocusRow = (act: () => void) => () => {
+    element.current?.focus();
+    act();
+  };
+  const { onSelect } = note ?? {};
   const described = [
     text === undefined ? undefined : `${id}-text`,
     row.problem === undefined ? undefined : `${id}-problem`,
@@ -65,13 +75,15 @@ export function SettingRow({ controls = "one", children, ...row }: SettingRowPro
   const name = <MarkedText text={row.label} found={row.found} />;
   return (
     <div
-      className="border-t border-border"
+      ref={element}
+      tabIndex={-1}
+      className={cn("border-t border-border", FOCUS_RING)}
       {...(single
         ? {}
         : { role: "group", "aria-labelledby": `${id}-label`, "aria-describedby": describedBy })}
     >
       <div className={cn("grid items-center gap-x-2", COLUMNS[controls])}>
-        <div className={cn("min-w-0", row.reset === undefined && "col-span-2")}>
+        <div className={cn("min-w-0", reset === undefined && "col-span-2")}>
           <div className="flex min-w-0 items-center gap-2">
             {single ? (
               <label htmlFor={id} className="min-w-0 wrap-anywhere">
@@ -86,13 +98,20 @@ export function SettingRow({ controls = "one", children, ...row }: SettingRowPro
           </div>
           {text === undefined ? null : (
             <div id={`${id}-text`} className="text-sm wrap-anywhere text-muted-fg">
-              {text}
+              {note === undefined ? (
+                row.description
+              ) : (
+                <SettingNote
+                  {...note}
+                  onSelect={onSelect === undefined ? undefined : andFocusRow(onSelect)}
+                />
+              )}
             </div>
           )}
         </div>
-        {row.reset === undefined ? null : (
+        {reset === undefined ? null : (
           <div className="flex justify-center">
-            <IconButton label={row.reset.label} variant="ghost" onClick={row.reset.onReset}>
+            <IconButton label={reset.label} variant="ghost" onClick={andFocusRow(reset.onReset)}>
               <Icon name="undo" />
             </IconButton>
           </div>

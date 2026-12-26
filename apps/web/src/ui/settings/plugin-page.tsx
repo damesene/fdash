@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { InstalledPluginParts } from "../../modules/index.ts";
 import { pluginState, pluginText } from "./plugin-entry.tsx";
 import { PluginSettings } from "./plugin-settings.tsx";
+import type { SettingsScope } from "./scope.ts";
 import type { PluginsPageState } from "./use-plugins-page.ts";
 import type { SettingsSaver } from "./use-settings-saver.ts";
 
@@ -13,6 +14,7 @@ export interface PluginPageProps {
   readonly page: PluginsPageState;
   /** What modules add to it. */
   readonly parts: InstalledPluginParts;
+  readonly scope: SettingsScope;
   readonly saver: SettingsSaver;
 }
 
@@ -20,7 +22,7 @@ export interface PluginPageProps {
  * The page of one plugin: its version, source and permissions, what can be done with it, its keys and its settings.
  * Only an installed plugin can be removed, and only here.
  */
-export function PluginPage({ plugin, page, parts, saver }: PluginPageProps) {
+export function PluginPage({ plugin, page, parts, scope, saver }: PluginPageProps) {
   const { t } = useTranslation();
   const actions = pluginActions(plugin);
   const state = pluginState(t, plugin);
@@ -63,7 +65,7 @@ export function PluginPage({ plugin, page, parts, saver }: PluginPageProps) {
       {parts.details}
       {actions.settings ? (
         <div>
-          <PluginSettings plugin={plugin} saver={saver} />
+          <PluginSettings plugin={plugin} scope={scope} saver={saver} />
         </div>
       ) : null}
     </div>

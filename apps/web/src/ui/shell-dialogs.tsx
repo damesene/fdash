@@ -1,11 +1,10 @@
-import type { ConflictPolicyDto, RootDto, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
+import type { ConflictPolicyDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
 import { Menu, Modal } from "@fdash-app/ui-kit";
 import {
   activeTab,
   allTabs,
   type CommandRegistry,
   commandTitle,
-  type DeviceSettings,
   groupedTitle,
   type Keymap,
   pluginBarCommandIds,
@@ -56,11 +55,8 @@ export interface ShellDialogsProps {
   readonly onOpenFolder: (path: VfsPathDto) => void;
   /** The question which clipboard draft to add to. */
   readonly clipboard: Pick<ReturnType<typeof useClipboard>, "choice" | "answer">;
-  /** The settings dialog and the tab set name dialog. */
+  /** The settings and About. */
   readonly dialogs: ReturnType<typeof useShellDialogActions>;
-  readonly settings: UserSettingsDto;
-  readonly deviceSettings: DeviceSettings;
-  readonly onDeviceSettings: (settings: DeviceSettings) => void;
   /** The properties shown (`selection.info`), or `null`. */
   readonly info: SelectionInfo | null;
   readonly formats: Formatters;
@@ -160,14 +156,10 @@ export function ShellDialogs(props: ShellDialogsProps) {
       )}
       {dialogs.open === "settings" ? (
         <SettingsWindow
-          onClose={dialogs.closeSettings}
-          settings={props.settings}
-          deviceSettings={props.deviceSettings}
-          onDeviceSettings={props.onDeviceSettings}
+          onClose={dialogs.close}
           commands={commands}
           keymap={props.keymap}
           actionBar={{
-            order: props.actionBar.order,
             slots: props.actionBar.slots,
             hasDraft,
             titleOf: (commandId) => commandTitle(t, props.registry.get(commandId), commandId),
@@ -186,7 +178,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
         />
       ) : null}
       {dialogs.open === "about" ? (
-        <AboutDialog onClose={dialogs.closeAbout} desktopVersion={dialogs.desktopVersion} />
+        <AboutDialog onClose={dialogs.close} desktopVersion={dialogs.desktopVersion} />
       ) : null}
       {props.info === null ? null : (
         <InfoSheet info={props.info} formats={props.formats} onClose={props.onInfoClose} />

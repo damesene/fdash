@@ -330,7 +330,9 @@ describe("the plugins of a repository on the plugins page", () => {
     cleanup();
     show({ afterRead: { ...unread, problem: "unreachable" } });
     openAvailable();
-    await waitFor(() => expect(statuses().join()).toContain("cannot be reached"));
+    await waitFor(() => expect(statuses()).toContain("The plugin repository cannot be reached."));
+    expect(statuses().join()).not.toContain("Not looked");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(panel()).not.toContain(none);
   });
 

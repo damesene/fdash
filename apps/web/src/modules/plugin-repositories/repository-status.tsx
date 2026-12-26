@@ -10,8 +10,12 @@ import { repositoryCheckKey, useRepositories, useRepositoryCheck } from "./use-r
 
 const NONE: readonly PluginRepositoryDto[] = [];
 
-/** Under the title of the plugins page: how old the knowledge about updates is, and the button that asks now. */
-export function RepositoryStatus() {
+/**
+ * Under the title of the plugins page: how old the knowledge about updates is, and the button that asks now. When a
+ * repository could not be read, that is said in its place, calmly: it is no failure of fdash, and what was read before
+ * stays.
+ */
+export function RepositoryStatus({ formats }: Pick<PluginsPageProps, "formats">) {
   const { t, i18n } = useTranslation();
   const repositories = useRepositories().data ?? NONE;
   const check = useRepositoryCheck();
@@ -20,14 +24,27 @@ export function RepositoryStatus() {
   // The time does not run while the page is open; it is taken again with every answer.
   const oldest = read.length === 0 ? undefined : Math.min(...read);
   const [now, setNow] = useState(() => Date.now());
+  const problems = repositories.flatMap(({ readAt, problem }) =>
+    problem === undefined
+      ? []
+      : [
+          t(problemText(problem).key),
+          ...(readAt === undefined
+            ? []
+            : [t("pluginRepositories.olderShown", { date: formats.date(readAt) })]),
+        ],
+  );
+  const failed = problems.length > 0 && !checking;
   return (
     <span className="flex min-w-0 items-center gap-1">
-      <span role="status" className="min-w-0 truncate">
+      <span role="status" className={failed ? "min-w-0 whitespace-normal" : "min-w-0 truncate"}>
         {checking
           ? t("pluginRepositories.checking")
-          : oldest === undefined
-            ? t("pluginRepositories.notRead")
-            : t("pluginRepositories.readAgo", { ago: agoText(oldest, now, i18n.language) })}
+          : failed
+            ? problems.join(" ")
+            : oldest === undefined
+              ? t("pluginRepositories.notRead")
+              : t("pluginRepositories.readAgo", { ago: agoText(oldest, now, i18n.language) })}
       </span>
       <Button
         variant="ghost"
@@ -41,7 +58,7 @@ export function RepositoryStatus() {
           )
         }
       >
-        {t("pluginRepositories.check")}
+        {t(failed ? "pluginRepositories.checkAgain" : "pluginRepositories.check")}
       </Button>
     </span>
   );
@@ -61,27 +78,9 @@ function agoText(then: number, now: number, locale: string): string {
   return format.format(0, "second");
 }
 
-/**
- * Above the plugins: a repository that cannot be read. It is no failure of fdash: it is said calmly, and what was read
- * before stays.
- */
-export function RepositoryProblems({ formats }: PluginsPageProps) {
+/** Above the plugins: fdash itself could not say what its repositories have. */
+export function RepositoryProblems() {
   const { t } = useTranslation();
-  const query = useRepositories();
-  const problems = (query.data ?? NONE).flatMap(({ id, readAt, problem }) =>
-    problem === undefined ? [] : [{ id, readAt, problem }],
-  );
-  return (
-    <>
-      {problems.map(({ id, readAt, problem }) => (
-        <p key={id} role="status" className="m-0 text-sm wrap-anywhere text-muted-fg">
-          {t(problemText(problem).key)}
-          {readAt === undefined
-            ? ""
-            : ` ${t("pluginRepositories.olderShown", { date: formats.date(readAt) })}`}
-        </p>
-      ))}
-      {query.error === null ? null : <FormError>{failureText(t, query.error)}</FormError>}
-    </>
-  );
+  const { error } = useRepositories();
+  return error === null ? null : <FormError>{failureText(t, error)}</FormError>;
 }

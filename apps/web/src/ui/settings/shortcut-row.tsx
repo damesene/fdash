@@ -1,4 +1,11 @@
-import { Button, Keycap, KeyRecorder, SettingRow, type TextRange } from "@fdash-app/ui-kit";
+import {
+  Button,
+  Keycap,
+  KeyRecorder,
+  SettingRow,
+  type SettingRowProps,
+  type TextRange,
+} from "@fdash-app/ui-kit";
 import type { ShortcutRow as Row, ShortcutNotice } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { useShortcutEditor } from "../../features/settings/use-shortcut-editor.ts";
@@ -12,6 +19,8 @@ export interface ShortcutRowProps {
   readonly notice: ShortcutNotice | null;
   readonly titleOf: (commandId: string) => string;
   readonly editor: ReturnType<typeof useShortcutEditor>;
+  /** Its mark, the keys of the other values and the reset button, where it differs. */
+  readonly difference: Pick<SettingRowProps, "mark" | "note" | "reset">;
 }
 
 /**
@@ -19,16 +28,14 @@ export interface ShortcutRowProps {
  * another, the reset button when it differs from the defaults, and below what the last recorded chord needs: a
  * conflict to answer or a chord the browser keeps.
  */
-export function ShortcutRow({ t, row, found, notice, titleOf, editor }: ShortcutRowProps) {
+export function ShortcutRow({ t, row, found, notice, titleOf, editor, difference }: ShortcutRowProps) {
   const names = (ids: readonly string[]) => ids.map(titleOf).join(", ");
   return (
     <SettingRow
       label={row.title}
       found={found}
       controls="keys"
-      {...(row.changed
-        ? { reset: { label: t("shortcuts.reset"), onReset: () => editor.reset(row.commandId) } }
-        : {})}
+      {...difference}
       below={
         <>
           {row.conflicts.map(({ chord, others }) => (

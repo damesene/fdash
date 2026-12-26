@@ -65,7 +65,7 @@ export function useShellNotices(options: {
 
   /** Saves a settings change and says so (or why not). */
   const saveSettingsPatch = (patch: SettingsPatch, done: string) =>
-    save(patch, { 
+    save(patch, {
       onSuccess: () => setNotice(done),
       onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });

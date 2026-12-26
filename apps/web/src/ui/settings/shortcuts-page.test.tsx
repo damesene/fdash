@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
+import { DEFAULT_DESKTOP_KEYMAP, type KeymapIn } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../../test-support/render.tsx";
 import { ShortcutsPage } from "./shortcuts-page.tsx";
 
 afterEach(cleanup);
+
+const scope = { target: "everywhere", show: () => undefined } as const;
+/** The keys of Everywhere with these changed. */
+const withKeys = (overrides: Record<string, string[]> = {}): KeymapIn => ({
+  base: DEFAULT_DESKTOP_KEYMAP,
+  overrides,
+  phone: {},
+});
 
 const commands = [
   { id: "entry.copy", title: "Copy" },
@@ -16,7 +25,7 @@ function open(keymap: Record<string, string[]> = {}) {
   const onSave = vi.fn();
   renderWithApp(
     <main>
-      <ShortcutsPage commands={commands} keymap={keymap} onSave={onSave} />
+      <ShortcutsPage commands={commands} keymap={withKeys(keymap)} scope={scope} onSave={onSave} />
     </main>,
   );
   const page = screen.getByRole("main");
@@ -59,7 +68,7 @@ describe("ShortcutsPage", () => {
     fireEvent.click(within(row("Rename")).getByRole("button", { name: "Remove F2" }));
     expect(chords("Rename")).toEqual(["Shift+F6"]);
 
-    fireEvent.click(within(row("Copy")).getByRole("button", { name: "Reset" }));
+    fireEvent.click(within(row("Copy")).getByRole("button", { name: "Reset Copy to the default" }));
     expect(chords("Copy")).toEqual(["F5"]);
     fireEvent.click(within(page).getByRole("button", { name: "Reset all" }));
     expect(chords("Rename")).toEqual(["F2", "Shift+F6"]);
@@ -68,7 +77,8 @@ describe("ShortcutsPage", () => {
     renderWithApp(
       <ShortcutsPage
         commands={commands}
-        keymap={{}}
+        keymap={withKeys()}
+        scope={scope}
         onSave={() => undefined}
         only={new Map([["entry.rename", { start: 0, end: 6 }]])}
       />,
@@ -98,7 +108,7 @@ describe("ShortcutsPage", () => {
 
   it("follows keys that were changed elsewhere, and not what it saved itself", () => {
     const page = (keymap: Record<string, string[]>) => (
-      <ShortcutsPage commands={commands} keymap={keymap} onSave={() => undefined} />
+      <ShortcutsPage commands={commands} keymap={withKeys(keymap)} scope={scope} onSave={() => undefined} />
     );
     const { rerender } = renderWithApp(page({}));
     const copy = () => within(screen.getByRole("group", { name: "Copy" }));

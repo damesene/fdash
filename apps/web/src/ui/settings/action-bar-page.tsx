@@ -1,10 +1,10 @@
 import {
   AddList,
-  Button,
   Glyph,
   Icon,
   IconButton,
   type IconSource,
+  type SettingRowProps,
   SettingSection,
   SortableList,
 } from "@fdash-app/ui-kit";
@@ -14,7 +14,6 @@ import {
   type ActionBarOrder,
   actionBarCandidates,
   addToActionBar,
-  DEFAULT_ACTION_BAR_ORDER,
   encodeActionBarOrder,
   isPluginCommandId,
   moreStartsAt,
@@ -26,10 +25,16 @@ import {
 } from "@fdash-app/web-core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PageReset } from "./page-reset.tsx";
 
 export interface ActionBarPageProps {
-  /** The user's lists now (decoded). */
+  /** The lists of the values shown. */
   readonly order: ActionBarOrder;
+  /** Whether they are the user's own; then `onReset` puts them back. */
+  readonly changed: boolean;
+  readonly onReset: () => void;
+  /** What the phone's own order and the other one are told by. */
+  readonly difference?: Pick<SettingRowProps, "mark" | "note">;
   /** The bar's button slots per mode on this device (measured, or estimated from the width). */
   readonly slots: Readonly<Record<ActionBarMode, number>>;
   /** Whether a clipboard draft exists (Paste shows on the bar only then). */
@@ -48,6 +53,8 @@ export interface ActionBarPageProps {
   readonly registered: (commandId: string) => boolean;
   /** Stores the lists in the user settings (`actionBar`; the default order stored empty). */
   readonly onSave: (stored: { browsing: string[]; selection: string[] }) => void;
+  /** What the button that puts the lists back says. */
+  readonly resetText: string;
 }
 
 /**
@@ -59,6 +66,9 @@ export interface ActionBarPageProps {
  */
 export function ActionBarPage({
   order: saved,
+  changed,
+  onReset,
+  difference,
   slots,
   hasDraft,
   titleOf,
@@ -66,6 +76,7 @@ export function ActionBarPage({
   pluginCommandIds,
   registered,
   onSave,
+  resetText,
 }: ActionBarPageProps) {
   const { t } = useTranslation();
   // A change shows before the settings bring it back, so a dropped item stays where it was dropped.
@@ -145,15 +156,18 @@ export function ActionBarPage({
   };
   return (
     <>
-      <div className="flex items-start gap-4 pt-4">
-        <p className="m-0 min-w-0 flex-1 text-sm text-muted-fg">{t("actionBarSettings.help")}</p>
-        <Button
-          disabled={sameActionBarOrder(order, DEFAULT_ACTION_BAR_ORDER)}
-          onClick={() => change(DEFAULT_ACTION_BAR_ORDER)}
-        >
-          {t("actionBarSettings.reset")}
-        </Button>
-      </div>
+      <PageReset
+        help={t("actionBarSettings.help")}
+        {...difference}
+        reset={{
+          text: resetText,
+          disabled: !changed && moved === null,
+          onReset: () => {
+            setMoved(null);
+            onReset();
+          },
+        }}
+      />
       {ACTION_BAR_MODES.map(list)}
     </>
   );

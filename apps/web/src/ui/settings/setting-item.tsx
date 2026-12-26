@@ -1,8 +1,9 @@
 import { Button, Checkbox, Icon, Select, SettingRow, Switch, type TextRange } from "@fdash-app/ui-kit";
-import type { SettingRowModel, SettingText, SettingValue } from "@fdash-app/web-core";
+import type { SettingRowModel, SettingStanding, SettingText, SettingValue } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { rowDifference, type SettingsScope } from "./scope.ts";
 import { TypedSetting } from "./typed-setting.tsx";
 import type { SaveProblem } from "./use-settings-saver.ts";
 
@@ -14,7 +15,9 @@ export interface FolderAccess {
 
 export interface SettingItemProps {
   readonly row: SettingRowModel;
-  readonly value: SettingValue;
+  readonly standing: SettingStanding;
+  readonly scope: SettingsScope;
+  readonly onReset: () => void;
   /** `false` when there is nothing to save. */
   readonly onChange: (value: SettingValue) => boolean;
   /** Absent: it applies. */
@@ -35,14 +38,42 @@ export function settingText(
   return "key" in text ? t(text.key, examples) : text.words;
 }
 
+/** A value in the words its row has for it. */
+function valueText(
+  t: TFunction,
+  { row: { control }, examples, folders }: Pick<SettingItemProps, "row" | "examples" | "folders">,
+  value: SettingValue,
+): string {
+  const optionText = (one: string) => {
+    const option =
+      "options" in control ? control.options.find((candidate) => candidate.value === one) : undefined;
+    return option === undefined ? one : settingText(t, option.text, examples);
+  };
+  if (control.kind === "folder") return folders?.labelOf(value) ?? "";
+  if (typeof value === "boolean") return t(value ? "settings.on" : "settings.off");
+  const texts = (Array.isArray(value) ? value : [value]).filter(
+    (one) => typeof one === "string" && one !== "",
+  );
+  return texts.length === 0 && control.kind !== "choice"
+    ? t("settings.empty")
+    : (texts.length === 0 ? [""] : texts).map((one) => optionText(String(one))).join(", ");
+}
+
 /** One setting as web-core describes it, of the app or of a plugin: its row and the control its kind asks for. */
 export function SettingItem(props: SettingItemProps) {
   const { t } = useTranslation();
-  const { row, value, onChange, applies = true, problem, examples } = props;
+  const { row, standing, scope, onChange, applies = true, problem, examples } = props;
   const { control } = row;
+  const { value, other, ...own } = standing;
+  const label = settingText(t, row.label, examples);
+  const difference = {
+    ...own,
+    ...(other === undefined ? {} : { other: { ...other, value: valueText(t, props, other.value) } }),
+  };
   const frame = {
-    label: settingText(t, row.label, examples),
+    label,
     found: props.found,
+    ...rowDifference(t, scope, label, difference, props.onReset),
     ...(row.description === undefined ? {} : { description: settingText(t, row.description, examples) }),
     ...(problem === undefined
       ? {}
@@ -90,7 +121,14 @@ export function SettingItem(props: SettingItemProps) {
     case "number":
     case "lines":
       return single((attributes) => (
-        <TypedSetting attributes={attributes} kind={control.kind} value={value} onCommit={onChange} />
+        <TypedSetting
+          // What is typed for one set of values is not for the other.
+          key={scope.target}
+          attributes={attributes}
+          kind={control.kind}
+          value={value}
+          onCommit={onChange}
+        />
       ));
     case "folder": {
       const { folders } = props;

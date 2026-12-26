@@ -7,6 +7,7 @@ export const PLUGIN_REPOSITORIES_STRINGS = {
     none: "The plugin repository has no plugins yet",
     skipped: "Left out, because their entries are broken: {{names}}",
     check: "Look now",
+    checkAgain: "Try again",
     checking: "Looking for updates…",
     readAgo: "Looked for updates {{ago}}.",
     notRead: "Not looked for updates yet.",
@@ -40,8 +41,8 @@ export const PLUGIN_REPOSITORIES_STRINGS = {
     },
     problems: {
       notAvailable: "This plugin repository is not available now. Installed plugins keep working.",
-      unreachable: "The plugin repository cannot be reached. Check the server's connection to the internet.",
-      serverError: "The server of the plugin repository has a problem. Try again later.",
+      unreachable: "The plugin repository cannot be reached.",
+      serverError: "The server of the plugin repository has a problem.",
       refusedAddress: "fdash does not go to this address: only https is allowed, with at most 5 redirects.",
       invalidIndex: "The list of the plugin repository is broken.",
       unknownFormat: "The list of the plugin repository has a newer format. Update fdash to read it.",

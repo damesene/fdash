@@ -17,8 +17,8 @@ import type { TFunction } from "i18next";
 import { useDeferredValue, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../../features/core-client-context.tsx";
+import { pluginSettingsQuery } from "../../features/plugins/plugin-settings-query.ts";
 import { settingText } from "./setting-item.tsx";
-import { pluginValuesQuery } from "./use-plugin-values.ts";
 
 type Marks = ReadonlyMap<string, TextRange | undefined>;
 
@@ -51,7 +51,10 @@ export function useSettingsSearch(query: string, sources: SettingsSearchSources)
   // The settings of the plugins are read when something is searched for, not with every opening of the window.
   const withSettings = useMemo(() => plugins.filter((plugin) => pluginActions(plugin).settings), [plugins]);
   const stored = useQueries({
-    queries: withSettings.map((plugin) => ({ ...pluginValuesQuery(client, plugin.id), enabled: searching })),
+    queries: withSettings.map((plugin) => ({
+      ...pluginSettingsQuery(client, plugin.id),
+      enabled: searching,
+    })),
     combine: valuesOf,
   });
   const wanted = useDeferredValue(query);
@@ -59,7 +62,7 @@ export function useSettingsSearch(query: string, sources: SettingsSearchSources)
     if (!searching) return null;
     const ofPlugins = withSettings.flatMap((plugin, index) => {
       const settings = stored[index];
-      return settings === undefined ? [] : [{ plugin, rows: pluginRows(plugin.id, settings) }];
+      return settings === undefined ? [] : [{ plugin, rows: pluginRows(plugin.id, settings, "everywhere") }];
     });
     const entries = [...appEntries(t, sources), ...pluginEntries(t, plugins, ofPlugins)];
     return found(searchSettings(entries, wanted, i18n.language), ofPlugins);

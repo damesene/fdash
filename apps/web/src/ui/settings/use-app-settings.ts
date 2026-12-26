@@ -1,42 +1,56 @@
-import type { UserSettingsDto } from "@fdash-app/contracts";
-import type { AppSettingRow, DeviceSettings, SettingsValues, SettingValue } from "@fdash-app/web-core";
+import {
+  type AppSettingRow,
+  appStanding,
+  type SettingStanding,
+  type SettingValue,
+  type StoredUserSettings,
+  type UserSettingsPatch,
+  valuesIn,
+} from "@fdash-app/web-core";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { failureText } from "../../features/errors/error-text.ts";
-import { type SettingsPatch, useSaveSettings } from "../../features/settings/use-settings.ts";
+import { useSaveSettings } from "../../features/settings/use-settings.ts";
 import type { PostMessage } from "../../features/shell/use-status-messages.ts";
-import type { SettingsSaver } from "./use-settings-saver.ts";
+import { type SettingsScope, savingId } from "./scope.ts";
+import type { SaveProblem, SettingsSaver } from "./use-settings-saver.ts";
 
-/** The settings of the app itself: their values, and changing them. */
+/** The settings of the app itself, in the values the window shows (Everywhere, or the phone's). */
 export interface AppSettings {
-  readonly values: SettingsValues;
+  readonly scope: SettingsScope;
+  readonly standingOf: (row: AppSettingRow) => SettingStanding;
+  readonly applies: (row: AppSettingRow) => boolean;
+  readonly problemOf: (row: AppSettingRow) => SaveProblem | undefined;
   /** Saves the row's new value; `false` when there is nothing to save. */
   readonly change: (row: AppSettingRow, value: SettingValue) => boolean;
-  /** Saves a part of the user's settings that has a page of its own; `id` is where a failure is told. */
-  readonly save: (id: string, patch: SettingsPatch) => void;
+  /** Puts it back: to the default, or for the phone to the value of Everywhere. */
+  readonly reset: (row: AppSettingRow) => void;
+  /** Saves a part of the settings that has a page of its own; `id` is where a failure is told. */
+  readonly save: (id: string, patch: UserSettingsPatch) => void;
 }
 
 /**
- * The user's settings go to the core and show at once (`useSettings` has them on top while they are on their way);
- * those of this device stay in the browser. A change that met another one made elsewhere is told as a message.
+ * The user's settings go to the core and show at once (`useSettings` has them on top while they are on their way). A
+ * change that met another one made elsewhere is told as a message.
  */
 export function useAppSettings(
-  user: UserSettingsDto,
-  device: DeviceSettings,
-  saveDevice: (settings: DeviceSettings) => void,
+  stored: StoredUserSettings,
+  scope: SettingsScope,
   saver: SettingsSaver,
   notify: PostMessage,
 ): AppSettings {
   const { t } = useTranslation();
   const store = useSaveSettings();
   const { run } = saver;
+  const { target } = scope;
   const save = useCallback(
-    (id: string, patch: SettingsPatch) =>
+    (id: string, patch: UserSettingsPatch) =>
       run(
         id,
         () =>
           new Promise((resolve) =>
             store(patch, {
+              target,
               onSuccess: ({ outcome }) => {
                 if (outcome === "mergedAfterConflict") notify(t("settings.conflictRetried"));
                 resolve(null);
@@ -49,21 +63,21 @@ export function useAppSettings(
             }),
           ),
       ),
-    [run, store, t, notify],
+    [run, store, target, t, notify],
   );
-  const values: SettingsValues = { user, device };
+  const values = valuesIn(stored, target);
   return {
-    values,
+    scope,
+    standingOf: (row) => appStanding(row, stored, target),
+    applies: (row) => row.applies(values),
+    problemOf: (row) => saver.problemOf(savingId(scope, row.id)),
     save,
     change: (row, value) => {
-      const edit = row.change(values, value);
-      if (edit === null) return false;
-      if (edit.target === "user") save(row.id, edit.patch);
-      else {
-        saveDevice({ ...device, ...edit.patch });
-        run(row.id, () => Promise.resolve(null));
-      }
+      const patch = row.change(values, value);
+      if (patch === null) return false;
+      save(savingId(scope, row.id), patch);
       return true;
     },
+    reset: (row) => save(savingId(scope, row.id), row.back(values)),
   };
 }

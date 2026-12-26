@@ -1,14 +1,9 @@
-import type { UserSettingsDto } from "@fdash-app/contracts";
-import {
-  type CoreClient,
-  DEFAULT_ACTION_BAR_ORDER,
-  DEFAULT_DEVICE_SETTINGS,
-  type DeviceSettings,
-} from "@fdash-app/web-core";
+import type { UserSettingsDto, UserSettingsSetDto } from "@fdash-app/contracts";
+import type { CoreClient, DeviceKind } from "@fdash-app/web-core";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { useState } from "react";
 import { createFormatters } from "../features/panel/format.ts";
-import { DEFAULT_SETTINGS, useSettings } from "../features/settings/use-settings.ts";
+import { DeviceKindProvider } from "../features/settings/device-kind-context.tsx";
+import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";
 import type { PluginsPageModules } from "../ui/settings/plugins-page.tsx";
 import { SettingsWindow, type SettingsWindowProps } from "../ui/settings/settings-window.tsx";
 import { renderWithApp } from "./render.tsx";
@@ -23,20 +18,24 @@ const NO_PLUGIN_MODULES: PluginsPageModules = {
 };
 
 type Options = Partial<Omit<SettingsWindowProps, "modules">> & {
-  readonly modules?: PluginsPageModules;
+  readonly modules?: Partial<SettingsWindowProps["modules"]>;
 };
 
-/** The window with the settings as the app has them: those of the user from the core, those of the device kept here. */
+interface Stored {
+  readonly settings?: UserSettingsDto;
+  /** What the phone has of its own. */
+  readonly phone?: UserSettingsSetDto;
+  readonly kind?: DeviceKind;
+}
+
+/** The window with what the app gives it. */
 function Host(props: Options) {
-  const [device, setDevice] = useState<DeviceSettings>(props.deviceSettings ?? DEFAULT_DEVICE_SETTINGS);
-  const user = useSettings().data?.settings ?? props.settings ?? DEFAULT_SETTINGS;
   return (
     <SettingsWindow
       onClose={() => undefined}
       commands={[]}
       keymap={{ chordsOf: () => [] }}
       actionBar={{
-        order: DEFAULT_ACTION_BAR_ORDER,
         slots: { browsing: 6, selection: 4 },
         hasDraft: false,
         titleOf: (id) => id,
@@ -51,30 +50,33 @@ function Host(props: Options) {
       notify={() => undefined}
       formats={createFormatters({ sizeFormat: "binary", dateFormat: "iso" })}
       {...props}
-      settings={user}
-      deviceSettings={device}
-      onDeviceSettings={(next) => {
-        setDevice(next);
-        props.onDeviceSettings?.(next);
-      }}
       modules={{ ...NO_PLUGIN_MODULES, fileTypesSections: () => null, ...props.modules }}
     />
   );
 }
 
 /** Opens the settings in the app's providers, on a core that answers with `client` and these settings of the user. */
-export function showSettings(client: Partial<CoreClient> = {}, options: Options = {}) {
-  const settings: UserSettingsDto = options.settings ?? DEFAULT_SETTINGS;
-  const rendered = renderWithApp(<Host {...options} />, {
-    getSettings: async () => ({ ok: true, value: { revision: 1, settings, sets: { phone: {} } } }),
-    listPlugins: async () => ({ ok: true, value: { plugins: [], restartRequired: false } }),
-    health: async () => ({ ok: false, error: { kind: "network", message: "" } }),
-    getRestartState: async () => ({
-      ok: true,
-      value: { status: "idle", pendingChanges: false, runningJobs: 0, startId: "s1" },
-    }),
-    ...client,
-  });
+export function showSettings(
+  client: Partial<CoreClient> = {},
+  { settings = DEFAULT_SETTINGS, phone = {}, kind = "computer", ...options }: Options & Stored = {},
+) {
+  const screenOf = { touch: kind === "phone", width: 390, height: 844 };
+  const platform = { deviceScreen: () => screenOf, onDeviceScreenChange: () => () => undefined };
+  const rendered = renderWithApp(
+    <DeviceKindProvider platform={platform}>
+      <Host {...options} />
+    </DeviceKindProvider>,
+    {
+      getSettings: async () => ({ ok: true, value: { revision: 1, settings, sets: { phone } } }),
+      listPlugins: async () => ({ ok: true, value: { plugins: [], restartRequired: false } }),
+      health: async () => ({ ok: false, error: { kind: "network", message: "" } }),
+      getRestartState: async () => ({
+        ok: true,
+        value: { status: "idle", pendingChanges: false, runningJobs: 0, startId: "s1" },
+      }),
+      ...client,
+    },
+  );
   const dialog = () => screen.getByRole("dialog", { name: "Settings" });
   return {
     ...rendered,

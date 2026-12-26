@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import { DEFAULT_ACTION_BAR_ORDER, ENABLED_MODULES, reorderActionBar } from "@fdash-app/web-core";
+import {
+  DEFAULT_ACTION_BAR_ORDER,
+  ENABLED_MODULES,
+  reorderActionBar,
+  sameActionBarOrder,
+} from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../../test-support/render.tsx";
@@ -82,10 +87,14 @@ function open(
   },
 ) {
   const onSave = vi.fn();
+  const onReset = vi.fn<() => void>();
   renderWithApp(
     <main>
       <ActionBarPage
         order={order}
+        changed={!sameActionBarOrder(order, DEFAULT_ACTION_BAR_ORDER)}
+        onReset={onReset}
+        resetText="Reset to defaults"
         slots={{ browsing: 6, selection: 4 }}
         hasDraft={hasDraft}
         titleOf={(id) => TITLES[id] ?? id}
@@ -100,7 +109,7 @@ function open(
   const list = (name: string) => within(page).getByRole("list", { name });
   /** The list's rows and its marker line, in order. */
   const parts = (name: string) => withMarker(list(name));
-  return { page, list, parts, onSave };
+  return { page, list, parts, onSave, onReset };
 }
 
 describe("ActionBarPage", () => {
@@ -144,11 +153,11 @@ describe("ActionBarPage", () => {
     expect(within(page).getByRole("button", { name: "Reset to defaults" })).toHaveProperty("disabled", true);
   });
 
-  it("stores a list put back in the default order as empty", () => {
+  it("puts the user's own lists back", () => {
     const moved = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "selection", 0, 1);
-    const { page, onSave } = open(moved);
+    const { page, onReset } = open(moved);
     fireEvent.click(within(page).getByRole("button", { name: "Reset to defaults" }));
-    expect(onSave).toHaveBeenCalledWith({ browsing: [], selection: [] });
+    expect(onReset).toHaveBeenCalledOnce();
   });
 
   it("adds a plugin command under a list, moves it onto the bar, removes it and saves it with the list", async () => {

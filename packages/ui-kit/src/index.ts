@@ -113,6 +113,7 @@ export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-i
 export { type RowThumbnailImage, thumbnailLeading } from "./row-thumbnail.tsx";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { SegmentedChoice, type SegmentedChoiceProps, type SegmentedOption } from "./segmented-choice.tsx";
+export { SettingNote, type SettingNoteText } from "./setting-note.tsx";
 export {
   type SettingControlProps,
   SettingRow,

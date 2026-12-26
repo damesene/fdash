@@ -26,8 +26,8 @@ import { useKeymap } from "../features/keyboard/use-keymap.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { useMountsInUse } from "../features/mounts/use-mounts-in-use.ts";
 import { usePluginList } from "../features/plugins/use-plugin-list.ts";
-import { useShowTheme } from "../features/settings/use-show-theme.ts";
 import { DEFAULT_SETTINGS, useSettings } from "../features/settings/use-settings.ts";
+import { useShowTheme } from "../features/settings/use-show-theme.ts";
 import { useStatusMessages } from "../features/shell/use-status-messages.ts";
 import { useTabPages } from "../features/viewers/use-tab-pages.ts";
 import { ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
@@ -121,7 +121,7 @@ export function DetachedShell({ owner, store, notice, platform, deviceState }: D
       ref={shape.measure}
       input={shape.input}
       theme={settings.theme}
-      density={shape.deviceSettings.density}
+      density={settings.density}
       className="overscroll-none"
     >
       <FrameDeskProvider value={desk}>

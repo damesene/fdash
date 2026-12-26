@@ -1,16 +1,25 @@
-import { Button, SettingSection, type TextRange } from "@fdash-app/ui-kit";
-import { type KeymapBindings, nameCollator, type ShortcutCommand, sameOverrides } from "@fdash-app/web-core";
+import { SettingSection, type TextRange } from "@fdash-app/ui-kit";
+import {
+  type KeymapIn,
+  nameCollator,
+  type ShortcutCommand,
+  type ShortcutRow as ShortcutRowModel,
+  sameOverrides,
+} from "@fdash-app/web-core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useShortcutEditor } from "../../features/settings/use-shortcut-editor.ts";
+import { PageReset } from "./page-reset.tsx";
+import { rowDifference, type SettingsScope } from "./scope.ts";
 import { ShortcutRow } from "./shortcut-row.tsx";
 
 export interface ShortcutsPageProps {
   /** Every command of the registry with its translated title. */
   readonly commands: readonly ShortcutCommand[];
-  /** The user's stored `keymap` (overrides of the defaults). */
-  readonly keymap: KeymapBindings;
-  /** Stores the overrides in the user settings. */
+  /** The shortcuts of the values shown: what they start from and what is changed. */
+  readonly keymap: KeymapIn;
+  readonly scope: SettingsScope;
+  /** Stores the overrides. */
   readonly onSave: (keymap: Record<string, string[]>) => void;
   /** Only these commands, found by a search, with the part of the title to mark; the page's own texts are left out. */
   readonly only?: ReadonlyMap<string, TextRange | undefined>;
@@ -23,17 +32,20 @@ export interface ShortcutsPageProps {
  * window, or not saved).
  */
 export function ShortcutsPage(props: ShortcutsPageProps) {
-  const { keymap } = props;
+  const { scope } = props;
+  const { base, overrides: keymap } = props.keymap;
   const own = useRef(keymap);
+  const from = useRef(base);
   const [round, setRound] = useState(0);
   useEffect(() => {
-    if (sameOverrides(keymap, own.current)) return;
+    if (sameOverrides(keymap, own.current) && sameOverrides(base, from.current)) return;
     own.current = keymap;
+    from.current = base;
     setRound((before) => before + 1);
-  }, [keymap]);
+  }, [keymap, base]);
   return (
     <ShortcutList
-      key={round}
+      key={`${scope.target} ${round}`}
       {...props}
       onSave={(overrides) => {
         own.current = overrides;
@@ -43,7 +55,7 @@ export function ShortcutsPage(props: ShortcutsPageProps) {
   );
 }
 
-function ShortcutList({ commands, keymap, onSave, only }: ShortcutsPageProps) {
+function ShortcutList({ commands, keymap, scope, onSave, only }: ShortcutsPageProps) {
   const { t, i18n } = useTranslation();
   const compare = useMemo(() => nameCollator(i18n.language).compare, [i18n.language]);
   const editor = useShortcutEditor(keymap, commands, compare);
@@ -56,16 +68,28 @@ function ShortcutList({ commands, keymap, onSave, only }: ShortcutsPageProps) {
   });
   const titleOf = (commandId: string) =>
     commands.find((command) => command.id === commandId)?.title ?? commandId;
+  const keysText = (chords: readonly string[]) =>
+    chords.length === 0 ? t("shortcuts.none") : chords.join(", ");
+  /** What the other values have where the two differ. */
+  const otherOf = ({ commandId, changed }: ShortcutRowModel) => {
+    const isOwn = scope.target !== "everywhere";
+    const chords = !isOwn ? keymap.phone[commandId] : changed ? (keymap.base[commandId] ?? []) : undefined;
+    return chords === undefined
+      ? {}
+      : { other: { target: isOwn ? ("everywhere" as const) : ("phone" as const), value: keysText(chords) } };
+  };
   const shown = (commandId: string) => only === undefined || only.has(commandId);
   return (
     <>
       {only === undefined ? (
-        <div className="flex items-start gap-4 pt-4">
-          <p className="m-0 min-w-0 flex-1 text-sm text-muted-fg">{t("shortcuts.tabHelp")}</p>
-          <Button disabled={Object.keys(overrides).length === 0} onClick={editor.resetAll}>
-            {t("shortcuts.resetAll")}
-          </Button>
-        </div>
+        <PageReset
+          help={t("shortcuts.tabHelp")}
+          reset={{
+            text: t("shortcuts.resetAll"),
+            disabled: Object.keys(overrides).length === 0,
+            onReset: editor.resetAll,
+          }}
+        />
       ) : null}
       {editor.sections
         .map(({ group, rows }) => ({ group, rows: rows.filter((row) => shown(row.commandId)) }))
@@ -84,6 +108,13 @@ function ShortcutList({ commands, keymap, onSave, only }: ShortcutsPageProps) {
                 notice={editor.notice?.commandId === row.commandId ? editor.notice : null}
                 titleOf={titleOf}
                 editor={editor}
+                difference={rowDifference(
+                  t,
+                  scope,
+                  row.title,
+                  { changed: row.changed, ...otherOf(row) },
+                  () => editor.reset(row.commandId),
+                )}
               />
             ))}
           </SettingSection>

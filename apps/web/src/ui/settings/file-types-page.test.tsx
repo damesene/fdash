@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import type { PluginDto } from "@fdash-app/contracts";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import type { CoreClient } from "@fdash-app/web-core";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../../features/settings/use-settings.ts";
-import { renderWithApp } from "../../test-support/render.tsx";
-import { FileTypesPage } from "./file-types-page.tsx";
+import { showSettings } from "../../test-support/settings-window.tsx";
 
 afterEach(cleanup);
 
@@ -53,13 +53,16 @@ const PLUGINS: readonly PluginDto[] = [
 ];
 
 function show(defaultViewers: Record<string, string> = {}) {
-  renderWithApp(<FileTypesPage input="fine" sections={<section aria-label="Module section" />} />, {
+  const plugins = {
     listPlugins: async () => ({ ok: true, value: { plugins: [...PLUGINS], restartRequired: false } }),
-    getSettings: async () => ({
-      ok: true,
-      value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, sets: { phone: {} } },
-    }),
+  };
+  const { go, dialog } = showSettings(plugins as Partial<CoreClient>, {
+    settings: { ...DEFAULT_SETTINGS, defaultViewers },
+    phone: { defaultViewers: { ".log": "text-viewer.hex" } },
+    modules: { fileTypesSections: () => <section aria-label="Module section" /> },
   });
+  go("File types");
+  return { dialog };
 }
 
 describe("FileTypesPage", () => {
@@ -76,5 +79,16 @@ describe("FileTypesPage", () => {
     show({ ".log": "text-viewer.text" });
     const text = await screen.findByRole("region", { name: "Text" });
     await waitFor(() => expect(text.textContent).toContain("Text (default); Hex"));
+  });
+
+  it("follows the choice for the phone, which can be put back there", async () => {
+    show({ ".log": "text-viewer.text" });
+    const row = () => screen.getByRole("combobox", { name: ".log" });
+    await waitFor(() => expect(row()).toHaveProperty("value", "text-viewer.text"));
+    fireEvent.click(screen.getByRole("button", { name: "Phone: Hex" }));
+    expect(row()).toHaveProperty("value", "text-viewer.hex");
+    expect(screen.getByRole("region", { name: "Text" }).textContent).toContain("Hex (default for .log)");
+    expect(screen.queryByRole("option", { name: "Chosen by fdash" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Reset .log to the value of Everywhere" })).toBeTruthy();
   });
 });

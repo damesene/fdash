@@ -37,9 +37,9 @@ export class PluginRepositoriesRuntime implements ModuleInstance {
     content: createElement(AvailablePlugins, { ...page, downloads: this.#downloads }),
   });
 
-  readonly pluginsSubtitle = (): ReactNode => createElement(RepositoryStatus);
+  readonly pluginsSubtitle = (page: PluginsPageProps): ReactNode => createElement(RepositoryStatus, page);
 
-  readonly pluginsHeading = (page: PluginsPageProps): ReactNode => createElement(RepositoryProblems, page);
+  readonly pluginsHeading = (): ReactNode => createElement(RepositoryProblems);
 
   readonly pluginsWatch = (props: PluginsWatchProps): ReactNode =>
     createElement(RepositoryWatch, { ...props, downloads: this.#downloads });

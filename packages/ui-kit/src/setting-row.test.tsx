@@ -29,7 +29,7 @@ describe("SettingRow", () => {
         label="Touch sizes"
         found={{ start: 6, end: 11 }}
         description="Height of the rows"
-        note="Everywhere: Compact"
+        note={{ text: "Everywhere: Compact", spoken: "Changed for the phone, everywhere Compact" }}
         mark="Phone"
         reset={{ label: "Use the value of Everywhere", onReset }}
       >
@@ -37,12 +37,30 @@ describe("SettingRow", () => {
       </SettingRow>,
     );
     expect(
-      screen.getByRole("switch", { name: "Touch sizes", description: "Everywhere: Compact" }),
+      screen.getByRole("switch", {
+        name: "Touch sizes",
+        description: "Changed for the phone, everywhere Compact",
+      }),
     ).toBeTruthy();
-    expect(container.textContent).toBe("Touch sizesPhoneEverywhere: Compact");
+    expect(container.textContent).toBe(
+      "Touch sizesPhoneEverywhere: CompactChanged for the phone, everywhere Compact",
+    );
     expect(container.innerHTML).toMatch(/Touch <mark[^>]*>sizes<\/mark>/);
     fireEvent.click(screen.getByRole("button", { name: "Use the value of Everywhere" }));
     expect(onReset).toHaveBeenCalledTimes(1);
+    expect(container.contains(container.ownerDocument.activeElement)).toBe(true);
+  });
+
+  it("leads to the other values by its note", () => {
+    const onSelect = vi.fn<() => void>();
+    render(
+      <SettingRow label="Touch sizes" note={{ text: "Phone: Comfortable", onSelect }}>
+        {(control) => <Switch {...control} checked onCheckedChange={() => undefined} />}
+      </SettingRow>,
+    );
+    expect(screen.getByRole("switch", { description: "Phone: Comfortable" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Phone: Comfortable" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
   it("says why a value is not saved and tries again", () => {

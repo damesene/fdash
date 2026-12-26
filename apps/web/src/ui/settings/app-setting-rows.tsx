@@ -10,12 +10,10 @@ import { useTranslation } from "react-i18next";
 import type { useFolderPicker } from "../../features/folder-picker/use-folder-picker.ts";
 import { type FolderAccess, SettingItem, settingText } from "./setting-item.tsx";
 import type { AppSettings } from "./use-app-settings.ts";
-import type { SettingsSaver } from "./use-settings-saver.ts";
 
 export interface AppSettingRowsProps {
   readonly category: SettingsCategoryId;
   readonly settings: AppSettings;
-  readonly saver: SettingsSaver;
   readonly examples: Readonly<Record<string, string>>;
   readonly roots: readonly RootDto[];
   readonly pickFolder: ReturnType<typeof useFolderPicker>["pick"];
@@ -27,29 +25,8 @@ export interface AppSettingRowsProps {
 /** The app's own settings of one category, in their sections, or those of them a search found. */
 export function AppSettingRows({ category, only, title, ...props }: AppSettingRowsProps) {
   const { t } = useTranslation();
-  const { settings, saver, examples } = props;
-  const folders: FolderAccess = {
-    labelOf: (value) =>
-      value !== null && typeof value === "object" && "rootId" in value
-        ? pathLabel(value, props.roots, t("panel.roots"))
-        : t("settings.homeFolderNone"),
-    choose: (row, onChosen) =>
-      void props.pickFolder({ title: settingText(t, row.label), canChoose: () => true }).then((folder) => {
-        if (folder !== null) onChosen(folder);
-      }),
-  };
   const item = (row: AppSettingRow) => (
-    <SettingItem
-      key={row.id}
-      row={row}
-      value={row.read(settings.values)}
-      applies={row.applies(settings.values)}
-      found={only?.get(row.id)}
-      problem={saver.problemOf(row.id)}
-      examples={examples}
-      folders={folders}
-      onChange={(value) => settings.change(row, value)}
-    />
+    <AppSettingItem key={row.id} row={row} found={only?.get(row.id)} {...props} />
   );
   const sections = SETTINGS_SECTIONS.filter((section) => section.category === category);
   if (only !== undefined) {
@@ -61,4 +38,35 @@ export function AppSettingRows({ category, only, title, ...props }: AppSettingRo
       {section.rows.map(item)}
     </SettingSection>
   ));
+}
+
+export interface AppSettingItemProps extends Omit<AppSettingRowsProps, "category" | "only" | "title"> {
+  readonly row: AppSettingRow;
+  readonly found?: TextRange | undefined;
+}
+
+/** One setting of the app in the values shown. */
+export function AppSettingItem({ row, found, settings, examples, roots, pickFolder }: AppSettingItemProps) {
+  const { t } = useTranslation();
+  const folders: FolderAccess = {
+    labelOf: (value) =>
+      value !== null && typeof value === "object" && "rootId" in value
+        ? pathLabel(value, roots, t("panel.roots"))
+        : t("settings.homeFolderNone"),
+    choose: (one, onChosen) =>
+      void pickFolder({ title: settingText(t, one.label), canChoose: () => true }).then((folder) => {
+        if (folder !== null) onChosen(folder);
+      }),
+  };
+  return (
+    <SettingItem
+      {...{ row, found, examples, folders }}
+      standing={settings.standingOf(row)}
+      scope={settings.scope}
+      applies={settings.applies(row)}
+      problem={settings.problemOf(row)}
+      onChange={(value) => settings.change(row, value)}
+      onReset={() => settings.reset(row)}
+    />
+  );
 }

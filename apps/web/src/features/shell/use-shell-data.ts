@@ -4,13 +4,13 @@ import { useMemo } from "react";
 import { useCoreEvents, useJobActions, useJobs } from "../jobs/use-jobs.ts";
 import { useRoots } from "../panel/use-panel-view.ts";
 import { useReloadOnReturn } from "../panel/use-reload-on-return.ts";
-import { useShowTheme } from "../settings/use-show-theme.ts";
 import {
   DEFAULT_SETTINGS,
   useSaveSettings,
   useSavingSettings,
   useSettings,
 } from "../settings/use-settings.ts";
+import { useShowTheme } from "../settings/use-show-theme.ts";
 
 /**
  * What the shell shows from the core, the same in every layout: the user's settings, roots, the

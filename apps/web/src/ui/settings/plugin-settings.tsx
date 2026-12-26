@@ -1,14 +1,16 @@
 import type { PluginDto } from "@fdash-app/contracts";
-import { FormError, SettingSection, type TextRange } from "@fdash-app/ui-kit";
+import { FormError, SegmentedChoice, SettingSection, type TextRange } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 import { failureText } from "../../features/errors/error-text.ts";
 import { PluginKeyItem } from "./plugin-key-item.tsx";
+import { type SettingsScope, scopeChoice } from "./scope.ts";
 import { SettingItem } from "./setting-item.tsx";
 import { usePluginValues } from "./use-plugin-values.ts";
 import type { SettingsSaver } from "./use-settings-saver.ts";
 
 export interface PluginSettingsProps {
   readonly plugin: PluginDto;
+  readonly scope: SettingsScope;
   readonly saver: SettingsSaver;
   /** Only these rows, found by a search, with the part of the name to mark, under the plugin's name. */
   readonly only?: ReadonlyMap<string, TextRange | undefined>;
@@ -16,11 +18,11 @@ export interface PluginSettingsProps {
 
 /**
  * The keys and settings of a plugin (brief 8.8, M5-3), drawn from the manifest's settings schema by the same rows as
- * the app's own. A key is typed but never shown again: its row says only whether one is stored.
+ * the app's own, with a switch of their own to the values of the phone. A key is typed but never shown again: its row says only whether one is stored.
  */
-export function PluginSettings({ plugin, saver, only }: PluginSettingsProps) {
+export function PluginSettings({ plugin, scope, saver, only }: PluginSettingsProps) {
   const { t } = useTranslation();
-  const { rows, error, change, setKey } = usePluginValues(plugin.id, saver);
+  const { rows, error, change, reset, setKey, problemOf } = usePluginValues(plugin.id, scope, saver);
   if (error !== null && rows === undefined) return <FormError>{failureText(t, error)}</FormError>;
   if (rows === undefined) return null;
   const shown = ({ id }: { readonly id: string }) => only === undefined || only.has(id);
@@ -31,7 +33,7 @@ export function PluginSettings({ plugin, saver, only }: PluginSettingsProps) {
         key={row.id}
         row={row}
         found={only?.get(row.id)}
-        problem={saver.problemOf(row.id)}
+        problem={problemOf(row)}
         onChange={(value, done) => setKey(row.id, row.field, value, done)}
       />
     ));
@@ -41,10 +43,12 @@ export function PluginSettings({ plugin, saver, only }: PluginSettingsProps) {
       <SettingItem
         key={row.id}
         row={row}
-        value={row.value}
+        standing={row.standing}
+        scope={scope}
         found={only?.get(row.id)}
-        problem={saver.problemOf(row.id)}
+        problem={problemOf(row)}
         onChange={(value) => change(row, value)}
+        onReset={() => reset(row)}
       />
     ));
   if (only !== undefined) {
@@ -59,7 +63,9 @@ export function PluginSettings({ plugin, saver, only }: PluginSettingsProps) {
     <>
       {keys.length === 0 ? null : <SettingSection title={t("plugins.keys")}>{keys}</SettingSection>}
       {settings.length === 0 ? null : (
-        <SettingSection title={t("plugins.settings")}>{settings}</SettingSection>
+        <SettingSection title={t("plugins.settings")} end={<SegmentedChoice {...scopeChoice(t, scope)} />}>
+          {settings}
+        </SettingSection>
       )}
     </>
   );

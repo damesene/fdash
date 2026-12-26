@@ -10,6 +10,7 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakePlatform } from "../../test-support/fake-platform.ts";
 import { renderHookWithApp } from "../../test-support/render.tsx";
+import { useSaveSettings } from "../settings/use-settings.ts";
 import { useLayout } from "./use-layout.ts";
 
 afterEach(cleanup);
@@ -85,10 +86,15 @@ function coreWith(chosen: Partial<UserSettingsDto> = {}) {
   return { client, sent };
 }
 
+/** The layout, and saving a setting it follows. */
+function useLayoutAndSave(...[store, platform]: Parameters<typeof useLayout>) {
+  return { ...useLayout(store, platform), save: useSaveSettings() };
+}
+
 describe("useLayout", () => {
   it("measures the shell and keeps the layout inside the hysteresis band (860 to 940)", () => {
     const { platform } = fakePlatform();
-    const { result } = renderHookWithApp(() => useLayout(memoryStore(), platform), coreWith().client);
+    const { result } = renderHookWithApp(() => useLayoutAndSave(memoryStore(), platform), coreWith().client);
     expect(result.current.layout).toBeUndefined();
     const { element, resize } = shell(1200);
     act(() => result.current.measure(element));
@@ -108,11 +114,11 @@ describe("useLayout", () => {
     const { platform } = fakePlatform();
     const store = memoryStore();
     const { client, sent } = coreWith({ layout: "single" });
-    const { result } = renderHookWithApp(() => useLayout(store, platform), client);
+    const { result } = renderHookWithApp(() => useLayoutAndSave(store, platform), client);
     const { element } = shell(1400);
     act(() => result.current.measure(element));
     await waitFor(() => expect(result.current.layout).toBe("single"));
-    act(() => result.current.saveDeviceSettings({ ...result.current.deviceSettings, layout: "auto" }));
+    act(() => result.current.save({ layout: "auto" }));
     await waitFor(() => expect(result.current.layout).toBe("dual"));
     await waitFor(() => expect(sent).toEqual([{ layout: "auto" }]));
     expect(store.saved).toEqual([]);
@@ -122,21 +128,24 @@ describe("useLayout", () => {
     const { platform } = fakePlatform();
     const store = memoryStore(encodeDeviceState({ ...DEFAULT_DEVICE_STATE, split: 40 }));
     const { client, sent } = coreWith();
-    const { result } = renderHookWithApp(() => useLayout(store, platform), client);
-    expect(result.current.deviceSettings.split).toBe(40);
-    act(() => result.current.saveDeviceSettings({ ...result.current.deviceSettings, split: 60 }));
-    expect(result.current.deviceSettings.split).toBe(60);
+    const { result } = renderHookWithApp(() => useLayoutAndSave(store, platform), client);
+    expect(result.current.state.split).toBe(40);
+    act(() => result.current.saveState({ ...result.current.state, split: 60 }));
+    expect(result.current.state.split).toBe(60);
     expect(store.saved).toEqual([encodeDeviceState({ ...DEFAULT_DEVICE_STATE, split: 60 })]);
     expect(sent).toEqual([]);
   });
 
   it("follows the primary pointer as it changes (W-14), unless the input is overridden", async () => {
     const fake = fakePlatform();
-    const { result } = renderHookWithApp(() => useLayout(memoryStore(), fake.platform), coreWith().client);
+    const { result } = renderHookWithApp(
+      () => useLayoutAndSave(memoryStore(), fake.platform),
+      coreWith().client,
+    );
     expect(result.current.input).toBe("fine");
     act(() => fake.setCoarse(true));
     expect(result.current.input).toBe("coarse");
-    act(() => result.current.saveDeviceSettings({ ...result.current.deviceSettings, input: "mouse" }));
+    act(() => result.current.save({ input: "mouse" }));
     await waitFor(() => expect(result.current.input).toBe("fine"));
   });
 });

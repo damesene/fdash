@@ -4,6 +4,7 @@ import { cn } from "./cn.ts";
 import { HIT_AREA_OF_HOST } from "./hit-area.ts";
 import { Icon } from "./icons.tsx";
 import { MarkedText, type TextRange } from "./marked-text.tsx";
+import { HOST_PRESS_FEEDBACK } from "./press-feedback.ts";
 import { Tag } from "./tag.tsx";
 
 export interface EntryRowProps {
@@ -53,7 +54,12 @@ export function EntryRow({ label, open, state, detail, tag, description, ...row 
     </span>
   );
   const texts = (
-    <div className="relative -ml-1.5 flex h-full min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-sm px-1.5 leading-normal fine:has-[button:hover]:bg-hover-bg">
+    <div
+      className={cn(
+        "relative -ml-1.5 flex h-full min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-sm px-1.5 leading-normal fine:has-[button:hover]:bg-hover-bg",
+        HOST_PRESS_FEEDBACK.host,
+      )}
+    >
       <span className={cn("flex min-w-0 items-center gap-1.5", row.dimmed === true && "text-muted-fg")}>
         {open === undefined ? (
           name
@@ -67,6 +73,7 @@ export function EntryRow({ label, open, state, detail, tag, description, ...row 
             className={cn(
               "h-auto min-w-0 shrink justify-start border-0 p-0 leading-normal font-normal hover:bg-transparent",
               HIT_AREA_OF_HOST,
+              HOST_PRESS_FEEDBACK.control,
             )}
             onClick={open.onOpen}
           >

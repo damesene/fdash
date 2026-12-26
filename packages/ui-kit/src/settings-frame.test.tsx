@@ -52,7 +52,12 @@ function Example({ onClose }: { readonly onClose: () => void }) {
         id: detail ? "detail" : current,
         title: query === "" ? (detail ? "Detail" : item.label) : `Results for ${query}`,
         back: detail ? { label: "Back to Plugins", onBack: () => setDetail(false) } : undefined,
-        scope: <span>Everywhere</span>,
+        scope: {
+          label: "Values for",
+          options: [{ id: "everywhere", label: "Everywhere" }],
+          value: "everywhere",
+          onSelect: () => undefined,
+        },
         content: (
           <button type="button" onClick={() => setDetail(true)}>
             Content of {current}

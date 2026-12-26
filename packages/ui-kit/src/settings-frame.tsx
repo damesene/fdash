@@ -7,6 +7,7 @@ import { FOCUS_RING } from "./focus-ring.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
 import { useKeptScroll, useScrollPlace } from "./kept-scroll.ts";
+import { SegmentedChoice, type SegmentedChoiceProps } from "./segmented-choice.tsx";
 import { type SettingsFrameItem, SettingsNav } from "./settings-nav.tsx";
 import { SettingsSearch, type SettingsSearchProps } from "./settings-search.tsx";
 import { useInputDensity, usePortalContainer } from "./ui-root.tsx";
@@ -30,7 +31,7 @@ export interface SettingsFramePage {
   /** Beside the heading: a button or a switch of the page. */
   readonly end?: ReactNode;
   /** Whose values the page shows ("Everywhere", "Phone"): beside the heading, or below it over the whole width. */
-  readonly scope?: ReactNode;
+  readonly scope?: Omit<SegmentedChoiceProps, "fill"> | undefined;
   readonly content: ReactNode;
 }
 
@@ -243,12 +244,16 @@ export function SettingsFrame(props: SettingsFrameProps) {
                     {narrow && searching ? null : (
                       <>
                         {page.end}
-                        {narrow ? null : page.scope}
+                        {narrow || page.scope === undefined ? null : <SegmentedChoice {...page.scope} />}
                         {close}
                       </>
                     )}
                   </div>
-                  {narrow && page.scope !== undefined ? <div className="px-4 pt-2">{page.scope}</div> : null}
+                  {narrow && page.scope !== undefined ? (
+                    <div className="px-4 pt-2">
+                      <SegmentedChoice {...page.scope} fill />
+                    </div>
+                  ) : null}
                   {page.subtitle === undefined ? null : (
                     <div className={cn("text-sm text-muted-fg", narrow ? "px-4 pt-2" : "truncate px-5 pb-2")}>
                       {page.subtitle}

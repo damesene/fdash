@@ -9,6 +9,7 @@ import { PluginSettings } from "./plugin-settings.tsx";
 import type { PluginsPageModules } from "./plugins-page.tsx";
 import { ShortcutsPage, type ShortcutsPageProps } from "./shortcuts-page.tsx";
 import type { PluginsPageState } from "./use-plugins-page.ts";
+import type { SettingsSaver } from "./use-settings-saver.ts";
 import type { SettingsFound } from "./use-settings-search.ts";
 
 export interface SearchResultsProps {
@@ -16,6 +17,7 @@ export interface SearchResultsProps {
   readonly rows: Omit<AppSettingRowsProps, "category" | "only" | "title">;
   readonly shortcuts: Omit<ShortcutsPageProps, "only">;
   readonly plugins: PluginsPageState;
+  readonly saver: SettingsSaver;
   readonly modules: Pick<PluginsPageModules, "installedPlugin">;
   readonly formats: Formatters;
   readonly onOpen: (category: SettingsCategoryId, pluginId?: string) => void;
@@ -64,7 +66,13 @@ export function SearchResults({ found, onOpen, ...props }: SearchResultsProps) {
           {page.plugins
             .filter((plugin) => found.pluginsWithRows.has(plugin.id))
             .map((plugin) => (
-              <PluginSettings key={plugin.id} plugin={plugin} saver={props.rows.saver} only={found.rows} />
+              <PluginSettings
+                key={plugin.id}
+                plugin={plugin}
+                scope={props.rows.settings.scope}
+                saver={props.saver}
+                only={found.rows}
+              />
             ))}
         </>
       ) : null}
