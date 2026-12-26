@@ -28,6 +28,7 @@ export {
   type TaskFiles,
   type TaskHandler,
 } from "./define-plugin.ts";
+export { editedFile, expectedFile, type FileReader, filePart, fileReader, newPiece } from "./file-edit.ts";
 export type * from "./generated/runtime-types.ts";
 export type { OperationContext, OperationHandler, OperationOutputs } from "./operation-support.ts";
 export { errorCodeOf, pluginError } from "./plugin-error.ts";
