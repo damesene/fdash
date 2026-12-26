@@ -95,15 +95,17 @@ export class TextWindow {
       await this.goTo({ byte: end, fraction: 1 });
       return end;
     }
-    const loaded = () => this.#view.blocks.at(-1)?.to ?? 0;
-    let [before, reached] = [0, loaded()];
-    do {
-      before = reached;
-      await this.fill();
-      reached = loaded();
+    let reached = 0;
+    let isMore = true;
+    // To the end known at the start: not on and on with a file that grows faster than it is read.
+    while (isMore) {
+      // Text under the view may be loaded already, and more is only read when the view is near its end.
+      reached = this.#view.blocks.at(-1)?.to ?? 0;
       this.#view.moveTo({ byte: reached, y: 0 });
-      // Not on and on with a file that grows faster than it is read.
-    } while (reached > before && reached < end);
+      if (reached >= end) break;
+      await this.fill();
+      isMore = (this.#view.blocks.at(-1)?.to ?? 0) > reached;
+    }
     return reached;
   }
 

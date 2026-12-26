@@ -155,6 +155,21 @@ describe("TextWindow", () => {
     expect(loaded()).toBeLessThanOrEqual(1024 * 1024);
   });
 
+  it("goes to the end also when text under the view is loaded already", async () => {
+    const file = TestFile.numbered(1_000_000);
+    const { bytes, view, window } = await shown(file);
+    await window.goToEnd();
+    file.size = 1_001_000 * LINE_BYTES;
+    file.version += "+";
+    await bytes.refresh();
+    await window.fill();
+    file.size = 1_003_000 * LINE_BYTES;
+    file.version += "+";
+    await bytes.refresh();
+    expect(await window.goToEnd()).toBe(1_003_000 * LINE_BYTES);
+    expect(view.seen.at(-1)).toBe(numberedLine(1_003_000));
+  });
+
   it("goes to the next place before all is read ahead", async () => {
     const pauses: (() => void)[] = [];
     const pause = () => new Promise<void>((resolve) => pauses.push(resolve));
