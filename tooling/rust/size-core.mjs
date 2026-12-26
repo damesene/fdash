@@ -15,6 +15,9 @@ const map = join(target, "fdash-server.map");
 /** What stands in the map but not in the file, or belongs to no crate. */
 const SKIPPED = new Set([".bss", ".pdata"]);
 
+/** Smaller rows are not printed. */
+const SMALLEST = 1000;
+
 function build() {
   const args = ["rustc", "--release", "--locked", "--package", "fdash-server", "--bin", "fdash-server"];
   const { status } = spawnSync(
@@ -79,7 +82,7 @@ function print(now, before) {
   console.log(`${kilobytes(now.executable)} kB  the executable`);
   if (before) console.log(`${kilobytes(now.executable - before.executable)} kB  more than before`);
   for (const { crate, size, grown } of rows)
-    if (before ? grown !== 0 : size > 0)
+    if (Math.abs(before ? grown : size) >= SMALLEST)
       console.log(`${kilobytes(size)} kB ${before ? `${kilobytes(grown)} kB` : ""}  ${crate}`);
 }
 

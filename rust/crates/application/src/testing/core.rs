@@ -7,18 +7,16 @@ use fdash_json::{Json, JsonObject};
 
 use super::{
     FakeArchiveFactory, FakeClock, FakeJobScheduler, FakePluginAdmin, FakePluginHosts,
-    FakeRepositoryClient, FakeRestartControl, FakeTextScanner, FakeUrlSigner, FakeWorkerPool,
-    FixedAccessPolicy, InMemoryJobRepository, InMemoryPlanStore, InMemoryPluginAssetReader,
-    InMemoryPluginIndexStore, InMemoryPluginKvStore, InMemoryPluginPackageManager,
-    InMemoryPluginSettingsRepository, InMemoryRenditionCache, InMemoryRootRegistry,
-    InMemoryUserDataStore, InMemoryUserSettingsRepository, InMemoryVfs, RecordingEventPublisher,
-    RecordingLogger, SequentialIds, TEST_REPOSITORY_URL, TestTasks, test_path,
+    FakeRestartControl, FakeTextScanner, FakeUrlSigner, FakeWorkerPool, FixedAccessPolicy,
+    InMemoryJobRepository, InMemoryPlanStore, InMemoryPluginAssetReader, InMemoryPluginKvStore,
+    InMemoryPluginPackageManager, InMemoryPluginSettingsRepository, InMemoryRenditionCache,
+    InMemoryRootRegistry, InMemoryUserDataStore, InMemoryUserSettingsRepository, InMemoryVfs,
+    RecordingEventPublisher, RecordingLogger, SequentialIds, TestTasks, test_path,
 };
 use crate::jobs::{JobCoordinator, JobCoordinatorDeps, JobCoordinatorLimits};
 use crate::mounts::{RootResolver, RootResolverOptions};
-use crate::plugins::{PluginHostOffer, PluginStore};
+use crate::plugins::PluginStore;
 use crate::ports::{UserDataKey, UserDataShape};
-use crate::repositories::{PluginRepositories, PluginRepositoriesDeps, RepositorySource};
 use crate::screens::{PluginScreens, PluginScreensDeps};
 use crate::use_cases::{UseCaseDeps, UseCaseLimits, UseCases};
 
@@ -50,9 +48,6 @@ pub struct TestCore {
     pub plugins: Arc<FakePluginAdmin>,
     pub plugin_hosts: Arc<FakePluginHosts>,
     pub packages: Arc<InMemoryPluginPackageManager>,
-    /// What the repository `fdash` answers.
-    pub repository_client: Arc<FakeRepositoryClient>,
-    pub index_store: Arc<InMemoryPluginIndexStore>,
     pub plugin_settings: Arc<InMemoryPluginSettingsRepository>,
     pub plugin_kv: Arc<InMemoryPluginKvStore>,
     pub plugin_assets: Arc<InMemoryPluginAssetReader>,
@@ -134,8 +129,6 @@ impl TestCore {
             plugins: Arc::default(),
             plugin_hosts,
             packages: Arc::default(),
-            repository_client: Arc::default(),
-            index_store: Arc::default(),
             plugin_settings: Arc::default(),
             plugin_kv: Arc::default(),
             plugin_assets: Arc::default(),
@@ -186,7 +179,6 @@ impl TestCore {
             plugins: self.plugins.clone(),
             plugin_hosts: self.plugin_hosts.clone(),
             packages: Some(self.packages.clone()),
-            repositories: Some(Arc::new(self.repositories())),
             plugin_settings: self.plugin_settings.clone(),
             plugin_store: Arc::new(plugin_store),
             plugin_assets: self.plugin_assets.clone(),
@@ -195,25 +187,6 @@ impl TestCore {
             text_scanner: self.text_scanner.clone(),
             job_plugins: self.plugins.clone(),
         }
-    }
-
-    /// One repository, `fdash`; plugins may need the API 0.6 and the capability `tasks`.
-    pub fn repositories(&self) -> PluginRepositories {
-        PluginRepositories::new(PluginRepositoriesDeps {
-            sources: vec![RepositorySource {
-                id: "fdash".to_owned(),
-                url: TEST_REPOSITORY_URL.to_owned(),
-                is_standard: true,
-            }],
-            client: self.repository_client.clone(),
-            store: self.index_store.clone(),
-            clock: self.clock.clone(),
-            logger: self.logger.clone(),
-            offer: PluginHostOffer {
-                api_versions: vec!["0.6.0".to_owned()],
-                capabilities: vec!["tasks".to_owned()],
-            },
-        })
     }
 
     pub fn use_cases(&self) -> UseCases {

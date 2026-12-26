@@ -6,7 +6,15 @@ import { repoPath } from "./repo-path.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 /** Everything that builds, tests or ships the Rust core. */
-const PLACES = [".github", "Dockerfile", "package.json", "rust/Cargo.toml", "rust/crates", "tooling"];
+const PLACES = [
+  ".github",
+  "Dockerfile",
+  "package.json",
+  "rust/Cargo.toml",
+  "rust/crates",
+  "rust/modules",
+  "tooling",
+];
 const SKIPPED = /(^|\/)(node_modules|dist|target)(\/|$)|^tooling\/architecture\//;
 const COMMANDS = /(\.(toml|yml|yaml|json|mjs|js|ts|sh)|\/Dockerfile|^Dockerfile)$/;
 /** Declares the feature, and checks it without building an executable. */

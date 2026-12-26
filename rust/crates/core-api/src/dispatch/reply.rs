@@ -1,11 +1,13 @@
 //! The answer of a handler, written once as JSON text.
 
+use std::fmt;
+
 use bytes::Bytes;
 use fdash_contracts::Wire;
 use fdash_json::Json;
 
 /// What a handler answers: a value of the contracts, or nothing for a route without a response body.
-pub(crate) struct Reply {
+pub struct Reply {
     body: Option<Box<dyn Body>>,
     revision: Option<u64>,
 }
@@ -26,8 +28,17 @@ impl<T: Wire + Send> Body for T {
     }
 }
 
+impl fmt::Debug for Reply {
+    /// Without the body, which may be large and is the user's.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut fields = formatter.debug_struct("Reply");
+        fields.field("revision", &self.revision);
+        fields.finish_non_exhaustive()
+    }
+}
+
 impl Reply {
-    pub(crate) fn new(body: impl Wire + Send + 'static) -> Self {
+    pub fn new(body: impl Wire + Send + 'static) -> Self {
         Self {
             body: Some(Box::new(body)),
             revision: None,
@@ -35,14 +46,14 @@ impl Reply {
     }
 
     /// An answer that carries a `revision` (the `ETag` over HTTP).
-    pub(crate) fn revised(body: impl Wire + Send + 'static, revision: u64) -> Self {
+    pub fn revised(body: impl Wire + Send + 'static, revision: u64) -> Self {
         Self {
             revision: Some(revision),
             ..Self::new(body)
         }
     }
 
-    pub(crate) fn empty() -> Self {
+    pub fn empty() -> Self {
         Self {
             body: None,
             revision: None,

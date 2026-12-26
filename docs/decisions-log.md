@@ -1100,4 +1100,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: An open preview closes with a message when its plan was started or discarded elsewhere. Reason: its Run could only be refused.
 - 2026-12-26: A move of a described screen does not carry what could be undone in its fields, and one that failed forgets it. Reason: the browser keeps the undo of a field for itself, and without it the session cannot tell whose text comes back.
 - 2026-12-26: The limit of the core's executable is an alarm that own code of an approved feature may raise, by the rule in `docs/releasing.md` "When the core gets larger". Owner decision (ADR-0056); it stays 33 MB for now.
+- 2026-12-26: `rust/Cargo.toml` has no pattern for `modules/*` in `members`. Reason: cargo refuses a pattern without a match, so removing the last module would break the workspace; the crates are members because the server depends on them.
 - 2026-12-26: `pnpm size:core` works on Windows only. Reason: it reads the map of Microsoft's linker, and the Windows build is the largest.

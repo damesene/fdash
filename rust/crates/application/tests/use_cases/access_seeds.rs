@@ -15,8 +15,7 @@ use fdash_application::ports::{
 };
 use fdash_application::screens::NewScreen;
 use fdash_application::testing::{
-    FixedAccessPolicy, InMemoryPluginPackageManager, TestCore, indexed_plugin, offered_version,
-    plugin_index, test_manifest, test_path,
+    FixedAccessPolicy, InMemoryPluginPackageManager, TestCore, test_manifest, test_path,
 };
 use fdash_application::use_cases::PluginCommandOutcome;
 use fdash_domain::{
@@ -64,15 +63,7 @@ fn new_job(id: &str) -> NewJob {
 pub(crate) fn seeded(access: FixedAccessPolicy) -> PluginCore {
     let mut core = TestCore::new(access);
     let mut packages = InMemoryPluginPackageManager::default();
-    packages.packages = [
-        (NEW_PACKAGE.to_owned(), test_manifest("newplug")),
-        ("tidy-1.0.0.fdplug".to_owned(), test_manifest("tidy")),
-    ]
-    .into();
-    core.index_store.seed(plugin_index(vec![indexed_plugin(
-        "tidy",
-        vec![offered_version("1.0.0", "^0.6.0")],
-    )]));
+    packages.packages = [(NEW_PACKAGE.to_owned(), test_manifest("newplug"))].into();
     packages.installed = Mutex::new([(PLUGIN.to_owned(), "1.0.0".to_owned())].into());
     core.packages = Arc::new(packages);
     let location = format!("/plugins/{PLUGIN}");

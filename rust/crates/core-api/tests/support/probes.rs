@@ -265,13 +265,6 @@ fn plugin_probe(name: RouteName) -> Probe {
             .params(&plugin)
             .body(r#"{"values":{"greeting":"Hi"}}"#)
             .revision(0),
-        RouteName::ListPluginRepositories => probe.listed("repositories"),
-        RouteName::RefreshPluginRepository => {
-            probe.params(r#"{"id":"fdash"}"#).body(r#"{"when":"now"}"#)
-        }
-        RouteName::DownloadPlugin => probe
-            .params(r#"{"id":"fdash"}"#)
-            .body(r#"{"pluginId":"tidy","version":"1.0.0"}"#),
         RouteName::InvokePluginCommand => probe
             .params(&format!(r#"{{"id":"{PLUGIN}","commandId":"{COMMAND}"}}"#))
             .body(r#"{"selection":[{file}],"layout":"dual","pointer":"fine"}"#),

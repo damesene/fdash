@@ -29,6 +29,7 @@ export function coreBuilds(repo: string, signal: AbortSignal): CoreBuilds {
     sources: [
       ...host,
       { path: join(repo, "rust/crates"), recursive: true, files: /\.(?:rs|toml|json|sql|html)$/ },
+      { path: join(repo, "rust/modules"), recursive: true, files: /\.(?:rs|toml|json|sql|html)$/ },
       { path: join(repo, "rust"), recursive: false, files: CARGO_FILES },
     ],
     async build() {

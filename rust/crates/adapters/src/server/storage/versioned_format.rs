@@ -16,19 +16,19 @@ use super::whole_number;
 ///   the format, so that startup can stop with a clear message or, for an interrupted job, mark it not
 ///   resumable with that explanation.
 #[derive(Debug)]
-pub(in crate::server) struct VersionedFormat {
-    pub(in crate::server) name: &'static str,
+pub struct VersionedFormat {
+    pub name: &'static str,
     /// Checks the current version, without the field `schemaVersion`.
-    pub(in crate::server) schema: &'static Schema,
-    pub(in crate::server) current_version: u64,
-    pub(in crate::server) migrations: &'static [Migration],
+    pub schema: &'static Schema,
+    pub current_version: u64,
+    pub migrations: &'static [Migration],
 }
 
 /// Turns a document of version `from` (without `schemaVersion`) into the next version.
 #[derive(Debug)]
-pub(in crate::server) struct Migration {
-    pub(in crate::server) from: u64,
-    pub(in crate::server) migrate: fn(JsonObject) -> JsonObject,
+pub struct Migration {
+    pub from: u64,
+    pub migrate: fn(JsonObject) -> JsonObject,
 }
 
 const VERSION: &str = "schemaVersion";

@@ -10,6 +10,7 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
 | web-core  | `packages/web-core/src/modules/<name>/` (pure state, commands, contributions)                                           | `modules/registry.ts` (`MODULE_REGISTRY`, with the `enabled` flag) and `modules/index.ts` |
 | apps/web  | `apps/web/src/modules/<name>/` (the `WebModule`: strings and an instance with commands, state and UI)                   | `modules/registry.ts` (`WEB_MODULES`)                                                     |
 | contracts | `packages/contracts/src/modules/<name>/` (its `defineUserData` declaration; only a module with per-user data, ADR-0032) | `modules/registry.ts` (`USER_DATA_REGISTRY`) and `modules/index.ts`                       |
+| core      | `rust/modules/<name>/` (a crate: routes, use cases, I/O; only a module with a larger part in the core, ADR-0056)        | `server/src/modules.rs` (`MODULES`), two `Cargo.toml` and `RUST_MODULES`                  |
 
 - A web-core module (`CoreModule`) contributes default keys (merged into `DEFAULT_DESKTOP_KEYMAP`),
   entries of the phone's action bar lists (`withModuleEntries`, placed after a named item, into
@@ -68,8 +69,9 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   (`modules-isolated`). `pnpm check:module-removal <name>` (`tooling/check/module-removal.mjs`)
   copies the tree to `.test-tmp/`, deletes the module's folders, its registry lines and its e2e
   specs (`e2e/*-<name>.spec.ts`, also in `e2e/electron/`) and page objects (`e2e/pages/<name>-*.ts`), generates what
-  Rust has from the contracts (`pnpm gen:rust-contracts`, needed when the module declares user data), and runs the type
-  build, the dependency rules and the unit and web suites on the rest. It does not build the Rust workspace.
+  Rust has from the contracts (`pnpm gen:rust-contracts`), and runs the type
+  build, the dependency rules and the unit and web suites on the rest. Of a module with a part in the core it also deletes the crate, its
+  lines and its conformance cases (`cases/<name>*.ts`, `harness/<name>*.ts`), and runs clippy and the tests of the whole Rust workspace.
 - No file outside a module names its commands: `tooling/architecture/src/module-leaks.test.ts`
   takes the module folders from both registries and the command ids from the web-core modules,
   and fails on a string literal in any other source, test or e2e file that is such an id or starts
@@ -112,8 +114,8 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
 - Plugin repositories (`plugin-repositories`, ADR-0047): web-core `modules/plugin-repositories/` holds what a repository's plugin offers
   (`availablePlugins`: install, update, or replace one from elsewhere), what it says about an installed one (`installedOrigin`), the
   versions to choose from (`versionChoices`) and the texts of problems; apps/web `modules/plugin-repositories/` holds the tab
-  "Available", the check for updates and the update in an installed plugin's entry. The server's half is not a module: the routes
-  `/plugin-repositories` are part of the core.
+  "Available", the check for updates and the update in an installed plugin's entry. Its routes and wire types are in contracts
+  `modules/plugin-repositories/`, its part of the core is the crate `rust/modules/plugin-repositories/` (below).
 - Job times (`job-times`): web-core `modules/job-times/` holds `jobTime` (when a job ran: ended,
   started or created, owner decision 2026-12-21); apps/web `modules/job-times/` adds it to each
   job row's second line through `jobDetail`, written short by `Formatters.shortDate`.
@@ -165,3 +167,28 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
 - Command categories (`command-categories`): assigns plugin commands to groups through
   `pluginCommandGroups` (see [Command categories](plugin-commands.md)); its app half holds only the
   well-known titles.
+
+## The core's part of a module
+
+A module with more in the core than a use case option is a crate `rust/modules/<name>/` (ADR-0056). The first is
+`fdash-plugin-repositories`.
+
+| Inside    | What                                                                                | May use                                                  |
+| --------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `rules/`  | Rules, use cases and the ports they need. No I/O.                                   | `fdash-domain`, `fdash-application`, `fdash-json`        |
+| `wire.rs` | What maps between rules and wire types for both `api/` and `io/`                    | `rules/`, `fdash-contracts`, `fdash-core-api`            |
+| `api/`    | One handler for each route, and the mapping of its DTOs                             | `rules/`, `wire.rs`, `fdash-contracts`, `fdash-core-api` |
+| `io/`     | The implementations of the ports, its state file, what runs in a process of its own | `rules/`, `wire.rs`, `fdash-adapters`, `fdash-os`        |
+| `worker/` | What runs in a job's process (no module has one yet)                                | `rules/`, `wire.rs`, `io/`                               |
+| `lib.rs`  | `pub static MODULE`, the only public item                                           | everything above                                         |
+
+- **What it gives the core** is a `CoreModule` (`fdash-core-api` `modules.rs`): its name, `connect`, which takes the `ModuleParts` of the
+  start (state folder, executable, launcher, clock, access, plugins) and answers its routes, and optionally a `ModuleProcess`, an argument with
+  which the executable runs code of the module instead of the server.
+- **Wired in** with one entry in `MODULES` (`server/src/modules.rs`), a line in `rust/Cargo.toml` and in `server/Cargo.toml`, and one in
+  `RUST_MODULES` (`tooling/architecture/src/rust-workspace.ts`) that names the third-party crates it may use. Nothing else in `rust/crates/` names it.
+- **Contracts** are in `packages/contracts/src/modules/<name>/`; its routes join the API in `MODULE_ROUTES` (`modules/registry.ts`).
+- **State:** a file of its own through `StateDocument` (`fdash-adapters` `server/`), with a version and migrations as every other.
+- **Checked by:** `rust-workspace.test.ts` (only the server depends on modules, and they not on each other), `rust-layers.test.ts` (the table above,
+  each forbidden pair proven), `every_route_is_served_once` in `server/src/modules.rs`, and a test in the module that runs
+  `route_problems` over its routes: under a deny-all policy each is refused and touches nothing, and with an allowing one each works.

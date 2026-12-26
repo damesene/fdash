@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { RestartStateSchema, StagedPluginSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
-import { smallPackage } from "../harness/plugin-repository.ts";
 import { pluginOf, runCommand, sendCommand } from "../harness/plugins.ts";
 import { CSRF, change, refusal } from "../harness/requests.ts";
+import { smallPackage } from "../harness/small-plugin.ts";
 
 const MOVING = JSON.stringify({ version: "1.0.0", upgrade: false });
 const SOURCE = JSON.stringify({ keepData: false });

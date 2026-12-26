@@ -1,11 +1,11 @@
 /**
  * The rules of the Rust workspace that need no compiler (docs/progress/rust-plan.md, sections 2 and
- * 7): who may depend on what, where versions and lints stand, how long a file may be. They read the
+ * 7, and for modules ADR-0056): who may depend on what, where versions and lints stand, how long a file may be. They read the
  * manifests and sources as text, so they run in the unit suite without Rust.
  */
 
 interface CrateRule {
-  /** The folder in `rust/crates/`. */
+  /** The folder in `rust/crates/`, or `modules/<name>`. */
   readonly folder: string;
   readonly workspace: readonly string[];
   readonly thirdParty: readonly string[];
@@ -102,6 +102,32 @@ export const RUST_CRATES: readonly CrateRule[] = [
   }),
 ];
 
+/**
+ * The features that can be removed (ADR-0056), by folder in `rust/modules/`: one line each, with the third-party crates
+ * it uses. Only the server depends on them, and they never depend on each other.
+ */
+export const RUST_MODULES: Readonly<Record<string, readonly string[]>> = {
+  "plugin-repositories": ["async-trait", "bytes", "futures-util", "sha2", "tokio", "ureq"],
+};
+
+const moduleRule = (name: string, thirdParty: readonly string[]): CrateRule =>
+  crate(`modules/${name}`, {
+    workspace: ["adapters", "application", "contracts", "core-api", "domain", "json", "os"],
+    thirdParty,
+    development: ["proptest", "tempfile"],
+  });
+
+function ruleOf(folder: string): CrateRule | undefined {
+  const module = /^modules\/(.+)$/.exec(folder)?.[1];
+  if (module !== undefined) {
+    const thirdParty = RUST_MODULES[module];
+    return thirdParty && moduleRule(module, thirdParty);
+  }
+  const rule = RUST_CRATES.find((entry) => entry.folder === folder);
+  if (folder !== "server" || rule === undefined) return rule;
+  return { ...rule, workspace: [...rule.workspace, ...Object.keys(RUST_MODULES)] };
+}
+
 /** The one crate that may hold `unsafe` code, and so repeats the lint table (ADR-0040, 6). */
 const UNSAFE_CRATE = "os";
 /** Crates under Apache-2.0: `contracts` as `packages/contracts`, and what it needs (ADR-0030). */
@@ -143,8 +169,8 @@ function dependencies(manifest: string, kind: "dependencies" | "dev-dependencies
 
 /** What a crate's manifest breaks; `workspace` is the text of `rust/Cargo.toml`. */
 export function manifestViolations(folder: string, manifest: string, workspace: string): string[] {
-  const rule = RUST_CRATES.find((entry) => entry.folder === folder);
-  if (rule === undefined) return [`${folder}: not in RUST_CRATES (the plan, section 2)`];
+  const rule = ruleOf(folder);
+  if (rule === undefined) return [`${folder}: not in RUST_CRATES or RUST_MODULES`];
   const allowed = [...rule.workspace.map((name) => `fdash-${name}`), ...rule.thirdParty];
   const production = dependencies(manifest, "dependencies");
   const development = dependencies(manifest, "dev-dependencies");
@@ -209,7 +235,7 @@ export function rustCodeLines(source: string): number {
   return count;
 }
 
-/** What a source file breaks; `path` is relative to `rust/crates/`, with `/`. */
+/** What a source file breaks; `path` is relative to `rust/crates/`, or `modules/<name>/...`, with `/`. */
 export function sourceViolations(path: string, source: string): string[] {
   const found: string[] = [];
   if (source.includes(EM_DASH)) found.push(`${path}: em dash`);

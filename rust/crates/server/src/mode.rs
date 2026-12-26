@@ -3,8 +3,10 @@
 use std::ffi::OsString;
 
 use fdash_adapters::plugins::{COMPILER_ARGUMENT, WasmPluginArgs};
-use fdash_adapters::repositories::FETCHER_ARGUMENT;
+use fdash_core_api::modules::ModuleProcess;
 use fdash_domain::JobId;
+
+use crate::modules::module_process;
 
 /// What the process is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,8 +22,8 @@ pub enum Mode {
     Plugin(WasmPluginArgs),
     /// With `--fdash-compile-plugin` alone, as the core starts the compiler of one WebAssembly plugin.
     Compiler,
-    /// With `--fdash-fetch-plugin` alone, as the core starts the process that asks a plugin repository (ADR-0047).
-    Fetcher,
+    /// With the argument of a module alone, as the module starts a process of its own (ADR-0056).
+    Module(&'static ModuleProcess),
 }
 
 const JOB_ARGUMENT: &str = "--fdash-job=";
@@ -49,11 +51,12 @@ impl Mode {
             [] => Ok(Self::Server),
             [argument] if argument == DESKTOP_ARGUMENT => Ok(Self::Desktop),
             [argument] if argument == COMPILER_ARGUMENT => Ok(Self::Compiler),
-            [argument] if argument == FETCHER_ARGUMENT => Ok(Self::Fetcher),
             [argument] => {
-                let id = argument
-                    .to_str()
-                    .and_then(|text| text.strip_prefix(JOB_ARGUMENT));
+                let argument = argument.to_str();
+                if let Some(process) = argument.and_then(module_process) {
+                    return Ok(Self::Module(process));
+                }
+                let id = argument.and_then(|text| text.strip_prefix(JOB_ARGUMENT));
                 let job_id = id
                     .and_then(|id| JobId::parse(id).ok())
                     .ok_or_else(unknown)?;
@@ -80,7 +83,6 @@ mod tests {
         assert_eq!(mode(&[]), Some(Mode::Server));
         assert_eq!(mode(&["desktop"]), Some(Mode::Desktop));
         assert_eq!(mode(&["--fdash-compile-plugin"]), Some(Mode::Compiler));
-        assert_eq!(mode(&["--fdash-fetch-plugin"]), Some(Mode::Fetcher));
         let job_id = JobId::parse("job-1").unwrap();
         assert_eq!(mode(&["--fdash-job=job-1"]), Some(Mode::Worker { job_id }));
     }
@@ -93,7 +95,6 @@ mod tests {
             &["worker"],
             &["desktop", "more"],
             &["--fdash-compile-plugin", "more"],
-            &["--fdash-fetch-plugin", "more"],
             &["--fdash-job=job-1", "more"],
             &["--fdash-plugin=p"],
             &[

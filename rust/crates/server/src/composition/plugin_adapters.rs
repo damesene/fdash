@@ -21,14 +21,10 @@ use fdash_application::ports::{
     PluginPackageManager, PluginSettingsRepository, PluginStateRepository, ProcessLauncher,
     UrlSigner,
 };
-use fdash_application::repositories::PluginRepositories;
 use fdash_contracts::{
     FdashConfig, PLUGIN_API_VERSIONS, PLUGIN_CAPABILITIES, WITHDRAWN_PLUGIN_CAPABILITIES,
 };
 use fdash_wasm_host::compatibility;
-
-use super::plugin_repositories::{RepositoryParts, plugin_repositories};
-use crate::environment::TestRepository;
 
 /// The shortest wait for a host's first answer: loading a plugin takes longer than a call to it.
 const SHORTEST_HANDSHAKE: Duration = Duration::from_secs(10);
@@ -56,7 +52,6 @@ pub(super) struct PluginSources<'start> {
     pub(super) launcher: Arc<dyn ProcessLauncher>,
     pub(super) kv: Arc<dyn PluginKvStore>,
     pub(super) settings: Arc<dyn PluginSettingsRepository>,
-    pub(super) test_repository: Option<TestRepository>,
     pub(super) clock: Arc<dyn Clock>,
     pub(super) logger: Arc<dyn Logger>,
 }
@@ -75,8 +70,6 @@ pub(super) struct PluginAdapters {
     pub(super) url_signer: Arc<dyn UrlSigner>,
     /// Installs, upgrades and removes packages (brief 8.4).
     pub(super) packages: Arc<dyn PluginPackageManager>,
-    /// Where plugins can be downloaded from (ADR-0047).
-    pub(super) repositories: Arc<PluginRepositories>,
     /// Plugin key-value data, deleted with a removal that asks for it.
     pub(super) kv: Arc<dyn PluginKvStore>,
     /// Reads and changes that data under its limits, for plugin code and plugin pages.
@@ -115,20 +108,10 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         launcher,
         kv,
         settings,
-        test_repository,
         clock,
         logger,
     } = sources;
     let offer = offer();
-    let repositories = plugin_repositories(RepositoryParts {
-        state_dir,
-        executable: executable.clone(),
-        launcher: Arc::clone(&launcher),
-        clock: Arc::clone(&clock),
-        logger: Arc::clone(&logger),
-        offer: offer.clone(),
-        test_repository,
-    });
     let hello = SandboxHello {
         host_version: version,
         api_versions: offer.api_versions.clone(),
@@ -191,7 +174,6 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         assets: Arc::new(FsPluginAssetReader),
         url_signer: Arc::new(RotatingUrlSigner::new(clock)),
         packages: Arc::new(packages),
-        repositories: Arc::new(repositories),
         kv,
         store,
         settings,

@@ -8,7 +8,7 @@ use fdash_contracts::{
 use fdash_json::{Json, JsonObject, WireText};
 
 /// `z.string()`.
-pub(in crate::server) static TEXT: Schema = Schema::Text {
+pub static TEXT: Schema = Schema::Text {
     format: None,
     checks: &[],
 };
@@ -20,7 +20,7 @@ pub(in crate::server) static STORED_VALUES: Schema = Schema::Record {
 };
 
 /// `z.string().min(1)`.
-pub(in crate::server) static NOT_EMPTY: Schema = Schema::Text {
+pub static NOT_EMPTY: Schema = Schema::Text {
     format: None,
     checks: &[TextCheck::Length(LengthCheck {
         bound: Bound::Min,
@@ -30,7 +30,7 @@ pub(in crate::server) static NOT_EMPTY: Schema = Schema::Text {
 };
 
 /// `z.int().nonnegative()`.
-pub(in crate::server) static WHOLE: Schema = Schema::Number {
+pub static WHOLE: Schema = Schema::Number {
     whole: true,
     checks: &[from_zero(true)],
 };
@@ -50,7 +50,7 @@ pub(in crate::server) const fn from_zero(inclusive: bool) -> NumberCheck {
 }
 
 /// `z.array(item)`.
-pub(in crate::server) const fn list(item: &'static Schema) -> Schema {
+pub const fn list(item: &'static Schema) -> Schema {
     Schema::List { item, checks: &[] }
 }
 
@@ -81,6 +81,7 @@ pub(in crate::server) const fn optional(name: &'static str, schema: &'static Sch
 /// An object of a stored format: for each field whether it is `required` or `optional`, its names in
 /// Rust and in the JSON, its type and its schema. Unknown fields are left out when it is read. Constants
 /// in brackets (`["kind" = "transfer"]`) are written first.
+#[macro_export]
 macro_rules! stored_object {
     ($(#[$meta:meta])* $vis:vis struct $type:ident $([$($constant:literal = $text:literal),+])? {
         $($kind:ident $field:ident $name:literal: $value:ty = $schema:expr),+ $(,)?
@@ -88,7 +89,7 @@ macro_rules! stored_object {
         $(#[$meta])*
         #[derive(Debug, Clone, PartialEq)]
         $vis struct $type {
-            $($vis $field: stored_object!(@type $kind $value)),+
+            $($vis $field: $crate::stored_object!(@type $kind $value)),+
         }
 
         impl fdash_contracts::Contract for $type {
@@ -96,7 +97,7 @@ macro_rules! stored_object {
                 static SCHEMA: fdash_contracts::Schema = fdash_contracts::Schema::Object {
                     fields: &[$(fdash_contracts::Field {
                         name: $name,
-                        required: stored_object!(@required $kind),
+                        required: $crate::stored_object!(@required $kind),
                         schema: $schema,
                     }),+],
                     others: fdash_contracts::OtherFields::Dropped,
@@ -107,14 +108,14 @@ macro_rules! stored_object {
 
         impl fdash_contracts::Wire for $type {
             fn read(json: fdash_json::Json) -> Result<Self, fdash_contracts::ReadError> {
-                let mut fields = $crate::server::storage::stored::StoredFields::of(json)?;
+                let mut fields = $crate::server::stored::StoredFields::of(json)?;
                 Ok(Self { $($field: fields.$kind($name)?),+ })
             }
 
             fn write<S: fdash_json::JsonSink>(&self, sink: &mut S) {
                 sink.begin_object();
                 $($(sink.str_key($constant); sink.str($text);)+)?
-                $(stored_object!(@write $kind sink, $name, &self.$field);)+
+                $($crate::stored_object!(@write $kind sink, $name, &self.$field);)+
                 sink.end_object();
             }
         }
@@ -129,16 +130,17 @@ macro_rules! stored_object {
     };
     (@write optional $sink:ident, $name:literal, $value:expr) => {
         if let Some(value) = $value {
-            stored_object!(@write required $sink, $name, value);
+            $crate::stored_object!(@write required $sink, $name, value);
         }
     };
 }
 
 /// The fields of an object while a stored value is made of them.
-pub(in crate::server) struct StoredFields(Vec<(WireText, Json)>);
+#[derive(Debug)]
+pub struct StoredFields(Vec<(WireText, Json)>);
 
 impl StoredFields {
-    pub(in crate::server) fn of(json: Json) -> Result<Self, ReadError> {
+    pub fn of(json: Json) -> Result<Self, ReadError> {
         let Json::Object(object) = json else {
             return Err(ReadError {
                 expected: "an object",
@@ -147,17 +149,11 @@ impl StoredFields {
         Ok(Self(object.into_iter().collect()))
     }
 
-    pub(in crate::server) fn required<T: Wire>(
-        &mut self,
-        name: &'static str,
-    ) -> Result<T, ReadError> {
+    pub fn required<T: Wire>(&mut self, name: &'static str) -> Result<T, ReadError> {
         self.optional(name)?.ok_or(ReadError { expected: name })
     }
 
-    pub(in crate::server) fn optional<T: Wire>(
-        &mut self,
-        name: &'static str,
-    ) -> Result<Option<T>, ReadError> {
+    pub fn optional<T: Wire>(&mut self, name: &'static str) -> Result<Option<T>, ReadError> {
         let place = self.0.iter().position(|(key, _)| *key == name);
         let value = place.map(|place| self.0.swap_remove(place).1);
         value.map(T::read).transpose()

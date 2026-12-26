@@ -17,6 +17,7 @@ use super::prepare::ApiRequest;
 use super::reply::Answer;
 use crate::events::{EventSession, EventSink, EventSource};
 use crate::mapping::OsPaths;
+use crate::modules::ModuleRoute;
 use crate::streams::{StreamRequest, StreamResponse, respond};
 
 /// The wired core and the facts of this deployment.
@@ -32,6 +33,8 @@ pub struct CoreApiParts {
     pub mounts: RootResolver,
     /// The declared per-user data keys; values are checked with them.
     pub user_data: &'static [&'static UserDataDefinition],
+    /// The routes of modules (ADR-0056).
+    pub modules: Vec<ModuleRoute>,
     /// A limit that a client checks before it asks (`GET /me`).
     pub max_upload_bytes: u64,
     /// Build version of the deployed application.
@@ -65,6 +68,7 @@ impl CoreApi {
             events: parts.events,
             mounts: parts.mounts,
             user_data: parts.user_data,
+            modules: parts.modules,
             max_upload_bytes: parts.max_upload_bytes,
             version: parts.version,
             start_id: parts.start_id,

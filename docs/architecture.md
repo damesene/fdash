@@ -64,7 +64,11 @@ category.
 | `fdash-wasm-host`      | Runs and compiles WebAssembly plugins in wasmtime (ADR-0042).                                           |
 | `fdash-server`         | The executable: composition, HTTP and WebSocket transport, desktop core, worker, WebAssembly plugins.   |
 
-The files of these crates belong to domains too: files, settings, jobs, plugins, and what all of them share. `rust-domains.ts` beside
+A feature of the core that can be removed is a crate of its own in `rust/modules/<name>/` (ADR-0056), with the layers as folders inside:
+`rules/` (rules, use cases and ports; no I/O), `wire.rs`, `api/` and `io/`. Only `fdash-server` depends on it. So far that is
+`fdash-plugin-repositories`. How one is built and wired in: [Features are modules](architecture/modules.md).
+
+The files of the crates above belong to domains too: files, settings, jobs, plugins, and what all of them share. `rust-domains.ts` beside
 `RUST_CRATES` says which file belongs where and which domain may use which. The places that break it are listed in its test, and the
 list may only get shorter.
 
@@ -116,7 +120,7 @@ What each crate and package contains in detail: [architecture/packages.md](archi
   incompatible API major version (ADR-0015).
 - Mutating routes accept `Idempotency-Key`; the core API replays the stored outcome of a repeat
   (ADR-0017). Every use case checks `AccessPolicy` (ADR-0016); the core API's tests run every route
-  under a deny-all policy (`tests/api/dispatcher.rs`).
+  under a deny-all policy (`tests/api/dispatcher.rs`), and each module of the core its own (`route_problems`).
 - Paths cross HTTP as structured DTOs in bodies and as escaped text in query strings; mapping is in
   `fdash-core-api` (`mapping/`, `wire/`).
 - Mutating HTTP routes require `X-Fdash: 1` and a matching `Origin` (the full origin of

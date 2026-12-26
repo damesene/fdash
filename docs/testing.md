@@ -137,6 +137,11 @@ cargo it fails and says how to get it. CI runs it on Linux and Windows with `--a
 the lints (`--part lints`) beside the tests (`--part tests`), which compile nothing in common. The rules
 that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
 
+A module of the core (`rust/modules/<name>/`, ADR-0056) has its tests in its own crate, so `cargo test -p fdash-<name>` runs all of them but the
+conformance cases. Its routes are tested through the real dispatcher with `module_api`, and one test runs `route_problems` over them
+(`fdash-core-api`, feature `testing`): each needs a request that works, and is refused under a deny-all policy. Its layers are proven by
+`rust-layers.test.ts`; the domains of the other crates by `rust-domains.test.ts`, whose list of wrong imports may only get shorter.
+
 Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What the
 TypeScript code answers is in `rust/vectors/`, one JSON list per line, and Rust tests replay it. The vectors of the
 contracts are generated (`pnpm gen:rust-contracts`), and a test fails when they are stale; for a thorough run,
@@ -254,22 +259,22 @@ proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
-| Cases                                               | What they prove                                                                                                                                                                                          |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `intruder`                                          | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
-| `plugin-tasks`                                      | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds); one a page started                                                                    |
-| `plugin-isolation`                                  | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
-| `plugin-unfinished-change`                          | A plugin whose last change is not finished does not run and takes no other one before a restart                                                                                                          |
-| `builtin-archive-zip`                               | The zip plugin as it ships: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                  |
-| `builtin-renditions`                                | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
-| `plugin-package`                                    | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
-| `bundled-host`                                      | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
-| `plugin-host-functions`                             | The store by prefix, the log, a file read only in part                                                                                                                                                   |
-| `plugin-changes`                                    | A small package installed, replaced and removed, each at the restart, and each cancelled                                                                                                                 |
-| `plugin-repositories`, `plugin-repository-failures` | A plugin repository on this machine: install, update, another version, data of another source; 404, nobody there, broken lists, a wrong size or checksum, a killed download                              |
-| `movie-organizer`                                   | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
-| `text-scans`                                        | Lines found by number and place, and a text searched and counted, in a file of many steps, in an archive, through a link and after it grew; tokens of the right kind only; no job and no process left    |
-| `plugin-pages`                                      | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
+| Cases                                                 | What they prove                                                                                                                                                                                          |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intruder`                                            | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
+| `plugin-tasks`                                        | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds); one a page started                                                                    |
+| `plugin-isolation`                                    | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
+| `plugin-unfinished-change`                            | A plugin whose last change is not finished does not run and takes no other one before a restart                                                                                                          |
+| `builtin-archive-zip`                                 | The zip plugin as it ships: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                  |
+| `builtin-renditions`                                  | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
+| `plugin-package`                                      | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
+| `bundled-host`                                        | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
+| `plugin-host-functions`                               | The store by prefix, the log, a file read only in part                                                                                                                                                   |
+| `plugin-changes`                                      | A small package installed, replaced and removed, each at the restart, and each cancelled                                                                                                                 |
+| `plugin-repositories`, `plugin-repositories-failures` | A plugin repository on this machine: install, update, another version, data of another source; 404, nobody there, broken lists, a wrong size or checksum, a killed download                              |
+| `movie-organizer`                                     | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `text-scans`                                          | Lines found by number and place, and a text searched and counted, in a file of many steps, in an archive, through a link and after it grew; tokens of the right kind only; no job and no process left    |
+| `plugin-pages`                                        | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.

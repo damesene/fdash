@@ -32,7 +32,6 @@ The calls of the operating system, with the same types for Linux and Windows and
 - `vfs/`: `LocalRootRegistry` with `LocalVfs`, a root that blocks (writable roots are probed for case, symlinks and modes at startup; moves between roots on one device are one rename). The server uses it through `PooledVfs` (at most 16 calls of a root at once, each on a thread), a job directly.
 - `process/`: `ChildProcessLauncher`, the link ([Processes](rust-processes.md)) and `ProcessWorkerPool`, one worker per job: heartbeat interval derived from the timeout, cancel escalation, partial files tracked per step and removed when a worker ends unfinished, recorded steps paged on request, an incompatible protocol reported as `UNSUPPORTED`. At startup orphans found by the `--fdash-job=<id>` marker are killed, partial files of interrupted jobs are removed by a `cleanup` worker in the background, and a resumed job waits for it and for its killed worker to be gone.
 - `plugins/`: discovery, packages, `ChildPluginHostPool`, plugin processes and sandboxes, runtime peer, icons, signed URLs. `http/`: `UreqHttpClient`, the requests of plugins. `renditions/`: `FsRenditionCache`. `config/`: `fdash.yaml` and the `FDASH_*` overrides.
-- `repositories/`: plugin repositories (ADR-0047): `ProcessRepositoryClient` starts the process that asks one, `fetcher.rs` runs in it (address rule, redirects, size and checksum), `index_reader.rs` reads an index and leaves broken entries out.
 - `server/`: what only the server may use, so that one process writes the state (principle 5): per-user JSON files, `SqliteDatabase`, `SqliteJobRepository` with numbered schema migrations, `MemoryPlanStore`.
 
 ## `fdash-job-runtime`
@@ -43,9 +42,13 @@ The calls of the operating system, with the same types for Linux and Windows and
 
 WebAssembly plugins in wasmtime: the process of one plugin and the compiler ([WebAssembly plugins](wasm-plugins.md))
 
+## `fdash-plugin-repositories` (`rust/modules/plugin-repositories/`)
+
+Plugin repositories (ADR-0047), a module of the core ([Features are modules](modules.md)). `rules/`: the index, which version fits, what is offered, the use cases and the ports `PluginRepositoryClient` and `PluginIndexStore`. `api/`: its three routes. `io/`: `ProcessRepositoryClient` starts the process that asks a repository, `fetcher.rs` runs in it (address rule, redirects, size and checksum), `index_reader.rs` reads an index and leaves broken entries out, `index_store.rs` keeps the last one in `plugins/repositories.json`.
+
 ## `fdash-server`
 
-The executable. `mode.rs` chooses what it is: the server, a worker (`--fdash-job=<id>`, `worker/`), the core of the desktop app (`desktop`, [Desktop app](desktop.md)), a WebAssembly plugin (`--fdash-plugin=<id>`), the reader of plugin repositories (`--fdash-fetch-plugin`, `fetcher.rs`) or the compiler of one (`--fdash-compile-plugin`, [WebAssembly plugins](wasm-plugins.md)).
+The executable. `mode.rs` chooses what it is: the server, a worker (`--fdash-job=<id>`, `worker/`), the core of the desktop app (`desktop`, [Desktop app](desktop.md)), a WebAssembly plugin (`--fdash-plugin=<id>`), the process of a module (`modules.rs`; `--fdash-fetch-plugin` asks a plugin repository) or the compiler of one (`--fdash-compile-plugin`, [WebAssembly plugins](wasm-plugins.md)).
 
 **Start.** `start_core` (`composition/start_core.rs`) reads the configuration, chooses the adapters (`stores.rs`, `workers.rs`, `plugin_adapters.rs`), wires the core (`core.rs`) and starts it. It takes the environment, the installation and what ends the process from its caller, and opens no port, so the desktop app uses it with a transport of its own. An operator's mistake is answered as a text. `run_server` adds the HTTP transport, the signals and the exit code (0 after a signal, 75 for a restart, 1 for a failed start or end). A worker inherits no environment, so it is told as `FDASH_NODE` which Node runs plugin sandboxes; the server looks that up in `PATH` once at its start.
 

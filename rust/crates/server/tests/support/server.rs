@@ -53,6 +53,7 @@ impl TestServer {
             events: events.clone(),
             mounts: deps.resolver.clone(),
             user_data: &[],
+            modules: Vec::new(),
             max_upload_bytes: 1024 * 1024,
             version: "1.2.3".into(),
             start_id: "start-1".into(),

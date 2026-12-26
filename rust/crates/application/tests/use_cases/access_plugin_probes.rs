@@ -45,15 +45,6 @@ probe!(RemovePlugin, |it, owner| Seen::of(
 probe!(CancelPluginChange, |it, owner| Seen::of(
     it.execute(owner, PLUGIN).await
 ));
-probe!(ListPluginRepositories, |it, owner| {
-    Seen::count(it.execute(owner).await, Vec::len)
-});
-probe!(RefreshPluginRepository, |it, owner| Seen::of(
-    it.execute(owner, "fdash", false).await
-));
-probe!(DownloadPlugin, |it, owner| {
-    Seen::of(it.execute(owner, "fdash", "tidy", "1.0.0").await)
-});
 probe!(InvokePluginCommand, |it, owner| {
     Seen::of(
         it.execute(&owner.into(), PLUGIN, COMMAND, command_context())

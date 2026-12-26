@@ -52,12 +52,11 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   container again (`tooling/docker/check-image.sh` checks it); in development and e2e the
   supervisor `tooling/dev/src/supervise.ts` starts the server again on exit code 75 (`pnpm dev`
   also builds the core on a source change and restarts it after a good build).
-- **Plugin repositories** (ADR-0047). `fdash-application` `repositories/` holds the rules: the sources (today the standard
-  repository alone), the index, which version fits and what is offered. The use cases are in
-  `use_cases/plugin_repositories.rs`; the ports are `PluginRepositoryClient` (network) and `PluginIndexStore` (the last
+- **Plugin repositories** (ADR-0047). The crate `rust/modules/plugin-repositories/` holds all of it ([Features are modules](modules.md)). Its `rules/` know the sources (today the standard
+  repository alone), the index, which version fits and what is offered, and hold the use cases; the ports are `PluginRepositoryClient` (network) and `PluginIndexStore` (the last
   index). `GET /plugin-repositories` asks nobody, `POST /plugin-repositories/:id/refresh` reads the index again, and
   `POST /plugin-repositories/:id/packages` downloads a version and stages it exactly like an upload, so the confirmation is the same
-  one. `ProcessRepositoryClient` (`fdash-adapters` `repositories/`) starts one process for each request
+  one. `ProcessRepositoryClient` (`io/`) starts one process for each request
   ([Processes](rust-processes.md)). A staged package keeps its source (`.pending/<id>/source.json`), which moves to the plugin's
   record at the restart. The process reaches no `https:` server at a private address (`UreqHttpClient::for_public_hosts`). A download goes on when
   its browser is gone, within the limits of the process. The staged answer says `downgrade` and `otherSource`; without `?keepData=true` a plugin from another source

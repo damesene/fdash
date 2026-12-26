@@ -6,8 +6,9 @@ use std::sync::Arc;
 use fdash_application::mounts::RootResolver;
 use fdash_application::ports::{IdentityProvider, Logger, RequestMeta, TaskSpawner};
 use fdash_application::use_cases::UseCases;
-use fdash_contracts::{Route, UserDataDefinition};
-use fdash_domain::DomainError;
+use fdash_contracts::{Route, RouteName, UserDataDefinition};
+use fdash_domain::{DomainError, DomainErrorCode};
+use futures_util::future::{BoxFuture, FutureExt as _, ready};
 
 use super::api_errors::ApiErrors;
 use super::idempotency::{AnswerCache, UploadCache, idempotency_key, idempotency_scope};
@@ -15,7 +16,9 @@ use super::own_task::{guarded, in_own_task};
 use super::prepare::{ApiRequest, Input, prepare};
 use super::reply::{Answer, Reply};
 use crate::events::EventSource;
-use crate::handlers;
+use crate::handlers::{Handled, handler};
+use crate::modules::ModuleRoute;
+use crate::streams::is_stream_route;
 
 /// What the route handlers share: the wired core and the facts of this deployment.
 pub(crate) struct Context {
@@ -29,6 +32,8 @@ pub(crate) struct Context {
     pub(crate) version: String,
     pub(crate) start_id: String,
     pub(crate) validate_responses: bool,
+    /// The routes that this crate does not serve itself.
+    pub(crate) modules: Vec<ModuleRoute>,
     pub(crate) errors: ApiErrors,
     pub(crate) answers: AnswerCache,
     pub(crate) uploads: UploadCache,
@@ -85,9 +90,25 @@ impl Context {
     }
 
     async fn answer(&self, route: &'static Route, input: Input) -> Result<Answer, DomainError> {
-        let handled = handlers::handle(self, route.name, input);
+        let handled = self.handled(route.name, input);
         let reply = guarded(self.logger(), handled).await?;
         self.written(route, reply)
+    }
+
+    /// Runs the handler of a JSON route, one of this crate or of a module.
+    fn handled(&self, name: RouteName, input: Input) -> BoxFuture<'_, Handled> {
+        if let Some(handle) = handler(name) {
+            return handle(self, input);
+        }
+        if let Some(route) = self.modules.iter().find(|route| route.name == name) {
+            return (route.handle)(input);
+        }
+        let message = if is_stream_route(name) {
+            format!("The route {} answers with a stream", name.as_str())
+        } else {
+            format!("Nothing serves the route {}", name.as_str())
+        };
+        ready(Err(DomainError::new(DomainErrorCode::Unsupported, message))).boxed()
     }
 
     /// The answer as text. When responses are validated it is checked against the contract first, so both

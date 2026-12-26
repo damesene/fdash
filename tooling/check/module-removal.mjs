@@ -3,16 +3,20 @@
 // to `.test-tmp/module-removal-<name>/`, removes the module there the documented way, and runs the
 // type build, the architecture rules and the unit and web test suites on what is left:
 //
-// - the module's folders `packages/web-core/src/modules/<name>/` and `apps/web/src/modules/<name>/`,
-//   and `packages/contracts/src/modules/<name>/` when the module declares per-user data (ADR-0032);
-// - its lines in the registries and module indexes: the import or export of `./<name>/...` and
-//   the registry entry `<name>: ...`;
-// - what is generated for Rust from the contracts of such a module (`pnpm gen:rust-contracts`; the Rust workspace itself
-//   is not built);
-// - its end-to-end specs `e2e/*-<name>.spec.ts`, those of the desktop app in `e2e/electron/`, and page objects `e2e/pages/<name>-*.ts`.
+// - the module's folder on every side that has one: `packages/web-core/src/modules/<name>/`,
+//   `apps/web/src/modules/<name>/`, `packages/contracts/src/modules/<name>/` and `rust/modules/<name>/` (ADR-0056);
+// - its lines where it is wired in: the import or export of `./<name>/...`, the entry `<name>: ...`, the spread of what
+//   such an import brought, and for the core the crate in two `Cargo.toml`, in `server/src/modules.rs` and in
+//   `RUST_MODULES`;
+// - what is generated for Rust from the contracts (`pnpm gen:rust-contracts`);
+// - its end-to-end specs `e2e/*-<name>.spec.ts`, those of the desktop app in `e2e/electron/`, page objects
+//   `e2e/pages/<name>-*.ts`, and its cases and harness files `<name>*.ts` of the conformance suite.
+//
+// With a part in the core the Rust workspace is linted and tested too, in the target folder of the repository, so only
+// the crates of the workspace are compiled again.
 //
 // The copy shares the installed packages (`node_modules`) with the repository and is deleted at
-// the end. Exit code 0: the app type-checks and its tests pass without the module.
+// the end. Exit code 0: the app type-checks, the core builds and the tests pass without the module.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -22,6 +26,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -38,22 +43,34 @@ if (name === undefined || !/^[a-z][a-z0-9-]*$/.test(name)) {
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const copy = join(root, ".test-tmp", `module-removal-${name}`);
-const MODULE_DIRS = [`packages/web-core/src/modules/${name}`, `apps/web/src/modules/${name}`];
-const REGISTRATION_FILES = [
-  "packages/web-core/src/modules/registry.ts",
-  "packages/web-core/src/modules/index.ts",
-  "apps/web/src/modules/registry.ts",
-];
-/** The contracts' half, only for a module that declares per-user data. */
-const CONTRACTS_DIR = `packages/contracts/src/modules/${name}`;
-const CONTRACTS_REGISTRATION_FILES = [
-  "packages/contracts/src/modules/registry.ts",
-  "packages/contracts/src/modules/index.ts",
+const crate = `fdash-${name}`;
+/** The folders a module can have, each with the files that name the module. */
+const SIDES = [
+  {
+    dir: `packages/web-core/src/modules/${name}`,
+    wiredIn: ["packages/web-core/src/modules/registry.ts", "packages/web-core/src/modules/index.ts"],
+  },
+  { dir: `apps/web/src/modules/${name}`, wiredIn: ["apps/web/src/modules/registry.ts"] },
+  {
+    dir: `packages/contracts/src/modules/${name}`,
+    wiredIn: ["packages/contracts/src/modules/registry.ts", "packages/contracts/src/modules/index.ts"],
+  },
+  {
+    dir: `rust/modules/${name}`,
+    wiredIn: [
+      "rust/Cargo.toml",
+      "rust/crates/server/Cargo.toml",
+      "rust/crates/server/src/modules.rs",
+      "tooling/architecture/src/rust-workspace.ts",
+    ],
+  },
 ];
 
-function run(command, args, cwd) {
+function run(command, args, cwd, env) {
   console.log(`\n$ ${command} ${args.join(" ")}`);
-  return spawnSync(command, args, { cwd, stdio: "inherit", env: { ...process.env, CI: "1" } }).status ?? 1;
+  return (
+    spawnSync(command, args, { cwd, stdio: "inherit", env: { ...process.env, CI: "1", ...env } }).status ?? 1
+  );
 }
 
 function trackedFiles() {
@@ -109,33 +126,58 @@ function copyTree() {
   }
 }
 
+/**
+ * zod itself instead of its link: tests of the core start plugin hosts, which may read only below the copy, and the link
+ * ends in the packages of the repository. After the type build, which cannot name the types of such a copy.
+ */
+function copyZod() {
+  const zod = "packages/contracts/node_modules/zod";
+  rmSync(join(copy, zod), { recursive: true });
+  cpSync(realpathSync(join(root, zod)), join(copy, zod), { recursive: true });
+}
+
+/** The text without what wires the module in: whole lines, and its entry in the list of the core's modules. */
+function withoutModule(text) {
+  const reference = new RegExp(`["']\\./${name}/`);
+  const entries = [
+    reference,
+    new RegExp(`^\\s*["']?${name}["']?\\s*:`),
+    new RegExp(`^${crate}(\\.workspace)?\\s*=`),
+  ];
+  const lines = text.replace(new RegExp(`&${crate.replaceAll("-", "_")}::MODULE(,\\s*)?`), "").split("\n");
+  const imported = lines
+    .filter((line) => reference.test(line))
+    .flatMap((line) => /^import \{(.*)\}/.exec(line)?.[1]?.split(",") ?? [])
+    .map((identifier) => identifier.trim());
+  return lines
+    .filter((line) => !entries.some((entry) => entry.test(line)))
+    .filter((line) => !imported.some((identifier) => line.trim() === `...${identifier},`))
+    .join("\n");
+}
+
 /** Removes the module the documented way; returns what it removed. */
 function removeModule() {
   const removed = [];
-  const withContracts = existsSync(join(copy, CONTRACTS_DIR));
-  const dirs = withContracts ? [...MODULE_DIRS, CONTRACTS_DIR] : MODULE_DIRS;
-  const registrations = withContracts
-    ? [...REGISTRATION_FILES, ...CONTRACTS_REGISTRATION_FILES]
-    : REGISTRATION_FILES;
-  for (const dir of dirs) {
-    if (!existsSync(join(copy, dir))) throw new Error(`${dir} does not exist`);
+  const sides = SIDES.filter(({ dir }) => existsSync(join(copy, dir)));
+  if (sides.length === 0) throw new Error(`There is no module "${name}"`);
+  for (const { dir, wiredIn } of sides) {
     rmSync(join(copy, dir), { recursive: true });
     removed.push(`${dir}/`);
-  }
-  const reference = new RegExp(`["']\\./${name}/`);
-  const entry = new RegExp(`^\\s*["']?${name}["']?\\s*:`);
-  for (const file of registrations) {
-    const lines = readFileSync(join(copy, file), "utf8").split("\n");
-    const kept = lines.filter((line) => !reference.test(line) && !entry.test(line));
-    if (kept.length === lines.length) throw new Error(`${file} has no line of the module "${name}"`);
-    writeFileSync(join(copy, file), kept.join("\n"));
-    removed.push(`${lines.length - kept.length} line(s) of ${file}`);
+    for (const file of wiredIn) {
+      const text = readFileSync(join(copy, file), "utf8");
+      const rest = withoutModule(text);
+      if (rest === text) throw new Error(`${file} does not name the module "${name}"`);
+      writeFileSync(join(copy, file), rest);
+      removed.push(`its lines in ${file}`);
+    }
   }
   const isSpec = (file) => file.endsWith(`-${name}.spec.ts`);
   for (const [dir, matches] of [
     ["e2e", isSpec],
     ["e2e/electron", isSpec],
     ["e2e/pages", (file) => file.startsWith(`${name}-`)],
+    ["tooling/conformance/src/cases", (file) => file.startsWith(name)],
+    ["tooling/conformance/src/harness", (file) => file.startsWith(name)],
   ]) {
     for (const file of readdirSync(join(copy, dir)).filter(matches)) {
       rmSync(join(copy, dir, file));
@@ -145,6 +187,7 @@ function removeModule() {
   return removed;
 }
 
+const inCore = existsSync(join(root, "rust/modules", name));
 copyTree();
 const removed = removeModule();
 console.log(`Removed the module "${name}" in ${copy}:\n  ${removed.join("\n  ")}`);
@@ -158,10 +201,20 @@ const steps = [
   [pnpm, [...pnpmArgs, "exec", "depcruise", "apps", "packages", "--config", "dependency-cruiser.config.mjs"]],
   [pnpm, [...pnpmArgs, "exec", "vitest", "run", "--project", "unit", "--project", "web"]],
 ];
-let code = 0;
-for (const [command, args] of steps) {
-  code = run(command, args, copy);
-  if (code !== 0) break;
+// Offline and without `--locked`: the lock file loses the crate.
+const cargo = { CARGO_TARGET_DIR: join(root, "rust/target"), CARGO_NET_OFFLINE: "true" };
+const coreSteps = [
+  ["cargo", ["clippy", "--workspace", "--all-targets", "--quiet", "--", "-D", "warnings"]],
+  ["cargo", ["test", "--workspace", "--quiet"]],
+];
+/** The exit code of the first step that fails, or 0. */
+const firstFailure = (list, cwd, env) =>
+  list.reduce((code, [command, args]) => (code === 0 ? run(command, args, cwd, env) : code), 0);
+
+let code = firstFailure(steps, copy);
+if (code === 0 && inCore) {
+  copyZod();
+  code = firstFailure(coreSteps, join(copy, "rust"), cargo);
 }
 rmSync(copy, { recursive: true, force: true });
 console.log(code === 0 ? `\nThe app builds and passes without "${name}".` : `\nFailed without "${name}".`);

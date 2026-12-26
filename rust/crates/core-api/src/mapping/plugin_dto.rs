@@ -224,7 +224,7 @@ pub(crate) fn change_to_dto(change: &PluginChange, os_paths: &OsPaths) -> Plugin
 }
 
 /// A staged package and the permissions it asks for (OQ-4).
-pub(crate) fn staged_to_dto(staged: &StagedPluginPackage) -> StagedPluginDto {
+pub fn staged_to_dto(staged: &StagedPluginPackage) -> StagedPluginDto {
     StagedPluginDto {
         token: staged.token.clone(),
         plugin: StagedPluginPlugin {

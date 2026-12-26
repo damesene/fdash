@@ -1,6 +1,8 @@
 # ADR-0056: The core is divided by domain, with the layers inside
 
-- **Status:** Proposed
+- **Status:** Accepted for steps 0 to 2 of the [plan](../progress/core-modules-plan.md) and for the size rule (owner, 2026-12-26): the check of
+  the domains, plugin repositories as the trial module, undo as a module, and point 9. **Open** are steps 3 to 8, so points 1 to 6 as far as they
+  concern the crates that exist today; the owner decides after the trial.
 - **Date:** 2026-12-26
 
 ## Context
@@ -42,6 +44,9 @@ libraries.
 Measurements, folder trees, the hard places, the steps and the wording of the changed rules are in the
 [plan](../progress/core-modules-plan.md).
 
+**Built** (2026-12-26): steps 0 and 1. The domains are a table with a test (`rust-domains.ts`), whose list of 30 wrong imports may only
+get shorter. `rust/modules/plugin-repositories/` is the first module. What the trial showed is in section 12 of the plan.
+
 ## Alternatives considered
 
 - **A folder per domain inside each layer crate.** Cheaper, but a feature stays spread over four or five folders, and no
@@ -59,7 +64,7 @@ Measurements, folder trees, the hard places, the steps and the wording of the ch
 - Borders between domains are checked by the compiler for the first time. Those between layers are checked by a text
   test instead of the compiler, which is weaker.
 - That every route has a handler, every event is sent and every use case asks for access is found by tests, no longer by
-  the compiler.
+  the compiler. For routes and access this holds since step 1; events of modules do not exist yet.
 - About 900 files move. Older history needs `git log --follow`, and a branch that works in a domain has to be merged
   before the domain moves.
 - The executable does not get smaller, and the release build not faster: its last step is half of its time.

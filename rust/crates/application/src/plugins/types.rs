@@ -29,6 +29,17 @@ pub enum PluginSourceKnown {
     Repository(String),
 }
 
+impl PluginSourceKnown {
+    /// Whether a package from `repository` (`None`: an upload) takes the place of one from elsewhere.
+    pub fn is_other_than(&self, repository: Option<&str>) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Upload => repository.is_some(),
+            Self::Repository(known) => repository != Some(known),
+        }
+    }
+}
+
 /// A plugin as listed to the owner: its status plus what the manifest says about it. A plugin with an
 /// invalid manifest contributes nothing.
 #[derive(Debug, Clone, PartialEq)]

@@ -126,6 +126,7 @@ impl TestApi {
             events: events.clone(),
             mounts: deps.resolver.clone(),
             user_data: USER_DATA,
+            modules: Vec::new(),
             max_upload_bytes: 1024 * 1024,
             version: "test".into(),
             start_id: "start".into(),

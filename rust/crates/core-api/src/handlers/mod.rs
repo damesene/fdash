@@ -6,7 +6,6 @@ mod files;
 mod jobs;
 mod plans;
 mod plugin_data;
-mod plugin_repositories;
 mod plugin_screens;
 mod plugin_settings;
 mod plugins;
@@ -19,107 +18,108 @@ mod user_data;
 use std::borrow::Cow;
 
 use fdash_contracts::RouteName;
-use fdash_domain::{DomainError, DomainErrorCode, JobId};
+use fdash_domain::{DomainError, JobId};
 use fdash_json::WireText;
-use futures_util::future::{BoxFuture, FutureExt as _, ready};
+use futures_util::future::{BoxFuture, FutureExt as _};
 
 use crate::dispatch::{Context, Input, Reply};
+use crate::streams::is_stream_route;
 
-type Handled = Result<Reply, DomainError>;
+/// What a handler answers.
+pub type Handled = Result<Reply, DomainError>;
+type Handler = for<'a> fn(&'a Context, Input) -> BoxFuture<'a, Handled>;
 
-/// Runs the handler of a JSON route. A route of the contracts that is missing here does not compile.
-pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<'_, Handled> {
-    match name {
-        RouteName::Health => ready(Ok(core::health(api))).boxed(),
-        RouteName::Me => ready(core::me(api, &input)).boxed(),
-        RouteName::ListRoots => core::list_roots(api, input).boxed(),
-
-        RouteName::GetRoot => files::get_root(api, input).boxed(),
-        RouteName::ListMountProviders => files::list_mount_providers(api, input).boxed(),
-        RouteName::OpenMount => files::open_mount(api, input).boxed(),
-        RouteName::ListDirectory => files::list_directory(api, input).boxed(),
-        RouteName::Stat => files::stat(api, input).boxed(),
-        RouteName::ParsePath => ready(files::parse_path(input)).boxed(),
-        RouteName::FileHints => renditions::file_hints(api, input).boxed(),
-
-        RouteName::GetSettings => settings::get(api, input).boxed(),
-        RouteName::UpdateSettings => settings::update(api, input).boxed(),
-        RouteName::GetUserData => user_data::get(api, input).boxed(),
-        RouteName::SaveUserDocument => user_data::save_document(api, input).boxed(),
-        RouteName::SaveUserDataItem => user_data::save_item(api, input).boxed(),
-        RouteName::DeleteUserDataItem => user_data::delete_item(api, input).boxed(),
-
-        RouteName::TransferPlan => plans::transfer(api, input).boxed(),
-        RouteName::MkdirPlan => plans::create_folder(api, input).boxed(),
-        RouteName::FoldersPlan => plans::create_folders(api, input).boxed(),
-        RouteName::RenamePlan => plans::rename(api, input).boxed(),
-        RouteName::DeletePlan => plans::delete(api, input).boxed(),
-        RouteName::GetPlan => plans::get(api, input).boxed(),
-        RouteName::DiscardPlan => plans::discard(api, input).boxed(),
-        RouteName::SubmitJob => plans::submit(api, input).boxed(),
-
-        RouteName::CreateDraft => jobs::create_draft(api, input).boxed(),
-        RouteName::AddToDraft => jobs::add_to_draft(api, input).boxed(),
-        RouteName::PasteDraft => jobs::paste_draft(api, input).boxed(),
-        RouteName::StartDraft => jobs::start_draft(api, input).boxed(),
-        RouteName::ListJobs => jobs::list(api, input).boxed(),
-        RouteName::GetJob => jobs::get(api, input).boxed(),
-        RouteName::GetJobReport => jobs::report(api, input).boxed(),
-        RouteName::CancelJob => jobs::cancel(api, input).boxed(),
-        RouteName::AnswerJob => jobs::answer(api, input).boxed(),
-        RouteName::ResumeJob => jobs::resume(api, input).boxed(),
-        RouteName::RetryJob => jobs::retry(api, input).boxed(),
-        RouteName::DiscardJob => jobs::discard(api, input).boxed(),
-        RouteName::ClearFinishedJobs => jobs::clear_finished(api, input).boxed(),
-        RouteName::CreateUploadJob => transfers::create_upload(api, input).boxed(),
-        RouteName::CreateDownloadJob => transfers::create_download(api, input).boxed(),
-
-        RouteName::ListPlugins => plugins::list(api, input).boxed(),
-        RouteName::EnablePlugin => plugins::enable(api, input).boxed(),
-        RouteName::DisablePlugin => plugins::disable(api, input).boxed(),
-        RouteName::InvokePluginCommand => plugins::invoke_command(api, input).boxed(),
-        RouteName::StartPluginTask => plugins::start_task(api, input).boxed(),
-        RouteName::OpenPluginScreen => plugin_screens::open(api, input).boxed(),
-        RouteName::SendScreenMessages => plugin_screens::send(api, input).boxed(),
-        RouteName::ClosePluginScreen => plugin_screens::close(api, input).boxed(),
-        RouteName::GetPluginData => plugin_data::get(api, input).boxed(),
-        RouteName::SetPluginData => plugin_data::set(api, input).boxed(),
-        RouteName::DeletePluginData => plugin_data::delete(api, input).boxed(),
-        RouteName::ListPluginData => plugin_data::list(api, input).boxed(),
-        RouteName::ConfirmPluginInstall => plugins::confirm_install(api, input).boxed(),
-        RouteName::RemovePlugin => plugins::remove(api, input).boxed(),
-        RouteName::CancelPluginChange => plugins::cancel_change(api, input).boxed(),
-        RouteName::PluginFileUrl => plugins::file_url(api, input).boxed(),
-        RouteName::PluginTextUrl => plugins::text_url(api, input).boxed(),
-        RouteName::ListPluginSettings => plugin_settings::list(api, input).boxed(),
-        RouteName::GetPluginSettings => plugin_settings::get(api, input).boxed(),
-        RouteName::UpdatePluginSettings => plugin_settings::update(api, input).boxed(),
-        RouteName::SubmitPluginForm => plugin_settings::submit_form(api, input).boxed(),
-        RouteName::CancelPluginForm => plugin_settings::cancel_form(api, input).boxed(),
-        RouteName::ComputePluginColumn => plugin_settings::compute_column(api, input).boxed(),
-
-        RouteName::ListPluginRepositories => plugin_repositories::list(api, input).boxed(),
-        RouteName::RefreshPluginRepository => plugin_repositories::refresh(api, input).boxed(),
-        RouteName::DownloadPlugin => plugin_repositories::download(api, input).boxed(),
-
-        RouteName::GetRestartState => system::restart_state(api, input).boxed(),
-        RouteName::RequestRestart => system::request_restart(api, input).boxed(),
-        RouteName::CancelRestart => system::cancel_restart(api, input).boxed(),
-
-        RouteName::Content
-        | RouteName::CapabilityContent
-        | RouteName::RenditionContent
-        | RouteName::TextLines
-        | RouteName::TextMatches
-        | RouteName::Upload
-        | RouteName::SendUploadFile
-        | RouteName::DownloadJob
-        | RouteName::InstallPlugin
-        | RouteName::PluginAsset => {
-            let message = format!("The route {} answers with a stream", name.as_str());
-            ready(Err(DomainError::new(DomainErrorCode::Unsupported, message))).boxed()
+/// The handler of each JSON route of this crate.
+macro_rules! handlers {
+    ($($route:ident => $file:ident::$handler:ident),+ $(,)?) => {
+        /// The handler of a JSON route. `None` for a stream route, and for one that a module serves
+        /// (`crate::modules`): that nobody serves a route is found by a test of the server.
+        pub(crate) fn handler(name: RouteName) -> Option<Handler> {
+            match name {
+                $(RouteName::$route => Some(|api, input| $file::$handler(api, input).boxed()),)+
+                _ => None,
+            }
         }
-    }
+    };
+}
+
+handlers! {
+    Health => core::health,
+    Me => core::me,
+    ListRoots => core::list_roots,
+
+    GetRoot => files::get_root,
+    ListMountProviders => files::list_mount_providers,
+    OpenMount => files::open_mount,
+    ListDirectory => files::list_directory,
+    Stat => files::stat,
+    ParsePath => files::parse_path,
+    FileHints => renditions::file_hints,
+
+    GetSettings => settings::get,
+    UpdateSettings => settings::update,
+    GetUserData => user_data::get,
+    SaveUserDocument => user_data::save_document,
+    SaveUserDataItem => user_data::save_item,
+    DeleteUserDataItem => user_data::delete_item,
+
+    TransferPlan => plans::transfer,
+    MkdirPlan => plans::create_folder,
+    FoldersPlan => plans::create_folders,
+    RenamePlan => plans::rename,
+    DeletePlan => plans::delete,
+    GetPlan => plans::get,
+    DiscardPlan => plans::discard,
+    SubmitJob => plans::submit,
+
+    CreateDraft => jobs::create_draft,
+    AddToDraft => jobs::add_to_draft,
+    PasteDraft => jobs::paste_draft,
+    StartDraft => jobs::start_draft,
+    ListJobs => jobs::list,
+    GetJob => jobs::get,
+    GetJobReport => jobs::report,
+    CancelJob => jobs::cancel,
+    AnswerJob => jobs::answer,
+    ResumeJob => jobs::resume,
+    RetryJob => jobs::retry,
+    DiscardJob => jobs::discard,
+    ClearFinishedJobs => jobs::clear_finished,
+    CreateUploadJob => transfers::create_upload,
+    CreateDownloadJob => transfers::create_download,
+
+    ListPlugins => plugins::list,
+    EnablePlugin => plugins::enable,
+    DisablePlugin => plugins::disable,
+    InvokePluginCommand => plugins::invoke_command,
+    StartPluginTask => plugins::start_task,
+    OpenPluginScreen => plugin_screens::open,
+    SendScreenMessages => plugin_screens::send,
+    ClosePluginScreen => plugin_screens::close,
+    GetPluginData => plugin_data::get,
+    SetPluginData => plugin_data::set,
+    DeletePluginData => plugin_data::delete,
+    ListPluginData => plugin_data::list,
+    ConfirmPluginInstall => plugins::confirm_install,
+    RemovePlugin => plugins::remove,
+    CancelPluginChange => plugins::cancel_change,
+    PluginFileUrl => plugins::file_url,
+    PluginTextUrl => plugins::text_url,
+    ListPluginSettings => plugin_settings::list,
+    GetPluginSettings => plugin_settings::get,
+    UpdatePluginSettings => plugin_settings::update,
+    SubmitPluginForm => plugin_settings::submit_form,
+    CancelPluginForm => plugin_settings::cancel_form,
+    ComputePluginColumn => plugin_settings::compute_column,
+
+    GetRestartState => system::restart_state,
+    RequestRestart => system::request_restart,
+    CancelRestart => system::cancel_restart,
+}
+
+/// Whether this crate serves the route itself, in bytes or in JSON. Every other one needs a module.
+pub fn is_core_route(name: RouteName) -> bool {
+    is_stream_route(name) || handler(name).is_some()
 }
 
 /// A job id of the contracts, whose schema allows the same texts as the domain.

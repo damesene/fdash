@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { StagedPluginSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { startTestedCore } from "../harness/core.ts";
-import { INDEX, indexOf } from "../harness/plugin-repository.ts";
+import { coreWithRepository } from "../harness/plugin-repositories.ts";
+import { INDEX, indexOf } from "../harness/plugin-repositories-server.ts";
 import { pluginOf, runCommand } from "../harness/plugins.ts";
-import { coreWithRepository } from "../harness/repository-calls.ts";
 import { CSRF, change, refusal } from "../harness/requests.ts";
 
 /** The standard repository, whose place a server of the test takes, and plugins from it (ADR-0047). */

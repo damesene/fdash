@@ -20,6 +20,7 @@ use fdash_application::ports::{
     Clock, Drives, IdGenerator as _, Logger, ProcessLauncher, TaskSpawner,
 };
 use fdash_contracts::{FdashConfig, USER_DATA_DEFINITIONS};
+use fdash_core_api::modules::{ModuleParts, ModuleRoute};
 use fdash_core_api::{CoreApi, CoreApiParts};
 use fdash_domain::DomainError;
 use fdash_json::Json;
@@ -32,6 +33,7 @@ use super::stores::{open_database, open_rendition_cache, plan_store, user_stores
 use super::timers::start_timers;
 use super::workers::worker_pool;
 use crate::environment::{Environment, Installation};
+use crate::modules::connect_modules;
 
 pub(crate) struct StartCoreOptions<'start> {
     /// Overrides of the configuration (brief 13, `FDASH_*`), and what child processes need.
@@ -85,7 +87,7 @@ pub(crate) async fn start_core(
         Arc::clone(&logger),
     ));
     // State files live next to the configuration (`<config>/users/<userId>/settings.json`, brief 13).
-    let state_dir = installation.config_file.parent().unwrap_or(Path::new("."));
+    let state_dir = installation.state_dir();
     let (settings, user_data) = user_stores(state_dir, &logger).await?;
     let database = Arc::new(open_database(state_dir)?);
     let roots = local_roots(&config, drives, &clock)?;
@@ -105,10 +107,10 @@ pub(crate) async fn start_core(
         launcher: Arc::clone(&launcher),
         kv: Arc::new(SqlitePluginKvStore::new(Arc::clone(&database))),
         settings: Arc::new(JsonPluginSettingsRepository::new(state_dir)),
-        test_repository: environment.test_repository()?,
         clock: Arc::clone(&clock),
         logger: Arc::clone(&logger),
     });
+    let module_launcher = Arc::clone(&launcher);
     let pool = worker_pool(
         installation,
         &instance,
@@ -146,7 +148,8 @@ pub(crate) async fn start_core(
         tasks: Arc::clone(&tasks),
         user_data: Arc::new(user_data),
     };
-    let core = Arc::new(Core::new(deps, &instance));
+    let core = Arc::new(Core::new(deps.clone(), &instance));
+    let modules = module_routes(deps, &core, module_launcher, environment, installation)?;
     shutdown.connect(Arc::clone(&core));
     if let Err(error) = core.start().await {
         // The reason of the failed start is worth more than one of its end.
@@ -163,6 +166,7 @@ pub(crate) async fn start_core(
         events: Arc::new(EventsOf(events)),
         mounts: core.mounts.clone(),
         user_data: USER_DATA_DEFINITIONS,
+        modules,
         max_upload_bytes: max_upload_bytes(&instance),
         version: installation.version.clone(),
         start_id,
@@ -177,14 +181,33 @@ pub(crate) async fn start_core(
     })
 }
 
+/// Wires the modules (ADR-0056) with the core.
+fn module_routes(
+    deps: CoreDeps,
+    core: &Core,
+    launcher: Arc<dyn ProcessLauncher>,
+    environment: &Environment,
+    installation: &Installation,
+) -> Result<Vec<ModuleRoute>, String> {
+    connect_modules(&ModuleParts {
+        state_dir: installation.state_dir(),
+        executable: &text(&installation.executable)?,
+        variable: &|name| environment.text(name),
+        launcher,
+        access: deps.access,
+        clock: deps.clock,
+        logger: deps.logger,
+        plugins: core.plugins.clone(),
+        packages: deps.plugins.packages,
+        offer: deps.plugins.offer,
+    })
+}
+
 fn read_config(
     environment: &Environment,
     installation: &Installation,
 ) -> Result<FdashConfig, String> {
-    let env = |name: &str| {
-        let value = environment.get(name)?;
-        Some(value.to_string_lossy().into_owned())
-    };
+    let env = |name: &str| environment.text(name);
     let source = ConfigSource {
         file: &installation.config_file,
         env: &env,

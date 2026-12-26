@@ -36,7 +36,7 @@ pub struct ApiRequest {
 /// A request checked against its route contract, with the caller resolved. The parts are read as their
 /// types by the handler that knows them.
 #[derive(Debug)]
-pub(crate) struct Input {
+pub struct Input {
     caller: Option<UserIdentity>,
     params: Json,
     query: Json,
@@ -51,7 +51,7 @@ pub(crate) struct Input {
 
 impl Input {
     /// The caller; every route but those of the contracts with `identity: "none"` has one.
-    pub(crate) fn caller(&self) -> Result<&UserIdentity, DomainError> {
+    pub fn caller(&self) -> Result<&UserIdentity, DomainError> {
         self.caller
             .as_ref()
             .ok_or_else(|| internal("the route has no caller"))
@@ -70,15 +70,15 @@ impl Input {
             .ok_or_else(|| internal("the route has no revision"))
     }
 
-    pub(crate) fn params<T: Wire>(&mut self) -> Result<T, DomainError> {
+    pub fn params<T: Wire>(&mut self) -> Result<T, DomainError> {
         read(&mut self.params)
     }
 
-    pub(crate) fn query<T: Wire>(&mut self) -> Result<T, DomainError> {
+    pub fn query<T: Wire>(&mut self) -> Result<T, DomainError> {
         read(&mut self.query)
     }
 
-    pub(crate) fn body<T: Wire>(&mut self) -> Result<T, DomainError> {
+    pub fn body<T: Wire>(&mut self) -> Result<T, DomainError> {
         read(&mut self.body)
     }
 

@@ -1,5 +1,6 @@
 # The Rust core (docs/progress/rust-plan.md). Every version stands here once; a crate names what it
 # uses with `workspace = true`. Which crate may use what: tooling/architecture/src/rust-workspace.ts.
+# The crates in `modules/` (ADR-0056) are members because the server depends on them.
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -21,6 +22,7 @@ fdash-domain = { path = "crates/domain" }
 fdash-job-runtime = { path = "crates/job-runtime" }
 fdash-json = { path = "crates/json" }
 fdash-os = { path = "crates/os" }
+fdash-plugin-repositories = { path = "modules/plugin-repositories" }
 fdash-wasm-host = { path = "crates/wasm-host" }
 
 async-trait = "0.1.92"

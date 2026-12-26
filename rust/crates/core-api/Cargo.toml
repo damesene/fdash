@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# The tests of the routes of a module, for the module.
+testing = ["fdash-application/testing"]
+
 [dependencies]
 fdash-application.workspace = true
 fdash-contracts.workspace = true

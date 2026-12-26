@@ -3,7 +3,7 @@
 use fdash_application::ports::{LogLevel, RequestMeta};
 use fdash_application::testing::FixedAccessPolicy;
 use fdash_contracts::{ApiError, ErrorCode, ROUTES, RouteName};
-use fdash_core_api::{ApiRequest, BaseRevision};
+use fdash_core_api::{ApiRequest, BaseRevision, is_core_route};
 use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 use fdash_json::Json;
 
@@ -15,7 +15,9 @@ fn api_with(access: FixedAccessPolicy) -> TestApi {
 }
 
 fn names(public: bool) -> impl Iterator<Item = RouteName> {
+    // Those of modules are tested in the modules (`fdash_core_api::testing::route_problems`).
     let names = ROUTES.iter().map(|route| route.name);
+    let names = names.filter(|name| is_core_route(*name));
     names.filter(move |name| probe(*name).public == public)
 }
 
@@ -66,7 +68,7 @@ fn error_of<T: std::fmt::Debug>(outcome: Result<T, ApiError>) -> ApiError {
 /// Every request part a contract declares is validated before anything runs.
 #[test]
 fn routes_refuse_an_invalid_part_before_any_access_check() {
-    for route in ROUTES {
+    for route in ROUTES.iter().filter(|route| is_core_route(route.name)) {
         let declared = [
             ("params", route.params.is_some()),
             ("query", route.query.is_some()),

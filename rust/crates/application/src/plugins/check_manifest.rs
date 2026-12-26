@@ -40,7 +40,7 @@ pub fn check_manifest(manifest: &PluginManifestInfo, offer: &PluginHostOffer) ->
     problems
 }
 
-pub(crate) fn missing_capability_names<'a>(
+pub fn missing_capability_names<'a>(
     requires: &'a [String],
     offer: &PluginHostOffer,
 ) -> impl Iterator<Item = &'a str> {

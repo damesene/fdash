@@ -42,7 +42,6 @@ mod plugin_data;
 mod plugin_forms;
 mod plugin_packages;
 mod plugin_pages;
-mod plugin_repositories;
 mod plugin_screens;
 mod plugin_settings;
 mod plugin_tasks;
@@ -92,9 +91,6 @@ pub use plugin_packages::{
     CancelPluginChange, ConfirmPluginInstall, PluginChange, RemovePlugin, StagePluginInstall,
 };
 pub use plugin_pages::{CreateFileUrl, ReadContentByCapability, ReadPluginAsset};
-pub use plugin_repositories::{
-    DownloadPlugin, ListPluginRepositories, RefreshPluginRepository, RepositoryListing,
-};
 pub use plugin_screens::{ClosePluginScreen, OpenPluginScreen, SendScreenMessages};
 pub use plugin_settings::{
     GetPluginSettings, ListPluginSettings, PluginSettingsView, UpdatePluginSettings,

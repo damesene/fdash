@@ -1,5 +1,7 @@
 //! Read access to files.
 
+use std::future::{Ready, ready};
+
 use fdash_application::ports::CancelSource;
 use fdash_application::use_cases::{ListDirectoryOptions, MountProviderChoice};
 use fdash_contracts::{
@@ -76,7 +78,11 @@ pub(super) async fn stat(api: &Context, mut input: Input) -> Handled {
 }
 
 /// Syntax only: nothing is read, so there is no use case and no access check to make.
-pub(super) fn parse_path(mut input: Input) -> Handled {
+pub(super) fn parse_path(_: &Context, input: Input) -> Ready<Handled> {
+    ready(parsed_path(input))
+}
+
+fn parsed_path(mut input: Input) -> Handled {
     let path = path_from_query(&input.query::<ParsePathQuery>()?.path)?;
     let path = to_path_dto(&path);
     Ok(Reply::new(ParsePathResponse { path }))

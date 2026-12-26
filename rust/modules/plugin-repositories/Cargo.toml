@@ -1,0 +1,33 @@
+[package]
+name = "fdash-plugin-repositories"
+description = "Plugin repositories of fdash: their indexes, what they offer, and downloads from them (ADR-0047)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+fdash-adapters.workspace = true
+fdash-application.workspace = true
+fdash-contracts.workspace = true
+fdash-core-api.workspace = true
+fdash-domain.workspace = true
+fdash-json.workspace = true
+fdash-os.workspace = true
+futures-util.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+ureq.workspace = true
+
+[dev-dependencies]
+fdash-application = { workspace = true, features = ["testing"] }
+fdash-core-api = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+
+[lints]
+workspace = true

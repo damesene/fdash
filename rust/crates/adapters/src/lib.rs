@@ -5,7 +5,6 @@ pub mod http;
 pub mod plugins;
 pub mod process;
 pub mod renditions;
-pub mod repositories;
 pub mod server;
 pub mod system;
 pub mod vfs;

@@ -11,6 +11,6 @@ macro_rules! map_values {
 pub(crate) use map_values;
 
 /// A time of the clock on the wire, where none is before 1970.
-pub(crate) fn timestamp(ms: i64) -> u64 {
+pub fn timestamp(ms: i64) -> u64 {
     u64::try_from(ms).unwrap_or(0)
 }

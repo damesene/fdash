@@ -31,6 +31,8 @@ export function valueText(entry: NamedValue, registry: Registry, types: ModuleTy
     return `/// JSON text.\npub const ${name}: &str = ${rustString(JSON.stringify(value))};`;
   // What one module declares: all of them are in MODULE_SETTINGS.
   if (isModuleSettings(value)) return undefined;
+  // What one module serves: all of them are in `routes`.
+  if (isRoutes(value)) return undefined;
   if (isUserData(value)) return userDataText(name, entry.module, value, registry);
   if (Array.isArray(value)) return listText(name, value);
   if (typeof value === "object" && value !== null) return mapText(name, Object.entries(value));
@@ -109,6 +111,14 @@ function userDataText(
     `    empty: ${optional(empty)},`,
     "};",
   ].join("\n");
+}
+
+function isRoutes(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const routes: unknown[] = Object.values(value);
+  const isRoute = (one: unknown) =>
+    typeof one === "object" && one !== null && "method" in one && "path" in one;
+  return routes.length > 0 && routes.every(isRoute);
 }
 
 function isModuleSettings(value: unknown): boolean {

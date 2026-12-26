@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { MODULE_ROUTES } from "../modules/registry.ts";
 import { RestartRequestSchema, RestartStateSchema } from "../system.ts";
 import { userDataRoutes } from "../user-data/user-data-routes.ts";
 import { fileRoutes } from "./file-routes.ts";
 import { jobRoutes } from "./job-routes.ts";
-import { pluginRepositoryRoutes } from "./plugin-repository-routes.ts";
 import { pluginRoutes } from "./plugin-routes.ts";
 import { renditionRoutes } from "./rendition-routes.ts";
 import type { RouteContract } from "./route.ts";
@@ -30,7 +30,7 @@ export const routes = {
   ...fileRoutes,
   ...jobRoutes,
   ...pluginRoutes,
-  ...pluginRepositoryRoutes,
+  ...MODULE_ROUTES,
   ...renditionRoutes,
   ...textRoutes,
 

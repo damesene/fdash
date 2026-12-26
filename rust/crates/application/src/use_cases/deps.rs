@@ -14,7 +14,6 @@ use crate::ports::{
     PluginSettingsRepository, RenditionCache, RootRegistry, TaskSpawner, TextScanner,
     UploadScheduler, UrlSigner, UserDataKey, UserDataStore, UserSettingsRepository,
 };
-use crate::repositories::PluginRepositories;
 use crate::screens::PluginScreens;
 
 /// Everything the use cases need. They share one instance; each takes from it what it uses.
@@ -56,8 +55,6 @@ pub struct UseCaseDeps {
     pub plugin_hosts: Arc<dyn PluginHosts>,
     /// Without it installing and removing plugins is `UNSUPPORTED`.
     pub packages: Option<Arc<dyn PluginPackageManager>>,
-    /// Without it there are no plugin repositories (ADR-0047).
-    pub repositories: Option<Arc<PluginRepositories>>,
     pub plugin_settings: Arc<dyn PluginSettingsRepository>,
     /// What plugins stored, for their pages (ADR-0046).
     pub plugin_store: Arc<dyn PluginStoreAccess>,

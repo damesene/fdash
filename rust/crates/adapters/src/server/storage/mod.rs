@@ -1,26 +1,27 @@
 //! The state that is kept in JSON files.
 
 #[macro_use]
-pub(in crate::server) mod stored;
+pub mod stored;
 
-mod json_plugin_index_store;
 mod json_plugin_settings_repository;
 mod json_plugin_state_repository;
 mod json_user_data_store;
 mod json_user_settings_repository;
 mod pretty_json;
+mod state_document;
 mod state_file;
 mod user_data_envelope;
 mod user_data_file;
 mod user_folders;
 pub(in crate::server) mod versioned_format;
 
-pub use json_plugin_index_store::JsonPluginIndexStore;
 pub use json_plugin_settings_repository::JsonPluginSettingsRepository;
 pub use json_plugin_state_repository::JsonPluginStateRepository;
 pub use json_user_data_store::{JsonUserDataStore, JsonUserDataStoreOptions};
 pub use json_user_settings_repository::JsonUserSettingsRepository;
+pub use state_document::StateDocument;
 pub(crate) use state_file::StateFile;
+pub use versioned_format::{Migration, VersionedFormat};
 
 use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::{Json, from_integer};

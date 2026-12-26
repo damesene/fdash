@@ -12,7 +12,6 @@ pub mod plugins;
 pub mod ports;
 mod questions;
 pub mod renditions;
-pub mod repositories;
 mod restart;
 mod restart_coordinator;
 pub mod screens;
