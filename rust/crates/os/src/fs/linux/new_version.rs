@@ -154,15 +154,14 @@ fn copy_attribute(from: BorrowedFd<'_>, to: BorrowedFd<'_>, name: &OsStr) -> io:
         Err(Errno::ACCESS | Errno::PERM | Errno::OPNOTSUPP) => return Ok(false),
         Err(error) => return Err(error.into()),
     };
-    match fsetxattr(to, name, &value, XattrFlags::empty()) {
-        // The new version must not come into being half made on a full or broken disk.
-        Err(error @ (Errno::NOSPC | Errno::DQUOT | Errno::IO | Errno::ROFS)) => {
-            return Err(error.into());
-        }
-        // After another error too: what the filesystem gave the new file by itself may be the same (a
-        // security label).
-        Ok(()) | Err(_) => {}
+    // The new version must not come into being half made on a full or broken disk.
+    if let Err(error @ (Errno::NOSPC | Errno::DQUOT | Errno::IO | Errno::ROFS)) =
+        fsetxattr(to, name, &value, XattrFlags::empty())
+    {
+        return Err(error.into());
     }
+    // Asked after another error too: what the filesystem gave the new file by itself may be the same (a
+    // security label).
     Ok(read(to).is_ok_and(|now| now.as_ref() == Some(&value)))
 }
 
