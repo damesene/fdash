@@ -190,8 +190,11 @@ test("Follow keeps the end of a growing file in view, pauses for the reader and 
 
   // End goes on with it.
   await app.viewers.pressInPage(HUGE, "Text viewer", "End");
-  await app.passTime(50);
-  await text.expectLastRow(hugeLine(last));
+  // The clock goes on until the new size is there, but far less than the second after which Follow asks by itself.
+  await expect(async () => {
+    await app.passTime(10);
+    expect(await text.lastRow()).toBe(hugeLine(last));
+  }).toPass({ timeout: 5000 });
 
   writeText(HUGE, `${hugeLine(1)}\n${hugeLine(2)}\n`);
   await expect(async () => {
