@@ -35,6 +35,17 @@ export interface EditOperation {
   readonly keepTime?: true;
 }
 
+/**
+ * The size of a file and its time in whole milliseconds, rounded down as the core does. Of `mtimeMs` as a number that
+ * is not certain: it has no room for the last 100 ns of a millisecond and is rounded up to the next one.
+ */
+async function sizeAndTime(
+  file: string | Buffer,
+): Promise<{ readonly size: number; readonly mtimeMs: number }> {
+  const { size, mtimeNs } = await stat(file, { bigint: true });
+  return { size: Number(size), mtimeMs: Number(mtimeNs / 1_000_000n) };
+}
+
 /** The edit that replaces the first `length` bytes of a file of the disk, as it is now, by `text`. */
 export async function editOf(
   file: string | Buffer,
@@ -42,10 +53,10 @@ export async function editOf(
   length: number,
   text: string,
 ): Promise<EditOperation> {
-  const [content, { size, mtimeMs }] = [await readFile(file), await stat(file)];
+  const [content, { size, mtimeMs }] = [await readFile(file), await sizeAndTime(file)];
   const sha256 = createHash("sha256").update(content.subarray(0, length)).digest("hex");
   const parts = [{ offset: 0, length, sha256 }] as const;
-  return { type: "editFile", path, expected: { size, mtimeMs: Math.floor(mtimeMs), parts }, text };
+  return { type: "editFile", path, expected: { size, mtimeMs, parts }, text };
 }
 
 /**
@@ -58,7 +69,7 @@ export async function editIntoPadding(
   text: string,
   { offset, padding }: { readonly offset: number; readonly padding: number },
 ): Promise<EditOperation> {
-  const { size, mtimeMs } = await stat(file);
+  const { size, mtimeMs } = await sizeAndTime(file);
   const { length } = Buffer.from(text);
   const sha256 = createHash("sha256").update(Buffer.alloc(length)).digest("hex");
   const parts = [{ offset: padding, length, sha256 }] as const;
@@ -69,7 +80,7 @@ export async function editIntoPadding(
     { offset, length: padding - offset },
     { offset: rest, length: size - rest },
   ];
-  const expected = { size, mtimeMs: Math.floor(mtimeMs), parts };
+  const expected = { size, mtimeMs, parts };
   return { type: "editFile", path, expected, text, pieces, keepTime: true };
 }
 
