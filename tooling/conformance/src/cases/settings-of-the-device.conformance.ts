@@ -56,7 +56,7 @@ export default {
 
 const SETTINGS = { size: { type: "integer" } };
 
-async function addTeller({ plugins }: CoreFolders): Promise<void> {
+async function addTeller({ plugins }: CoreFolders, properties: object = SETTINGS): Promise<void> {
   const folder = join(plugins, "teller");
   await mkdir(folder, { recursive: true });
   const command = (id: string) => ({ id: `teller.${id}`, title: id, placements: ["palette"] });
@@ -65,7 +65,7 @@ async function addTeller({ plugins }: CoreFolders): Promise<void> {
     contributes: {
       commands: ["say", "form", "task"].map(command),
       columns: [{ id: "teller.size", title: "Size", type: "text" }],
-      settings: { type: "object", properties: SETTINGS },
+      settings: { type: "object", properties },
     },
   };
   await writeFile(join(folder, "manifest.json"), JSON.stringify(manifest));
@@ -153,6 +153,54 @@ describe("the settings a plugin gets", { timeout: 60_000 }, () => {
       const refused = await change(core(), "POST", command, context, on(device));
       await refusal(refused, 400, "VALIDATION_ERROR");
     }
+  });
+});
+
+describe("a setting that becomes a secret", { timeout: 60_000 }, () => {
+  let folders: CoreFolders | undefined;
+  const text = { type: "string" };
+  const core = useTestedCore({
+    plugins: true,
+    prepare: async (created) => {
+      folders = created;
+      await addTeller(created, { size: text, other: text });
+    },
+  });
+
+  it("no longer has the value a phone had of its own", async () => {
+    const settings = "/plugins/teller/settings";
+    const read = async (response: Promise<Response>) =>
+      PluginSettingsResponseSchema.parse(await (await response).json());
+    const save = async (set: string, values: object) => {
+      const { revision } = await read(core().request(settings));
+      const based = { "if-match": revisionTag(revision) };
+      return read(change(core(), "PATCH", settings + set, { values }, based));
+    };
+    const sizeOnPhone = async () => {
+      const context = { selection: [], cwd: inMedia(), layout: "single", pointer: "coarse" };
+      const command = "/plugins/teller/commands/teller.say";
+      const answer = await change(core(), "POST", command, context, on("phone"));
+      return PluginCommandResultSchema.parse(await answer.json());
+    };
+    const startWith = async (size: object) => {
+      if (folders === undefined) throw new Error("The core has no folders");
+      await change(core(), "POST", "/system/restart", { mode: "now" });
+      await core().ended();
+      await addTeller(folders, { size, other: text });
+      await core().startAgain();
+    };
+    await save("", { size: "everywhere" });
+    await save("?set=phone", { size: "phone" });
+    expect(await sizeOnPhone()).toMatchObject({ text: "phone" });
+
+    await startWith({ ...text, secret: true });
+    expect(await sizeOnPhone()).toMatchObject({ text: "everywhere" });
+
+    // The next change drops it for good: it is not back when the field is no secret any more.
+    await save("", { other: "x" });
+    await startWith(text);
+    expect((await read(core().request(settings))).sets.phone).toEqual({});
+    expect(await sizeOnPhone()).toMatchObject({ text: "everywhere" });
   });
 });
 

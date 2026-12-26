@@ -80,7 +80,7 @@ pub(super) struct PluginAdapters {
     /// Plugin key-value data, deleted with a removal that asks for it.
     pub(super) kv: Arc<dyn PluginKvStore>,
     /// Reads and changes that data under its limits, for plugin code and plugin pages.
-    pub(super) store: Arc<dyn PluginStoreAccess>,
+    pub(super) store: Arc<PluginStore>,
     /// Plugin settings the owner edits (brief 8.8).
     pub(super) settings: Arc<dyn PluginSettingsRepository>,
 }
@@ -135,8 +135,8 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         capabilities: offer.capabilities.clone(),
     };
     // Plugin key-value data and settings; only the server writes them (principle 5).
-    let store = PluginStore::new(Arc::clone(&kv), Arc::clone(&settings));
-    let store: Arc<dyn PluginStoreAccess> = Arc::new(store);
+    let store = Arc::new(PluginStore::new(Arc::clone(&kv), Arc::clone(&settings)));
+    let store_access: Arc<dyn PluginStoreAccess> = store.clone();
     // A sandbox gets the limit explicitly; it does not inherit its worker's own.
     let heap = config.plugins.max_heap_megabytes;
     let runtime_args = vec![format!("--max-old-space-size={heap}")];
@@ -148,7 +148,7 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         runtime_args: runtime_args.clone(),
         read_paths: host_read_paths.clone(),
         hello: hello.clone(),
-        store: Arc::clone(&store),
+        store: Arc::clone(&store_access),
     };
     let owner = HostOwner::of_folder(state_dir);
     if let Some(owner) = owner.clone() {
@@ -163,7 +163,7 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         host_read_paths,
         hello,
         logger: Arc::clone(&logger),
-        store: Arc::clone(&store),
+        store: store_access,
         handshake_timeout: call_timeout.max(SHORTEST_HANDSHAKE),
         stop_grace: STOP_GRACE,
         owner,
