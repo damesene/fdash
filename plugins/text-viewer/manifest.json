@@ -1,10 +1,13 @@
 {
   "id": "text-viewer",
   "name": "Text viewer",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "api": "^0.6.1",
-  "description": "Views text files (F3): large files are read in parts as you scroll, text that is not UTF-8 is shown as Windows-1252 and binary files never break it.",
-  "capabilities": { "requires": ["frame.v2"], "uses": ["frame.state"] },
+  "description": "Views text files of any size (F3): only the text around what you see is loaded, and the server searches. Text that is not UTF-8 is shown as Windows-1252 and binary files never break it.",
+  "capabilities": {
+    "requires": ["frame.v2"],
+    "uses": ["frame.settings", "frame.settings.set", "frame.state", "frame.text"]
+  },
   "permissions": { "fs": "read", "network": [] },
   "contributes": {
     "viewers": [
@@ -77,6 +80,23 @@
         "mimeTypes": ["text/*", "application/json", "application/xml", "application/yaml"],
         "mobile": true
       }
-    ]
+    ],
+    "settings": {
+      "type": "object",
+      "properties": {
+        "wordWrap": {
+          "type": "boolean",
+          "title": "Word wrap",
+          "description": "Long lines go on in the next row. Off, each line is one row and the text scrolls sideways. The button Wrap in the viewer (Alt+Z) changes it as well.",
+          "default": true
+        },
+        "lineNumbers": {
+          "type": "boolean",
+          "title": "Line numbers",
+          "description": "Shows the number of each line. The button Numbers in the viewer (Alt+N) changes it as well.",
+          "default": false
+        }
+      }
+    }
   }
 }

@@ -26,6 +26,8 @@ export {
   SMALL_STAGE_CSS_EDGE,
   SMALL_STAGE_EDGE,
   TASK_INPUT_MAX_BYTES,
+  TEXT_MATCHES_MAX,
+  TEXT_QUERY_MAX_LENGTH,
   VIEW_STATE_MAX_BYTES,
 } from "@fdash-app/contracts";
 export {
@@ -47,6 +49,20 @@ export {
   type PageStore,
 } from "./page-api.ts";
 export { taskPath } from "./task-path.ts";
+export type {
+  PageText,
+  TextAt,
+  TextEncoding,
+  TextLine,
+  TextMatch,
+  TextMatchCount,
+  TextMatchCounts,
+  TextMatches,
+  TextMatchesSearch,
+  TextScanOptions,
+  TextScanProgress,
+  TextSearch,
+} from "./text-scans.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";
 export {
   type ChromeButton,

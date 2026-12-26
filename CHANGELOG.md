@@ -14,6 +14,14 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - The preview of a plugin's plan is made for hundreds of files: one line for each changed file, what a folder's files have in common said once, and the details behind an arrow. Counts at the top lead to hard links, files unlike the others and changes that the plugin does not explain; in long plans also to each kind of operation. The up and down arrow keys walk through the list.
 - A file with several names (hard links), such as a seeded download, is not ticked in that preview, because the change would separate the names. Tick it to change it anyway.
 - The server starts its output with the name fdash in large letters and its version. It goes to the standard error; the log on the standard output stays JSON, one object per line.
+- For plugin authors: a viewer can ask fdash for a line of a text file of any size, by its number or by a place in it, and for the places or the number of matches of a text (`page.text(path)`, plugin API 0.6.1).
+- The text viewer shows files of any size. It opens a log of several hundred MB at once, at any place, and keeps only the text around that place in memory. The scrollbar stands for the whole file, and Home and End go to its ends.
+- The text viewer reads UTF-16 files that start with a byte order mark.
+- The text viewer has word wrap, which its button "Wrap" (Alt+Z) switches off and on. It is a setting of the plugin as well, and a phone can have its own.
+- The text viewer shows line numbers when you switch them on ("Numbers", Alt+N) and goes to a line ("Line…", Ctrl+G), also in files of several hundred MB.
+- The text viewer searches the whole file, whatever its size ("Find", Ctrl+F): next, previous, "3 of 120", match case, and Stop for a search that takes long. The server searches; a search is not in the list of jobs.
+- "Follow" (Alt+O) in the text viewer keeps the end of a growing file in view, such as a log. It pauses while you scroll up, and notices when a new file takes the place of the old one.
+- "Select all" in a large text file says that it selected only the loaded part, and how much that is.
 
 ### Changed
 

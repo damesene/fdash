@@ -2,6 +2,7 @@
 //! (brief 8.7). The upload of a package is a stream route.
 
 use fdash_application::plugins::PluginCommandContext;
+use fdash_application::use_cases::FileUrlGrant;
 use fdash_contracts::{
     ConfirmPluginInstallQuery, ConfirmPluginInstallQueryKeepData, InvokePluginCommandRequestDto,
     ListPluginsResponse, PluginCommandParams, PluginFileUrlQuery, PluginFileUrlResponse,
@@ -100,8 +101,20 @@ pub(super) async fn file_url(api: &Context, mut input: Input) -> Handled {
     let id = input.params::<PluginIdParams>()?.id;
     let urls = &api.use_cases.create_file_url;
     let grant = urls.execute(input.caller()?, &id, &path).await?;
-    Ok(Reply::new(PluginFileUrlResponse {
+    Ok(Reply::new(grant_to_dto(grant)))
+}
+
+pub(super) async fn text_url(api: &Context, mut input: Input) -> Handled {
+    let path = path_from_query(&input.query::<PluginFileUrlQuery>()?.path)?;
+    let id = input.params::<PluginIdParams>()?.id;
+    let urls = &api.use_cases.create_text_url;
+    let grant = urls.execute(input.caller()?, &id, &path).await?;
+    Ok(Reply::new(grant_to_dto(grant)))
+}
+
+fn grant_to_dto(grant: FileUrlGrant) -> PluginFileUrlResponse {
+    PluginFileUrlResponse {
         token: grant.token,
         expires_in_seconds: grant.expires_in_seconds.into(),
-    }))
+    }
 }

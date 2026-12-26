@@ -12,14 +12,15 @@ use fdash_adapters::plugins::sandbox::{SandboxLog, SandboxRuntime};
 use fdash_application::ports::{BlockingRoots, HttpClient, LogLevel, ProcessLauncher};
 use fdash_contracts::plugin_runtime::Caller;
 use fdash_contracts::{
-    WireText, WorkerJobDownload, WorkerJobPlan, WorkerJobPluginTask, WorkerToSupervisor,
-    WorkerToSupervisorLog, WorkerToSupervisorLogLevel, WorkerToSupervisorResult,
+    WireText, WorkerJobDownload, WorkerJobPlan, WorkerJobPluginTask, WorkerJobTextScan,
+    WorkerToSupervisor, WorkerToSupervisorLog, WorkerToSupervisorLogLevel,
+    WorkerToSupervisorResult,
 };
-use fdash_domain::{DomainError, DomainErrorCode, Plan, UserId, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode, Plan, UserId, UserIdentity, VfsPath};
 
 use self::download_job::run_download_job;
-use self::plan_plugins::run_plan_with_plugins;
-use crate::executor::ExecutionOutcome;
+use self::plan_plugins::{run_plan_with_plugins, run_scan_with_plugins};
+use crate::executor::{ExecutionOutcome, Mounts};
 use crate::plugin_task::run_plugin_task;
 use crate::worker_runtime::{JobContext, PluginJobs, RunPlan};
 
@@ -59,6 +60,17 @@ impl PluginJobs for PluginTools {
         run: RunPlan<'_>,
     ) -> ExecutionOutcome {
         run_plan_with_plugins(job, plan, roots, context, self, run)
+    }
+
+    fn run_scan(
+        &self,
+        job: &WorkerJobTextScan,
+        file: &VfsPath,
+        roots: &Arc<dyn BlockingRoots>,
+        context: &Arc<JobContext>,
+        run: &dyn Fn(&Mounts) -> ExecutionOutcome,
+    ) -> ExecutionOutcome {
+        run_scan_with_plugins(job, file, roots, context, self, run)
     }
 }
 

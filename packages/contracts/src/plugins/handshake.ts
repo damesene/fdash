@@ -63,6 +63,8 @@ export const PLUGIN_CAPABILITIES = [
   "frame.settings.set",
   // plugin API 0.6.1 (ADR-0049): a plan may change an existing file (operation `edit-file`).
   "plan.edit",
+  // plugin API 0.6.1 (ADR-0051): fdash finds lines and searches in a text file for a page (frame call `text.url`).
+  "frame.text",
 ] as const;
 
 /**

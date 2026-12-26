@@ -1,4 +1,11 @@
-import { API_PREFIX, encodeQuery, routes, type SettingsSet, type VfsPathDto } from "@fdash-app/contracts";
+import {
+  API_PREFIX,
+  encodeQuery,
+  routes,
+  type SettingsSet,
+  TEXT_ROUTES_PATH,
+  type VfsPathDto,
+} from "@fdash-app/contracts";
 import type { CallOptions, CoreClient, CoreSignal, ServerVersions } from "@fdash-app/web-core";
 import { type FetchFunction, HttpRouteTransport } from "./http-route-transport.ts";
 import { randomUuid } from "./random-uuid.ts";
@@ -38,7 +45,7 @@ export interface HttpCoreClientOptions {
  * served by the `fdash:` scheme. Every JSON route is a call derived from the `routes` table
  * (`routeCalls`, B7) through a {@link RouteCaller}, which validates the response against the same
  * contract the server uses; written here are only what is not a JSON call (URLs, raw uploads,
- * events) and the hand-written `pluginFileUrl`.
+ * events) and the hand-written `pluginFileUrl` and `pluginTextUrl`.
  */
 export function createHttpCoreClient(options: HttpCoreClientOptions = {}): CoreClient {
   const versionListeners: ((versions: ServerVersions) => void)[] = [];
@@ -62,6 +69,19 @@ export function createHttpCoreClient(options: HttpCoreClientOptions = {}): CoreC
   events?.onVersions(onVersions);
   /** A URL to the API made absolute against the page: a sandboxed page reads it too. */
   const absolute = (relative: string) => (pageUrl === undefined ? relative : new URL(relative, pageUrl).href);
+  /** The URL of a token that the core gives a plugin for one file: `target` takes it. */
+  const capabilityUrl = async (
+    route: typeof routes.pluginFileUrl | typeof routes.pluginTextUrl,
+    target: string,
+    pluginId: string,
+    path: string,
+  ) => {
+    const granted = await caller.call(route, { params: { id: pluginId }, query: { path } });
+    if (!granted.ok) return granted;
+    const { token, expiresInSeconds } = granted.value;
+    const url = absolute(`${baseUrl}${API_PREFIX}${target}${encodeQuery({ token })}`);
+    return { ok: true as const, value: { url, expiresInSeconds } };
+  };
   const notABrowserFile = {
     ok: false as const,
     error: { kind: "protocol" as const, message: "Not a browser file" },
@@ -84,15 +104,9 @@ export function createHttpCoreClient(options: HttpCoreClientOptions = {}): CoreC
       const encodedFile = file.split("/").map(encodeURIComponent).join("/");
       return `${baseUrl}${API_PREFIX}/plugins/${parts}/assets/${encodedFile}`;
     },
-    pluginFileUrl: async (pluginId, path) => {
-      const granted = await caller.call(routes.pluginFileUrl, { params: { id: pluginId }, query: { path } });
-      if (!granted.ok) return granted;
-      const { token, expiresInSeconds } = granted.value;
-      const url = absolute(
-        `${baseUrl}${API_PREFIX}${routes.capabilityContent.path}${encodeQuery({ token })}`,
-      );
-      return { ok: true as const, value: { url, expiresInSeconds } };
-    },
+    pluginFileUrl: (pluginId, path) =>
+      capabilityUrl(routes.pluginFileUrl, routes.capabilityContent.path, pluginId, path),
+    pluginTextUrl: (pluginId, path) => capabilityUrl(routes.pluginTextUrl, TEXT_ROUTES_PATH, pluginId, path),
     installPlugin: async (file, callOptions: CallOptions = {}) =>
       file instanceof Blob
         ? caller.call(routes.installPlugin, {

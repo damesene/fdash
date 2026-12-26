@@ -11,10 +11,11 @@ use super::Recording;
 use super::recording::lock;
 use super::tasks::others_first;
 use crate::plugins::{
-    PluginAdmin, PluginCaller, PluginHosts, PluginLease, PluginManifestInfo,
-    PluginOperationDeclaration, PluginPages, PluginSourceKnown, PluginView, VfsProviderDeclaration,
+    PluginAdmin, PluginCaller, PluginDirectory, PluginHosts, PluginLease, PluginManifestInfo,
+    PluginOperationDeclaration, PluginPages, PluginRuntime, PluginSourceKnown, PluginView,
+    VfsProviderDeclaration,
 };
-use crate::ports::{PluginGuestAnswer, PluginGuestCall, PluginRegistry};
+use crate::ports::{PluginGuestAnswer, PluginGuestCall, PluginHostSpec, PluginRegistry};
 
 fn error(code: DomainErrorCode, message: &str, plugin_id: &str) -> DomainError {
     DomainError::new(code, message).with_details([("pluginId", plugin_id.into())])
@@ -124,6 +125,28 @@ impl PluginAdmin for FakePluginAdmin {
     }
 
     async fn refresh_pending(&self) {}
+}
+
+#[async_trait]
+impl PluginDirectory for FakePluginAdmin {
+    fn host_spec(&self, id: &str) -> Result<PluginHostSpec, DomainError> {
+        let view = self.change(id, Ok)?;
+        Ok(PluginHostSpec {
+            plugin_id: id.to_owned(),
+            version: view.plugin.version.clone(),
+            location: format!("/plugins/{id}"),
+            server_entry: "dist/server.js".to_owned(),
+            runtime: PluginRuntime::Js,
+        })
+    }
+
+    async fn auto_disable(&self, id: &str, _: &str, _: u32) -> Result<(), DomainError> {
+        self.disable(id).await.map(drop)
+    }
+
+    async fn fail(&self, id: &str, _: &str) -> Result<(), DomainError> {
+        self.disable(id).await.map(drop)
+    }
 }
 
 type Behaviour = Arc<

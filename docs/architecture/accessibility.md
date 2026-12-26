@@ -22,7 +22,7 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
   run there while F-keys stay blocked (`key-press.ts`).
 - **Keys**: Tab and Shift+Tab switch panels in a file list and in a viewer while `panel.focusOther` can run, and
   otherwise (one panel, a window of its own) keep their browser meaning (`PASS_WHEN_DISABLED`). In a viewer they do so
-  wherever the focus is, as its kind asks for them (`tabKeys`); in a plugin's page of its own they are the page's.
+  wherever the focus is, as its kind asks for them (`tabKeys`), except in the text viewer's rows "Find" and "Go to line", where Tab goes through their controls; in a plugin's page of its own they are the page's.
 - **Buttons of a panel**: `panel.focusButtons` (Alt+F10, two panels only) puts the focus on the first button of the active
   panel, its first tab. The arrow keys, Home and End walk through its tabs, then its path row or viewer header; Enter
   or Space presses, Escape goes back to the list or page, Tab and Shift+Tab switch panels. The rows are marked in ui-kit
@@ -42,7 +42,7 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
 - **Keys of the built-in viewers**: with two panels Tab does not reach a page's toolbar, so its buttons have keys, which
   their tooltips name. Images: Page Up and Page Down (Left and Right while fitted), Home, End, `+`, `-`, `0` (fit), `1`
   (actual size). PDF: Left and Right, Home, End, `+`, `-`, `0`. Retry, shown when a file could not be read, has no
-  key: Escape and F3 open the file again. The text viewers have no toolbar.
+  key: Escape and F3 open the file again. The text viewer: Home and End go to the ends of the file, Alt+Z switches word wrap, Alt+N line numbers, Alt+O Follow, Ctrl+F opens "Find" (Enter next, Shift+Enter previous, Alt+C match case), Ctrl+G "Go to line"; its own scrollbar for large files is no tab stop, as a browser's is none.
 - **Motion and zoom**: every transition or animation has a `motion-reduce:` partner
   (`styling.test.ts`); touch areas that pan add `touch-pinch-zoom`.
 - **Targets**: coarse input gives the status line's `line` buttons at least 24 × 24 px inside the

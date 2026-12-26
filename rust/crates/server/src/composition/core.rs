@@ -15,7 +15,7 @@ use fdash_application::plugins::{
 };
 use fdash_application::ports::{
     AccessPolicy, ApplicationLifecycle, Clock, EventPublisher, IdGenerator, JobRepository, Logger,
-    PlanStore, RenditionCache, RootRegistry, TaskSpawner, UserDataKey, UserDataShape,
+    PlanStore, RenditionCache, RootRegistry, TaskSpawner, TextScanner, UserDataKey, UserDataShape,
     UserDataStore, UserSettingsRepository, WorkerPool,
 };
 use fdash_application::screens::{PluginScreens, PluginScreensDeps};
@@ -49,6 +49,7 @@ pub(super) struct CoreDeps {
     pub(super) plugins: PluginAdapters,
     pub(super) pool: Arc<dyn WorkerPool>,
     pub(super) rendition_cache: Arc<dyn RenditionCache>,
+    pub(super) text_scanner: Arc<dyn TextScanner>,
     pub(super) roots: Arc<dyn RootRegistry>,
     pub(super) settings: Arc<dyn UserSettingsRepository>,
     pub(super) tasks: Arc<dyn TaskSpawner>,
@@ -70,15 +71,7 @@ pub(super) struct Core {
 
 impl Core {
     pub(super) fn new(deps: CoreDeps, config: &InstanceConfig) -> Self {
-        let plugins = Arc::new(PluginManager::new(PluginManagerDeps {
-            discovery: Arc::clone(&deps.plugins.discovery),
-            state: Arc::clone(&deps.plugins.state),
-            events: Arc::clone(&deps.events),
-            logger: Arc::clone(&deps.logger),
-            offer: deps.plugins.offer.clone(),
-            packages: Some(Arc::clone(&deps.plugins.packages)),
-            kv: Some(Arc::clone(&deps.plugins.kv)),
-        }));
+        let plugins = Arc::new(plugin_manager(&deps));
         deps.plugins.store.connect(plugins.clone());
         // An auto-disable or a handshake failure stops the plugin's work like a disable (M5-6).
         let directory = Arc::new(StoppingPluginDirectory::new(
@@ -161,6 +154,8 @@ impl Core {
             plugin_assets: deps.plugins.assets,
             url_signer: deps.plugins.url_signer,
             rendition_cache: deps.rendition_cache,
+            text_scanner: deps.text_scanner,
+            job_plugins: plugins.clone(),
         });
         Self {
             use_cases,
@@ -180,6 +175,18 @@ impl Core {
         self.plugins.load().await?;
         self.coordinator.start().await
     }
+}
+
+fn plugin_manager(deps: &CoreDeps) -> PluginManager {
+    PluginManager::new(PluginManagerDeps {
+        discovery: Arc::clone(&deps.plugins.discovery),
+        state: Arc::clone(&deps.plugins.state),
+        events: Arc::clone(&deps.events),
+        logger: Arc::clone(&deps.logger),
+        offer: deps.plugins.offer.clone(),
+        packages: Some(Arc::clone(&deps.plugins.packages)),
+        kv: Some(Arc::clone(&deps.plugins.kv)),
+    })
 }
 
 fn screens(deps: &CoreDeps, plugin_hosts: &PluginHostCoordinator) -> PluginScreens {

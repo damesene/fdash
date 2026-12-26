@@ -24,6 +24,7 @@ mod settings;
     reason = "a test ends where its own setup is wrong"
 )]
 pub mod testing;
+pub mod text_scans;
 pub mod use_cases;
 
 pub use events::{CoreEvent, MountsClosedReason, ScreenChange};

@@ -16,6 +16,7 @@ use super::job_context::JobContext;
 use super::plan_job::run_plan_job;
 use super::{WorkerOptions, results};
 use crate::executor::RecordedSteps;
+use crate::text_scan::run_text_scan;
 
 /// Of the thread of the job. The executor goes down a folder tree by recursion, and on Linux a path can lead
 /// through 2,000 folders; the usual 2 MiB are too few for that. Only what is used takes memory.
@@ -79,6 +80,7 @@ fn run_job(
             return plugins.run_task(job, &roots, context);
         }
         (WorkerJob::Download(job), Some(plugins)) => plugins.run_download(job, &roots, context),
+        (WorkerJob::TextScan(job), plugins) => run_text_scan(job, &roots, plugins, context),
         (WorkerJob::PluginTask(_), None) => {
             return results::failed(&unsupported("This worker cannot start plugin sandboxes"));
         }
@@ -95,6 +97,7 @@ fn roots_of(job: &WorkerJob) -> &[WorkerRoot] {
         WorkerJob::Cleanup(job) => &job.roots,
         WorkerJob::PluginTask(job) => &job.roots,
         WorkerJob::Download(job) => &job.roots,
+        WorkerJob::TextScan(job) => &job.roots,
     }
 }
 

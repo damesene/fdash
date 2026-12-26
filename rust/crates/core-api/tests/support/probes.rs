@@ -220,6 +220,18 @@ pub(crate) fn probe(name: RouteName) -> Probe {
         RouteName::CapabilityContent => probe.query(&token_query(
             r#"{"v":1,"p":"FILE","u":"owner","g":"PLUGIN","e":9007199254740991}"#,
         )),
+        RouteName::TextLines => {
+            let query = token_query(
+                r#"{"v":1,"p":"FILE","u":"owner","g":"PLUGIN","e":9007199254740991,"k":"text"}"#,
+            );
+            probe.query(&query.replace('}', r#","encoding":"utf-8","line":"1"}"#))
+        }
+        RouteName::TextMatches => {
+            let query = token_query(
+                r#"{"v":1,"p":"FILE","u":"owner","g":"PLUGIN","e":9007199254740991,"k":"text"}"#,
+            );
+            probe.query(&query.replace('}', r#","encoding":"utf-8","query":"a","limit":"0"}"#))
+        }
         RouteName::FileHints => {
             probe.body(r#"{"items":[{"path":{file},"probe":true,"rendition":true}],"edge":128}"#)
         }
@@ -294,7 +306,7 @@ fn plugin_probe(name: RouteName) -> Probe {
         RouteName::PluginAsset => probe.params(&format!(
             r#"{{"id":"{PLUGIN}","version":"1.0.0","*":"ui/index.html"}}"#
         )),
-        RouteName::PluginFileUrl => probe.params(&plugin).path_query(),
+        RouteName::PluginFileUrl | RouteName::PluginTextUrl => probe.params(&plugin).path_query(),
         _ => panic!("{name:?} has no probe"),
     }
 }

@@ -1,10 +1,11 @@
 import { join } from "node:path";
 import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
-import { WORK_ROOT, writeViewerFiles } from "./fixtures/work-root.ts";
+import { WORK_ROOT, writeHugeText, writeViewerFiles } from "./fixtures/work-root.ts";
 import { AccessibilityScan } from "./pages/accessibility-scan.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { InlineRenameEditor } from "./pages/inline-rename.ts";
+import { LargeText } from "./pages/large-text.ts";
 import { PluginsPage } from "./pages/plugins-page.ts";
 
 /**
@@ -145,6 +146,7 @@ for (const scheme of ["light", "dark"] as const) {
       const app = new FdashApp(page);
       const scan = new AccessibilityScan(page, info);
       writeViewerFiles();
+      writeHugeText();
       await openWork(app);
       await app.left.click("a.txt");
       await app.left.list.press("Shift+F10");
@@ -159,6 +161,22 @@ for (const scheme of ["light", "dark"] as const) {
       await app.left.list.press("F3");
       await app.viewers.expectOpen("hello.txt", "Text viewer");
       await scan.expectNoViolations("text viewer");
+
+      await app.left.click("huge.txt");
+      await app.left.list.press("F3");
+      await app.viewers.expectOpen("huge.txt", "Text viewer");
+      const text = new LargeText(page, "huge.txt");
+      await text.button("Line numbers").click();
+      await text.expectNumbered();
+      await text.button("Find").click();
+      const find = text.panel("Find");
+      await find.field.fill("huge");
+      await find.field.press("Enter");
+      await expect(find.outcome).toHaveText("1 of 150,000");
+      await scan.expectNoViolations("large text with a search and line numbers");
+      await text.button("Go to line").click();
+      await scan.expectNoViolations("large text with the row Go to line");
+      await text.button("Line numbers").click();
     });
   });
 }

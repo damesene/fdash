@@ -138,6 +138,7 @@ pub(crate) async fn start_core(
         logger: Arc::clone(&logger),
         plans: Arc::new(plan_store(&instance, &clock)),
         plugins,
+        text_scanner: Arc::new(pool.text_scanner()),
         pool: Arc::new(pool),
         rendition_cache,
         roots,

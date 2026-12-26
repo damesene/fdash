@@ -23,6 +23,7 @@ const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set([
   "listDirectory",
   "stat",
   "file.url",
+  "text.url",
   "rendition.url",
 ]);
 const TASK_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["task.start", "task.cancel"]);
@@ -130,6 +131,8 @@ export class FrameAnswers {
         return calls.stat(params.path as VfsPathDto);
       case "file.url":
         return this.#fileUrl(params.path as VfsPathDto);
+      case "text.url":
+        return calls.textUrl(params.path as VfsPathDto);
       case "invokeCommand": {
         const commandId = params.commandId as string;
         if (!commandId.startsWith(`${this.#deps.start.pluginId}.`)) {

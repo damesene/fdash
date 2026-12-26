@@ -21,6 +21,11 @@ export interface RouteContract {
    * has no schema; it does not answer 204.
    */
   readonly streaming?: "request" | "response";
+  /**
+   * Of a `"response"` route that answers JSON values, one on each line, as they come (`application/x-ndjson`): what
+   * each of them is. The last one says how it ended; a body that ends without it was cut off.
+   */
+  readonly items?: z.ZodType;
   /** True for requests that change state; they require the CSRF header and an Origin check. */
   readonly mutating: boolean;
   /**

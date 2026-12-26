@@ -31,7 +31,7 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
    - `GET /fs/text/lines?token&encoding&byte=` or `&line=`: the line that holds a byte, or where a line starts.
      Answer `line { line, byte }`, with `lines` (how many there are) once the whole file is counted. A number past the end answers the last line.
    - `GET /fs/text/matches?token&encoding&query&matchCase&from&to&direction&limit`: the places of the first `limit` matches (at
-     most 10,000) as `match { byte, bytes }`. With `limit=0` it counts: `part { byte, matches }` for each part of
+     most 10,000) as `match { byte, bytes }`. With `limit=0` it counts: `part { byte, bytes, matches }` for each part of
      the file that has any.
    - Both may send `waiting`, `progress { read, of }` at most four times a second, and end with `end { size, matches? }` or
      `error`. What fails before the first line is an ordinary error answer.
@@ -49,9 +49,11 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
 6. **The request is the life of the scan.** When the answer's reader goes away (Stop, a new query, the page or tab closed, the
    connection lost), the process is killed. It also ends when the plugin is disabled and with the server.
 7. **Limits.** Four scans at a time for the whole core; more wait in the order they came and are told so (`waiting`). A query has 1 to 1,000 characters
-   and no line break. A reader that takes nothing for 30 s ends its scan. There is no limit of time, as a file may have any size.
+   and no line break. A slow reader holds nobody up: the scan does not wait for it, and what waits to
+   be sent is small, because progress is left out meanwhile and places and counts are limited (17). There is no limit of time, as a file may have any size.
 8. **Disks that sleep or hang.** The worker's heartbeat and `AwakeDisk` apply as for jobs: waking a disk takes as long as
-   it takes, a read that hangs ends the scan with `IO_ERROR`. Stop works at any time.
+   it takes, a read that hangs ends the scan with
+   `IO_ERROR` and `details.reason` `unresponsive`, a process that dies with `crashed`. Stop works at any time.
 
 ### The line index
 
@@ -72,13 +74,17 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
 
 14. **Encodings** are named by the page, which shows the text: `utf-8`, `windows-1252`, `utf-16le`, `utf-16be`. Places are
     always bytes of the file. UTF-8 is searched as it is, and invalid bytes match nothing; the others are decoded part by part. A line ends with a line feed.
-15. **Case** is ignored unless `matchCase` is set, by the simple case folding of Unicode. The query is plain text. The new
-    dependency `regex` does the search; its time grows only linearly with the text, so regular expressions can be offered later.
-16. **Matches do not overlap** and are counted from the beginning of the file. `direction=back` finds the last ones before `from`.
+15. **Case** is ignored unless `matchCase` is set, by the simple case folding of Unicode. The query is plain text. `memchr`, which
+    is in the core anyway, searches the folded text in a time that grows only linearly with it. (Amended 2026-12-26: first the dependency `regex` did it, which made
+    the executable 1.1 MB larger for something no query uses. Regular expressions, if they are ever wanted, bring it back.)
+16. **Matches do not overlap** and are counted from the beginning of their line, as no query has a line break: so a search from any
+    place finds the same ones. Only in a line with more than 1 MiB before that place it counts from 1 MiB before it, and a query that overlaps itself
+    (`aa` in `aaaaa`) may be found one letter further. `from` and `to` say where a match has to begin; `direction=back` answers the last ones in
+    between, the very last first.
 17. **Bounds of the answer.** Places are at most `limit`. Counts come for at most 8,192 parts of a file (1 MiB each up to 8 GiB,
     then larger). So 20 million matches make an answer of some hundred KB at most.
 18. **A file that changes during a scan:** size, time and identity are compared at the end. Grown is well, and `end` has the size that was read.
-    Otherwise the answer ends with an `error` with reason `sourceChanged`, and nothing of it enters the index.
+    Otherwise the answer ends with an `error` (`CONFLICT`) with reason `sourceChanged`, and nothing of it enters the index.
 
 ### Files in archives
 
@@ -114,4 +120,5 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
 - The first question about the end of a file on a slow disk takes one reading of the file (500 MiB at 150 MB/s: about 3.5 s, computed).
 - A proxy that holds answers back delays progress and the first match until the scan ends; the header `X-Accel-Buffering: no` tells nginx not to.
 - The worker protocol gets a new version, and conformance cases cover killed scans, closed readers, bad disks and mounts.
-- Not checked yet: that closing the answer reaches the core in the desktop app, where it goes over the core link.
+- In the desktop app closing the answer reaches the core as `scheme.cancel` over the core link, which drops the request
+  as a closed connection does.

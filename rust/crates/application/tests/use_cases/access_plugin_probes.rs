@@ -1,9 +1,10 @@
 //! One request to each use case of plugins, for `access.rs`.
 
 use fdash_application::SettingsChange;
-use fdash_application::ports::{Clock as _, PluginPackageUpload, UrlSigner as _};
+use fdash_application::ports::{Clock as _, PluginPackageUpload, TextEncoding, UrlSigner as _};
 use fdash_application::screens::NewScreen;
 use fdash_application::testing::{FakeClock, FakeUrlSigner, test_path};
+use fdash_application::text_scans::TextAt;
 use fdash_application::use_cases::*;
 use fdash_domain::UserIdentity;
 use fdash_json::{Json, JsonObject, from_integer};
@@ -163,3 +164,34 @@ probe!(ReadContentByCapability, |it, owner| {
     let token = token(1.into(), owner, &fields);
     Seen::of(it.execute(&token, &|_| Ok(None)).await)
 });
+probe!(CreateTextUrl, |it, owner| Seen::of(
+    it.execute(owner, PLUGIN, &test_path(FILE)).await
+));
+probe!(ReadTextLines, |it, owner| {
+    let token = text_token(owner);
+    Seen::of(
+        it.execute(&token, TextEncoding::Utf8, TextAt::Line(2))
+            .await,
+    )
+});
+probe!(ReadTextMatches, |it, owner| {
+    let query = TextQuery {
+        query: "a".to_owned(),
+        match_case: false,
+        from: None,
+        to: None,
+        is_back: false,
+        limit: None,
+    };
+    let token = text_token(owner);
+    Seen::of(it.execute(&token, TextEncoding::Utf8, query).await)
+});
+
+fn text_token(owner: &UserIdentity) -> String {
+    let fields = [
+        ("g", PLUGIN.into()),
+        ("e", Json::Number(EXPIRES_AT)),
+        ("k", "text".into()),
+    ];
+    token(1.into(), owner, &fields)
+}

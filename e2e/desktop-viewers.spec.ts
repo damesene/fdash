@@ -135,15 +135,13 @@ test("a failed read offers Retry, which reads the file once the server answers a
   await expect(app.viewers.noteOf("hello.txt")).toBeHidden();
 });
 
-test("reads a large file in parts as it scrolls", async ({ page }) => {
+test("shows all of a file of half a megabyte at once", async ({ page }) => {
   const app = new FdashApp(page);
   await openTexts(app);
   await app.left.cursorTo("large.txt");
   await app.left.list.press("F3");
   await expect(app.viewers.textOf("large.txt")).toContainText("Line 00001 of the large file");
-  await expect(app.viewers.statusOf("large.txt")).toHaveText(/^256 KiB of 566\.4 KiB read/);
-  await expect(app.viewers.textOf("large.txt")).not.toContainText("Line 20000");
-  await app.viewers.scrollUntilShown("large.txt", "Line 20000 of the large file");
+  await expect(app.viewers.textOf("large.txt")).toContainText("Line 20000 of the large file");
   await expect(app.viewers.statusOf("large.txt")).toHaveText("566.4 KiB · UTF-8");
   await app.viewers.close("large.txt");
 });
