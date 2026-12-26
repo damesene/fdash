@@ -1,7 +1,6 @@
 # ADR-0050: Described screens for plugins
 
-- **Status:** Proposed. A direction the owner likes (2026-12-25). The trial was built on 2026-12-26 (branch
-  `feat/described-screens`); the owner accepts, changes or rejects it.
+- **Status:** Accepted (owner, 2026-12-26), after the trial of the same day
 - **Date:** 2026-12-25
 
 ## Context

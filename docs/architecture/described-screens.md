@@ -1,7 +1,7 @@
 # Described screens
 
 Part of the [architecture overview](../architecture.md). A plugin may describe a screen as data, and fdash draws it
-(ADR-0050, still proposed). Web pages stay for what the elements cannot say ([Plugin pages](plugin-pages.md)). How to write
+(ADR-0050). Web pages stay for what the elements cannot say ([Plugin pages](plugin-pages.md)). How to write
 one is in [Writing fdash plugins](../plugins.md#described-screens); why it is written so, in
 [the notations compared](described-screens-notation.md).
 

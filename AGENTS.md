@@ -62,7 +62,9 @@ brief disagree, the brief wins and this file must be fixed.
    implemented in an outer layer. Repository ports are asynchronous so any store can be swapped.
 3. **Every long or risky operation is a job in its own OS process.** The server process never does bulk
    file I/O. A crash, hang or memory blow-up in one job must not affect the server, the UI or other
-   jobs, and every job must be killable.
+   jobs, and every job must be killable. Exception (ADR-0051): a scan of a text file for a viewer (lines, matches)
+   runs in a worker process of its own and can be killed, but is not a job: it is not stored, not listed, and ends
+   with its request.
 4. **Plan, then execute.** Every filesystem mutation is first a `Plan` (a list of `Operation`s),
    validated by the core, optionally previewed, and only then executed by the core job runtime.
    Plugins produce plans; they never mutate files themselves.
@@ -129,7 +131,8 @@ tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, archi
                    (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
                    fingerprints of the plugin API and the HTTP API (`tooling/api-guard`), what a CI run
                    leaves out and whether it passed (`tooling/ci`),
-                   icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
+                   icon generation (`tooling/icon`), the preview (`tooling/preview`), the preview of described screens and its
+                   samples (`tooling/screen-preview`, `tooling/sample-screens`), WIT code
                    generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the
                    build and check of the plugins in Rust (`tooling/rust-plugins`), the check of the Rust
                    workspace (`tooling/rust`) and its code generation (`tooling/rust-codegen`)
@@ -147,7 +150,7 @@ rust/              The core, one crate per layer in `rust/crates/` (see "Rust co
   server/          The executable `fdash-server`: composition root, HTTP/WS transport, static web assets, the
                    desktop app's core, and the modes of a worker, a WebAssembly plugin, its compiler and the reader of
                    plugin repositories
-spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins); not built
+spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins, described screens in Rust); not built
                    by `pnpm check`
 deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
 docs/              See "Where things go"
@@ -225,6 +228,7 @@ Additional rules:
 - `pnpm release:prepare <tag>`, `pnpm release:check-tag <tag>`, `pnpm release:notes <tag>`: turn "Unreleased" into a
   version, check a release tag against its version and changelog, preview the release notes (`tooling/release`,
   docs/releasing.md).
+- `pnpm preview:screens`: draws the described screens of a plugin without fdash (docs/plugins.md "Looking at a screen").
 - `pnpm icons`: regenerate the app and PWA icons from the logo (`tooling/icon`).
 - `pnpm measure:plugin-memory`: resident memory of plugin host processes (needs `tsc -b`;
   docs/progress/m6-performance.md).

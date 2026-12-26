@@ -446,7 +446,7 @@ recommendation with confidence, the default used if unanswered, and how hard it 
     be added later as more names.
   - G. As F, but for every setting and without marks: one switch "Everywhere | Phone" in Settings. Phone has the values of Everywhere until one is changed there. What
     cannot differ (secrets, plugins being on or off) is not shown as a setting.
-- **Recommendation:** G, overtaking F: the owner does not want exceptions that a user has to understand (2026-12-25). Designed in ADR-0053 (`Proposed`) and
+- **Recommendation:** G, overtaking F: the owner does not want exceptions that a user has to understand (2026-12-25). Designed in ADR-0053 (`Accepted`) and
   [settings-plan.md](settings-plan.md). E stays possible, as the stored form is a named set.
 - **Default without an answer:** G is built as designed.
 - **Cost of change later:** low before 1.0. After 1.0 it needs a migration.

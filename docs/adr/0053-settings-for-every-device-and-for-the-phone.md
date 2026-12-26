@@ -1,6 +1,6 @@
 # ADR-0053: Settings have one value for every device and may have another for the phone
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-12-26)
 - **Date:** 2026-12-26
 
 ## Context

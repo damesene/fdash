@@ -980,7 +980,7 @@ await page.kv.delete(`found/${id}`);
 
 ## Described screens
 
-A plugin can show a screen without a web page (plugin API 0.6.1, ADR-0050, **proposed: it may still change**): the server code
+A plugin can show a screen without a web page (plugin API 0.6.1, ADR-0050; like the whole plugin API it may still change before 1.0): the server code
 says what is on it, fdash draws it. So it needs no HTML, CSS or page build, looks like fdash in every theme, works on a phone, and will
 work in a fdash that is no web app. Take a [page](#pages-in-tabs) for what the elements below cannot say.
 
