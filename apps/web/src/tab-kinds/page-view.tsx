@@ -2,18 +2,17 @@ import {
   focusFrameHeader,
   focusIsFree,
   Icon,
-  IconButton,
   type IconName,
   StatusMessage,
   ViewerFrame,
 } from "@fdash-app/ui-kit";
-import { commandTitle, type TabState } from "@fdash-app/web-core";
+import type { TabState } from "@fdash-app/web-core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../features/drag/drop-zones.ts";
 import { useFrameDesk, useFrameStatus } from "../features/frames/frame-desk-context.ts";
 import { FrameSlot } from "../features/frames/frame-slot.tsx";
-import { useViewersView } from "../features/viewers/viewers-context.ts";
+import { HeaderTools } from "./header-tools.tsx";
 
 export interface PageViewPlace {
   readonly tab: TabState;
@@ -30,7 +29,7 @@ export interface PageViewProps extends PageViewPlace {
   /** The heading and the accessible name: the file, or the page's title. */
   readonly name: string;
   /** Commands with a button in the header; those that cannot run are left out. */
-  readonly buttons?: readonly string[];
+  readonly buttons: readonly string[];
   /** Why there is no page to show, as its plugin is gone; `undefined` when there is one. */
   readonly missing: string | undefined;
   readonly icon: IconName;
@@ -43,10 +42,8 @@ export interface PageViewProps extends PageViewPlace {
  * frame layer draws there. When the plugin is gone it says so. The header has no Close: the X of the tab closes it.
  */
 export function PageView(props: PageViewProps) {
-  const { tab, form, active, focusToken, onFocus, name, icon, takesFiles = false } = props;
-  const { buttons = [] } = props;
+  const { tab, form, active, focusToken, onFocus, name, icon, buttons, takesFiles = false } = props;
   const { t } = useTranslation();
-  const { run, commandOn } = useViewersView();
   const { failed, retry } = useFrameStatus(tab.id);
   // Where focus goes when the page hands it back (Tab past its last control).
   const header = useRef<HTMLElement>(null);
@@ -101,20 +98,7 @@ export function PageView(props: PageViewProps) {
       {...(failed
         ? { failure: { message: t("viewers.pageFailed"), retryLabel: t("viewers.retry"), onRetry: retry } }
         : {})}
-      tools={buttons.map((id) => {
-        const command = commandOn(tab.id, id);
-        if (command?.icon === undefined) return null;
-        return (
-          <IconButton
-            key={id}
-            label={commandTitle(t, command, id)}
-            variant="ghost"
-            onClick={() => run(tab.id, id)}
-          >
-            <Icon name={command.icon} />
-          </IconButton>
-        );
-      })}
+      tools={<HeaderTools tabId={tab.id} commandIds={buttons} />}
     >
       {props.missing !== undefined ? (
         <div className="grid content-start p-4">

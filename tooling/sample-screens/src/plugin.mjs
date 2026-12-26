@@ -5,6 +5,7 @@ import { hardCases } from "../../../packages/plugin-sdk/src/screen/samples/hard-
 import { importer } from "../../../packages/plugin-sdk/src/screen/samples/importer.ts";
 import { rename } from "../../../packages/plugin-sdk/src/screen/samples/rename.ts";
 import { albumList } from "./albums.ts";
+import { backup } from "./backup.ts";
 import { covers } from "./covers.ts";
 import { library } from "./library.ts";
 import { notes } from "./notes.ts";
@@ -22,6 +23,7 @@ const plugin = definePlugin({
     "sample-screens.covers": covers,
     "sample-screens.notes": notes,
     "sample-screens.albums": albumList,
+    "sample-screens.backup": backup,
   },
   tasks: TASKS,
 });

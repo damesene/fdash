@@ -44,7 +44,8 @@ Web side:
   the key of View; a locked viewer is only left), `switchViewer` and `followShownFile`. Which tabs are on screen
   says `tabsOnScreen` (web-core `layout/`).
 - The header of a viewer has the buttons of `VIEWER_HEADER_COMMANDS` that can run (`ViewersView.commandOn`): another viewer,
-  a window of its own, back from it. No X: its tab has one (owner decision 2026-12-25). The header of a plugin's own page has only its name.
+  a window of its own, back from it. No X: its tab has one (owner decision 2026-12-25). The header of a plugin's own tab
+  has the last two (`PAGE_HEADER_COMMANDS`).
 - Where a viewer or a plugin's page opens is one function, `openBeside` (`tab-kinds/open-beside.ts`; owner decision
   2026-12-25): at the end of the panel opposite the tab it came from, so that stays in view, or right behind it in the
   single layout. A full panel is said and nothing opens. When such a tab goes, its panel shows the tab it covered
@@ -67,7 +68,7 @@ Web side:
   the folder, the opener, the files it was opened with and its saved state. The files are never stored; the first saved
   state replaces them. `tab-page.ts` (`features/viewers`) is the one place that says what differs between a viewer's page
   and an own one. `FrameHost` refuses file calls of the slot `tab` with `UNSUPPORTED`. Escape is the page's, Back
-  (`page.back`) shows the list and leaves the page open, and the kind has no window of its own (`detached: null`).
+  (`page.back`) shows the list and leaves the page open. Its tab can move to a [window of its own](detached-windows.md).
 - Files dropped on such a page (capability `frame.drop`): `PageView` registers the page's place in `DropZones`, web-core
   `dropAt` answers `hand`, and the items go through `FrameDesk.giveFiles` to the page's `FrameHost` (message `files.dropped`)
   and, by `handFiles`, to the tab's files.

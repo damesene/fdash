@@ -1089,3 +1089,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: The search in text files folds case itself and searches with `memchr` instead of `regex` (ADR-0051 amended). Reason: `regex` added 1.1 MB to the core and put it over its size budget, and a search is plain text.
 - 2026-12-26: Tab goes through the controls of the text viewer's rows "Find" and "Go to line"; from the text it still switches panels. Reason: the buttons of a row could not be reached by Tab, and who types in it is not reading the panel.
 - 2026-12-26: The text viewer cuts lines from 2 KiB on (16 KiB before) and reads at most 1 MiB ahead (4 MiB before). Reason: without word wrap one step of the scrollbar froze the page for over a second in a long line of Japanese; the price is more breaks that are not in the file.
+- 2026-12-26: In a plugin's own window the jobs bar takes no room until the tab has a job. Reason: most screens start none, and a viewer's window stays as it was.
+- 2026-12-26: Attaching back or moving out waits at most ten seconds for the plugin and then leaves the tab where it is. Reason: the same limit as for closing a tab; a text on its way would have two owners.

@@ -77,6 +77,7 @@ export {
   pluginColumns,
 } from "./plugin-columns.ts";
 export {
+  opensTab,
   type PluginCall,
   type PluginCommand,
   type PluginCommandContext,

@@ -61,10 +61,7 @@ export function ViewerFrame(props: ViewerFrameProps) {
       aria-labelledby={heading}
       onFocus={onFocus}
       onBlur={left}
-      className={cn(
-        "flex min-h-0 min-w-0 flex-col text-fg",
-        form === "window" ? "fixed inset-0 bg-list-bg" : "h-full",
-      )}
+      className={cn("flex h-full min-h-0 min-w-0 flex-col text-fg", form === "window" && "bg-list-bg")}
     >
       <header
         {...BUTTON_ROW_MARK}

@@ -676,11 +676,11 @@ plan to confirm, a job) shows in fdash, not in the page. Call it when the user p
 they are elsewhere it rejects with the code `CONFLICT`, and a form or a plan that comes after they left is discarded. The SDK checks every call's params before
 sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks them again.
 
-The user may move a viewer to a window of its own. fdash's dialogs, jobs and folders are not there, so
-`invokeCommand` and `openPath` reject with a `FrameCallError` with the code `UNSUPPORTED`; its message tells the user
-to attach the tab back, so show it. `page.detached` (plugin API 0.6) is `true` in such a window: a page can hide the buttons
-that need these calls. All other calls work as always. The page is loaded again when it moves, and gets what it saved
-with `page.saveState`.
+The user may move a viewer, or a [page in a tab](#pages-in-tabs), to a window of its own. Forms, previews of plans, questions of jobs and messages
+show there. The panels do not, so `openPath`, and `invokeCommand` with a command that opens a page or a screen, reject with a
+`FrameCallError` with the code `UNSUPPORTED`; fdash tells the user to attach the tab back. `page.detached` (plugin API 0.6) is
+`true` in such a window: a page can hide the buttons that need these calls. The page is loaded again when it moves, and gets
+what it saved with `page.saveState`. An older fdash refuses every `invokeCommand` and `startTask` there.
 
 The channel belongs to the document that connected (frame protocol 2): fdash sends a random token
 in its first message and answers only messages that carry it, which the SDK does for you. If the
@@ -915,7 +915,6 @@ What a page in a tab cannot do:
 - **Read files.** `listDirectory`, `stat`, `fileUrl` and `rendition` reject with a `FrameCallError` with the
   code `UNSUPPORTED`, whatever `permissions.fs` says. Reading belongs to a [task](#tasks) of the plugin, where it can
   be watched and cancelled: the page [starts one](#tasks-of-a-page) with the paths of its files.
-- **Move to a window of its own.** fdash does not offer it for these tabs, so `page.detached` is always `false`.
 
 Escape is the page's own: use it for the page's details and dialogs. fdash's other keys (tabs, the other panel, the
 jobs) are forwarded as in a viewer. `openPath` shows the folder and leaves the page open. `invokeCommand` runs a
@@ -956,7 +955,7 @@ await page.cancelTask(jobId);
   left to look at, and stays when it failed (ADR-0045). fdash forgets it some minutes later, so keep results in
   `ctx.kv`, not in the job.
 - `startTask` rejects with a `FrameCallError`: `PERMISSION_DENIED` when the manifest does not list `frame.tasks`,
-  `UNSUPPORTED` in a viewer moved to a window of its own, `VALIDATION_ERROR` for an input over the limits.
+  `UNSUPPORTED` on an fdash that does not offer it, `VALIDATION_ERROR` for an input over the limits.
 
 ### Data of a page
 
@@ -1106,6 +1105,8 @@ A screen changes no files. It starts a [task](#tasks), which may propose a plan,
 - `files` are the marked ones, as for a page. `chooseFiles()` lets the user choose a folder, `showFile(path)` puts the cursor on a file in the other panel, and
   `onFilesDropped` hears of files dragged onto the screen. `chooseFiles`, `showFile` and `openSettings` take the user elsewhere, so they are refused with an
   error while the user is not in the screen.
+- The user may move the screen to a window of its own and back. You need not do anything: the screen goes on where it was, and previews, questions and
+  progress show in that window. `showFile` and `openSettings` need the main window, so there they are refused with an error, which fdash shows at the button.
 
 ### Limits
 

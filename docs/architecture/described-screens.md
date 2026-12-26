@@ -125,7 +125,7 @@ again; read the difference, as it is what plugins will see.
 - Bars and grids get their React keys from `BlockKeys`, so a field that appears does not take the focus from the one after it.
 - `ui-kit` got `RecordTable`, `CardList`, `DetailsPane`, `Notice`, `OverflowBar`, `Picture`, which know nothing of plugins.
 
-`tooling/sample-screens` is a plugin with these screens and a larger one, "Library", which has every element. Use it to look at a change.
+`tooling/sample-screens` is a plugin with these screens and a larger one, "Library", which has every element; "Backup" ends in a plan and a job. Use it to look at a change.
 
 ## What a drawing in GPUI has to do
 
@@ -160,4 +160,5 @@ With other builds running on the machine the same took up to twice as long. The 
   moved by dragging, a chart, a question asked inside a handler (`await confirm(...)`), groups of the operations in a plan's preview
   (`plan.groups`), files besides folders in `chooseFiles` (fdash has only a chooser of folders).
 - **Not planned**: colours, sizes, HTML, positions, a condition on the width or the device. What needs them is a page.
-- Two user interfaces with one session. Each window opens its own.
+- Two user interfaces with one session at the same time. Each window opens its own; when a tab moves to another window, its session goes there
+  ([detached windows](detached-windows.md)).

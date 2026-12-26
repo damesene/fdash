@@ -8,7 +8,12 @@ import {
   useWidthInRem,
   ViewerFrame,
 } from "@fdash-app/ui-kit";
-import type { ScreenClient, ScreenOption, ScreenSnapshot } from "@fdash-app/web-core";
+import {
+  PAGE_HEADER_COMMANDS,
+  type ScreenClient,
+  type ScreenOption,
+  type ScreenSnapshot,
+} from "@fdash-app/web-core";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../features/drag/drop-zones.ts";
@@ -17,6 +22,7 @@ import { useScreenClient } from "../../features/screens/screens-context.ts";
 import { ScreenBoundary } from "../../ui/screens/screen-boundary.tsx";
 import { DIALOG_OF_TAB } from "../../ui/screens/screen-buttons.tsx";
 import { ScreenDrawing } from "../../ui/screens/screen-drawing.tsx";
+import { HeaderTools } from "../header-tools.tsx";
 import type { PageViewPlace } from "../page-view.tsx";
 
 export interface ScreenPageProps extends PageViewPlace {
@@ -47,6 +53,7 @@ export function ScreenPage({ tab, form, active, focusToken, onFocus, name, scree
       active={active}
       title={name}
       headerRef={header}
+      tools={<HeaderTools tabId={tab.id} commandIds={PAGE_HEADER_COMMANDS} />}
       {...(onFocus === undefined ? {} : { onFocus })}
     >
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset groups the controls of one form; this holds a whole screen. */}
@@ -73,6 +80,8 @@ export function ScreenPage({ tab, form, active, focusToken, onFocus, name, scree
           <div
             className="flex min-h-0 min-w-0 flex-1 flex-col aria-busy:opacity-60"
             aria-busy={phase.kind !== "open"}
+            // On its way to another window: what were typed now would be lost.
+            inert={phase.kind === "moving"}
           >
             <ScreenBoundary client={client}>
               <ScreenDrawing tabId={tab.id} screen={screen} client={client} view={view} width={width} />

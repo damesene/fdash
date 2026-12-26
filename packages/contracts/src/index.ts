@@ -54,4 +54,5 @@ export * from "./when/when-keys.ts";
 export type { WhenResult, WhenSyntaxError } from "./when/when-lexer.ts";
 export * from "./when/when-parser.ts";
 export * from "./windows/detached-window.ts";
+export * from "./windows/tab-luggage.ts";
 export * from "./ws.ts";

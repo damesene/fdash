@@ -30,14 +30,15 @@ function setup() {
   const submitJob = vi.fn(() => new Promise((resolve) => void answers.push(resolve)));
   const discardPlan = vi.fn(async () => ({ ok: true, value: null }));
   const notice = vi.fn();
+  const onStarted = vi.fn();
   const discardJob = vi.fn(async () => ({ ok: true, value: null }));
   const client = { submitJob, discardPlan, discardJob } as unknown as Partial<CoreClient>;
-  const { result } = renderHookWithApp(() => usePlanPreview(t, notice), client);
+  const { result } = renderHookWithApp(() => usePlanPreview(t, notice, onStarted), client);
   act(() => void result.current.showPlan(plan));
   const decide = (run: boolean, excluded?: readonly number[]) =>
     act(() => result.current.decide(run, excluded));
   const answer = (value: object) => act(async () => answers.shift()?.(value));
-  return { result, submitJob, discardPlan, discardJob, notice, decide, answer };
+  return { onStarted, result, submitJob, discardPlan, discardJob, notice, decide, answer };
 }
 
 describe("usePlanPreview", () => {
@@ -74,7 +75,7 @@ describe("usePlanPreview", () => {
   });
 
   it("ends the page's task once its plan runs or is discarded, not while it is refused", async () => {
-    const { result, discardJob, decide, answer } = setup();
+    const { result, discardJob, onStarted, decide, answer } = setup();
     decide(false);
     act(() => void result.current.showPlan(plan, { pageTaskId: "task-1" }));
     decide(true);
@@ -83,6 +84,8 @@ describe("usePlanPreview", () => {
     decide(true);
     await answer(started);
     expect(discardJob.mock.calls).toEqual([[{ params: { id: "task-1" } }]]);
+    // The job belongs to the tab whose task proposed the plan.
+    expect(onStarted.mock.calls).toEqual([["plan-1", "task-1"]]);
     act(() => void result.current.showPlan({ ...plan, id: "plan-2" }, { pageTaskId: "task-2" }));
     decide(false);
     expect(discardJob).toHaveBeenLastCalledWith({ params: { id: "task-2" } });

@@ -1,5 +1,6 @@
-import type { DetachedTab, DetachedToApp } from "@fdash-app/contracts";
+import type { CarriedJob, DetachedTab, DetachedToApp, TabLuggage } from "@fdash-app/contracts";
 import type { OpenedWindow, WindowHost } from "../ports/window-host.ts";
+import { NO_LUGGAGE, type TabCarrier } from "./tab-carrier.ts";
 
 /** How long a new window may take to show its tab; then it is closed and the tab stays where it is. */
 export const DETACH_LIMIT_MS = 15_000;
@@ -18,6 +19,8 @@ export type DetachFailure =
   | "closed"
   /** The window did not show the tab in time. */
   | "silent"
+  /** The plugin of the tab did not answer everything in time, or was not reached. */
+  | "busy"
   /** The window cannot show this tab (another version of fdash). */
   | "refused";
 
@@ -31,16 +34,19 @@ export interface DetachedTabsOwner {
   /** The window reports another file or place of its tab. */
   changed(windowId: string, tab: DetachedTab): void;
   /** Puts the tab back into the strip; `false` when there is no room for it, and the window stays. */
-  attach(windowId: string, tab: DetachedTab): boolean;
+  attach(windowId: string, tab: DetachedTab, luggage: TabLuggage): boolean;
   /** The user closed the window, and its tab with it. */
   closed(windowId: string): void;
   /** The app's window goes and its windows are closed: their tabs are tabs of the strip again. */
   returned(): void;
+  /** The jobs that belong to the windows now: those ask about them. */
+  jobsElsewhere(jobIds: ReadonlySet<string>): void;
 }
 
 export interface DetachedWindowsDeps {
   readonly host: WindowHost;
   readonly owner: DetachedTabsOwner;
+  readonly carrier: Pick<TabCarrier, "pack" | "stay" | "release">;
   readonly newId: () => string;
   /** Runs `action` after `delayMs`; the returned function cancels it. */
   readonly later: (action: () => void, delayMs: number) => () => void;
@@ -48,11 +54,13 @@ export interface DetachedWindowsDeps {
 
 /** Where the tab is shown: in the app's window until the new window shows it. */
 type Shown =
-  { readonly in: "app"; readonly tabId: string } | { readonly in: "window"; readonly tab: DetachedTab };
+  | { readonly in: "app"; readonly tabId: string; luggage?: Promise<TabLuggage | undefined> }
+  | { readonly in: "window"; readonly tab: DetachedTab };
 
 interface Entry {
   readonly window: OpenedWindow;
   shown: Shown;
+  jobs: readonly CarriedJob[];
   /** Stops what waits for the window: the limit to show the tab, or the time after it was closed. */
   cancelWait: () => void;
 }
@@ -87,7 +95,7 @@ export class DetachedWindows {
       this.#close(windowId);
       this.#stayed(tabId, "silent");
     }, DETACH_LIMIT_MS);
-    this.#entries.set(windowId, { window, shown: { in: "app", tabId }, cancelWait });
+    this.#entries.set(windowId, { window, shown: { in: "app", tabId }, jobs: [], cancelWait });
     window.onClosed(() => this.#closed(windowId));
   }
 
@@ -102,6 +110,7 @@ export class DetachedWindows {
     if (this.#entries.size === 0) return;
     for (const windowId of [...this.#entries.keys()]) this.#close(windowId);
     this.#deps.owner.returned();
+    this.#jobsChanged();
   }
 
   /** A window is gone. Its tab is closed only when this window is still there a moment later. */
@@ -117,11 +126,13 @@ export class DetachedWindows {
     entry.cancelWait = this.#deps.later(() => {
       this.#forget(windowId);
       this.#deps.owner.closed(windowId);
+      this.#jobsChanged();
     }, CLOSED_AFTER_MS);
   }
 
   /** Nothing to say of a tab that the user closed meanwhile. */
   #stayed(tabId: string, why: DetachFailure): void {
+    this.#deps.carrier.stay(tabId);
     if (this.#deps.owner.tab(tabId) !== undefined) this.#deps.owner.stayed(tabId, why);
   }
 
@@ -130,7 +141,7 @@ export class DetachedWindows {
     const entry = this.#entries.get(windowId);
     // Of a window that another window of the app opened.
     if (entry === undefined) return;
-    const { host, owner } = this.#deps;
+    const { host, owner, carrier } = this.#deps;
     const { shown } = entry;
     const tab = shown.in === "app" ? owner.tab(shown.tabId) : shown.tab;
     if (tab === undefined) {
@@ -140,19 +151,26 @@ export class DetachedWindows {
     }
     switch (message.type) {
       case "ready":
-        host.post({ type: "tab", windowId, tab });
+        if (shown.in === "app") void this.#send(windowId, entry, shown);
+        else host.post({ type: "tab", windowId, tab, luggage: { ...NO_LUGGAGE, jobs: [...entry.jobs] } });
         return;
       case "shown":
         if (shown.in === "window") return;
         entry.cancelWait();
         entry.shown = { in: "window", tab };
+        carrier.release(shown.tabId);
         owner.detached(shown.tabId, windowId, tab);
+        this.#jobsChanged();
         return;
       case "changed":
         // Before `shown` the tab in the strip is the one that counts.
         if (shown.in === "app") return;
         entry.shown = { in: "window", tab: message.tab };
         owner.changed(windowId, message.tab);
+        return;
+      case "jobs":
+        entry.jobs = message.jobs;
+        this.#jobsChanged();
         return;
       case "attach":
         if (shown.in === "app") {
@@ -161,10 +179,39 @@ export class DetachedWindows {
           this.#stayed(shown.tabId, "refused");
           return;
         }
-        if (owner.attach(windowId, message.tab)) this.#close(windowId);
-        else host.post({ type: "full", windowId });
+        if (owner.attach(windowId, message.tab, message.luggage)) {
+          this.#close(windowId);
+          this.#jobsChanged();
+        } else host.post({ type: "full", windowId });
         return;
     }
+  }
+
+  /** Sends the tab with what goes with it, once its plugin has answered everything. */
+  async #send(windowId: string, entry: Entry, shown: Extract<Shown, { in: "app" }>): Promise<void> {
+    const { host, owner, carrier } = this.#deps;
+    const { tabId } = shown;
+    host.post({ type: "soon", windowId });
+    shown.luggage ??= carrier.pack(tabId);
+    const luggage = await shown.luggage;
+    if (this.#entries.get(windowId) !== entry) {
+      // Closed meanwhile.
+      carrier.stay(tabId);
+      return;
+    }
+    const tab = owner.tab(tabId);
+    if (luggage === undefined || tab === undefined) {
+      this.#close(windowId);
+      this.#stayed(tabId, "busy");
+      return;
+    }
+    entry.jobs = luggage.jobs;
+    host.post({ type: "tab", windowId, tab, luggage });
+  }
+
+  #jobsChanged(): void {
+    const inWindows = [...this.#entries.values()].filter(({ shown }) => shown.in === "window");
+    this.#deps.owner.jobsElsewhere(new Set(inWindows.flatMap(({ jobs }) => jobs.map(({ id }) => id))));
   }
 
   #close(windowId: string): void {

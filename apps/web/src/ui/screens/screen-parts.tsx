@@ -26,6 +26,7 @@ import {
   ScreenSnippets,
   ScreenText,
 } from "./screen-texts.tsx";
+import { ScrolledParts } from "./scrolled-parts.tsx";
 
 /** Draws one element by its type; one that this fdash does not know is left out. */
 function Part({ element, fills = false }: { readonly element: ScreenElement; readonly fills?: boolean }) {
@@ -118,11 +119,12 @@ export function Blocks({ blocks }: { readonly blocks: readonly Block[] }): React
 
 /** Parts below each other that scroll together; a table or a split among them takes the height that is left. */
 function Column({ ids, isTop }: { readonly ids: readonly string[]; readonly isTop: boolean }) {
-  const { view } = useDrawing();
+  const { tabId, view } = useDrawing();
+  const blocks = blocksOf(view.screen, ids, isTop);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-3">
-      <Blocks blocks={blocksOf(view.screen, ids, isTop)} />
-    </div>
+    <ScrolledParts tabId={tabId} name={`/${ids[0] ?? ""}`} blocks={blocks}>
+      <Blocks blocks={blocks} />
+    </ScrolledParts>
   );
 }
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CarriedJobSchema, TabLuggageSchema } from "./tab-luggage.ts";
 
 /**
  * The messages between the app's window and a window with one tab detached from it (ADR-0038). Every
@@ -9,7 +10,7 @@ import { z } from "zod";
 /** Need not be hard to guess: only pages of fdash itself hear the messages. */
 const WindowIdSchema = z.string().min(1).max(64);
 
-/** A tab as it travels between windows: the stored form of its kind, which its codec reads. */
+/** A tab as it travels between windows: the stored form of its kind, which its codec reads, with what the kind adds for a window. */
 export const DetachedTabSchema = z.object({
   kind: z.string().min(1).max(64),
   dataVersion: z.int().nonnegative(),
@@ -25,15 +26,29 @@ export const DetachedToAppSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("shown"), windowId: WindowIdSchema }),
   /** The tab as it is now (another file, another place in it). */
   z.object({ type: z.literal("changed"), windowId: WindowIdSchema, tab: DetachedTabSchema }),
+  /** The jobs that belong to the window: all of them, whenever that changes. The app's window asks nothing about them. */
+  z.object({ type: z.literal("jobs"), windowId: WindowIdSchema, jobs: z.array(CarriedJobSchema) }),
   /** The user wants the tab back in the app's window. */
-  z.object({ type: z.literal("attach"), windowId: WindowIdSchema, tab: DetachedTabSchema }),
+  z.object({
+    type: z.literal("attach"),
+    windowId: WindowIdSchema,
+    tab: DetachedTabSchema,
+    luggage: TabLuggageSchema,
+  }),
 ]);
 export type DetachedToApp = z.infer<typeof DetachedToAppSchema>;
 
 /** To the detached window. */
 export const AppToDetachedSchema = z.discriminatedUnion("type", [
+  /** The answer to `ready` while the plugin of the tab still has something to answer: `tab` follows, or the window closes. */
+  z.object({ type: z.literal("soon"), windowId: WindowIdSchema }),
   /** The answer to `ready`. */
-  z.object({ type: z.literal("tab"), windowId: WindowIdSchema, tab: DetachedTabSchema }),
+  z.object({
+    type: z.literal("tab"),
+    windowId: WindowIdSchema,
+    tab: DetachedTabSchema,
+    luggage: TabLuggageSchema,
+  }),
   /** The tab cannot come back: its panel is full. The window stays. */
   z.object({ type: z.literal("full"), windowId: WindowIdSchema }),
   /**

@@ -39,6 +39,7 @@ describe("a page that takes files", () => {
               name="Organizer"
               missing={undefined}
               icon="plugin"
+              buttons={[]}
               takesFiles
             />
           </ViewersProvider>

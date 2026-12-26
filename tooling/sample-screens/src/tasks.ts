@@ -1,4 +1,4 @@
-import type { TaskHandler } from "@fdash-app/plugin-sdk/server";
+import type { TaskHandler, VfsPath } from "@fdash-app/plugin-sdk/server";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -40,4 +40,18 @@ export const TASKS: Readonly<Record<string, TaskHandler>> = {
   "duplicates.remove": pretends(10),
   "rename.run": pretends(10),
   "cases.rename": pretends(10),
+  "backup.look": pretends(5, (input) => {
+    const { source, name } = input as unknown as { readonly source: VfsPath; readonly name: string };
+    const to = {
+      ...source,
+      segments: [...source.segments.slice(0, -1), { tag: "text" as const, val: name }],
+    };
+    return {
+      plan: {
+        title: `Copy to ${name}`,
+        operations: [{ tag: "copy", val: { from: source, to } }],
+        conflictPolicy: "ask",
+      },
+    };
+  }),
 };

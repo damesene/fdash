@@ -4,7 +4,6 @@ import {
   findTab,
   frameJob,
   NOT_IN_PAGE,
-  PANEL_FULL,
   pageData,
   type ScreenHost,
   type ScreenNews,
@@ -21,10 +20,10 @@ export interface ScreenShell {
   /** Whether the user is in the screen of this tab: only then may it take them elsewhere (ADR-0045). */
   readonly isAttended: (tabId: string) => boolean;
   readonly startTask: StartPageTask;
-  readonly openPluginSettings: (pluginId: string) => void;
-  /** Whether it is shown: the panel it belongs to may be full. */
-  readonly showFile: (tabId: string, path: VfsPathDto) => boolean;
-  readonly viewFile: (tabId: string, path: VfsPathDto) => void;
+  /** These three answer why they did not, `null` when they did: a window of its own has no panels and no settings. */
+  readonly openPluginSettings: (pluginId: string) => ErrorBody | null;
+  readonly showFile: (tabId: string, path: VfsPathDto) => ErrorBody | null;
+  readonly viewFile: (tabId: string, path: VfsPathDto) => ErrorBody | null;
   /** The user chooses a folder; `null`: none. */
   readonly pickFolder: (title: string | undefined) => Promise<VfsPathDto | null>;
   readonly closeTab: (tabId: string) => void;
@@ -74,14 +73,11 @@ export function tabScreenHost(options: {
     },
     openSettings: () => {
       if (!shell().isAttended(tabId)) return NOT_IN_PAGE;
-      shell().openPluginSettings(screen.pluginId);
-      return null;
+      return shell().openPluginSettings(screen.pluginId);
     },
     showFile: (path, isOpened) => {
       if (!shell().isAttended(tabId)) return NOT_IN_PAGE;
-      if (!isOpened) return shell().showFile(tabId, path) ? null : PANEL_FULL;
-      shell().viewFile(tabId, path);
-      return null;
+      return isOpened ? shell().viewFile(tabId, path) : shell().showFile(tabId, path);
     },
     chooseFiles: async (title) => {
       if (!shell().isAttended(tabId)) return NOT_IN_PAGE;

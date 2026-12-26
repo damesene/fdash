@@ -10,7 +10,7 @@ import type { AppContext } from "../../ui/app-shell-parts.ts";
 import { errorText } from "../errors/error-text.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import type { JobCorner } from "../jobs/use-job-corner.ts";
-import type { usePlugins } from "../plugins/use-plugins.ts";
+import type { PluginOutcomes } from "../plugins/use-plugin-outcomes.ts";
 import type { StatusMessages } from "./use-status-messages.ts";
 
 /** What the jobs part of the command context is built from. */
@@ -23,7 +23,7 @@ export interface JobContextDeps {
   /** The status line's message, which `STATUS_COMMANDS` open or dismiss. */
   readonly status: StatusMessages;
   readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
-  readonly plugins: Pick<ReturnType<typeof usePlugins>, "showReport" | "reviewPlan">;
+  readonly plugins: Pick<PluginOutcomes, "showReport" | "reviewPlan">;
 }
 
 type JobContext = Pick<

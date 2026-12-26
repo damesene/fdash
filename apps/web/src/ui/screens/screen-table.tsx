@@ -3,7 +3,7 @@ import { cn, type MenuAnchor, RecordTable, useWidthInRem } from "@fdash-app/ui-k
 import { elementOf, tableRoom } from "@fdash-app/web-core";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useListPlaces } from "../../features/panel/list-places-context.tsx";
+import { placeId, useListPlaces } from "../../features/panel/list-places-context.tsx";
 import { draftProblemText } from "../../features/screens/draft-problem.ts";
 import { type Drawn, useDrawing } from "./drawing.ts";
 import { ScreenButton } from "./screen-buttons.tsx";
@@ -82,7 +82,7 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
             was: (text) => t("screens.was", { text }),
           }}
           editor={editor}
-          place={{ id: `${tabId} ${id}`, content: id, places }}
+          place={{ id: placeId(tabId, id), content: id, places }}
           focusToken={0}
           onSort={(key) =>
             session()?.act({

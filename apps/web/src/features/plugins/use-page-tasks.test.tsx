@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { JobDto } from "@fdash-app/contracts";
+import { TabJobs } from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -23,6 +24,7 @@ function setup() {
   const reviewPlan = vi.fn<Options["plugins"]["reviewPlan"]>(async () => true);
   const dismissCard = vi.fn();
   const base: Options = {
+    tabJobs: new TabJobs(),
     jobs: [],
     isAttended: (tabId) => tabId === "tab",
     plugins: { preview: null, reviewPlan },
