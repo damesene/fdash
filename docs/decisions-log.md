@@ -1038,3 +1038,6 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: The debug builds of CI have only the lines in their debug information (`CARGO_PROFILE_DEV_DEBUG`). Reason: panics keep their places, and builds, links and caches get smaller.
 - 2026-12-25: `cargo-deny` runs in every CI run in a job of its own. Reason: an advisory appears without a change of the content, so no record may stand for it.
 - 2026-12-25: The two stages of the image that run cargo have a registry cache each. Reason: they run at the same time and cargo locks a file outside the folder, so one stopped with "File exists" when both unpacked the same crate.
+- 2026-12-26: An edited file is a `writeFile` with the field `edit` in the HTTP API, and `editFile` only in the plugin API and inside the core (ADR-0049). Reason: an older client can read the plan, so nothing breaks.
+- 2026-12-26: The Rust SDK for plugins depends on `base64` and `sha2`, both used by the core already. Reason: an edit needs digests of what the plugin read, and every plugin would bring them itself.
+- 2026-12-26: An edit that cannot be done leaves its file with a warning and the job goes on; only a full or failing disk ends the job. Reason: the files of a plan that changes tags do not depend on each other.

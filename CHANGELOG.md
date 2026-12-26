@@ -7,7 +7,14 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+### Added
+
+- Plugins can propose changes inside existing files, such as the tags of songs. The preview shows for each file what changes (before and after), its old and new size and how much is written, and nothing happens until you confirm. fdash writes the new file beside the old one, checks it and only then replaces the old one. A file that changed meanwhile or that another program uses stays as it is, with a warning.
+- A file with several names (hard links), such as a seeded download, is not ticked in that preview, because the change would separate the names. Tick it to change it anyway.
+
 ### Changed
+
+- When a plugin's plan writes over an existing file, the file keeps its permissions, owner and other attributes.
 
 - **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
 

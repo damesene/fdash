@@ -1,6 +1,6 @@
 # ADR-0049: Editing files in place
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-12-26); step 1 of the order of work is built
 - **Date:** 2026-12-25
 
 ## Context
@@ -135,16 +135,31 @@ size. This is a later step and needs its own decision; the format of the operati
 
 ### Order of work
 
-| Step | Content                                                                        | Usable result                    |
-| ---- | ------------------------------------------------------------------------------ | -------------------------------- |
-| 1    | contract, WIT, SDK, validator, preview; `rewrite` with everything carried over | every edit works, by copying     |
-| 2    | journal, `patch`, recovery, the crash model below                              | small edits are instant          |
-| 3    | `clone`                                                                        | no copies on XFS, Btrfs and ReFS |
-| 4    | undo                                                                           | an edit can be taken back        |
+| Step | Content                                                                        | Usable result                                   |
+| ---- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| 1    | contract, WIT, SDK, validator, preview; `rewrite` with everything carried over | every edit works, by copying (built 2026-12-26) |
+| 2    | journal, `patch`, recovery, the crash model below                              | small edits are instant                         |
+| 3    | `clone`                                                                        | no copies on XFS, Btrfs and ReFS                |
+| 4    | undo                                                                           | an edit can be taken back                       |
 
 Step 2 is released only with its tests: an in-memory disk that loses or tears any choice of writes since the last sync
 (property: afterwards the file is the old or the new one, never a mix); a kill before and after each call; a
 conformance fault case with a real worker; a full disk, a lost disk, a foreign change, two jobs, and a held file on Windows.
+
+### Amendments while step 1 was built (2026-12-26)
+
+- **No breaking change.** v0.9.0 was released meanwhile, so section 1 would mean plugin API 0.7 and HTTP API 7, and every plugin and
+  open client would have to follow. Only plugins send an `operation`, so a new case is an addition for them (0.6.1, capability
+  `plan.edit`; capability names have no hyphen). For HTTP an edit is a `writeFile` with the optional field `edit` (6.3.0):
+  a client that does not know it shows the write of the file, which is true. The API guard accepts both.
+- **Hard links.** A client that does not know `separateHardLinks` (a list of operations in the request that starts the job) cannot tick such a
+  file by accident: the core leaves it out.
+- **No `effect` yet.** There is one way only. The preview tells `bytesToWrite`; the field comes with the second way.
+- **The format of stored plans stays.** An edit is a new type of operation in it, and older plans read as before. An older fdash cannot
+  read a job with an edit, which holds for every new operation.
+- **The lock on Linux** is `flock` and a read lease, which shows a program that opens the file to write. Neither exists on every
+  filesystem.
+- **The new version is read back** before the rename, not only synced.
 
 ## Alternatives considered
 
@@ -164,8 +179,18 @@ conformance fault case with a real worker; a full disk, a lost disk, a foreign c
 - Plugins can change files of any size without a copy in most cases, and the core still knows no format.
 - The core gets its first code that destroys old bytes before the new ones are complete. Recovery is the riskiest part.
 - `writeFile` over an existing file should carry over the same attributes; step 1 shares that code.
-- The operation list in the brief (5.3) and file semantics (7.5) change, which needs the owner's approval.
-- To write with step 1: `docs/architecture/file-jobs.md`, `docs/plugins.md`, and a row of ports and contracts in `STATUS.md`.
+- The operation list in the brief (5.3) and file semantics (7.5) change, which needs the owner's approval. Proposed words:
+  - 5.3, after `writeFile` in `Operation`: `| { type: "editFile"; path: VfsPath; expected: ExpectedFile; pieces: EditPiece[]; changes: EditChange[]; keepTime: boolean } // an existing file, described as a whole (ADR-0049)`
+  - 5.3, in `PlanValidator`: "An `editFile` keeps old bytes only in order and without overlap, drops only bytes that lie in its checked parts, stays within
+    the limits for new bytes, and is the only operation of the plan that writes the file up to then."
+  - 7.5: "**Edit file**: the worker compares the file with what the plan expects (size, time, digests of the parts the plugin read) right before
+    it writes. It writes the new version to a partial file beside it with the mode, owner, access list, extended attributes, alternate streams and
+    creation time of the old one, syncs it, reads it back and renames it over the old file. A file that changed, is held, read-only or gone stays as it is
+    with a warning, and the job goes on. A file with several hard links is left out unless the user chose it. `writeFile` over an existing file
+    keeps the same attributes."
+- The words "one filesystem mutation (mkdir, copy, ...)" of the glossary get `editFile` too.
+- **Undo (ADR-0055)** needs per edit what is not kept today: the replaced old bytes (or the old file under another name), the old size and time, and the mark of
+  the new file, which the step's intent has already. Before the rename the old file is still open and whole, so step 4 can take them there.
 
 ## Sources
 
