@@ -22,3 +22,19 @@ test("a tap opens the details over the list, and Back gives the list again", asy
   await expect(library.details("First")).toBeHidden();
   await library.expectText("1 changed, 0 ticked");
 });
+
+test("the field over a cell stands alone, without the second line of its row", async ({ page }) => {
+  writeScreensFile();
+  const app = new FdashApp(page);
+  const library = new DescribedScreen(page, "Library");
+  await app.openSingle();
+  await library.openOnPhone(app);
+  await library.tapRow("Tracks", "Track 0");
+  await library.goBackFrom("Track 0");
+  await expect(library.below("Tracks", "Track 0", "Artist 0")).toBeVisible();
+  await library.press("Tracks", "F2");
+  await expect(library.editor("Tracks", "Title")).toBeFocused();
+  await expect(library.below("Tracks", "Track 0", "Artist 0")).toBeHidden();
+  await library.editor("Tracks", "Title").press("Escape");
+  await expect(library.below("Tracks", "Track 0", "Artist 0")).toBeVisible();
+});
