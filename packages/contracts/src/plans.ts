@@ -29,6 +29,9 @@ export const FileEditSummarySchema = z.object({
    * that starts it names the operation in `separateHardLinks`: the edit separates this name from the others.
    */
   hardLinks: z.int().nonnegative().optional(),
+  /** The other files whose bytes go into this one, each once, such as a picture. */
+  takesFrom: z.array(VfsPathSchema),
+  /** What the plugin says it changes. The core cannot check these words. */
   changes: z.array(EditChangeSchema),
   /** The modification time stays, so a backup that compares size and time misses the edit. */
   keepsTime: z.boolean(),

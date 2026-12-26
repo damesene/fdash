@@ -82,6 +82,7 @@ pub struct FileEditSummaryDto {
     pub new_bytes: u64,
     pub bytes_to_write: u64,
     pub hard_links: Option<u64>,
+    pub takes_from: Vec<common::VfsPathDto>,
     pub changes: Vec<EditChange>,
     pub keeps_time: bool,
 }
@@ -91,6 +92,7 @@ wire_object!(FileEditSummaryDto = FILE_EDIT_SUMMARY_SCHEMA, [], {
     required new_bytes "newBytes",
     required bytes_to_write "bytesToWrite",
     optional hard_links "hardLinks",
+    required takes_from "takesFrom",
     required changes "changes",
     required keeps_time "keepsTime",
 });
@@ -100,6 +102,7 @@ pub static FILE_EDIT_SUMMARY_SCHEMA: Schema = Schema::Object { others: OtherFiel
     Field { name: "newBytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "bytesToWrite", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "hardLinks", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "takesFrom", required: true, schema: &Schema::List { item: &common::VFS_PATH_SCHEMA, checks: &[] } },
     Field { name: "changes", required: true, schema: &Schema::List { item: &EDIT_CHANGE_SCHEMA, checks: &[] } },
     Field { name: "keepsTime", required: true, schema: &Schema::Bool },
 ] };

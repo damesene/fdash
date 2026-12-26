@@ -43,7 +43,8 @@ function setup() {
 describe("usePlanPreview", () => {
   it("names the files with other names that the user ticked, which the core leaves alone otherwise", async () => {
     const { result, submitJob, decide, answer } = setup();
-    const edit = { oldSize: 1, newBytes: 1, bytesToWrite: 1, hardLinks: 2, changes: [], keepsTime: false };
+    const costs = { oldSize: 1, newBytes: 1, bytesToWrite: 1 };
+    const edit = { ...costs, hardLinks: 2, takesFrom: [], changes: [], keepsTime: false };
     const path = { rootId: "media", segments: ["a.mp3"] };
     const operation = { type: "writeFile" as const, path, size: 1, sha256: "0".repeat(64), edit };
     decide(false);

@@ -296,6 +296,10 @@ mod tests {
                 length: 90,
             },
             EditPiece::New { length: 1 },
+            EditPiece::File {
+                path: at("/media/cover.jpg"),
+                part,
+            },
         ];
         let expected = ExpectedFile {
             size: 100,
@@ -322,9 +326,10 @@ mod tests {
         let dto = plan_to_dto(&edit_plan(), None);
         assert_eq!(
             dto.operations[0].to_json_text(),
-            "{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"a.mp3\"]},\"size\":109,\
+            "{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"a.mp3\"]},\"size\":119,\
              \"sha256\":\"7ee44436f127eb4e4c67b7f668ecf83fd8dbf7d7e51ccd5e4d1204e21564f6c8\",\
-             \"edit\":{\"oldSize\":100,\"newBytes\":4,\"bytesToWrite\":109,\"hardLinks\":2,\
+             \"edit\":{\"oldSize\":100,\"newBytes\":4,\"bytesToWrite\":119,\"hardLinks\":2,\
+             \"takesFrom\":[{\"rootId\":\"media\",\"segments\":[\"cover.jpg\"]}],\
              \"changes\":[{\"label\":\"Title\",\"after\":\"Alien\"}],\"keepsTime\":true}}"
         );
         assert!(dto.requires_confirmation);

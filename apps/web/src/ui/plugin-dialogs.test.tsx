@@ -37,6 +37,7 @@ const song = (name: string, hardLinks: number): PlanDto["operations"][number] =>
   sha256: "0".repeat(64),
   edit: {
     ...{ oldSize: 100, newBytes: 20, bytesToWrite: 110, hardLinks, keepsTime: hardLinks > 1 },
+    takesFrom: hardLinks > 1 ? [{ rootId: "backup", segments: ["cover.jpg"] }] : [],
     changes: [
       { label: "Title", before: "Old", after: "New" },
       { label: "Year", after: "1999" },
@@ -91,7 +92,11 @@ describe("plan preview", () => {
     ) as [HTMLInputElement, HTMLInputElement];
     const said = (box: HTMLElement) =>
       box.ownerDocument.getElementById(box.getAttribute("aria-describedby") ?? "")?.textContent;
-    expect(said(plain)).toBe("Title: Old → NewYear: (none) → 1999Size: 100 B → 110 B, 110 B to write");
+    expect(said(plain)).toBe(
+      "The plugin says it changes:Title: Old → NewYear: (none) → 1999" +
+        "Size: 100 B → 110 B. 110 B to write, 20 B of it from the plugin.",
+    );
+    expect(said(linked)).toContain("Also takes bytes from /backup/cover.jpg");
     expect(said(linked)).toContain("This file has 2 names (hard links).");
     expect(said(linked)).toContain("The modification time stays");
     expect([plain.checked, linked.checked]).toEqual([true, false]);

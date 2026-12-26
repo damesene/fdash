@@ -6,7 +6,7 @@
 use fdash_contracts as dto;
 use fdash_domain::{
     DomainError, DomainErrorCode, EditChange, EditPiece, ExpectedFile, FileContent, FileEdit,
-    FilePart, Plan, Sha256Sum, hex_bytes,
+    FilePart, Plan, Sha256Sum, VfsPath, hex_bytes,
 };
 use sha2::{Digest as _, Sha256};
 
@@ -24,10 +24,24 @@ pub(super) fn edit_to_dto(edit: &FileEdit) -> dto::OperationWriteFile {
             new_bytes: count_to_dto(edit.content.len()),
             bytes_to_write: edit.new_size(),
             hard_links: edit.links,
+            takes_from: other_files(edit),
             changes: edit.changes.iter().map(change_to_dto).collect(),
             keeps_time: edit.keep_time,
         }),
     }
+}
+
+/// The files besides the edited one whose bytes go in, each once.
+fn other_files(edit: &FileEdit) -> Vec<dto::VfsPathDto> {
+    let mut paths: Vec<&VfsPath> = Vec::new();
+    for piece in &edit.pieces {
+        if let EditPiece::File { path, .. } = piece
+            && !paths.contains(&path)
+        {
+            paths.push(path);
+        }
+    }
+    paths.into_iter().map(to_path_dto).collect()
 }
 
 fn change_to_dto(change: &EditChange) -> dto::EditChange {

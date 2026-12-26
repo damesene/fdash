@@ -39,6 +39,7 @@ describe.each(PLUGIN_RUNTIMES)("the title that a plugin in %s changes", (runtime
         newBytes: "new title".length,
         bytesToWrite: RETAGGED.length,
         hardLinks: 1,
+        takesFrom: [],
         changes: [{ label: "Title", before: "old title", after: "new title" }],
         keepsTime: false,
       },

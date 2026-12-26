@@ -7,7 +7,7 @@ const edit = (hardLinks: number | undefined) => ({
   type: "writeFile" as const,
   ...{ path, size: 110, sha256: "0".repeat(64) },
   edit: {
-    ...{ oldSize: 100, newBytes: 20, bytesToWrite: 110, changes: [], keepsTime: false },
+    ...{ oldSize: 100, newBytes: 20, bytesToWrite: 110, takesFrom: [], changes: [], keepsTime: false },
     ...(hardLinks === undefined ? {} : { hardLinks }),
   },
 });

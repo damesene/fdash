@@ -424,9 +424,12 @@ export const EN = {
       pluginOperation: "{{operation}} by {{plugin}}: {{from}} → {{to}}",
     },
     edit: {
+      says: "The plugin says it changes:",
+      saysNothing: "The plugin does not say what it changes.",
       change: "{{label}}: {{before}} → {{after}}",
       none: "(none)",
-      size: "Size: {{before}} → {{after}}, {{written}} to write",
+      size: "Size: {{before}} → {{after}}. {{written}} to write, {{brought}} of it from the plugin.",
+      takesFrom: "Also takes bytes from {{files}}",
       links:
         "This file has {{count}} names (hard links). A change separates this one: the others keep the old content.",
       keepsTime: "The modification time stays, so a backup may miss the change.",
