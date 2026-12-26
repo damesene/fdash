@@ -29,10 +29,9 @@ impl Folder {
     pub fn hold_file(&self, name: &OsStr) -> io::Result<HeldFile> {
         let flags = READ_FLAGS | OFlags::NOFOLLOW;
         let file = openat(self.fd(), name, flags, Mode::empty())?;
-        match flock(&file, FlockOperation::NonBlockingLockExclusive) {
-            Err(Errno::WOULDBLOCK) => return Err(busy()),
-            // No such request here, or only for a file opened to write (NFS).
-            Ok(()) | Err(_) => {}
+        // Another error: no such request here, or only for a file opened to write (NFS).
+        if let Err(Errno::WOULDBLOCK) = flock(&file, FlockOperation::NonBlockingLockExclusive) {
+            return Err(busy());
         }
         let has_lease = take_lease(&file)?;
         Ok(HeldFile {
