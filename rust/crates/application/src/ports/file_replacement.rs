@@ -15,6 +15,8 @@ pub struct OriginalFile {
     pub links: Option<u64>,
     /// Somebody said that it is not to be written.
     pub is_read_only: bool,
+    /// This user may write to it. Replacing it needs only the folder, so nothing else would refuse.
+    pub may_write: bool,
 }
 
 /// The modification time of the new version.
@@ -56,7 +58,7 @@ pub trait FileReplacement: fmt::Debug + Send {
     /// Reads the old file from `position`; 0 bytes at its end.
     fn read_original(&self, buffer: &mut [u8], position: u64) -> Result<usize, DomainError>;
     /// Makes the empty new version at `partial`, in the folder of the file; `ALREADY_EXISTS` when something
-    /// is there.
+    /// is there, `PERMISSION_DENIED` when it would be open to others than the old file is.
     fn begin(&mut self, partial: &VfsPath) -> Result<(), DomainError>;
     /// Adds to the new version.
     fn write(&mut self, bytes: &[u8]) -> Result<(), DomainError>;

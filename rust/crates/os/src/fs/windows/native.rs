@@ -150,26 +150,47 @@ fn by_name(
     Ok(call(&raw const attributes))
 }
 
-/// Renames the open `item` to `name` in `folder`. A replaced file goes at once, also when it is open.
+/// Which of the two requests to rename a filesystem answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RenameRequest {
+    /// A replaced file goes at once, also when it is open.
+    Posix,
+    /// The older one, which replaces no open file: FAT and some network shares know only that.
+    Plain,
+}
+
+/// Renames the open `item` to `name` in `folder`.
 pub(super) fn rename_to(
     item: &impl AsRawHandle,
     folder: BorrowedHandle<'_>,
     name: &OsStr,
     replace: bool,
 ) -> io::Result<()> {
+    rename_by(item, folder, name, replace)?.1
+}
+
+/// [`rename_to`], which also tells how the filesystem took it.
+pub(super) fn rename_by(
+    item: &impl AsRawHandle,
+    folder: BorrowedHandle<'_>,
+    name: &OsStr,
+    replace: bool,
+) -> io::Result<(RenameRequest, io::Result<()>)> {
     let flags = if replace {
         FILE_RENAME_REPLACE_IF_EXISTS
     } else {
         0
     };
     let posix = flags | FILE_RENAME_POSIX_SEMANTICS;
-    match set_name(item, folder, name, posix, FileRenameInformationEx)? {
-        // The filesystem (FAT, a network share) knows only the older request.
-        STATUS_INVALID_PARAMETER | STATUS_NOT_SUPPORTED | STATUS_INVALID_INFO_CLASS => {
-            checked(set_name(item, folder, name, flags, FileRenameInformation)?)
-        }
-        status => checked(status),
-    }
+    Ok(
+        match set_name(item, folder, name, posix, FileRenameInformationEx)? {
+            STATUS_INVALID_PARAMETER | STATUS_NOT_SUPPORTED | STATUS_INVALID_INFO_CLASS => {
+                let status = set_name(item, folder, name, flags, FileRenameInformation)?;
+                (RenameRequest::Plain, checked(status))
+            }
+            status => (RenameRequest::Posix, checked(status)),
+        },
+    )
 }
 
 fn set_name(

@@ -77,6 +77,7 @@ impl FileReplacement for MemoryReplacement {
             mtime_ms,
             links: Some(self.old.links.load(Ordering::Relaxed)),
             is_read_only: mode.is_some_and(|mode| mode & 0o222 == 0),
+            may_write: true,
         }
     }
 

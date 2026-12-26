@@ -1,11 +1,14 @@
 //! Replaces a file by a new version of itself, which is complete and on the disk before it takes the name.
 
+use std::cell::Cell;
 use std::io;
 use std::sync::Arc;
 
 use fdash_application::ports::{CancelSignal, FileReplacement, NewTime, NotCarried, OriginalFile};
 use fdash_domain::{DomainError, DomainErrorCode, VfsPath};
-use fdash_os::fs::{FileTime, HeldFile, ItemKind, NewVersion, NotCarried as Lost, Stats};
+use fdash_os::fs::{
+    FileTime, HeldFile, ItemKind, NewVersion, NotCarried as Lost, ReplaceError, Stats,
+};
 use sha2::{Digest as _, Sha256};
 
 use super::super::awake_disk::DiskUse;
@@ -30,6 +33,7 @@ struct LocalReplacement {
     old: Option<HeldFile>,
     opened: Stats,
     is_read_only: bool,
+    may_write: bool,
     new: Option<NewPart>,
     is_sealed: bool,
     disk: Arc<WatchedRoot>,
@@ -51,7 +55,7 @@ impl LocalVfs {
         &self,
         path: &VfsPath,
     ) -> Result<Box<dyn FileReplacement>, DomainError> {
-        let target = self.prepare(path, None, Confined::Folders)?;
+        let mut target = self.prepare(path, None, Confined::Folders)?;
         let failed = |error: io::Error| fs_error(&error, path);
         // Looked at first: opening a pipe or a device may do something to it.
         let found = target.stats(&self.disk).map_err(failed)?;
@@ -59,6 +63,12 @@ impl LocalVfs {
             let message = "Not a file of its own, so it has no content to replace";
             return Err(path_error(DomainErrorCode::ValidationError, message, path));
         }
+        // Before it is held: on Windows it cannot be opened to write from then on, not even for this question.
+        let may_write = target
+            .call(&self.disk, DiskUse::Metadata, |folder, name| {
+                folder.may_write(name)
+            })
+            .map_err(failed)?;
         let old = target
             .call(&self.disk, DiskUse::Read, |folder, name| {
                 folder.hold_file(name)
@@ -68,6 +78,11 @@ impl LocalVfs {
         let (opened, is_ordinary, is_read_only) = target
             .call(&self.disk, DiskUse::Metadata, look)
             .map_err(failed)?;
+        // The new version gets the name that the file has, not another case of it that the path may have.
+        let named = target.call(&self.disk, DiskUse::Metadata, |_, _| old.name_in_folder());
+        if let Some(name) = named.map_err(failed)? {
+            target.name = name;
+        }
         if opened.kind != ItemKind::File {
             return Err(changed_error("The file was replaced meanwhile", path));
         }
@@ -82,6 +97,7 @@ impl LocalVfs {
             old: Some(old),
             opened,
             is_read_only,
+            may_write,
             new: None,
             is_sealed: false,
             disk: Arc::clone(&self.disk),
@@ -169,12 +185,26 @@ impl LocalReplacement {
         Err(io::Error::other(Changed))
     }
 
-    /// One try, right after the last look at the old file.
-    fn rename_new(&self, new: &NewPart) -> io::Result<()> {
-        self.check_old()?;
-        let old_name = &self.target.name;
-        let replace = |folder: &_, name: &_| new.file.replace(folder, name, old_name);
-        new.place.call(&self.disk, DiskUse::Change, replace)
+    /// Several tries, each right after a last look at the old file. `is_open` is set when the filesystem
+    /// refused it because the old file is open.
+    fn rename_new(&self, is_open: &Cell<bool>) -> io::Result<()> {
+        retry_while_held(|| {
+            self.check_old()?;
+            let new = self.new.as_ref().ok_or_else(ended)?;
+            let old_name = &self.target.name;
+            new.place.call(&self.disk, DiskUse::Change, |folder, name| {
+                let replaced = new.file.replace(folder, name, old_name);
+                replaced.map_err(
+                    |ReplaceError {
+                         error,
+                         is_for_open_file,
+                     }| {
+                        is_open.set(is_for_open_file);
+                        error
+                    },
+                )
+            })
+        })
     }
 
     fn place_error(&self, error: &io::Error) -> DomainError {
@@ -205,6 +235,7 @@ impl FileReplacement for LocalReplacement {
             mtime_ms: self.opened.modified.floor_ms(),
             links: Some(self.opened.links),
             is_read_only: self.is_read_only,
+            may_write: self.may_write,
         }
     }
 
@@ -247,7 +278,8 @@ impl FileReplacement for LocalReplacement {
         new.hash.update(bytes);
         new.size += u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         let size = new.size;
-        let written = self.call_for(DiskUse::Write, size, || new.file.write(bytes));
+        let stored = self.disk.stored(&self.target.place.key, bytes);
+        let written = self.call_for(DiskUse::Write, size, || new.file.write(&stored));
         // Back before anything returns, so that a failure removes it.
         self.new = Some(new);
         written.map_err(|error| self.error(&error))
@@ -288,17 +320,16 @@ impl FileReplacement for LocalReplacement {
         let names =
             [new.place.name.as_os_str(), self.target.name.as_os_str()].map(ToOwned::to_owned);
         disk.rename([&names[0], &names[1]], || {
-            let renamed =
-                retry_while_held(|| self.rename_new(self.new.as_ref().ok_or_else(ended)?));
-            match renamed {
+            let is_open = Cell::new(false);
+            let renamed = self.rename_new(&is_open);
+            if renamed.is_err() && is_open.get() {
                 // FAT and some network shares replace no file that is open, not even one that only we have
-                // open. So it is let go, and looked at again right before the rename.
-                Err(error) if cfg!(windows) && is_refusal(&error) => {
-                    self.old = None;
-                    retry_while_held(|| self.rename_new(self.new.as_ref().ok_or_else(ended)?))
-                }
-                renamed => renamed,
+                // open. So it is let go, and looked at again right before the rename. A refusal of any other
+                // filesystem (NTFS) means something else, and there the file stays held to the end.
+                self.old = None;
+                return self.rename_new(&is_open);
             }
+            renamed
         })
         .map_err(|error| self.place_error(&error))?;
         // From here on the new version is the file: nothing may remove it.
@@ -335,13 +366,6 @@ fn ended() -> io::Error {
     io::Error::other("The new version is gone")
 }
 
-fn is_refusal(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy
-    ) || error.raw_os_error() == Some(32)
-}
-
 fn not_carried(lost: Lost) -> NotCarried {
     match lost {
         Lost::Owner => NotCarried::Owner,
@@ -349,5 +373,70 @@ fn not_carried(lost: Lost) -> NotCarried {
         Lost::ExtendedAttributes => NotCarried::ExtendedAttributes,
         Lost::Streams => NotCarried::Streams,
         Lost::Attributes => NotCarried::Attributes,
+    }
+}
+
+#[cfg(all(test, feature = "disk-faults"))]
+mod tests {
+    #![expect(
+        clippy::disallowed_methods,
+        reason = "a test prepares a file and looks at it"
+    )]
+
+    use std::fs;
+    use std::sync::Arc;
+
+    use fdash_application::ports::{BlockingVfs as _, CancelSource, NewTime};
+    use fdash_domain::{EntryName, RootId, VfsPath};
+
+    use super::super::super::disk_faults::DiskFaults;
+    use super::super::super::probes::default_capabilities;
+    use super::super::{LocalVfs, LocalVfsOptions};
+    use crate::system::SystemClock;
+
+    #[test]
+    fn a_new_version_that_is_not_what_was_written_does_not_take_the_name() {
+        for is_altering in [false, true] {
+            let folder = tempfile::tempdir().unwrap();
+            fs::write(folder.path().join("a.mp3"), "old").unwrap();
+            let root = VfsPath::root(RootId::parse("media").unwrap());
+            let path = |name| root.child(&EntryName::parse(name).unwrap());
+            let vfs = LocalVfs::new(LocalVfsOptions {
+                root: root.clone(),
+                os_path: folder.path().to_owned(),
+                capabilities: default_capabilities(true),
+                expected_disk: None,
+                clock: Arc::new(SystemClock),
+                calls: Arc::default(),
+            });
+            if is_altering {
+                let dir = folder.path().to_string_lossy().into_owned();
+                let faults = [("disk", "altering".to_owned()), ("dir", dir)];
+                let faults = faults.map(|(name, value)| (name.to_owned(), value));
+                let faults = Arc::new(DiskFaults::new(faults).unwrap());
+                vfs.disk().set_faults(faults, folder.path().to_owned());
+            }
+            let mut new = vfs.open_to_replace(&path("a.mp3")).unwrap();
+            new.begin(&path("partial")).unwrap();
+            new.write(b"new ").unwrap();
+            new.write(b"content").unwrap();
+            let sealed = new.seal(NewTime::At(1), &CancelSource::new().signal());
+            let expected = if is_altering {
+                let details = sealed.unwrap_err().details.unwrap();
+                assert_eq!(details.get("reason"), Some(&"verifyFailed".into()));
+                // Also a caller that goes on all the same must not lose the file.
+                assert!(new.put_in_place().is_err());
+                "old"
+            } else {
+                assert_eq!(sealed, Ok(Vec::new()));
+                new.put_in_place().unwrap();
+                "new content"
+            };
+            assert_eq!(
+                fs::read_to_string(folder.path().join("a.mp3")).unwrap(),
+                expected
+            );
+            assert!(!folder.path().join("partial").exists());
+        }
     }
 }

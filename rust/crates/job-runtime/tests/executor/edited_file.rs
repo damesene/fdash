@@ -1,12 +1,13 @@
 //! The edit of a file: every way in which the old one stays, and the new one when nothing is in the way.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use fdash_application::ports::{CancelSource, NotCarried};
 use fdash_application::testing::test_path;
 use fdash_domain::{
-    DomainError, DomainErrorCode, EditPiece, FileContent, FileEdit, JobStepStatus, Operation,
-    RecordedOutcome,
+    ConflictPolicy, DomainError, DomainErrorCode, EditPiece, FileContent, FileEdit, JobStepStatus,
+    Operation, RecordedOutcome,
 };
 use fdash_job_runtime::executor::ExecutionStatus;
 
@@ -316,6 +317,37 @@ fn a_resumed_job_knows_the_file_it_replaced() {
     assert_eq!((run.skipped(), run.warnings.len()), (0, 0));
     assert_eq!(text(&env, "/a.mp3"), NEW);
     assert_eq!(env.stat("/media/a.mp3").mtime_ms, 1_000);
+}
+
+/// A share that lets nobody say who may open a file: it was no obstacle to a written file before either.
+#[test]
+fn a_written_file_replaces_one_whose_permissions_cannot_be_taken_over() {
+    for call in [Call::Write, Call::Sync] {
+        let env = setup();
+        let is_first = AtomicBool::new(true);
+        let hooked = env.hooked(move |moment| {
+            let is_met = moment.call == call && moment.when == When::Before;
+            if is_met && is_first.swap(false, Ordering::Relaxed) {
+                return Err(DomainError::new(
+                    DomainErrorCode::PermissionDenied,
+                    "Refused",
+                ));
+            }
+            Ok(())
+        });
+        let options = RunOptions {
+            policy: ConflictPolicy::Overwrite,
+            ..RunOptions::default()
+        };
+        let run = run_plan(&hooked, vec![write("/media/a.mp3", NEW)], options);
+        assert!(run.succeeded(), "{:?}", run.outcome);
+        assert_eq!(text(&env, "/a.mp3"), NEW);
+        assert_eq!(names_in(&*env.roots, "/media"), ["a.mp3", "b.mp3"]);
+        assert_eq!(run.warnings.len(), 1, "{:?}", run.warnings);
+        assert!(run.warnings.concat().contains("without the permissions"));
+        let last = run.progress.last().unwrap();
+        assert_eq!(Some(last.bytes_done), last.bytes_total);
+    }
 }
 
 /// The new file is there, but the folder could not be written to the disk, so the job failed.

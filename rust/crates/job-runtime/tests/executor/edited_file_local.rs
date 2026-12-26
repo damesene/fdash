@@ -117,6 +117,62 @@ fn leaves_a_read_only_file() {
     fs::set_permissions(&path, before).unwrap();
 }
 
+/// A file that this user may read but not write, in a folder where they may do all. `false` for the superuser,
+/// who may write everything.
+fn forbid_writing(env: &LocalEnv) -> bool {
+    let path = env.path("media", "a.mp3");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        // The group may write, the owner may not.
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o424)).unwrap();
+    }
+    #[cfg(windows)]
+    {
+        let mut icacls = std::process::Command::new("icacls");
+        let denied = icacls.arg(&path).args(["/deny", "*S-1-1-0:(WD)"]).output();
+        assert!(denied.unwrap().status.success());
+    }
+    fs::OpenOptions::new().append(true).open(&path).is_err()
+}
+
+#[test]
+fn leaves_a_file_that_this_user_may_not_write() {
+    let env = setup();
+    if !forbid_writing(&env) {
+        return;
+    }
+    assert_left(
+        &env,
+        &run(&env, retag().into_operation()),
+        "does not allow it",
+    );
+    // One that is written anew goes, as the user decided, and what forbids it stays.
+    run(&env, write("/media/a.mp3", NEW));
+    assert_eq!(text(&env), NEW);
+    let path = env.path("media", "a.mp3");
+    assert!(fs::OpenOptions::new().append(true).open(path).is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_keeps_its_name_when_the_plan_writes_it_in_another_case() {
+    for write_anew in [false, true] {
+        let env = setup();
+        let edited = edit_of("/media/A.MP3", OLD, TIME - 1, 7, "new").into_operation();
+        run(
+            &env,
+            if write_anew {
+                write("/media/A.MP3", NEW)
+            } else {
+                edited
+            },
+        );
+        assert_eq!(text(&env), NEW);
+        assert_eq!(names_in(&*env.roots(), "/media"), ["a.mp3"]);
+    }
+}
+
 #[test]
 fn leaves_a_file_that_a_program_writes() {
     let env = setup();

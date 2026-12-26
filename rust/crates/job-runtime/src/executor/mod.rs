@@ -32,6 +32,7 @@ mod transfer;
 mod transfer_folder;
 mod transfer_item;
 mod types;
+mod write_file;
 
 pub use plan_executor::execute_plan;
 pub(crate) use progress_tracker::ProgressTracker;

@@ -10,6 +10,7 @@ mod link_walk;
 #[cfg(target_os = "linux")]
 mod linux;
 mod not_carried;
+mod replace_error;
 mod resolve_error;
 mod stats;
 #[cfg(windows)]
@@ -21,6 +22,7 @@ pub use item_looks::ItemLooks;
 #[cfg(target_os = "linux")]
 pub use linux::{Folder, HeldFile, NewVersion, Root};
 pub use not_carried::NotCarried;
+pub use replace_error::ReplaceError;
 pub use resolve_error::ResolveError;
 pub use stats::{ItemKind, ItemLook, Stats};
 #[cfg(windows)]

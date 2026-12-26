@@ -1,10 +1,10 @@
 //! A file that is about to be replaced, held so that nobody changes it meanwhile, on Linux.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::fd::{AsFd, AsRawFd as _, BorrowedFd, OwnedFd};
 
-use rustix::fs::{FlockOperation, Mode, OFlags, flock, openat};
+use rustix::fs::{Access, AtFlags, FlockOperation, Mode, OFlags, accessat, flock, openat};
 use rustix::io::Errno;
 
 use super::Folder;
@@ -24,6 +24,15 @@ pub struct HeldFile {
 }
 
 impl Folder {
+    /// Whether this user may write to the file `name`. Replacing it needs only the folder, so it must be asked.
+    pub fn may_write(&self, name: &OsStr) -> io::Result<bool> {
+        match accessat(self.fd(), name, Access::WRITE_OK, AtFlags::EACCESS) {
+            Ok(()) => Ok(true),
+            Err(Errno::ACCESS | Errno::PERM) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// Opens the file `name` and holds it until the answer is dropped. A link is refused, a file that is
     /// open to write or held already is busy.
     pub fn hold_file(&self, name: &OsStr) -> io::Result<HeldFile> {
@@ -67,6 +76,12 @@ impl HeldFile {
     /// Whether its content can be replaced as any other's.
     pub fn is_ordinary(&self) -> io::Result<bool> {
         Ok(true)
+    }
+
+    /// Its name as the folder has it, where a rename over it would take the case of another name. The kernel
+    /// keeps the entry of the folder, so nothing has to be asked.
+    pub fn name_in_folder(&self) -> io::Result<Option<OsString>> {
+        Ok(None)
     }
 
     /// Whether somebody said that it is not to be written: no write bit at all.

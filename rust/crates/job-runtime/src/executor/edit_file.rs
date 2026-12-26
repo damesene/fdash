@@ -12,6 +12,8 @@ use super::execution_state::{ExecutionState, SkipReason, StartedStep, StepPaths}
 use super::item_steps::invalid_target;
 use super::simple_operations::new_file;
 
+const FORBIDDEN: &str = "the filesystem does not allow it";
+
 /// What becomes of the file.
 #[derive(Debug)]
 enum Edited {
@@ -167,6 +169,8 @@ impl ExecutionState<'_> {
 fn refusal(edit: &FileEdit, original: OriginalFile) -> Option<&'static str> {
     if original.is_read_only {
         Some("it is read-only")
+    } else if !original.may_write {
+        Some(FORBIDDEN)
     } else if edit.is_left_out(original.links) {
         Some("it has other names (hard links), which would keep the old content")
     } else {
@@ -202,7 +206,7 @@ fn io_reason(error: &DomainError) -> Option<&str> {
 fn reason_of(error: &DomainError) -> &'static str {
     match error.code {
         DomainErrorCode::NotFound | DomainErrorCode::NotADirectory => "it is not there any more",
-        DomainErrorCode::PermissionDenied => "the filesystem does not allow it",
+        DomainErrorCode::PermissionDenied => FORBIDDEN,
         DomainErrorCode::ValidationError => "it is a link or no file",
         DomainErrorCode::Unsupported => {
             "the system keeps it in a special way (encrypted, or not on this disk)"

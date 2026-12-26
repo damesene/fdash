@@ -15,7 +15,7 @@ use rustix::io::Errno;
 use super::Folder;
 use super::folder::set_mode;
 use super::held_file::{HeldFile, owner_of};
-use crate::fs::{File, FileTime, NotCarried};
+use crate::fs::{File, FileTime, NotCarried, ReplaceError};
 
 const ACCESS_LIST: &[u8] = b"system.posix_acl_access";
 /// They speak of the content, and the kernel drops them at every write: capabilities and signatures.
@@ -99,8 +99,13 @@ impl NewVersion {
     }
 
     /// Renames it from `name` over the file `old_name` in the same folder.
-    pub fn replace(&self, folder: &Folder, name: &OsStr, old_name: &OsStr) -> io::Result<()> {
-        folder.rename(name, folder, old_name, true)
+    pub fn replace(
+        &self,
+        folder: &Folder,
+        name: &OsStr,
+        old_name: &OsStr,
+    ) -> Result<(), ReplaceError> {
+        Ok(folder.rename(name, folder, old_name, true)?)
     }
 
     /// Removes it again.

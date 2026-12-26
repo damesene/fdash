@@ -1,18 +1,21 @@
 //! A file that is about to be replaced, held so that nobody changes it meanwhile, on Windows.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io;
+use std::os::windows::ffi::OsStringExt as _;
 use std::os::windows::io::{AsRawHandle as _, BorrowedHandle};
 
 use windows_sys::Wdk::Storage::FileSystem::FILE_NON_DIRECTORY_FILE;
 use windows_sys::Win32::Foundation::{
-    ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+    ERROR_ACCESS_DENIED, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_READONLY,
     FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_BASIC_INFO, FILE_GENERIC_READ, FILE_SHARE_DELETE,
-    FILE_SHARE_READ, FileBasicInfo, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_BASIC_INFO, FILE_GENERIC_READ, FILE_NAME_NORMALIZED,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_DATA, FileBasicInfo,
+    GetFinalPathNameByHandleW, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
+    VOLUME_NAME_NONE,
 };
 use windows_sys::Win32::System::IO::{OVERLAPPED, OVERLAPPED_0, OVERLAPPED_0_0};
 
@@ -39,6 +42,22 @@ const EXTRAORDINARY: u32 = FILE_ATTRIBUTE_REPARSE_POINT
 pub struct HeldFile(File);
 
 impl Folder {
+    /// Whether this user may write to the file `name`. Replacing it needs only the folder, so it must be asked.
+    /// Not of a file that is held: that one nobody can open to write.
+    pub fn may_write(&self, name: &OsStr) -> io::Result<bool> {
+        let opening = Opening {
+            access: FILE_WRITE_DATA,
+            share: FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            disposition: Disposition::Open,
+            options: FILE_NON_DIRECTORY_FILE,
+        };
+        match open_with(self.handle(), name, &opening) {
+            Ok(_) => Ok(true),
+            Err(error) if has_code(&error, &[ERROR_ACCESS_DENIED]) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Opens the file `name` and holds it until the answer is dropped. A file that is open to write, or
     /// not to be shared, or held already is busy.
     pub fn hold_file(&self, name: &OsStr) -> io::Result<HeldFile> {
@@ -76,6 +95,35 @@ impl HeldFile {
     /// Whether its content can be replaced as any other's.
     pub fn is_ordinary(&self) -> io::Result<bool> {
         Ok(self.basic()?.FileAttributes & EXTRAORDINARY == 0)
+    }
+
+    /// Its name as the folder has it. It may have been opened by another case of that name or by its short
+    /// form, and a rename over it would give it that one. None where the system cannot tell.
+    pub fn name_in_folder(&self) -> io::Result<Option<OsString>> {
+        let mut path = vec![0_u16; 512];
+        loop {
+            let size = u32::try_from(path.len()).map_err(io::Error::other)?;
+            // SAFETY: the handle is open; the pointer and the size are those of the buffer.
+            let length = unsafe {
+                GetFinalPathNameByHandleW(
+                    self.handle().as_raw_handle(),
+                    path.as_mut_ptr(),
+                    size,
+                    FILE_NAME_NORMALIZED | VOLUME_NAME_NONE,
+                )
+            };
+            let length = usize::try_from(length).map_err(io::Error::other)?;
+            if length == 0 {
+                return Ok(None);
+            }
+            if let Some(path) = path.get(..length) {
+                let name = path.rsplit(|unit| *unit == u16::from(b'\\')).next();
+                let name = name.filter(|name| !name.is_empty());
+                return Ok(name.map(OsString::from_wide));
+            }
+            // The length with the 0 at the end; at least one more, so this ends also when it says something odd.
+            path = vec![0; length.max(path.len() + 1)];
+        }
     }
 
     /// Whether somebody said that it is not to be written.

@@ -10,7 +10,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Security::{
     DACL_SECURITY_INFORMATION, GROUP_SECURITY_INFORMATION, GetKernelObjectSecurity,
     OBJECT_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, SE_DACL_AUTO_INHERIT_REQ,
-    SE_DACL_AUTO_INHERITED, SetKernelObjectSecurity,
+    SE_DACL_AUTO_INHERITED, SE_DACL_PROTECTED, SetKernelObjectSecurity,
 };
 
 use super::folder::has_code;
@@ -37,8 +37,8 @@ pub(super) fn take_owner(from: BorrowedHandle<'_>, to: BorrowedHandle<'_>) -> io
     Ok(is_same)
 }
 
-/// Whether the access list of `to` is that of `from` now. One that cannot be set is an error: the file
-/// could be open to more people than the old one.
+/// Whether the access list of `to` is that of `from` now. False when only the folders above would change it in
+/// another way later. Access is denied when somebody else could open `to` than `from`.
 pub(super) fn take_access_list(
     from: BorrowedHandle<'_>,
     to: BorrowedHandle<'_>,
@@ -50,8 +50,16 @@ pub(super) fn take_access_list(
     if Descriptor::of(to, part)?.as_ref() == Some(&wanted) {
         return Ok(true);
     }
-    wanted.keeping_inheritance().set(to, part)?;
-    Ok(Descriptor::of(to, part)?.as_ref() == Some(&wanted))
+    let refused = wanted.keeping_inheritance().set(to, part);
+    match Descriptor::of(to, part)? {
+        Some(now) if now == wanted => Ok(true),
+        Some(now) if now.entries().is_some() && now.entries() == wanted.entries() => {
+            Ok(now.is_protected() == wanted.is_protected())
+        }
+        _ => Err(refused
+            .err()
+            .unwrap_or_else(|| io::ErrorKind::PermissionDenied.into())),
+    }
 }
 
 impl Descriptor {
@@ -91,15 +99,38 @@ impl Descriptor {
         }
     }
 
+    /// The bytes of the access list. None for a file without one, which everybody may open.
+    fn entries(&self) -> Option<Vec<u8>> {
+        let bytes: Vec<u8> = self.0.iter().flat_map(|word| word.to_ne_bytes()).collect();
+        // A descriptor in one piece begins with 20 bytes, of which the last 4 say where the list is.
+        let at = bytes.get(16..)?.first_chunk::<4>()?;
+        let at = usize::try_from(u32::from_ne_bytes(*at)).ok()?;
+        if at == 0 {
+            return None;
+        }
+        let list = bytes.get(at..)?;
+        // Its size follows on two bytes.
+        let size = u16::from_ne_bytes(*list.get(2..)?.first_chunk::<2>()?);
+        Some(list.get(..usize::from(size))?.to_vec())
+    }
+
+    fn control(&self) -> u64 {
+        self.0.first().map_or(0, |first| first >> 16 & 0xFFFF)
+    }
+
+    /// Whether the entries of the folders above stay away.
+    fn is_protected(&self) -> bool {
+        self.control() & u64::from(SE_DACL_PROTECTED) != 0
+    }
+
     /// The system notes that entries came from the folder only when it is asked to.
     fn keeping_inheritance(&self) -> Self {
         let mut words = self.0.clone();
-        if let Some(first) = words.first_mut() {
+        if let Some(first) = words.first_mut()
+            && self.control() & u64::from(SE_DACL_AUTO_INHERITED) != 0
+        {
             // The control bits follow the revision and one more byte.
-            let control = *first >> 16;
-            if control & u64::from(SE_DACL_AUTO_INHERITED) != 0 {
-                *first |= u64::from(SE_DACL_AUTO_INHERIT_REQ) << 16;
-            }
+            *first |= u64::from(SE_DACL_AUTO_INHERIT_REQ) << 16;
         }
         Self(words)
     }

@@ -5,6 +5,7 @@ use std::io;
 use std::os::windows::io::{AsRawHandle as _, BorrowedHandle};
 
 use windows_sys::Wdk::Storage::FileSystem::FILE_NON_DIRECTORY_FILE;
+use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
 use windows_sys::Win32::Storage::FileSystem::{
     DELETE, FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_NOT_CONTENT_INDEXED,
     FILE_ATTRIBUTE_SYSTEM, FILE_BASIC_INFO, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
@@ -13,12 +14,12 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::Folder;
 use super::extras::{copy_extended_attributes, copy_streams};
-use super::folder::{remove_open, set_information};
+use super::folder::{has_code, remove_open, set_information};
 use super::held_file::HeldFile;
-use super::native::{Disposition, Opening, open_with, rename_to};
+use super::native::{Access, Disposition, Opening, RenameRequest, open_with, rename_by};
 use super::security::{take_access_list, take_owner};
 use super::stats::information;
-use crate::fs::{File, FileTime, NotCarried};
+use crate::fs::{File, FileTime, NotCarried, ReplaceError};
 
 /// What of the attributes is about the file and not about how the disk keeps it.
 const CARRIED: u32 =
@@ -32,11 +33,28 @@ pub struct NewVersion {
 }
 
 impl Folder {
-    /// Makes the file `name`, which must not exist, to become the new version of `old`.
+    /// Makes the file `name`, which must not exist, to become the new version of `old`. Access is denied when it
+    /// would be open to others than `old` is.
     pub fn new_version(&self, name: &OsStr, old: &HeldFile) -> io::Result<NewVersion> {
+        match self.new_version_with(name, old, WRITE_DAC | WRITE_OWNER) {
+            // A network share with the permission "Change" lets nobody say who may open a file.
+            Err(error) if has_code(&error, &[ERROR_ACCESS_DENIED]) => {
+                self.new_version_with(name, old, 0)
+            }
+            made => made,
+        }
+    }
+
+    /// Opens the new file also for `more`.
+    fn new_version_with(
+        &self,
+        name: &OsStr,
+        old: &HeldFile,
+        more: Access,
+    ) -> io::Result<NewVersion> {
         let content = FILE_GENERIC_READ | FILE_GENERIC_WRITE;
         let opening = Opening {
-            access: content | DELETE | READ_CONTROL | WRITE_DAC | WRITE_OWNER,
+            access: content | DELETE | READ_CONTROL | more,
             share: FILE_SHARE_READ | FILE_SHARE_DELETE,
             disposition: Disposition::Create,
             options: FILE_NON_DIRECTORY_FILE,
@@ -122,8 +140,18 @@ impl NewVersion {
     pub fn forget_cached(&self) {}
 
     /// Renames it over the file `old_name` in the same folder.
-    pub fn replace(&self, folder: &Folder, _name: &OsStr, old_name: &OsStr) -> io::Result<()> {
-        rename_to(&self.handle(), folder.handle(), old_name, true)
+    pub fn replace(
+        &self,
+        folder: &Folder,
+        _name: &OsStr,
+        old_name: &OsStr,
+    ) -> Result<(), ReplaceError> {
+        let (request, renamed) = rename_by(&self.handle(), folder.handle(), old_name, true)?;
+        let refusals = [ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION];
+        renamed.map_err(|error| ReplaceError {
+            is_for_open_file: request == RenameRequest::Plain && has_code(&error, &refusals),
+            error,
+        })
     }
 
     /// Removes it again.
@@ -134,6 +162,54 @@ impl NewVersion {
         } else {
             drop(self);
             folder.remove_file(name)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![expect(
+        clippy::disallowed_methods,
+        reason = "a test prepares files and their access lists"
+    )]
+
+    use std::ffi::OsStr;
+    use std::io::ErrorKind;
+    use std::process::Command;
+
+    use crate::fs::Root;
+
+    /// As on a network share whose permission is "Change". `S-1-5-32-546` are the guests, `S-1-3-4` the owner.
+    #[test]
+    fn a_new_version_whose_access_list_cannot_be_set_is_made_only_if_it_has_that_of_the_old_one() {
+        let lists: [(&[&str], bool); 3] = [
+            (&[], true),
+            (&["/deny", "*S-1-5-32-546:(R)"], false),
+            (&["/inheritance:r", "/grant", "*S-1-3-4:(F)"], false),
+        ];
+        for (arguments, is_same) in lists {
+            let dir = tempfile::tempdir().unwrap();
+            let [old, new] = ["old", "new"].map(OsStr::new);
+            std::fs::write(dir.path().join(old), "old").unwrap();
+            if !arguments.is_empty() {
+                let mut icacls = Command::new("icacls");
+                let changed = icacls.arg(dir.path().join(old)).args(arguments).output();
+                assert!(changed.unwrap().status.success(), "{arguments:?}");
+            }
+            let folder = Root::open(dir.path()).unwrap().folder(&[]).unwrap();
+            let held = folder.hold_file(old).unwrap();
+            match folder.new_version_with(new, &held, 0) {
+                Ok(made) => assert!(is_same && made.lost.is_empty(), "{:?}", made.lost),
+                Err(error) => {
+                    assert!(!is_same);
+                    assert_eq!(error.kind(), ErrorKind::PermissionDenied);
+                    assert!(!dir.path().join(new).exists());
+                }
+            }
+            // With all rights, the list is taken over.
+            if !is_same {
+                assert!(folder.new_version(new, &held).unwrap().lost.is_empty());
+            }
         }
     }
 }

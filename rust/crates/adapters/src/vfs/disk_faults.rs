@@ -1,6 +1,7 @@
-//! A disk that hangs, sleeps, refuses, is another device or stops at a rename, for the process tests. Only the feature
-//! `disk-faults` compiles it.
+//! A disk that hangs, sleeps, refuses, stores something else, is another device or stops at a rename, for the
+//! process tests. Only the feature `disk-faults` compiles it.
 
+use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -42,6 +43,10 @@ enum Disk {
         dir: String,
         needs: Needs,
         error: ErrorKind,
+    },
+    /// Of what is written to a new version of a file, the first byte of every piece is stored as another one.
+    Altering {
+        dir: String,
     },
 }
 
@@ -105,6 +110,18 @@ impl DiskFaults {
                 Err((*error).into())
             }
             _ => Ok(()),
+        }
+    }
+
+    /// What the disk stores of `bytes` in a file in `folder`.
+    pub(super) fn stored<'b>(&self, folder: &Path, bytes: &'b [u8]) -> Cow<'b, [u8]> {
+        match (&self.disk, bytes) {
+            (Disk::Altering { dir }, [first, rest @ ..])
+                if is_below(dir, DiskUse::Write, folder) =>
+            {
+                Cow::Owned([&[!first], rest].concat())
+            }
+            _ => Cow::Borrowed(bytes),
         }
     }
 
@@ -225,6 +242,9 @@ impl Values {
                     other => return Err(format!("Unknown error '{other}'")),
                 },
             },
+            Some("altering") => Disk::Altering {
+                dir: given(self.dir, "dir")?,
+            },
             Some(other) => return Err(format!("The Rust worker has no disk fault '{other}'")),
         };
         Ok(DiskFaults {
@@ -307,10 +327,11 @@ mod tests {
     #[test]
     fn refuses_what_it_cannot_do() {
         let asleep = [("disk", "asleep"), ("dir", "/a")];
-        let refused: [&[(&str, &str)]; 13] = [
+        let refused: [&[(&str, &str)]; 14] = [
             &[],
             &[("disk", "slow"), ("dir", "/a")],
             &[("disk", "hung"), ("dir", "/a")],
+            &[("disk", "altering")],
             &[asleep[0], asleep[1], ("needs", "all"), ("wake", "1")],
             &[asleep[0], asleep[1], ("needs", "read"), ("wake", "x")],
             &[

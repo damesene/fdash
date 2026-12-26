@@ -132,6 +132,17 @@ describe("the edit of a file", { timeout: 120_000 }, () => {
     await expectDone(folder);
   });
 
+  it("leaves the files when the disk does not hold what was written", async () => {
+    const { folder, edits } = await songs();
+    await core().disk.setFaults({ disk: "altering", dir: folder });
+    const job = await stopped(core(), (await submitOperations(core(), edits)).id);
+    expect(job.status).toBe("failed");
+    expect(job.error?.details).toMatchObject({ reason: "verifyFailed" });
+    expect(await stateOf(folder)).toEqual(["old", "old"]);
+    await core().disk.setFaults();
+    expect((await readdir(folder)).sort()).toEqual([...SONGS]);
+  });
+
   it("leaves the files when the disk is full or takes nothing any more", async () => {
     for (const error of ["ENOSPC", "EROFS"]) {
       const { folder, edits } = await songs();
