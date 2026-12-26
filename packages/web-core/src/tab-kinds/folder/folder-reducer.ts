@@ -64,6 +64,8 @@ function reduce(folder: FolderData, action: FolderAction, locked: boolean): Fold
       };
     }
     case "setCursor":
+      if (action.shows === true)
+        return { ...folder, cursor: action.name, cursorAsked: folder.cursorAsked + 1 };
       return sameCursor(folder.cursor, action.name) ? folder : { ...folder, cursor: action.name };
     case "select": {
       const selection = applySelection(folder.selection, action.names, action.mode);

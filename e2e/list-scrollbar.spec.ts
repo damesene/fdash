@@ -62,6 +62,31 @@ test("a list whose cursor is out of view keeps its place when its height, the th
   await expectPlace();
 });
 
+for (const { row, keys, top, wheel } of [
+  { row: "first", keys: ["Home", "ArrowUp", "PageUp"], top: 0, wheel: 5000 },
+  { row: "last", keys: ["End", "ArrowDown", "PageDown"], top: 1, wheel: -5000 },
+]) {
+  test(`a cursor key shows a cursor that stays on the ${row} row, scrolled away from it`, async ({
+    page,
+  }) => {
+    const scrollbar = await openLarge(page);
+    const app = new FdashApp(page);
+    const list = await app.any.list();
+    // All rows are there: the end of a first part is not the end.
+    await scrollbar.expectReal(ROWS);
+    await app.press(keys[0] ?? "");
+    for (const key of keys) {
+      await scrollbar.expectAt(top);
+      await app.mouse.wheelOver(list, wheel);
+      await expect.poll(() => scrollbar.topRow()).toBeGreaterThan(50);
+      await expect.poll(() => scrollbar.topRow()).toBeLessThan(ROWS - 80);
+      await scrollbar.expectReal(ROWS);
+      await app.press(key);
+    }
+    await scrollbar.expectAt(top);
+  });
+}
+
 test("the thumb follows a folder that was loaded again with other files", async ({ page }) => {
   const scrollbar = await openLarge(page);
   const focus = new WindowFocus(page);

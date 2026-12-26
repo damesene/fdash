@@ -57,6 +57,7 @@ export class TableHands {
   readonly #around: () => TableAround;
   readonly #onChange: () => void;
   #column = 0;
+  #cursorAsked = 0;
   /** The row a range begins at: where the cursor was placed or a row was selected last. */
   #from: string | undefined;
   /** A range up to a row that is not known yet; it is selected once the row comes. */
@@ -76,6 +77,11 @@ export class TableHands {
     if (table === undefined) return { at: 0, column: undefined };
     const column = hasCellCursor(this.#shapeAt(table, 0)) ? table.columns[this.#column]?.key : undefined;
     return { at: this.#at, column };
+  }
+
+  /** How often a key asked for the cursor, also where it stays (Home on the first row): the table shows it then. */
+  get cursorAsked(): number {
+    return this.#cursorAsked;
   }
 
   get editor(): CellEditor | undefined {
@@ -277,10 +283,12 @@ export class TableHands {
     const at = this.#at;
     const row = this.#rows.get(at);
     if (step.do === "move") {
+      this.#cursorAsked += 1;
       if (step.extends === true) {
         this.#selectTo(step.at);
         this.#moveTo(step);
       } else this.#place(step);
+      this.#onChange();
       return;
     }
     if (step.do === "all") this.#act({ type: "select", id: this.#id, selected: step.selected });

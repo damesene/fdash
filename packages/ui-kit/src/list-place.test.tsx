@@ -47,6 +47,7 @@ interface Shown {
   readonly rows?: number;
   readonly cursor?: number;
   readonly twoLine?: boolean;
+  readonly asked?: number;
 }
 
 /** An app that shows one list at a time, or none. */
@@ -72,6 +73,7 @@ function app() {
             })),
           )}
           cursorIndex={shown.cursor ?? 0}
+          cursorAsked={shown.asked ?? 0}
           active
           columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}
           sort={{ key: "name", dir: "asc" }}
@@ -194,6 +196,26 @@ describe("the place of a list", () => {
     expect(it.top()).toBe(42);
     it.show({ id: "a", cursor: 3 });
     expect(it.top()).toBe(3);
+  });
+
+  it.each([
+    ["first", 0, 0],
+    ["last", 99, 100 - VISIBLE],
+  ] as const)("shows a cursor asked for again on the %s row, where it stays", (_, cursor, top) => {
+    const it = app();
+    it.show({ id: "a", cursor });
+    it.userScrollsTo(40);
+    it.show({ id: "a", cursor, asked: 1 });
+    expect(it.top()).toBe(top);
+    // Asked for once: scrolled away again it stays away, whatever else changes.
+    it.userScrollsTo(40);
+    it.show({ id: "a", cursor, asked: 1 });
+    resizeTo(VISIBLE - 2);
+    expect(it.top()).toBe(40);
+    // Another list's number says nothing about this one.
+    it.show({ id: "b", cursor, asked: 7 });
+    it.show({ id: "a", cursor, asked: 1 });
+    expect(it.top()).toBe(40);
   });
 
   it("keeps a cursor in view that would leave it with higher rows", () => {

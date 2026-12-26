@@ -56,6 +56,7 @@ const FOLDER: FolderData = {
   history: { back: [], forward: [] },
   selection: [],
   cursor: null,
+  cursorAsked: 0,
   sort: { key: "name", dir: "asc" },
   viewMode: "details",
   showHidden: false,

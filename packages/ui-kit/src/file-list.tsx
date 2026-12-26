@@ -57,6 +57,8 @@ export interface FileListProps {
   readonly drawnRow?: (row: FileListRow, index: number) => FileListRow;
   /** Index of the row under the cursor; -1 when there is none. */
   readonly cursorIndex: number;
+  /** Changes whenever a key asks for the cursor: it comes into view then, also where it stays (Home on the first row). */
+  readonly cursorAsked?: number;
   /**
    * Whether the list belongs to the active panel: its cursor is drawn as the active one, whether
    * or not the list has keyboard focus at the moment (Total Commander style; no frame).
@@ -134,7 +136,8 @@ export function FileList(props: FileListProps) {
 
   const loaded = count > 0;
   const { place } = props;
-  useListPlace({ scroll, place, loaded, cursorIndex, height, rowHeight });
+  const { cursorAsked = 0 } = props;
+  useListPlace({ scroll, place, loaded, cursorIndex, cursorAsked, height, rowHeight });
 
   const { focusToken, active } = props;
   const requested = useRef(false);

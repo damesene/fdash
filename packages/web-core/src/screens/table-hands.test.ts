@@ -62,3 +62,14 @@ it("tells what was typed into a table that went away", () => {
   hands.leave();
   expect(session.view.notices).toEqual([{ n: 1, kind: "notStored", label: "Title", text: "B" }]);
 });
+
+it("counts the keys that ask for the cursor, also where it stays, so the table shows it", () => {
+  const { hands } = songs();
+  const press = (key: string) => hands.key({ ...ENTER, key }, 10);
+  for (const [times, key] of ["Home", "End", "ArrowUp", "ArrowDown", "PageUp", "PageDown"].entries()) {
+    press(key);
+    expect(hands.cursorAsked).toBe(times + 1);
+  }
+  hands.press(0, "Title", { ctrl: false, shift: false });
+  expect(hands.cursorAsked).toBe(6);
+});

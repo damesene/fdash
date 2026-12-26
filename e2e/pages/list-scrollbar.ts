@@ -75,6 +75,17 @@ export class ListScrollbar {
     }, part);
   }
 
+  /** The thumb stands at a part of its way: 0 is the start, 1 the end. */
+  async expectAt(part: number): Promise<void> {
+    await expect
+      .poll(() =>
+        this.#list.evaluate(
+          (element: Box) => element.scrollTop / (element.scrollHeight - element.clientHeight),
+        ),
+      )
+      .toBeCloseTo(part, 4);
+  }
+
   /** How much of the list is in view, in pixels. */
   async viewHeight(): Promise<number> {
     return this.#list.evaluate((element: Box) => element.clientHeight);

@@ -116,7 +116,7 @@ export function cursorRow(context: BrowseContext): Row | undefined {
   return folder === undefined ? undefined : cursorRowOf(rows(context), folder.cursor);
 }
 
-/** Puts the active tab's cursor on `name`. */
+/** Puts the active tab's cursor on `name` and shows it, also when it was there already but scrolled out of view. */
 export function moveTo(context: BrowseContext, name: EntryNameDto | null): void {
-  context.dispatch({ type: "setCursor", name });
+  context.dispatch({ type: "setCursor", name, shows: true });
 }

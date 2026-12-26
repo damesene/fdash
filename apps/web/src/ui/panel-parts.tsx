@@ -149,6 +149,7 @@ export function TabList(props: TabListProps) {
         rowAt={rowAt}
         drawnRow={drawnRow}
         cursorIndex={cursorIndex}
+        cursorAsked={folder.cursorAsked}
         active={props.active}
         columns={{
           name: t("columns.name"),

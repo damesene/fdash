@@ -11,6 +11,7 @@ import {
 import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
+  activeFolder,
   activeTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
@@ -176,6 +177,20 @@ describe("browse commands", () => {
     context().dispatch({ type: "navigate", location: { rootId: "media", segments: [] } });
     context().dispatch({ type: "setCursor", name: "Movies" });
     expect(registry.isEnabled("entry.download", context())).toBe(false);
+  });
+
+  it("a cursor key asks for the cursor also where it stays, and nothing else that sets the cursor does", async () => {
+    const { run, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    const asked = () => activeFolder(context().workspace)?.cursorAsked;
+    await run("cursor.first");
+    const before = asked() ?? 0;
+    await run("cursor.first", "cursor.up", "cursor.pageUp");
+    expect(asked()).toBe(before + 3);
+    context().dispatch({ type: "setCursor", name: "c.mkv" });
+    expect(asked()).toBe(before + 3);
+    await run("cursor.last", "cursor.last", "cursor.down", "cursor.pageDown");
+    expect(asked()).toBe(before + 7);
   });
 
   it("Enter mounts a file a provider opens, else shows it in its default viewer, never downloading", async () => {

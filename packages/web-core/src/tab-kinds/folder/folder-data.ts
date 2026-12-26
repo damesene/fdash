@@ -22,6 +22,8 @@ export interface FolderData {
   readonly selection: readonly EntryNameDto[];
   /** Name of the entry under the cursor; `null` before the listing is shown or when it is empty. */
   readonly cursor: EntryNameDto | null;
+  /** How often a command asked for the cursor, also where it stays (Home on the first row): the list shows it then. */
+  readonly cursorAsked: number;
   readonly sort: SortSpec;
   readonly viewMode: ViewMode;
   readonly showHidden: boolean;
@@ -48,6 +50,7 @@ export function newFolderData(
     history: { back: [], forward: [] },
     selection: [],
     cursor,
+    cursorAsked: 0,
     sort: defaults.sort,
     viewMode: defaults.viewMode,
     showHidden: defaults.showHidden,

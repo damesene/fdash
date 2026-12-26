@@ -24,8 +24,16 @@ export type FolderAction =
     }
   | { readonly type: "back" }
   | { readonly type: "forward" }
-  /** Moves the cursor of the active tab, or of tab `tabId` (a row gone from a panel not active). */
-  | { readonly type: "setCursor"; readonly name: EntryNameDto | null; readonly tabId?: string }
+  /**
+   * Moves the cursor of the active tab, or of tab `tabId` (a row gone from a panel not active). `shows`: the user
+   * asked for the cursor, so the list shows it even when it stays where it is.
+   */
+  | {
+      readonly type: "setCursor";
+      readonly name: EntryNameDto | null;
+      readonly tabId?: string;
+      readonly shows?: true;
+    }
   /** Changes the selection of the active tab, or of tab `tabId` (a drag's source, wherever focus went). */
   | {
       readonly type: "select";
