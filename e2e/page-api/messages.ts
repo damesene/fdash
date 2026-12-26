@@ -1,5 +1,6 @@
 import type { FrameToHost, HostToFrame } from "@fdash-app/contracts";
 import { expect } from "@playwright/test";
+import { patchPluginSettings } from "../fixtures/plugin-settings.ts";
 import { patchSettings } from "../fixtures/work-root.ts";
 import { at, jobIn, type Opened, type PageCase, SHOWN } from "./page-case.ts";
 
@@ -30,6 +31,10 @@ async function contextChanged({ api, request }: Opened): Promise<void> {
     shown: true,
     settings: { greeting: "Hello" },
   });
+  // A change of the plugin settings from elsewhere, and put back for the cases after this one.
+  await patchPluginSettings(request, "e2e-api", { greeting: "Hi" });
+  await api.hear("context.changed", ({ settings }) => settings?.greeting === "Hi");
+  await patchPluginSettings(request, "e2e-api", { greeting: null });
 }
 
 async function jobChanged({ page, api }: Opened): Promise<void> {
