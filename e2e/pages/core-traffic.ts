@@ -168,6 +168,18 @@ export class CoreTraffic {
   }
 
   /**
+   * Fails the changes (`PATCH`) sent to the core API path `path` as a lost connection would, until `restore`; reading
+   * works on.
+   */
+  async dropChanges(path: string): Promise<{ readonly restore: () => Promise<void> }> {
+    const matches = (url: URL) => url.pathname === `/api/v1${path}`;
+    const drop = (route: Route) =>
+      route.request().method() === "PATCH" ? route.abort("connectionreset") : route.continue();
+    await this.#page.route(matches, drop);
+    return { restore: () => this.#page.unroute(matches, drop) };
+  }
+
+  /**
    * The first content read (`/fs/cap`) from now on is answered 403, as the core answers a content
    * URL that has expired or that a restarted server no longer knows (with CORS, so a viewer page
    * sees the status); later reads go through. `expired()` says whether it happened.

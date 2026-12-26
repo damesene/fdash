@@ -1,5 +1,6 @@
 /** The user's settings: which values hold where (ADR-0053), and what the settings dialog edits, as data. */
 export { type DeviceKind, type DeviceScreen, deviceKind, settingsSetOf } from "./device-kind.ts";
+export { type EditInTurn, editsInTurn } from "./edits-in-turn.ts";
 export {
   type ChoiceField,
   type SettingField,

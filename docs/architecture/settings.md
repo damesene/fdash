@@ -14,7 +14,7 @@ their values are declared in contracts. `settings/view/` says where each stands 
 - `settings-search.ts`: the search over names, explanations, choices, sections, plugins, commands and keys.
 
 **The window** (`apps/web/src/ui/settings/`, ui-kit `SettingsFrame`). A list of categories with the search, one page, and a
-strip of fixed height. Its size comes from the screen, never from its content. Under 600 px of its own width the list and the
+strip whose height only a long problem changes. The window's size comes from the screen, never from its content. Under 600 px of its own width the list and the
 page take turns, and the system's Back goes one step. `settings-window.tsx` holds what is shown; each page is a file.
 
 - **Everywhere | Phone** (`scope.ts`): which set the window shows and changes. It starts with the set of this kind of device and is
@@ -25,6 +25,8 @@ page take turns, and the system's Back goes one step. `settings-window.tsx` hold
   numbers are sent on Enter and on leaving the field. A failure stands at its row with "Try again", or in the strip where a page has no rows
   (`page-saves.ts`), with what was typed. The strip says "Saved" only when nothing is left unsaved: each problem has its place
   (`SettingPlace`: category, plugin, set), its category has a dot, and from any other page the strip leads there.
+  A change of several things (`SettingParts`: a shortcut taken from another command) stays told, and is sent again, only for those not changed since.
+  Changes that depend on the one before (moves in the action bar) go through web-core `editsInTurn`: each is made once, in order.
 - **Plugins** (`plugins-page.tsx`, `plugin-entry.tsx`, `plugin-page.tsx`): one `EntryRow` of fixed height for each plugin, a page for one
   plugin with its facts, keys and settings (`use-plugin-values.ts`), and the restart in the strip.
 - **Shortcuts** (`shortcuts-page.tsx`, state in `features/settings/use-shortcut-editor.ts`), **action bar** (`action-bar-page.tsx`: two

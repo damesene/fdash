@@ -33,7 +33,7 @@ export class SettingsDialog {
   async show(category: SettingsCategory): Promise<void> {
     await expect(this.dialog).toBeVisible();
     const back = this.dialog.getByRole("button", { name: "Back to the list" });
-    const beside = this.#category(category);
+    const beside = this.category(category);
     await expect(back.or(beside)).toBeVisible();
     if (await back.isVisible()) await back.click();
     await beside.click();
@@ -41,7 +41,7 @@ export class SettingsDialog {
   }
 
   /** A category in the list; in one column its name goes on with what it holds. */
-  #category(name: SettingsCategory): Locator {
+  category(name: SettingsCategory): Locator {
     return this.#categories.getByRole("button", { name: new RegExp(`^${name}`) });
   }
 
@@ -67,7 +67,7 @@ export class SettingsDialog {
 
   /** How many results the search has in a category. */
   async expectFound(category: SettingsCategory, count: number): Promise<void> {
-    await expect(this.#category(category)).toHaveAccessibleDescription(new RegExp(`^${count} results?$`));
+    await expect(this.category(category)).toHaveAccessibleDescription(new RegExp(`^${count} results?$`));
   }
 
   /** The window has this size and place whatever it shows. */

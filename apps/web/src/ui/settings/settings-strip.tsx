@@ -40,7 +40,7 @@ export function StripProblem({
   const { name } = place;
   return (
     <div role="alert" className="flex min-w-0 flex-1 items-center gap-2 text-danger">
-      <span className="min-w-0 flex-1 leading-tight">
+      <span className="min-w-0 flex-1 py-1 leading-tight">
         {isHere ? t("settings.notSavedReason", { name, message: text }) : t("settings.notSavedAt", { name })}
       </span>
       {isHere ? (

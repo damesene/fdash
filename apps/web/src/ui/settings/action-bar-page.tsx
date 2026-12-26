@@ -22,7 +22,7 @@ import {
   sameActionBarOrder,
   shownOnBar,
 } from "@fdash-app/web-core";
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageReset } from "./page-reset.tsx";
 
@@ -53,8 +53,8 @@ export interface ActionBarPageProps {
   readonly pluginCommandIds: readonly string[];
   /** Whether a command is registered now (a plugin command: its plugin is enabled). */
   readonly registered: (commandId: string) => boolean;
-  /** Stores the lists with the move made; `onEnd` hears whether that worked. */
-  readonly onSave: (move: ActionBarMove, onEnd: (stored: boolean) => void) => void;
+  /** Stores the lists with the move made, which `order` has from then on, or no more once it failed; then `onEnd`. */
+  readonly onSave: (move: ActionBarMove, onEnd: () => void) => void;
   /** What the button that puts the lists back says. */
   readonly resetText: string;
 }
@@ -81,24 +81,18 @@ export function ActionBarPage({
   resetText,
 }: ActionBarPageProps) {
   const { t } = useTranslation();
-  // A move shows before the settings bring it back, so a dropped item stays where it was dropped. Making it once more
-  // on lists that have it changes nothing. One that could not be stored shows no longer.
-  const [moves, setMoves] = useState<readonly ActionBarMove[]>([]);
-  const order = useMemo(() => moves.reduce((now, move) => move(now), saved), [moves, saved]);
-  const last = useRef(0);
+  // The settings show a move a moment after it was made; until then its result is shown, never made on them again, so
+  // that a dropped item stays where it was dropped.
+  const [dropped, setDropped] = useState<{ readonly on: ActionBarOrder; readonly result: ActionBarOrder }>();
+  const isWaiting = dropped !== undefined && sameActionBarOrder(saved, dropped.on);
+  if (dropped !== undefined && !isWaiting) setDropped(undefined);
+  const order = isWaiting ? dropped.result : saved;
   const change = (move: ActionBarMove) => {
-    if (sameActionBarOrder(move(order), order)) return;
-    // With those still on their way, so that none is lost when one of them fails.
-    const all = [...moves, move];
-    last.current += 1;
-    const own = last.current;
-    setMoves(all);
-    onSave(
-      (now) => all.reduce((next, one) => one(next), now),
-      (stored) => {
-        if (stored || own === last.current) setMoves((now) => now.filter((one) => !all.includes(one)));
-      },
-    );
+    const result = move(order);
+    if (sameActionBarOrder(result, order)) return;
+    const own = { on: saved, result };
+    setDropped(own);
+    onSave(move, () => setDropped((now) => (now === own ? undefined : now)));
   };
   const item = (id: string) => ({ id, label: titleOf(id), icon: iconOf(id) });
   const list = (mode: ActionBarMode) => {
@@ -176,10 +170,9 @@ export function ActionBarPage({
         {...difference}
         reset={{
           text: resetText,
-          disabled: !changed && moves.length === 0,
+          disabled: !changed && !isWaiting,
           onReset: () => {
-            last.current += 1;
-            setMoves([]);
+            setDropped(undefined);
             onReset();
           },
         }}

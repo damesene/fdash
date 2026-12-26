@@ -44,6 +44,7 @@ export interface ShownSettings {
 interface SettingsChange {
   readonly edit: SettingsEdit;
   readonly target: SettingsTarget;
+  readonly onEnded?: ((stored: boolean) => void) | undefined;
 }
 
 /**
@@ -86,6 +87,8 @@ interface SaveOptions {
   readonly target?: SettingsTarget;
   readonly onSuccess?: (result: { readonly outcome: SaveOutcome }) => void;
   readonly onError?: (error: Error) => void;
+  /** Hears the end before the next save is sent; the two above hear it when it is shown. */
+  readonly onEnded?: (stored: boolean) => void;
 }
 
 export type SaveSettings = (edit: SettingsEdit, options?: SaveOptions) => void;
@@ -137,21 +140,27 @@ export function useSaveSettings(): SaveSettings {
     mutationKey: saveSettingsKey,
     scope: { id: "settings" },
     mutationFn: async (change: SettingsChange) => {
-      const newest = newestAnswer<StoredSettings>(queryClient, settingsQueryKey);
-      const known = queryClient.getQueryState<StoredSettings>(settingsQueryKey);
-      // A copy from the last start may be of any age: the change is based on what the core has now.
-      const base =
-        known?.data === undefined || known.dataUpdatedAt === 0
-          ? await callValue(client.getSettings())
-          : known.data;
-      const { outcome, stored } = await saveSettings(client, change, base);
-      queryClient.setQueryData(settingsQueryKey, newest(stored));
-      return { outcome };
+      let isStored = false;
+      try {
+        const newest = newestAnswer<StoredSettings>(queryClient, settingsQueryKey);
+        const known = queryClient.getQueryState<StoredSettings>(settingsQueryKey);
+        // A copy from the last start may be of any age: the change is based on what the core has now.
+        const base =
+          known?.data === undefined || known.dataUpdatedAt === 0
+            ? await callValue(client.getSettings())
+            : known.data;
+        const { outcome, stored } = await saveSettings(client, change, base);
+        isStored = true;
+        queryClient.setQueryData(settingsQueryKey, newest(stored));
+        return { outcome };
+      } finally {
+        change.onEnded?.(isStored);
+      }
     },
   });
   return useCallback(
-    (edit, { target = own, onSuccess, onError } = {}) => {
-      mutateAsync({ edit, target }).then(onSuccess, (error: Error) => onError?.(error));
+    (edit, { target = own, onSuccess, onError, onEnded } = {}) => {
+      mutateAsync({ edit, target, onEnded }).then(onSuccess, (error: Error) => onError?.(error));
     },
     [mutateAsync, own],
   );

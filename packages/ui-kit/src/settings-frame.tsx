@@ -61,7 +61,7 @@ export interface SettingsFrameProps {
 
 /**
  * The window of the settings (docs/progress/settings-plan.md): at the left the search and the categories, at the right
- * a page, below a strip of fixed height. Its size comes from the screen, never from what it shows; only the list and
+ * a page, below a strip that only a long problem makes higher. Its size comes from the screen, never from what it shows; only the list and
  * the page scroll. When it is narrow the list comes first and a page takes its place; which of the two it is the
  * frame decides from its own width. Back goes one step: from a page back to where it was opened from, then to the
  * list, then out. Escape clears the search first.
@@ -255,7 +255,12 @@ export function SettingsFrame(props: SettingsFrameProps) {
                     </div>
                   ) : null}
                   {page.subtitle === undefined ? null : (
-                    <div className={cn("text-sm text-muted-fg", narrow ? "px-4 pt-2" : "truncate px-5 pb-2")}>
+                    <div
+                      className={cn(
+                        "text-sm text-muted-fg",
+                        narrow ? "px-4 pt-2 pb-1" : "truncate px-5 pb-2",
+                      )}
+                    >
                       {page.subtitle}
                     </div>
                   )}
@@ -271,8 +276,9 @@ export function SettingsFrame(props: SettingsFrameProps) {
               </>
             ) : null}
             <div
+              data-testid="settings-strip"
               className={cn(
-                "box-content flex h-(--fd-settings-strip-height) shrink-0 items-center gap-2 border-t border-border pb-(--fd-safe-bottom) text-sm",
+                "box-content flex min-h-(--fd-settings-strip-height) shrink-0 items-center gap-2 border-t border-border pb-(--fd-safe-bottom) text-sm",
                 narrow ? "px-4" : "px-5",
               )}
             >

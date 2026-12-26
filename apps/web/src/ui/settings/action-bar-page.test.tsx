@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+  type ActionBarOrder,
   DEFAULT_ACTION_BAR_ORDER,
   ENABLED_MODULES,
   encodeActionBarOrder,
@@ -7,8 +8,10 @@ import {
   sameActionBarOrder,
 } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "../../test-support/render.tsx";
+import { moveWithKeys } from "../../test-support/sortable-list.ts";
 import { type ActionBarMove, ActionBarPage } from "./action-bar-page.tsx";
 
 afterEach(cleanup);
@@ -43,72 +46,62 @@ function withMarker(list: HTMLElement): (string | null)[] {
   return marked ? names : [...names, "---"];
 }
 
-/** Gives each row of `list` a box by its place now (happy-dom lays nothing out), 40 px a row. */
-function measureRows(list: HTMLElement): void {
-  for (const row of within(list).getAllByRole("listitem"))
-    vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => {
-      const index = within(list).getAllByRole("listitem").indexOf(row);
-      return new DOMRect(0, index * 40, 300, 40);
-    });
+interface PageOptions {
+  readonly order: ActionBarOrder;
+  readonly hasDraft: boolean;
+  readonly plugins: { readonly offered: readonly string[]; readonly registered: readonly string[] };
+  readonly onReset: () => void;
+  /** Hears the lists after each change. */
+  readonly onSave: (order: unknown) => void;
+  /** Ends the change made then, stored or not. */
+  readonly ends: ((stored: boolean) => void)[];
 }
 
-/** Lets the list's zero-delay timers run (the keyboard sensor listens from one). */
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-}
-
-/** Moves `item` with its handle and the keyboard: Space, `key` `times`, Space. */
-async function moveWithKeys(
-  list: HTMLElement,
-  item: string,
-  key: "ArrowUp" | "ArrowDown",
-  times: number,
-): Promise<void> {
-  measureRows(list);
-  const handle = within(list).getByRole("button", { name: `Move ${item}` });
-  handle.focus();
-  fireEvent.keyDown(handle, { code: "Space", key: " " });
-  await settle();
-  for (let step = 0; step < times; step += 1) {
-    fireEvent.keyDown(list.ownerDocument, { code: key, key });
-    await settle();
-  }
-  fireEvent.keyDown(list.ownerDocument, { code: "Space", key: " " });
-  await settle();
+/** The page on settings that make each change once, in order, on what is stored; one that failed is gone. */
+function Host({ order, hasDraft, plugins, onReset, onSave, ends }: PageOptions) {
+  const [stored, setStored] = useState(order);
+  const [pending, setPending] = useState<readonly ActionBarMove[]>([]);
+  const now = pending.reduce((lists, move) => move(lists), stored);
+  return (
+    <ActionBarPage
+      order={now}
+      changed={!sameActionBarOrder(now, DEFAULT_ACTION_BAR_ORDER)}
+      onReset={() => {
+        onReset();
+        setStored(DEFAULT_ACTION_BAR_ORDER);
+        setPending([]);
+      }}
+      resetText="Reset to defaults"
+      slots={{ browsing: 6, selection: 4 }}
+      hasDraft={hasDraft}
+      titleOf={(id) => TITLES[id] ?? id}
+      iconOf={() => "command"}
+      pluginCommandIds={plugins.offered}
+      registered={(id) => !id.startsWith("plugin.") || plugins.registered.includes(id)}
+      onSave={(move, onEnd) => {
+        onSave(encodeActionBarOrder(move(now)));
+        setPending((all) => [...all, move]);
+        ends.push((isStored) => {
+          if (isStored) setStored(move);
+          setPending((all) => all.filter((one) => one !== move));
+          onEnd();
+        });
+      }}
+    />
+  );
 }
 
 function open(
   order = DEFAULT_ACTION_BAR_ORDER,
   hasDraft = false,
-  plugins: { readonly offered: readonly string[]; readonly registered: readonly string[] } = {
-    offered: [],
-    registered: [],
-  },
+  plugins: PageOptions["plugins"] = { offered: [], registered: [] },
 ) {
-  /** What each change leaves stored. */
   const onSave = vi.fn();
-  const ends: ((stored: boolean) => void)[] = [];
   const onReset = vi.fn<() => void>();
+  const ends: PageOptions["ends"] = [];
   renderWithApp(
     <main>
-      <ActionBarPage
-        order={order}
-        changed={!sameActionBarOrder(order, DEFAULT_ACTION_BAR_ORDER)}
-        onReset={onReset}
-        resetText="Reset to defaults"
-        slots={{ browsing: 6, selection: 4 }}
-        hasDraft={hasDraft}
-        titleOf={(id) => TITLES[id] ?? id}
-        iconOf={() => "command"}
-        pluginCommandIds={plugins.offered}
-        registered={(id) => !id.startsWith("plugin.") || plugins.registered.includes(id)}
-        onSave={(move: ActionBarMove, onEnd) => {
-          onSave(encodeActionBarOrder(move(order)));
-          ends.push(onEnd);
-        }}
-      />
+      <Host {...{ order, hasDraft, plugins, onReset, onSave, ends }} />
     </main>,
   );
   const page = screen.getByRole("main");
@@ -191,20 +184,22 @@ describe("ActionBarPage", () => {
     expect(parts("While browsing")).not.toContain("Unpack here");
   });
 
-  it("shows no order that could not be stored, and loses none that another one followed", () => {
-    const plugins = { offered: [UNPACK, SHA], registered: [UNPACK, SHA] };
-    const { page, parts, onSave, ends } = open(DEFAULT_ACTION_BAR_ORDER, false, plugins);
-    const add = (name: string) =>
-      fireEvent.click(within(page).getAllByRole("button", { name })[0] as HTMLElement);
-    add("Add Unpack here");
-    add("Add SHA-256");
-    const both = [...DEFAULT_ACTION_BAR_ORDER.browsing, UNPACK, SHA];
-    expect(onSave).toHaveBeenLastCalledWith({ browsing: both, selection: [] });
-    act(() => ends[0]?.(false));
-    expect(parts("While browsing").slice(-2)).toEqual(["Unpack here", "SHA-256"]);
-    act(() => ends[1]?.(false));
-    expect(parts("While browsing")).not.toContain("Unpack here");
-    expect(parts("While browsing")).not.toContain("SHA-256");
+  it("shows each move once, also while others are on their way, and none that could not be stored", async () => {
+    const { list, parts, ends } = open();
+    const first = parts("While browsing").slice(0, 4) as string[];
+    const [a, b, c, d] = first as [string, string, string, string];
+    const shown = () => parts("While browsing").slice(0, 4);
+    await moveWithKeys(list("While browsing"), a, "ArrowDown", 1);
+    expect(shown()).toEqual([b, a, c, d]);
+    await moveWithKeys(list("While browsing"), b, "ArrowDown", 2);
+    expect(shown()).toEqual([a, c, b, d]);
+    act(() => ends[0]?.(true));
+    expect(shown()).toEqual([a, c, b, d]);
+    await moveWithKeys(list("While browsing"), d, "ArrowUp", 1);
+    expect(shown()).toEqual([a, c, d, b]);
+    act(() => ends[1]?.(true));
+    act(() => ends[2]?.(false));
+    expect(shown()).toEqual([a, c, b, d]);
   });
 
   it("hides the command of a disabled plugin but keeps it in the saved list at its place", async () => {
