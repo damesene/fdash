@@ -69,7 +69,7 @@ export class ShortcutsDialog {
   }
 
   async resetAll(): Promise<void> {
-    await this.dialog.getByRole("button", { name: "Reset all" }).click();
+    await this.dialog.getByRole("button", { name: /^(Reset all|Same as Everywhere)$/ }).click();
   }
 
   /** Searches the settings, which finds commands by their titles and keys; "" shows the page again. */

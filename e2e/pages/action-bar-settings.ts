@@ -215,7 +215,7 @@ export class ActionBarSettings {
   }
 
   async reset(): Promise<void> {
-    await this.dialog.getByRole("button", { name: "Reset to defaults", exact: true }).click();
+    await this.dialog.getByRole("button", { name: /^(Reset to defaults|Same as Everywhere)$/ }).click();
   }
 
   /** The changes are stored; the page stays. */
