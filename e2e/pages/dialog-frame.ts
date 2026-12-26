@@ -5,24 +5,28 @@ interface Scrollable {
   readonly children: ArrayLike<Scrollable>;
   readonly scrollHeight: number;
   readonly clientHeight: number;
+  readonly ownerDocument: {
+    readonly defaultView: { getComputedStyle(element: Scrollable): { readonly overflowY: string } } | null;
+  };
   scrollTop: number;
 }
 
 /**
- * Runs in the page: scrolls the dialog's scrolling body (the descendant with more content than
- * room) to `fraction` of its range. Returns the range, 0 when nothing in the dialog scrolls.
+ * Runs in the page: scrolls what scrolls in the dialog (its body, and a list beside it) to `fraction` of its range.
+ * Returns the longest range, 0 when nothing in the dialog scrolls.
  */
 function scrollBody(dialog: Scrollable, fraction: number): number {
-  const queue: Scrollable[] = [dialog];
+  let longest = 0;
+  const queue: Scrollable[] = Array.from(dialog.children);
   for (let element = queue.shift(); element !== undefined; element = queue.shift()) {
     const range = element.scrollHeight - element.clientHeight;
-    if (range > 1 && element !== dialog) {
+    const overflow = element.ownerDocument.defaultView?.getComputedStyle(element).overflowY;
+    if (range > 1 && (overflow === "auto" || overflow === "scroll")) {
       element.scrollTop = range * fraction;
-      return range;
-    }
-    queue.push(...Array.from(element.children));
+      longest = Math.max(longest, range);
+    } else queue.push(...Array.from(element.children));
   }
-  return 0;
+  return longest;
 }
 
 /**
@@ -47,11 +51,22 @@ export class DialogFrame {
     for (const fraction of [0.5, 1, 0]) {
       const range = await dialog.evaluate(scrollBody, fraction);
       if (mustScroll) expect(range, "the dialog body scrolls").toBeGreaterThan(0);
-      await this.#expectOnScreen(dialog.getByRole("heading", { level: 2 }), "title");
+      await this.#expectTitleOnScreen(dialog);
       for (const name of actions) {
         await this.#expectOnScreen(dialog.getByRole("button", { name, exact: true }), name);
       }
     }
+  }
+
+  /** Every heading of the dialog that is drawn: the settings' own name can be there for a screen reader only. */
+  async #expectTitleOnScreen(dialog: Locator): Promise<void> {
+    let drawn = 0;
+    for (const heading of await dialog.getByRole("heading", { level: 2 }).all()) {
+      if (((await heading.boundingBox())?.width ?? 0) <= 1) continue;
+      drawn += 1;
+      await this.#expectOnScreen(heading, "title");
+    }
+    expect(drawn, "the dialog has a title").toBeGreaterThan(0);
   }
 
   async #expectOnScreen(element: Locator, name: string): Promise<void> {

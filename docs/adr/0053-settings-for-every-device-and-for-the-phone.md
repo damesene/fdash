@@ -15,13 +15,15 @@ device ids and without profiles to manage (2026-12-25, OQ-19).
 1. **Two sets.** A document of settings holds `values` (Everywhere) and `sets.phone`, which has only what differs. The value that holds on a phone is
    the one in `sets.phone`, else the one in `values`, else the default. A set has a name, so more can come; today `phone` is the only one.
 2. **Every setting can differ.** What cannot is not a setting and does not stand under the switch: secrets, plugins being on or off,
-   versions, roots. A field with `secret` stays in `values` alone, and the core refuses it in a set.
+   versions, roots. A field with `secret` stays in `values` alone, and the core refuses it in a set. A field that becomes
+   `secret` later may have a value in a set already: it does not count, and the next change drops it.
 3. **Records differ by entry.** A shortcut of one command or the viewer of one extension may differ alone. Any other value, a list too, is replaced as a whole.
 4. **Writing.** A change names the set (`?set=phone`; none is Everywhere) and `null` puts a field back: to Everywhere in a set, to the default
    otherwise. A value for the phone that equals the one of Everywhere is not stored, so "changed" means different when it was set and pressing a button twice leaves nothing
    behind. One stored earlier stays when Everywhere later becomes equal. The revision (ADR-0019) counts for the whole document.
-5. **What a phone is.** A device with a touch screen (`any-pointer: coarse`) whose screen, not window, is less than 600 CSS px on its shorter
-   side. One function in web-core decides; the app hands the answer to pages. So a tablet and half a window on a computer are computers, turning the phone changes
+5. **What a phone is.** A device whose main pointer is a finger (`pointer: coarse`) and whose screen, not window, is less than 600 CSS px on its shorter
+   side. One function in web-core decides; the app hands the answer to pages. So a tablet, a notebook with a touch screen (as few pixels as it may have when it is
+   enlarged) and half a window on a computer are computers, turning the phone changes
    nothing, and a foldable changes when it is unfolded. The settings "Panels" and "Controls for" do not take part, as they may differ themselves.
 6. **Who asks.** The app sends `x-fdash-device: phone` with its calls; without it, or with a name the core does not know, Everywhere holds. A malformed name is a
    `VALIDATION_ERROR`. The desktop app's channel carries the same as an optional field `device` of a call. The WebSocket needs nothing: no message of a client runs plugin
@@ -45,7 +47,8 @@ device ids and without profiles to manage (2026-12-25, OQ-19).
 - `users/<id>/settings.json` (version 3 to 4) and `plugin-data/<id>/settings.json` (2 to 3) are migrated: all values become those of Everywhere. Of a user's settings
   those equal to the default are left out, as version 3 stored every value whether chosen or not; a plugin's had only chosen ones. An older fdash cannot read them afterwards.
 - `fdash.deviceSettings` of a browser is taken over once: what differs from the default and has no value on the server yet goes to the set of that device.
-  The first browser wins, then the key is removed. This code goes before 1.0.
+  The first browser wins. The key stays for the state of the windows (the splitter, the last choice of the drop menu); its settings are removed. A mark
+  of its own (`fdash.settingsTakenOver`) says that it is done, as a tab that still runs an older fdash may write its settings there again. This code goes before 1.0.
 - The two sizes of the image viewer are lost if they were changed; the core has no rename of a plugin's fields. The changelog says so.
 
 ## Alternatives considered

@@ -49,7 +49,7 @@ function setup(from: Partial<FrameHostOptions> = {}) {
       },
     },
     start: { pluginId: "acme", slot: "viewer" },
-    context: { locale: "en", appKeys: [] },
+    context: { locale: "en", appKeys: [], device: "computer", shown: true },
     readsFiles: false,
     calls: {
       settings: () => Promise.resolve({ ok: true, value: {} }),
@@ -101,7 +101,8 @@ describe("useFrameHost", () => {
   it("tells an open page about another language, keys or settings, and starts it only once", () => {
     const page = setup({ settings: true });
     act(() => page.ready());
-    const context = { locale: "cs", appKeys: ["Escape"], settings: { wrap: true } };
+    const situation = { device: "phone", shown: false } as const;
+    const context = { locale: "cs", appKeys: ["Escape"], ...situation, settings: { wrap: true } };
     page.change({ context, start: { pluginId: "acme", slot: "viewer" } });
     page.change({ context: { ...context } });
     expect(page.posted.map((message) => (message as { type: string }).type)).toEqual([

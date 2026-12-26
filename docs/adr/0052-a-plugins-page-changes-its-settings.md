@@ -32,7 +32,7 @@ that settings of a plugin changed. A page can write its plugin's store (`page.kv
 
 ## Consequences
 
-- Settings are the same on all devices of an instance. A plugin that wants another value on small screens declares a second field, as the image
-  viewer does.
+- A change goes to the values of the device the page is on: those for the phone on a phone, else those of Everywhere (ADR-0053). A plugin needs no
+  second field for small screens.
 - A page can change what its own plugin's server code reads. Both are the same plugin, and secrets stay out of reach.
 - Changing settings needs the right to manage the plugin. In v1 the owner has it; when users have rights, a viewer has to cope with a refusal.

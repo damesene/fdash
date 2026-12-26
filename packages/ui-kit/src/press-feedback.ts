@@ -26,3 +26,12 @@ export const TAB_PRESS_FEEDBACK = {
     "coarse:has-[>[role=tab][data-pressed]]:before:inset-shadow-[0_0_0_100vmax_var(--fd-pressed-bg)] coarse:has-[>[role=tab][data-pressed]]:before:duration-0",
   ].join(" "),
 } as const;
+
+/**
+ * The press veil of a row opened by a button that takes the press for all of it (`HIT_AREA_OF_HOST`): the row's part
+ * that opens it draws the veil, not the button on its name.
+ */
+export const HOST_PRESS_FEEDBACK = {
+  control: "data-pressed:shadow-none",
+  host: "transition-shadow duration-200 motion-reduce:transition-none has-[button[data-pressed]]:shadow-[inset_0_0_0_100vmax_var(--fd-pressed-bg)] has-[button[data-pressed]]:duration-0",
+} as const;

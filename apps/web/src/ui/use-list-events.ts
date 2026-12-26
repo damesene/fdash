@@ -29,7 +29,7 @@ export interface ListEventsDeps {
   readonly run: (commandId: string) => void;
   /** Downloads a file (the Download button of a link to a file, whose listing fails). */
   readonly downloadFile: (path: VfsPathDto) => void;
-  /** The device settings "Mouse selection" and "Right button" (web-core pointer policy). */
+  /** The settings "Mouse selection" and "Right button" (web-core pointer policy). */
   readonly mouse: MouseSettings;
   readonly menus: {
     /** Opens the file context menu at `anchor`, acting on `scope`. */

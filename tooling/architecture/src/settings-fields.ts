@@ -1,23 +1,23 @@
 import ts from "typescript";
 
 /**
- * The settings dialog draws the web-core settings tables (`USER_SETTING_FIELDS`,
- * `DEVICE_SETTING_FIELDS`; docs/progress/m6-change-amplification.md B1), so a new choice setting
- * is one table line, not a state hook, a draft field, a patch line, a comparison and a select in
- * the dialog. The files that edit settings must not name a field of those tables, nor spell out a
+ * The settings are drawn from the web-core table (`USER_SETTING_FIELDS`; docs/progress/m6-change-amplification.md B1),
+ * so a new choice is one line of it and its place among the rows, not a state hook, a patch line, a comparison and a
+ * select in the window. The files that draw and save settings must not name a field of the table, nor spell out a
  * select's options (only the generic control draws `<option>`s).
  */
 
-/** The files of the settings editor: the dialog, its draft and the hook that opens and saves it. */
+/** The files that draw and save the settings that are rows. */
 export const SETTINGS_EDITOR_FILES = [
-  "apps/web/src/ui/settings-dialog.tsx",
-  "apps/web/src/ui/setting-field.tsx",
-  "apps/web/src/features/settings/settings-draft.ts",
-  "apps/web/src/features/shell/use-shell-dialog-actions.ts",
+  "apps/web/src/ui/settings/app-setting-rows.tsx",
+  "apps/web/src/ui/settings/setting-item.tsx",
+  "apps/web/src/ui/settings/scope.ts",
+  "apps/web/src/ui/settings/search-results.tsx",
+  "apps/web/src/ui/settings/use-app-settings.ts",
 ] as const;
 
 /** The one control that draws a field's options. */
-const OPTIONS_DRAWER = "apps/web/src/ui/setting-field.tsx";
+const OPTIONS_DRAWER = "apps/web/src/ui/settings/setting-item.tsx";
 
 function nameOf(node: ts.Node): string | undefined {
   if (ts.isPropertyAccessExpression(node)) return node.name.text;

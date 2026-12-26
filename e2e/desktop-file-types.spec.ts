@@ -26,8 +26,7 @@ test("draws the File types plugin's icons, and the generic ones while it is disa
   await app.openSettings();
   await app.settings.openPlugins();
   await plugins.setEnabled("File types", false);
-  await plugins.close();
-  await app.settings.cancel();
+  await app.settings.close();
   await app.left.expectTypeIcons([], [...OWN, ...GENERIC]);
 });
 
@@ -57,8 +56,7 @@ test("the File types page lists each type with its viewers and follows Always us
       "Bytes 47 at 0, 47 at 188, 47 at 376 (priority 60); Bytes 1A 45 DF A3 at 0 (priority 50); Bytes 66 74 79 70 at 4 (priority 50)",
   });
   // Closing it brings the settings back.
-  await fileTypes.close();
-  await app.settings.cancel();
+  await app.settings.close();
 
   // "Always use" Text viewer for .log moves the default mark.
   await app.left.goTo("/work/texts");

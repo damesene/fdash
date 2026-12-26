@@ -48,6 +48,21 @@ impl SettingsDocument {
         values.chain(own.unwrap_or_default()).collect()
     }
 
+    /// The document without these fields in any set: a field that became a secret may have been stored for one
+    /// before, and a secret is the same for every device.
+    #[must_use]
+    pub fn only_everywhere<'a>(self, fields: impl Iterator<Item = &'a WireText>) -> Self {
+        let fields: Vec<&WireText> = fields.collect();
+        let sets = self.sets.into_iter().map(|(name, own)| {
+            let own = own.into_iter().filter(|(key, _)| !fields.contains(&key));
+            (name, own.collect::<JsonObject>())
+        });
+        Self {
+            values: self.values,
+            sets: sets.filter(|(_, own)| !own.is_empty()).collect(),
+        }
+    }
+
     /// The document after a change. In a set, what equals Everywhere is not kept, so that "differs" is true when
     /// it is chosen and choosing something twice leaves nothing behind. `defaults` are the values of the fields
     /// never chosen; one that is an empty object there is a record, which differs entry by entry.
@@ -206,6 +221,19 @@ mod tests {
         let on_phone = document.on_device(PHONE);
         assert_eq!(on_phone, object(r#"{"theme":"light","size":1}"#));
         assert_eq!(document.on_device(None), document.values);
+    }
+
+    #[test]
+    fn a_field_that_belongs_to_everywhere_alone_leaves_the_sets() {
+        let document = after(&[
+            (None, r#"{"key":"a"}"#),
+            (PHONE, r#"{"key":"b","theme":"dark"}"#),
+        ]);
+        let left = document.only_everywhere([&"key".into()].into_iter());
+        assert_eq!(left.values, object(r#"{"key":"a"}"#));
+        assert_eq!(phone(&left), Some(&object(r#"{"theme":"dark"}"#)));
+        let left = left.only_everywhere([&"theme".into()].into_iter());
+        assert_eq!(phone(&left), None);
     }
 
     #[test]

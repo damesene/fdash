@@ -77,6 +77,7 @@ impl Core {
             packages: Some(Arc::clone(&deps.plugins.packages)),
             kv: Some(Arc::clone(&deps.plugins.kv)),
         }));
+        deps.plugins.store.connect(plugins.clone());
         // An auto-disable or a handshake failure stops the plugin's work like a disable (M5-6).
         let directory = Arc::new(StoppingPluginDirectory::new(
             plugins.clone(),

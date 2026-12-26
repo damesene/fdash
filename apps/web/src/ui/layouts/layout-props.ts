@@ -2,7 +2,7 @@ import type { RootDto, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts"
 import type { JobCardItem, JobsSection } from "@fdash-app/ui-kit";
 import type {
   CommandRegistry,
-  DeviceSettings,
+  DeviceState,
   Keymap,
   ListingNarrowing,
   PanelIndex,
@@ -106,9 +106,9 @@ interface WorkspaceModel {
   readonly views: readonly [PanelView, PanelView];
   readonly roots: readonly RootDto[];
   readonly settings: UserSettingsDto;
-  readonly deviceSettings: DeviceSettings;
-  /** Keeps this device's settings (the dual layout's panel split). */
-  readonly saveDeviceSettings: (settings: DeviceSettings) => void;
+  /** What this device remembers of its windows (the dual layout's panel split). */
+  readonly deviceState: DeviceState;
+  readonly saveDeviceState: (state: DeviceState) => void;
   readonly tabDefaults: TabDefaults;
   readonly collator: Intl.Collator;
   /** How a tab's view is narrowed (type to filter): pages beside the shown tab use it too. */

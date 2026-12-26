@@ -117,6 +117,17 @@ describe("HttpCoreClient", () => {
     });
   });
 
+  it("says on a phone that it is one, asked at each call, and nothing elsewhere", async () => {
+    const { fetch, calls } = respond(200, { nonsense: true });
+    let device: "phone" | undefined = "phone";
+    const client = createHttpCoreClient({ fetch, device: () => device });
+    await client.getSettings();
+    device = undefined;
+    await client.getSettings();
+    const sent = calls.map(({ init }) => (init.headers as Record<string, string>)["x-fdash-device"]);
+    expect(sent).toEqual(["phone", undefined]);
+  });
+
   it("accepts responses with fields added by a newer server (G34)", async () => {
     const settings = { ...USER_SETTINGS_DEFAULTS, fontSize: 14 };
     const { fetch } = respond(200, { revision: 2, settings, sets: { phone: {}, tablet: {} }, syncedAt: 1 });

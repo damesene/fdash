@@ -1,8 +1,7 @@
-import type { PluginDto } from "@fdash-app/contracts";
+import type { PluginDto, UserSettingsDto } from "@fdash-app/contracts";
 import {
   type CommandRegistry,
   DEFAULT_INPUT,
-  type DeviceSettings,
   type ListingNarrowing,
   moduleSetting,
   type PanelIndex,
@@ -34,6 +33,7 @@ import { iconOf } from "../ui/command-icon.ts";
 import { enabledWebModules } from "./registry.ts";
 import type {
   FolderGroup,
+  InstalledPluginParts,
   InstalledPluginProps,
   JobDetailProps,
   ListGestureListener,
@@ -43,6 +43,7 @@ import type {
   PlacesSectionProps,
   PluginsPageProps,
   PluginsTab,
+  PluginsWatchProps,
   WebModule,
 } from "./web-module.ts";
 
@@ -103,10 +104,14 @@ export interface Modules {
   readonly fileTypesSections: () => ReactNode;
   /** The tabs the modules add to the plugins page. */
   readonly pluginsTabs: (props: PluginsPageProps) => readonly PluginsTab[];
-  /** What the modules show above the installed plugins. */
+  /** The modules' lines under the title of the plugins page; `null` without one. */
+  readonly pluginsSubtitles: (props: PluginsPageProps) => ReactNode;
+  /** What the modules show above the plugins. */
   readonly pluginsHeadings: (props: PluginsPageProps) => ReactNode;
-  /** What the modules add to the entry of an installed plugin. */
-  readonly installedPlugin: (props: InstalledPluginProps) => ReactNode;
+  /** What the modules have running while the settings are open. */
+  readonly pluginsWatches: (props: PluginsWatchProps) => ReactNode;
+  /** What the modules add to an installed plugin. */
+  readonly installedPlugin: (props: InstalledPluginProps) => InstalledPluginParts;
   /** Whether a module has a menu or dialog open (an upload's question waits meanwhile). */
   readonly overlayOpen: () => boolean;
   /** The parts the modules add to a job row's second line, in module order. */
@@ -119,9 +124,9 @@ export interface Modules {
   readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   /**
    * The modules' decorators of a file list's rows, to render inside the list; each reads its own
-   * device settings from `device` and reports its decorations with its module's index.
+   * settings from `settings` and reports its decorations with its module's index.
    */
-  readonly rowDecorators: (props: RowDecoratorsProps & { readonly device: DeviceSettings }) => ReactNode;
+  readonly rowDecorators: (props: RowDecoratorsProps & { readonly settings: UserSettingsDto }) => ReactNode;
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -204,8 +209,17 @@ export function useModules(
     overlays: () => each((instance) => instance.overlay?.()),
     fileTypesSections: () => each((instance) => instance.fileTypesSection?.()),
     pluginsTabs: (props) => instances.flatMap((instance) => instance.pluginsTab?.(props) ?? []),
+    pluginsSubtitles: (props) => {
+      const some = instances.some((instance) => instance.pluginsSubtitle !== undefined);
+      return some ? each((instance) => instance.pluginsSubtitle?.(props)) : null;
+    },
+    pluginsWatches: (props) => each((instance) => instance.pluginsWatch?.(props)),
     pluginsHeadings: (props) => each((instance) => instance.pluginsHeading?.(props)),
-    installedPlugin: (props) => each((instance) => instance.installedPlugin?.(props)),
+    installedPlugin: (props) => ({
+      action: each((instance) => instance.installedPlugin?.(props).action),
+      note: each((instance) => instance.installedPlugin?.(props).note),
+      details: each((instance) => instance.installedPlugin?.(props).details),
+    }),
     overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
     jobsHeading: () => each((instance) => instance.jobsHeading?.()),
     listGesture: {
@@ -217,7 +231,7 @@ export function useModules(
       },
     },
     listOverlay: (props) => each((instance) => instance.listOverlay?.(props)),
-    rowDecorators: ({ rows, blocks, device, report }) =>
+    rowDecorators: ({ rows, blocks, settings, report }) =>
       started.map(({ id, instance }, index) =>
         createElement(
           Fragment,
@@ -225,7 +239,7 @@ export function useModules(
           instance.rowDecorator?.({
             rows,
             blocks,
-            setting: (key) => moduleSetting(device, id, key),
+            setting: (key) => moduleSetting(settings, id, key),
             report: boundReport(report, index),
           }) ?? null,
         ),

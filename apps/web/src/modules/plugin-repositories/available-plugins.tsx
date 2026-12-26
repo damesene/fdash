@@ -1,12 +1,11 @@
 import type { PluginRepositoryDto } from "@fdash-app/contracts";
-import { Field, Input } from "@fdash-app/ui-kit";
+import { Input } from "@fdash-app/ui-kit";
 import { availablePlugins } from "@fdash-app/web-core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginsPageProps } from "../web-module.ts";
 import { AvailablePluginItem } from "./available-plugin-item.tsx";
 import type { PluginDownloads } from "./plugin-downloads.ts";
-import { RepositoryStatus } from "./repository-status.tsx";
 import { useDownloads, useRepositories, useRepositoryCheck } from "./use-repositories.ts";
 
 const NONE: readonly PluginRepositoryDto[] = [];
@@ -36,15 +35,16 @@ export function AvailablePlugins(props: PluginsPageProps & { readonly downloads:
   const skipped = (repositories ?? NONE).flatMap((repository) => repository.skipped);
   return (
     <div className="grid min-w-0 gap-2">
-      <Field label={t("pluginRepositories.search")}>
+      <div className="pt-2">
         <Input
           type="search"
+          aria-label={t("pluginRepositories.search")}
+          placeholder={t("pluginRepositories.search")}
           value={search}
           autoComplete="off"
           onChange={(event) => setSearch(event.target.value)}
         />
-      </Field>
-      <RepositoryStatus {...props} />
+      </div>
       {found.length > 0 || empty === null ? null : <p className="m-0">{t(empty)}</p>}
       <ul className="m-0 list-none p-0">
         {found.map((available) => (

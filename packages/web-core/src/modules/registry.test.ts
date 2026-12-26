@@ -35,7 +35,7 @@ describe("the module registry", () => {
       jobActions: [],
       pluginCommandGroups: [],
       drawerSwipes: [],
-      deviceSettings: [],
+      settings: [],
       webManifest: {},
     });
     const off = composeModules({
@@ -52,19 +52,19 @@ describe("the module registry", () => {
       jobActions: [],
       pluginCommandGroups: [],
       drawerSwipes: [],
-      deviceSettings: [],
+      settings: [],
       webManifest: {},
     });
     expect(DEFAULT_DESKTOP_KEYMAP["probe.run"]).toBeUndefined();
   });
 
-  it("lists the device settings of enabled modules with their module's id", () => {
-    const setting = { key: "shown", default: true, labelKey: "a.shown" };
+  it("lists the settings of enabled modules with their module's id", () => {
+    const setting = { key: "shown", labelKey: "a.shown", category: "files", section: "lists" } as const;
     const composed = composeModules({
-      a: { module: { id: "a", deviceSettings: [setting] }, enabled: true },
-      b: { module: { id: "b", deviceSettings: [setting] }, enabled: false },
+      a: { module: { id: "a", settings: [setting] }, enabled: true },
+      b: { module: { id: "b", settings: [setting] }, enabled: false },
     });
-    expect(composed.deviceSettings).toEqual([{ ...setting, moduleId: "a" }]);
+    expect(composed.settings).toEqual([{ ...setting, moduleId: "a" }]);
   });
 
   it("merges the manifest members of enabled modules, a later module's member winning", () => {

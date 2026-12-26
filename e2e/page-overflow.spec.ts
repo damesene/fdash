@@ -66,7 +66,7 @@ test("every dialog fits the window", async ({ page }) => {
   // The actions of each dialog stay in view at every width (owner 2026-12-21). Rename is no dialog
   // on a desktop (it edits in the row, owner decision 2026-12-22); its phone dialog is New folder's.
   const dialogs: { name: string; actions: string[]; open: () => Promise<void> }[] = [
-    { name: "Settings", actions: ["Cancel", "Save"], open: () => app.openSettings() },
+    { name: "Settings", actions: ["Close"], open: () => app.openSettings() },
     { name: "New folder", actions: ["Cancel", "Create"], open: () => app.press("F7") },
     { name: "Delete", actions: ["Cancel", "Delete"], open: () => app.press("F8") },
     { name: "Copy to folder", actions: ["Cancel"], open: () => app.press("F5") },

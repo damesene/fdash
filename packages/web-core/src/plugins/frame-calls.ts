@@ -1,4 +1,11 @@
-import type { ErrorBody, FrameJob, JsonValue, VfsPathDto, ViewState } from "@fdash-app/contracts";
+import type {
+  ErrorBody,
+  FormValuesDto,
+  FrameJob,
+  JsonValue,
+  VfsPathDto,
+  ViewState,
+} from "@fdash-app/contracts";
 
 /** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
 export type FrameCallResult =
@@ -42,8 +49,13 @@ export interface FrameCalls {
    * `facts`, the core makes the file's smallest rendition first when it knows no placeholder.
    */
   rendition(path: VfsPathDto, edge: number, facts?: boolean): Promise<FrameCallResult>;
-  /** The page's plugin's settings for the user, secrets left out (`settings.get`). */
+  /** The page's plugin's settings for the user on this device, secrets left out (`settings.get`). */
   settings(): Promise<FrameCallResult>;
+  /**
+   * Changes settings of the page's plugin for this kind of device and answers all of them, as {@link settings} does
+   * (`settings.set`); a field that is not declared or is a secret is refused and nothing changes.
+   */
+  saveSettings(values: FormValuesDto): Promise<FrameCallResult>;
   /**
    * Keeps where the user is in `path`, the file a viewer shows; `undefined`: in a page with a tab of its own
    * (the state was checked before this is reached).

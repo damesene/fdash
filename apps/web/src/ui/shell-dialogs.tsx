@@ -1,11 +1,10 @@
-import type { ConflictPolicyDto, RootDto, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
+import type { ConflictPolicyDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
 import { Menu, Modal } from "@fdash-app/ui-kit";
 import {
   activeTab,
   allTabs,
   type CommandRegistry,
   commandTitle,
-  type DeviceSettings,
   groupedTitle,
   type Keymap,
   pluginBarCommandIds,
@@ -24,18 +23,15 @@ import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import type { useShellDialogActions } from "../features/shell/use-shell-dialog-actions.ts";
 import type { Modules } from "../modules/index.ts";
 import { AboutDialog } from "./about-dialog.tsx";
-import { ActionBarDialog } from "./action-bar-dialog.tsx";
 import { type AppContext, menuItems, type ShellMenu } from "./app-shell-parts.ts";
 import { iconOf } from "./command-icon.ts";
 import { DraftChoiceDialog } from "./draft-choice-dialog.tsx";
 import { FileDialogs } from "./file-action-dialog.tsx";
-import { FileTypesDialog } from "./file-types-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
 import { InfoSheet } from "./info-sheet.tsx";
 import { PlacesView } from "./places-view.tsx";
-import { PluginsDialog, type PluginsPageModules } from "./plugins-dialog.tsx";
-import { SettingsDialog } from "./settings-dialog.tsx";
-import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
+import type { PluginsPageModules } from "./settings/plugins-page.tsx";
+import { SettingsWindow } from "./settings/settings-window.tsx";
 
 export interface ShellDialogsProps {
   readonly t: TFunction;
@@ -59,11 +55,8 @@ export interface ShellDialogsProps {
   readonly onOpenFolder: (path: VfsPathDto) => void;
   /** The question which clipboard draft to add to. */
   readonly clipboard: Pick<ReturnType<typeof useClipboard>, "choice" | "answer">;
-  /** The settings dialog and the tab set name dialog. */
+  /** The settings and About. */
   readonly dialogs: ReturnType<typeof useShellDialogActions>;
-  readonly settings: UserSettingsDto;
-  readonly deviceSettings: DeviceSettings;
-  readonly saving: boolean;
   /** The properties shown (`selection.info`), or `null`. */
   readonly info: SelectionInfo | null;
   readonly formats: Formatters;
@@ -92,7 +85,13 @@ export function ShellDialogs(props: ShellDialogsProps) {
   const workspace = context.workspace;
   const openTabs = tabFolders(allTabs(workspace));
   const { hasDraft } = props;
-  const pluginsAttention = context.restartPending === true ? t("plugins.restart.notice") : undefined;
+  const { registry } = props;
+  // Read anew each time: the registry stays the same object while plugins add and remove their commands.
+  const commands = registry.all().map((command) => ({
+    id: command.id,
+    title: groupedTitle(t, command, command.id),
+    ...(command.shortcutGroup === undefined ? {} : { group: command.shortcutGroup }),
+  }));
   const open = (path: VfsPathDto) => {
     props.onMenuClose();
     props.onOpenFolder(path);
@@ -156,62 +155,30 @@ export function ShellDialogs(props: ShellDialogsProps) {
         />
       )}
       {dialogs.open === "settings" ? (
-        <SettingsDialog
-          settings={props.settings}
-          deviceSettings={props.deviceSettings}
-          saving={props.saving}
-          onClose={dialogs.closeSettings}
-          onSave={dialogs.saveSettings}
-          onOpenPage={dialogs.openPage}
-          {...(pluginsAttention === undefined ? {} : { pluginsAttention })}
-          {...(dialogs.settingsDraft === null ? {} : { draft: dialogs.settingsDraft })}
-        />
-      ) : null}
-      {dialogs.open === "shortcuts" ? (
-        <ShortcutsDialog
-          commands={props.registry.all().map((command) => ({
-            id: command.id,
-            title: groupedTitle(t, command, command.id),
-            ...(command.shortcutGroup === undefined ? {} : { group: command.shortcutGroup }),
-          }))}
-          keymap={props.settings.keymap}
-          saving={props.saving}
-          onClose={dialogs.closePage}
-          onSave={dialogs.saveShortcuts}
-        />
-      ) : null}
-      {dialogs.open === "actionBar" ? (
-        <ActionBarDialog
-          order={props.actionBar.order}
-          slots={props.actionBar.slots}
-          hasDraft={hasDraft}
-          titleOf={(commandId) => commandTitle(t, props.registry.get(commandId), commandId)}
-          iconOf={(commandId) => iconOf(props.registry.get(commandId))}
-          pluginCommandIds={pluginBarCommandIds(props.registry.all())}
-          registered={(commandId) => props.registry.get(commandId) !== undefined}
-          saving={props.saving}
-          onClose={dialogs.closePage}
-          onSave={dialogs.saveActionBar}
-        />
-      ) : null}
-      {dialogs.open === "about" ? (
-        <AboutDialog onClose={dialogs.closeAbout} desktopVersion={dialogs.desktopVersion} />
-      ) : null}
-      {dialogs.open === "plugins" ? (
-        <PluginsDialog
-          onClose={dialogs.closePage}
+        <SettingsWindow
+          onClose={dialogs.close}
+          commands={commands}
+          keymap={props.keymap}
+          actionBar={{
+            slots: props.actionBar.slots,
+            hasDraft,
+            titleOf: (commandId) => commandTitle(t, props.registry.get(commandId), commandId),
+            iconOf: (commandId) => iconOf(props.registry.get(commandId)),
+            pluginCommandIds: pluginBarCommandIds(props.registry.all()),
+            registered: (commandId) => props.registry.get(commandId) !== undefined,
+          }}
+          input={context.input}
+          roots={props.roots}
+          pickFolder={props.picker.pick}
           pickFiles={dialogs.pickFiles}
           notify={dialogs.notify}
           modules={props.modules}
           formats={props.formats}
+          desktopVersion={dialogs.desktopVersion}
         />
       ) : null}
-      {dialogs.open === "fileTypes" ? (
-        <FileTypesDialog
-          input={context.input}
-          sections={props.modules.fileTypesSections()}
-          onClose={dialogs.closePage}
-        />
+      {dialogs.open === "about" ? (
+        <AboutDialog onClose={dialogs.close} desktopVersion={dialogs.desktopVersion} />
       ) : null}
       {props.info === null ? null : (
         <InfoSheet info={props.info} formats={props.formats} onClose={props.onInfoClose} />

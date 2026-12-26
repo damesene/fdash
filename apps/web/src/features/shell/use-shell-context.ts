@@ -14,6 +14,7 @@ import {
   runPluginCommand,
   type TabDefaults,
   type TabMoveNote,
+  type UserSettingsChange,
   viewedName,
 } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,7 +28,6 @@ import { downloadFile, mountFile } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
-import type { SettingsPatch } from "../settings/use-settings.ts";
 import { useRestartActions, useRestartState } from "../system/use-restart.ts";
 import { useViewers } from "../viewers/use-viewers.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
@@ -56,7 +56,7 @@ export interface ShellContextDeps extends Omit<JobContextDeps, "plugins"> {
   readonly files: ReturnType<typeof useFileActions>;
   readonly picker: ReturnType<typeof useFolderPicker>;
   readonly clipboard: ClipboardActions;
-  readonly saveSettingsPatch: (patch: SettingsPatch, done: string) => void;
+  readonly saveSettingsChange: (change: UserSettingsChange, done: string) => void;
   /** The user's home folder (settings), which Go home opens; `null` while none is set. */
   readonly homeFolder: VfsPathDto | null;
   /** The shell's own views commands open (menus, dialogs, a layout's drawer). */
@@ -135,7 +135,7 @@ export function useShellContext(deps: ShellContextDeps) {
     t,
     plugins: plugins.list,
     input: deps.input,
-    saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsPatch({ defaultViewers }, done),
+    saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsChange({ defaultViewers }, done),
     download,
     store,
     openContext: () => ({ ...contextRef.current(), layout: deps.layout }),
@@ -179,7 +179,7 @@ export function useShellContext(deps: ShellContextDeps) {
     clipboard: deps.clipboard,
     invokePluginCommand: plugins.invoke,
     viewers: viewers.controls,
-    setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
+    setHome: (path) => deps.saveSettingsChange({ homeFolder: path }, t("tabMenu.homeSet")),
     homeFolder: deps.homeFolder,
     restartPending: restartAttention(restart.data),
     restartScheduled: restart.data?.status === "scheduled",

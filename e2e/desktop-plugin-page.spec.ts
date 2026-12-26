@@ -74,8 +74,7 @@ test("a page whose plugin is switched off says so and closes with its tab", asyn
   await app.openSettings();
   await app.settings.openPlugins();
   await plugins.setEnabled("E2E board", false);
-  await plugins.close();
-  await app.settings.cancel();
+  await app.settings.close();
   await board.expectMissing();
   await board.expectNoHeaderButtons();
   await board.close();

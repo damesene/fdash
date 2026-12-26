@@ -7,7 +7,7 @@ import {
   type DetachedNotice,
   type DetachedTabWindow,
   type DetachedWindowContext,
-  type DeviceSettingsStore,
+  type DeviceStateStore,
   HIDDEN_FRAMES,
   keymapOf,
   type Platform,
@@ -26,8 +26,8 @@ import { useKeymap } from "../features/keyboard/use-keymap.ts";
 import { useLayout } from "../features/layout/use-layout.ts";
 import { useMountsInUse } from "../features/mounts/use-mounts-in-use.ts";
 import { usePluginList } from "../features/plugins/use-plugin-list.ts";
-import { useRememberedTheme } from "../features/settings/use-remembered-theme.ts";
 import { DEFAULT_SETTINGS, useSettings } from "../features/settings/use-settings.ts";
+import { useShowTheme } from "../features/settings/use-show-theme.ts";
 import { useStatusMessages } from "../features/shell/use-status-messages.ts";
 import { useTabPages } from "../features/viewers/use-tab-pages.ts";
 import { ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
@@ -44,7 +44,7 @@ export interface DetachedShellProps {
   readonly store: WorkspaceStore;
   readonly notice: { readonly notice: DetachedNotice } | null;
   readonly platform: Platform;
-  readonly deviceSettings: DeviceSettingsStore;
+  readonly deviceState: DeviceStateStore;
 }
 
 /** The user's keys hold also for commands this window does not have: a kind of tab asks for some (`keymapOf`). */
@@ -54,14 +54,14 @@ const EVERY_COMMAND = { get: () => true };
  * One tab over a whole window: what its kind draws there, its page, and a line for messages. No panels,
  * menus, dialogs or jobs; what needs them needs the tab attached back.
  */
-export function DetachedShell({ owner, store, notice, platform, deviceSettings }: DetachedShellProps) {
+export function DetachedShell({ owner, store, notice, platform, deviceState }: DetachedShellProps) {
   const { t } = useTranslation();
   const workspace = useWorkspace(store);
   const tab = activeTab(workspace);
-  const shape = useLayout(deviceSettings, platform);
+  const shape = useLayout(deviceState, platform);
   const stored = useSettings().data?.settings;
   const settings = stored ?? DEFAULT_SETTINGS;
-  useRememberedTheme(platform, stored);
+  useShowTheme(platform, stored);
   const plugins = usePluginList().data;
   const status = useStatusMessages(platform.now);
   const { post, dismiss } = status;
@@ -121,7 +121,7 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
       ref={shape.measure}
       input={shape.input}
       theme={settings.theme}
-      density={shape.deviceSettings.density}
+      density={settings.density}
       className="overscroll-none"
     >
       <FrameDeskProvider value={desk}>

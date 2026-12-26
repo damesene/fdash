@@ -1,5 +1,6 @@
+import type { UserSettingsDto } from "@fdash-app/contracts";
 import {
-  type DeviceSettings,
+  type DeviceState,
   type Platform,
   placeTab,
   SPRING_LOAD_TICK_MS,
@@ -24,8 +25,10 @@ interface ShellDragInput {
   readonly events: FileActionEvents;
   readonly files: ReturnType<typeof useFileActions>;
   readonly environment: DragEnvironment | undefined;
-  /** The device settings ("Drop on touch", the last drop menu choice) and how to store them. */
-  readonly device: { readonly settings: DeviceSettings; readonly save: (settings: DeviceSettings) => void };
+  /** What dropping with a finger does (the setting). */
+  readonly touchDrop: UserSettingsDto["touchDrop"];
+  /** The last choice of the drop menu, and how to keep it. */
+  readonly device: { readonly state: DeviceState; readonly save: (state: DeviceState) => void };
   /** The command context: a dropped tab is placed in it (web-core `placeTab`). */
   readonly context: () => TabPlaceContext;
   /** The shell's menus: a finger dragging a tab closes the tab menu its long-press opened. */
@@ -55,9 +58,9 @@ export function useShellDrag(input: ShellDragInput): Omit<DragLayerProps, "child
     ...(input.environment === undefined ? {} : { environment: input.environment }),
     question,
     onQuestion: setQuestion,
-    touchDrop: { setting: device.settings.touchDrop, last: device.settings.lastTouchDrop },
+    touchDrop: { setting: input.touchDrop, last: device.state.lastTouchDrop },
     onTouchChoice: (mode) => {
-      if (mode !== device.settings.lastTouchDrop) device.save({ ...device.settings, lastTouchDrop: mode });
+      if (mode !== device.state.lastTouchDrop) device.save({ ...device.state, lastTouchDrop: mode });
     },
     now: platform.now,
     onSpringLoad: (tabId) => {

@@ -143,6 +143,8 @@ impl TestCore {
             tasks: Arc::new(self.tasks.clone()),
             idle_grace_ms: 1000,
         });
+        let plugin_store = PluginStore::new(self.plugin_kv.clone(), self.plugin_settings.clone());
+        plugin_store.connect(self.plugins.clone());
         UseCaseDeps {
             access: self.access.clone(),
             clock: self.clock.clone(),
@@ -172,10 +174,7 @@ impl TestCore {
             packages: Some(self.packages.clone()),
             repositories: Some(Arc::new(self.repositories())),
             plugin_settings: self.plugin_settings.clone(),
-            plugin_store: Arc::new(PluginStore::new(
-                self.plugin_kv.clone(),
-                self.plugin_settings.clone(),
-            )),
+            plugin_store: Arc::new(plugin_store),
             plugin_assets: self.plugin_assets.clone(),
             url_signer: Arc::new(FakeUrlSigner::default()),
             rendition_cache: self.rendition_cache.clone(),

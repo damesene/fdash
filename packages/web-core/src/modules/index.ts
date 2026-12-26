@@ -11,8 +11,8 @@ export type {
   DrawerSwipe,
   JobActionContribution,
   MenuContribution,
-  ModuleDeviceSetting,
   ModuleEntry,
+  ModuleSetting,
   PluginCommandGroups,
   WebManifestMembers,
 } from "./core-module.ts";

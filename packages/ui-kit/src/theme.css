@@ -424,6 +424,27 @@
     --fd-job-chip-height: 26px;
     --fd-job-chip-min: 128px;
     --fd-job-chip-max: 208px;
+    /*
+     * The settings (ui-kit `SettingsFrame`, `SettingRow`): the window is as large as the screen allows up to its
+     * size, never as large as its content; controls a little taller than in bars; every row of a page has the same
+     * columns: the text, the place of the reset button, the control.
+     */
+    --fd-settings-width: min(64rem, calc(100vw - var(--fd-screen-inset)));
+    --fd-settings-height: min(44rem, calc(100dvh - var(--fd-screen-inset)));
+    --fd-settings-nav-width: 15rem;
+    --fd-settings-nav-item-height: 2.15rem;
+    --fd-settings-header-height: 3.25rem;
+    --fd-settings-strip-height: 2.6rem;
+    --fd-settings-control-height: 2rem;
+    --fd-setting-row-height: 3.35rem;
+    --fd-setting-keys-height: 2.4rem;
+    --fd-setting-reset-width: 2rem;
+    --fd-setting-control-width: 14rem;
+    /* A plugin in the list of plugins. */
+    --fd-plugin-row-height: 3.2rem;
+    --fd-switch-width: 2.3rem;
+    --fd-switch-height: 1.3rem;
+    --fd-switch-thumb: 0.8rem;
   }
 
   /*
@@ -468,9 +489,24 @@
     --fd-job-chip-height: 40px;
     --fd-job-chip-min: 96px;
     --fd-job-chip-max: 160px;
+    /* The settings fill the screen; their categories show a second line. */
+    --fd-settings-width: 100vw;
+    --fd-settings-height: 100dvh;
+    --fd-settings-nav-item-height: 56px;
+    --fd-settings-header-height: 48px;
+    --fd-settings-strip-height: 46px;
+    --fd-settings-control-height: 36px;
+    --fd-setting-row-height: 60px;
+    --fd-setting-keys-height: 48px;
+    --fd-setting-reset-width: 36px;
+    --fd-setting-control-width: 156px;
+    --fd-plugin-row-height: 60px;
+    --fd-switch-width: 44px;
+    --fd-switch-height: 26px;
+    --fd-switch-thumb: 16px;
   }
 
-  /* Coarse input, comfortable density (a device setting): larger rows and icons. */
+  /* Coarse input, comfortable density (a setting): larger rows and icons. */
   [data-input="coarse"][data-density="comfortable"] {
     --fd-row-height: 44px;
     --fd-row2-height: 44px;

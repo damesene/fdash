@@ -1,8 +1,9 @@
 import { BackEntryProvider } from "@fdash-app/ui-kit";
 import type {
   CoreClient,
-  DeviceSettingsStore,
+  DeviceStateStore,
   Platform,
+  SettingsCopyStore,
   WindowHost,
   WorkspaceLayoutStore,
 } from "@fdash-app/web-core";
@@ -20,8 +21,10 @@ import { AppProviders } from "./app-providers.tsx";
 export interface AppProps {
   readonly client: CoreClient;
   readonly platform: Platform;
-  /** Where this device keeps its layout and input settings (brief 11.3). */
-  readonly deviceSettings: DeviceSettingsStore;
+  /** Where this device keeps the state of its windows. */
+  readonly deviceState: DeviceStateStore;
+  /** Where this device keeps a copy of the user's settings. */
+  readonly settingsCopy?: SettingsCopyStore;
   /** Where this device keeps the workspace across reloads (brief 10.5). */
   readonly workspaceLayout: WorkspaceLayoutStore;
   /** Dragging in the browser (hit tests, keys, files from the computer). */
@@ -34,7 +37,7 @@ export interface AppProps {
 }
 
 export function App(props: AppProps) {
-  const { client, platform, deviceSettings, workspaceLayout, i18n, reloadSuggested, onReload } = props;
+  const { client, platform, deviceState, workspaceLayout, i18n, reloadSuggested, onReload } = props;
   // The stored workspace comes back before the navigation controller starts, so restoring it adds
   // no history entries; the loaded address's folder then opens in the active tab as before.
   const [store] = useState(() => WorkspaceStore.restored(workspaceLayout.load()));
@@ -42,14 +45,14 @@ export function App(props: AppProps) {
   useWorkspacePersistence(store, workspaceLayout);
   useMountsInUse(store, client);
   return (
-    <AppProviders client={client} i18n={i18n}>
+    <AppProviders client={client} platform={platform} settingsCopy={props.settingsCopy} i18n={i18n}>
       <BackEntryProvider addBackEntry={navigation.pushBackEntry}>
         <ListPlacesProvider>
           <AppShell
             store={store}
             navigation={navigation}
             platform={platform}
-            deviceSettings={deviceSettings}
+            deviceState={deviceState}
             dragEnvironment={props.dragEnvironment}
             windows={props.windows}
             reloadSuggested={reloadSuggested}

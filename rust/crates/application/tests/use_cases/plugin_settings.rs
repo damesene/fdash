@@ -227,3 +227,22 @@ fn a_phone_has_no_secret_of_its_own_and_only_values_the_schema_allows() {
     assert_eq!(problems(range), Some(problem("retries", "At most 5")));
     assert_eq!(test.settings("movies").unwrap().revision, 0);
 }
+
+#[test]
+fn a_value_of_the_phone_goes_when_its_field_has_become_a_secret() {
+    let test = setup();
+    let own = [("apiKey", "old".into()), ("retries", 3.into())];
+    let stored = SettingsDocument {
+        values: JsonObject::default(),
+        sets: [(DeviceKind::Phone.as_str(), own.into_iter().collect())]
+            .into_iter()
+            .collect(),
+    };
+    let repository = &test.core.plugin_settings;
+    test.run(repository.save("movies", stored, 0)).unwrap();
+    test.update(&[("folderTemplate", "{title}".into())], &[], 1)
+        .unwrap();
+    let left = test.run(repository.get("movies")).unwrap().value.sets;
+    let phone: JsonObject = [("retries", 3.into())].into_iter().collect();
+    assert_eq!(left.get(DeviceKind::Phone.as_str()), Some(&phone));
+}

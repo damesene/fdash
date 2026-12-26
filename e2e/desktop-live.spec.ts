@@ -45,7 +45,8 @@ test("a change made elsewhere arrives live, so saving on top of it simply saves"
   await app.openSettings();
   await app.settings.chooseTheme("Dark");
   await app.settings.save();
-  await expect(app.notice).toHaveText("Settings saved.");
+  // No conflict to tell about.
+  await expect(app.notice).not.toContainText("changed elsewhere");
   await app.expectTheme("dark");
   const stored: unknown = await (await request.get("/api/v1/me/settings")).json();
   expect(stored).toMatchObject({ settings: { theme: "dark", showHidden: true } });
@@ -59,10 +60,10 @@ test("a save that missed a change made elsewhere meets a conflict and is applied
   const live = await app.traffic.interceptLiveEvents();
   await openMedia(app);
   await app.openSettings();
-  await app.settings.chooseTheme("Dark");
   // The page no longer hears the core, so it saves on the revision it read first.
   live.hold();
   await patchSettings(request, { dateFormat: "iso" });
+  await app.settings.chooseTheme("Dark");
   await app.settings.save();
   await expect(app.notice).toHaveText("The settings were changed elsewhere; your change was applied on top.");
   await app.expectTheme("dark");

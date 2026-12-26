@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+
 export interface DetailListProps {
   /** Terms and their values, in order; terms are unique. */
-  readonly items: readonly (readonly [term: string, value: string])[];
+  readonly items: readonly (readonly [term: string, value: ReactNode])[];
 }
 
 /** Terms and their values in two aligned columns (properties, the two sides of a conflict). */

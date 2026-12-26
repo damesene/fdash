@@ -36,7 +36,8 @@ export interface ViewerDeps {
   readonly t: TFunction;
   readonly plugins: readonly PluginDto[];
   readonly input: InputMode;
-  readonly saveDefaultViewers: (defaultViewers: Readonly<Record<string, string>>, done: string) => void;
+  /** Remembers a viewer for these extensions, whatever is chosen for others. */
+  readonly saveDefaultViewers: (chosen: Readonly<Record<string, string>>, done: string) => void;
   /** Downloads a file ("Download" in "Open with…"). */
   readonly download: (path: VfsPathDto) => void;
   readonly store: WorkspaceStore;
@@ -126,12 +127,12 @@ export function useViewers(deps: ViewerDeps) {
       const { extension } = question.matches;
       if (always && extension !== "") {
         saveDefaultViewers(
-          { ...(choices ?? {}), [extension]: viewer.id },
+          { [extension]: viewer.id },
           t("viewers.remembered", { viewer: viewer.title, extension }),
         );
       }
     },
-    [question, show, store, choices, saveDefaultViewers, t],
+    [question, show, store, saveDefaultViewers, t],
   );
 
   /** Downloads the file of the question ("Download" in "Open with…"). */

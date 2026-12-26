@@ -7,7 +7,9 @@ export { enabledWebModules } from "./registry.ts";
 export { type Modules, useModuleShell, useModules } from "./use-modules.ts";
 export type {
   FolderGroup,
+  InstalledPluginParts,
   ListGestureListener,
   ListOverlayProps,
   PlacesSectionProps,
+  PluginOffers,
 } from "./web-module.ts";

@@ -1,11 +1,13 @@
 //! The server: the shared core composition with the HTTP and WebSocket transport.
 
+use std::io;
 use std::net::IpAddr;
 use std::process::ExitCode;
 
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 
+use super::banner::write_banner;
 use super::run_async::{end_core, run_async};
 use super::start_core::{StartCoreOptions, StartedCore, start_core};
 use super::stop_signals::StopSignals;
@@ -22,6 +24,8 @@ async fn serve_core(environment: &Environment) -> Result<u8, String> {
     let installation = environment.installation();
     let installation =
         installation.map_err(|error| format!("The installation cannot be found: {error}"))?;
+    // A server without a place to write to runs as well.
+    drop(write_banner(&mut io::stderr(), &installation.version));
     // A restart asks for its exit code when the core has ended.
     let (exit, mut exits) = mpsc::unbounded_channel();
     let started = start_core(StartCoreOptions {

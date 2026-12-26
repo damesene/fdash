@@ -7,7 +7,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
 /**
  * Drag and drop with a finger (owner decision 2026-12-21): the drag stays in the list shown, folder
  * rows are targets, holding over another tab switches to it, and the drop menu at the drop point
- * asks "Copy here" or "Move here" unless the device setting "Drop on touch" says always. Every
+ * asks "Copy here" or "Move here" unless the setting "Drop on touch" says always. Every
  * result is checked on disk.
  */
 
@@ -112,7 +112,7 @@ test("a drop where the items already are is refused: the not-allowed image and n
   expect(exists("src", "a.txt")).toBe(true);
 });
 
-test("the device setting Always copy skips the menu", async ({ page }) => {
+test("the setting Always copy skips the menu", async ({ page }) => {
   const app = new FdashApp(page);
   await openSrc(app);
   await app.openSettings();

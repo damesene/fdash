@@ -1,6 +1,8 @@
 # Settings: plan of the redesign
 
-Design of 2026-12-26 for the owner's request of 2026-12-25. Decisions about values and devices are in ADR-0053, writing from a page in ADR-0052. Nothing is built.
+Design of 2026-12-26 for the owner's request of 2026-12-25. Decisions about values and devices are in ADR-0053, writing from a page in ADR-0052.
+
+**Built** (2026-12-26, steps 1 to 10); how it is now is in `docs/architecture/settings.md`. Section 1 describes fdash 0.10.0.
 
 ## 1. Today
 
@@ -61,6 +63,7 @@ About fdash
   the reason, and is not saved. A key is saved with its own button. A failure stands at its row with "Try again". The strip below says "Saved".
 - **Search** over names, explanations, choices, sections and plugins, in the app's language, without accents. The results are the rows themselves, under their category; the categories show counts. Pages and commands are found by title.
 - **Plugins:** 48 px each: name, version, one line, an update or a state if there is one, the switch, a way in. Uninstall only on the page of an installed plugin.
+  A quiet label "Built in" stands after the version of every built-in plugin (owner 2026-12-26), part of what a screen reader says and found by the search; other plugins have none, their source is on their page.
   Those with an update come first, in an order that does not change while the page is open. The restart stands in the strip below, not above the list.
 - **Keyboard:** the focus starts in the search on a mouse, on the heading on touch. Ctrl+F goes to the search, up and down through the categories, Escape first clears the search, then closes. Back on a phone goes one step.
 - **Screen readers:** a dialog with a navigation (`aria-current`), headings, the switch as a radio group "Values for", rows with their explanation and "Changed for the phone, everywhere Compact", "Saved" said politely.
@@ -72,7 +75,7 @@ About fdash
 - contracts: `defineSettings` for the app and for each module; one check for app and plugin values. web-core `settings/`: categories, sections and rows as data, `effectiveValues`, `deviceKind`,
   the search index and `SettingsEdit` (what a change sends). No React. A later app in another framework needs only the drawing (owner, 2026-12-25).
 - Plugin fields become the same rows from their form schema, so one component draws all.
-- `CoreModule.deviceSettings` becomes `settings` with a category and a section. A removed module takes its settings along; stored values stay untouched.
+- `CoreModule.deviceSettings` became `settings` with a category and a section. A removed module takes its settings along; stored values stay untouched.
 - ui-kit: `SettingsFrame` (two columns or one by its own width, no question about the layout), `SettingRow`, `Switch`, `SegmentedChoice`.
 
 ## 4. Steps

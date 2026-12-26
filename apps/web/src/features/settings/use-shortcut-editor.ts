@@ -1,11 +1,9 @@
 import {
   cancelRecording,
-  DEFAULT_DESKTOP_KEYMAP,
   dismissNotice,
   type KeyInput,
-  type KeymapBindings,
+  type KeymapIn,
   keymapOverrides,
-  knownOverrides,
   recordKey,
   removeChord,
   resetAll,
@@ -13,7 +11,6 @@ import {
   resolveConflict,
   type ShortcutCommand,
   type ShortcutEditor,
-  sameOverrides,
   shortcutSections,
   startRecording,
   startShortcutEditor,
@@ -21,37 +18,27 @@ import {
 import { useMemo, useState } from "react";
 
 /**
- * The keyboard shortcuts page's state (the web-core `ShortcutEditor`) for the user's stored
- * `keymap`: what the page draws and what its controls do. Nothing is stored until `overrides` is
+ * The keyboard shortcuts page's state (the web-core `ShortcutEditor`) for the
+ * shortcuts of one set of values: what the page draws and what its controls do. Nothing is stored until `overrides` is
  * saved.
  */
 export function useShortcutEditor(
-  stored: KeymapBindings,
+  { base, overrides: stored }: Pick<KeymapIn, "base" | "overrides">,
   commands: readonly ShortcutCommand[],
   compare: (a: string, b: string) => number,
 ) {
-  // Overrides of commands that no longer exist are dropped here, so saving removes them too.
-  const [initial] = useState(() =>
-    startShortcutEditor(
-      DEFAULT_DESKTOP_KEYMAP,
-      knownOverrides(DEFAULT_DESKTOP_KEYMAP, stored, (id) => commands.some((command) => command.id === id)),
-    ),
-  );
+  const [initial] = useState(() => startShortcutEditor(base, stored));
   const [editor, setEditor] = useState<ShortcutEditor>(initial);
-  const [query, setQuery] = useState("");
   const sections = useMemo(
-    () => shortcutSections(editor, commands, query, compare),
-    [editor, commands, query, compare],
+    () => shortcutSections(editor, commands, "", compare),
+    [editor, commands, compare],
   );
   const overrides = keymapOverrides(editor);
   const change = (update: (current: ShortcutEditor) => ShortcutEditor) => setEditor(update);
   return {
     sections,
     notice: editor.notice,
-    query,
-    setQuery,
     overrides,
-    changed: !sameOverrides(overrides, keymapOverrides(initial)),
     startRecording: (commandId: string) => change((current) => startRecording(current, commandId)),
     cancelRecording: () => change(cancelRecording),
     recordKey: (input: KeyInput) => change((current) => recordKey(current, input)),

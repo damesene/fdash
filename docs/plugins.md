@@ -260,6 +260,17 @@ A page reads its plugin's settings with `page.settings()` (capability `frame.set
 loads, so the first call answers at once. Read them at start, and take a change made while the page is
 open from `page.onContext`. It resolves `undefined` on an fdash without the capability.
 
+A page changes them with `page.saveSettings({ wrap: true })` (plugin API 0.6.1, capability `frame.settings.set` in
+`capabilities.uses`), for a switch in the viewer itself, say. Name only the fields to change; the answer is
+all of them, as `page.settings()` gives them. A field that `contributes.settings` does not declare, a `secret` one or a
+value the field does not take is refused with `VALIDATION_ERROR`, and then nothing changes. fdash tells every other open page
+of the plugin, also in other windows and on other devices.
+
+**One value for every device, and one for the phone.** The user can give any setting that is not secret another value on phones.
+You declare one field and do nothing more: a page gets the values for the device it is on, what it saves on a phone holds
+on phones and what it saves elsewhere holds everywhere the phone has no value of its own. Do not declare a second field
+for small screens.
+
 ### When clauses
 
 A small expression language over context keys, evaluated by fdash: `&& || !`, `== != < <= > >=`,
@@ -305,7 +316,7 @@ never reused.
 | `columns`              | column values (plugin API 0.5)              |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
 | `frame.settings`       | `page.settings()` in a page                 |
-| `frame.settings.set`   | frame call `settings.set`, not offered yet  |
+| `frame.settings.set`   | `page.saveSettings(values)` in a page       |
 | `frame.state`          | `page.saveState(state)` in a page           |
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
@@ -644,7 +655,8 @@ const page = await connect(window); // theme applied, fdash's keys forwarded
 const file = page.file; // { path, displayName, size?, mimeType? }
 const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range (the first call answers at once)
 const response = await fetch(url);
-page.onContext(({ locale, settings }) => apply(locale, settings)); // all of it, when a part changed
+page.onContext(({ locale, settings, shown }) => apply(locale, settings, shown)); // all of it, when a part changed
+const isPhone = page.device === "phone"; // anything else: treat it as a computer
 page.onFocus(() => element.focus());
 page.giveBackFocus();
 await page.showing(otherPath); // viewer moved to another file of its folder
@@ -753,11 +765,10 @@ first call for it answers without a round trip when that size covers the ask. `p
 resolves `undefined` on an fdash without the capability. Load the original (`fileUrl`) only when
 zoom draws more pixels than the rendition has, as the built-in image viewer does.
 
-fdash asks the opened file's rendition with `defaultFittedEdge(stage, devicePixelRatio,
-pixelSize)` (the SDK exports it, with `fittedEdge`, `fitScale` and `isSmallStage`): the picture
-fitted to the frame, at a pixel ratio of at most 2 (`MAX_RENDITION_PIXEL_RATIO`), at most 1024
-(`SMALL_STAGE_EDGE`) on a stage whose longer edge is at most 1000 CSS pixels
-(`SMALL_STAGE_CSS_EDGE`). When it knows the source's pixel size, the rendition in `init` is sized
+fdash asks the opened file's rendition with `fittedEdge(stage, devicePixelRatio, pixelSize)`: the picture
+fitted to the frame, at a pixel ratio of at most 2 (`MAX_RENDITION_PIXEL_RATIO`). On a phone it asks with
+`defaultFittedEdge`, which is the same but at most 1024 (`SMALL_STAGE_EDGE`) on a stage whose longer edge is at most 1000 CSS
+pixels (`SMALL_STAGE_CSS_EDGE`). The SDK exports both, with `fitScale` and `isSmallStage`. When it knows the source's pixel size, the rendition in `init` is sized
 by it, and it answers the page's first `rendition` call for the file whatever size that asks.
 
 A viewer that is loaded again can be where it was (plugin API 0.6): list `frame.state` in `capabilities.uses`
@@ -797,9 +808,10 @@ button and text field of a viewer a key of its own, and name it in the tooltip. 
 of its own and in pages in tabs, Tab moves through the page as usual. A viewer is a tab and may stay open for hours, so listen to `page.onContext` (plugin API 0.6) if
 the page depends on the language or on the plugin's settings. The listener gets the whole context as it
 is now, whichever part changed, so it may repeat what the page knows; `settings` is absent for a plugin
-without `frame.settings` in `capabilities.uses`, and when fdash could not read them. Settings saved in
-another window or on another device are not announced: the page has them with the next change made in
-its own window, or when it is loaded again. No capability tells whether fdash calls the listener; an older
+without `frame.settings` in `capabilities.uses`, and when fdash could not read them. Since plugin API 0.6.1 it also has
+`device` (`phone` or `computer`) and `shown`, whether the page is on the screen and not behind another tab: a page that
+asks for something again and again stops while it is not (`document.visibilityState` does not tell). `page.device` and
+`page.shown` are what they were at the start. Settings saved in another window or on another device are announced too. No capability tells whether fdash calls the listener; an older
 one never does. The SDK also refuses files dropped on the page, which the browser would open in place of
 fdash; a page that takes them calls `preventDefault()` on `dragover` and `drop` itself. The SDK then
 leaves the event alone, so the page also sets `dataTransfer.dropEffect` in `dragover`. Mark the viewer `"mobile": true` only when it works with

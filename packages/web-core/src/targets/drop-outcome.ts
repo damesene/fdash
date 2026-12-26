@@ -1,7 +1,7 @@
 /**
  * What a drop of items dragged inside the app does (owner decisions 2026-12-20 and 2026-12-21,
  * brief 11.5): the mouse copies or moves at once, Total Commander style; a finger has no Shift, so
- * a small menu at the drop point asks "Copy here" or "Move here", unless the device setting "Drop
+ * a small menu at the drop point asks "Copy here" or "Move here", unless the setting "Drop
  * on touch" says to always copy or always move. The drag layer only follows the outcome.
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
@@ -17,7 +17,7 @@ import {
 
 type TransferMode = "copy" | "move";
 
-/** The device setting "Drop on touch": ask after the drop (the default), always copy, always move. */
+/** The setting "Drop on touch": ask after the drop (the default), always copy, always move. */
 export type TouchDropSetting = "ask" | TransferMode;
 
 /** What a finger's drop follows: the setting and the choice made in the last drop menu. */

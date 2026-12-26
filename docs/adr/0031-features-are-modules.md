@@ -65,6 +65,9 @@ device declared by a module (`CoreModule.deviceSettings`, on/off choices the set
 lists, stored per module under `DeviceSettings.modules`). The content probe stays core: the
 listing, opening a file and Info depend on it.
 
+Amended (2026-12-26, ADR-0053): settings of a module are no longer kept per device. They are settings of the user
+(`CoreModule.settings`, declared in contracts, with a category and a section), which may have another value on a phone.
+
 Amended (2026-12-25, ADR-0047): installing from plugin repositories is the module `plugin-repositories`; the plugins page
 with uploaded packages stays core. The shell gained three generic extension points on that page: a tab, a heading above the
 installed plugins and a part of each installed plugin's entry.

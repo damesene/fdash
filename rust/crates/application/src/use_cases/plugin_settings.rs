@@ -115,6 +115,8 @@ impl UpdatePluginSettings {
         let defaults = json_values(schema.defaults());
         let repository = &deps.plugin_settings;
         let current = repository.get(plugin_id).await?.value;
+        // A field may have become a secret after a set got a value for it.
+        let current = current.only_everywhere(schema.secret_fields());
         let next = current.changed(SettingsChange { set, fields }, &defaults);
         if set.is_none() {
             // A field put back is left with its default, or without a value.
