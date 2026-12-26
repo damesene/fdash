@@ -58,6 +58,11 @@ export class TextWindow {
     return first.from <= this.#file.start && last.to >= this.#file.end;
   }
 
+  /** Whether a read failed and was not tried again. */
+  get hasFailed(): boolean {
+    return this.#failed !== undefined;
+  }
+
   /** Whether it is on its way to another place. */
   get isGoing(): boolean {
     return this.#going > 0;

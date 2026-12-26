@@ -34,6 +34,24 @@ export function positionAt(top: number, track: number, thumb: number): number {
 const HELD_FIRST_MS = 400;
 const HELD_NEXT_MS = 80;
 
+/** Which way a bar goes. */
+export type Axis = "down" | "across";
+
+const LINE = {
+  down: {
+    pointer: (event: PointerEvent) => event.clientY,
+    start: (box: DOMRect) => box.top,
+    end: (box: DOMRect) => box.bottom,
+    length: (element: HTMLElement) => element.offsetHeight,
+  },
+  across: {
+    pointer: (event: PointerEvent) => event.clientX,
+    start: (box: DOMRect) => box.left,
+    end: (box: DOMRect) => box.right,
+    length: (element: HTMLElement) => element.offsetWidth,
+  },
+} as const;
+
 export interface BarElements {
   /** `role="scrollbar"`: the track. */
   readonly bar: HTMLElement;
@@ -54,6 +72,7 @@ export interface BarActions {
 }
 
 export class TextBar {
+  readonly #axis: (typeof LINE)[Axis];
   readonly #elements: BarElements;
   readonly #actions: BarActions;
   #position = 0;
@@ -61,7 +80,8 @@ export class TextBar {
   #heldAt: number | undefined;
   #pressed: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(elements: BarElements, actions: BarActions) {
+  constructor(axis: Axis, elements: BarElements, actions: BarActions) {
+    this.#axis = LINE[axis];
     this.#elements = elements;
     this.#actions = actions;
     const { bar, thumb } = elements;
@@ -70,24 +90,20 @@ export class TextBar {
     bar.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       bar.setPointerCapture(event.pointerId);
-      const box = thumb.getBoundingClientRect();
-      if (event.target === thumb) this.#hold(event.clientY - box.top);
-      else this.#pageTo(event.clientY, event.clientY < box.top ? -1 : 1, HELD_FIRST_MS);
+      const at = this.#axis.pointer(event);
+      const start = this.#axis.start(thumb.getBoundingClientRect());
+      if (event.target === thumb) this.#hold(at - start);
+      else this.#pageTo(at, at < start ? -1 : 1, HELD_FIRST_MS);
     });
     bar.addEventListener("pointermove", (event) => {
-      if (this.#heldAt !== undefined) this.#drag(event.clientY - this.#heldAt);
+      if (this.#heldAt !== undefined) this.#drag(this.#axis.pointer(event) - this.#heldAt);
     });
     for (const end of ["pointerup", "pointercancel"] as const) bar.addEventListener(end, () => this.#letGo());
   }
 
-  get isHeld(): boolean {
-    return this.#heldAt !== undefined;
-  }
-
   /** Shows where the text is; while the thumb is held it stays under the pointer. */
-  show(seen: Seen): void {
-    if (this.isHeld) return;
-    this.#place(positionOf(seen));
+  show(position: number): void {
+    if (this.#heldAt === undefined) this.#place(position);
   }
 
   #place(position: number): void {
@@ -96,7 +112,10 @@ export class TextBar {
     const name = this.#actions.nameOf(position);
     bar.setAttribute("aria-valuenow", String(Math.round(position * 100)));
     bar.setAttribute("aria-valuetext", name);
-    bar.style.setProperty("--top", `${String(thumbTop(position, bar.clientHeight, thumb.offsetHeight))}px`);
+    bar.style.setProperty(
+      "--at",
+      `${String(thumbTop(position, this.#axis.length(bar), this.#axis.length(thumb)))}px`,
+    );
   }
 
   #hold(at: number): void {
@@ -105,9 +124,10 @@ export class TextBar {
     this.#showLabel();
   }
 
-  #drag(clientY: number): void {
+  #drag(start: number): void {
     const { bar, thumb } = this.#elements;
-    this.#place(positionAt(clientY - bar.getBoundingClientRect().top, bar.clientHeight, thumb.offsetHeight));
+    const top = start - this.#axis.start(bar.getBoundingClientRect());
+    this.#place(positionAt(top, this.#axis.length(bar), this.#axis.length(thumb)));
     this.#showLabel();
     this.#actions.onDrag(this.#position);
   }
@@ -117,12 +137,12 @@ export class TextBar {
     this.#elements.label.hidden = false;
   }
 
-  #pageTo(clientY: number, direction: -1 | 1, wait: number): void {
+  #pageTo(at: number, direction: -1 | 1, wait: number): void {
     const box = this.#elements.thumb.getBoundingClientRect();
     // Held, it goes on until the thumb is under the pointer.
-    if (direction === -1 ? clientY >= box.top : clientY <= box.bottom) return;
+    if (direction === -1 ? at >= this.#axis.start(box) : at <= this.#axis.end(box)) return;
     this.#actions.onPage(direction);
-    this.#pressed = setTimeout(() => this.#pageTo(clientY, direction, HELD_NEXT_MS), wait);
+    this.#pressed = setTimeout(() => this.#pageTo(at, direction, HELD_NEXT_MS), wait);
   }
 
   #letGo(): void {

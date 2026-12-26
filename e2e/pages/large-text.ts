@@ -37,6 +37,20 @@ export class LargeText {
     return this.#frame.getByRole("scrollbar", { name: "Place in the file", exact: true });
   }
 
+  /** The bar for the width of the lines, there only without word wrap. */
+  get lowerBar(): Locator {
+    return this.#frame.getByRole("scrollbar", { name: "Place in the lines", exact: true });
+  }
+
+  /** A button of the viewer's header. */
+  button(name: string): Locator {
+    return this.#frame.getByRole("button", { name, exact: true });
+  }
+
+  async expectPressed(name: string, isPressed: boolean): Promise<void> {
+    await expect(this.button(name)).toHaveAttribute("aria-pressed", String(isPressed));
+  }
+
   /** What is selected, said under the text. */
   get selected(): Locator {
     return this.#frame.getByRole("status", { name: "Selection", exact: true });
@@ -94,6 +108,13 @@ export class LargeText {
     const box = await this.bar.boundingBox();
     if (box === null) throw new Error("The bar is not shown");
     await this.#page.mouse.click(box.x + box.width / 2, box.y + box.height - 4);
+  }
+
+  /** Presses the lower bar near its right end. */
+  async pressLowerBarEnd(): Promise<void> {
+    const box = await this.lowerBar.boundingBox();
+    if (box === null) throw new Error("The lower bar is not shown");
+    await this.#page.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
   }
 
   /** The bar tells a position of the file, in percent. */

@@ -15,6 +15,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - The text viewer shows files of any size. It opens a log of several hundred MB at once, at any place, and keeps only the text around that place in memory. The scrollbar stands for the whole file, and Home and End go to its ends.
 - The text viewer reads UTF-16 files that start with a byte order mark.
+- The text viewer has word wrap, which its button "Wrap" (Alt+Z) switches off and on. It is a setting of the plugin as well, and a phone can have its own.
 - "Select all" in a large text file says that it selected only the loaded part, and how much that is.
 
 ### Changed

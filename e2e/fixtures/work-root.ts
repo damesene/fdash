@@ -166,6 +166,14 @@ export const HUGE_LINE_BYTES = 27;
 /** A line of `huge.txt`: it says its own number. */
 export const hugeLine = (line: number) => `Line ${String(line).padStart(6, "0")} of a huge file`;
 
+/** `work/texts/wide.txt`: numbered lines as in `huge.txt`, each followed by 60 words (9 MB). */
+export function writeWideText(): void {
+  writeViewerFiles();
+  const words = " and words that need more than one row".repeat(8);
+  const lines = Array.from({ length: 30_000 }, (_, index) => `${hugeLine(index + 1)}${words}\n`);
+  writeFileSync(join(WORK_ROOT, "texts", "wide.txt"), lines.join(""));
+}
+
 /** `work/texts/huge.txt`, too large for the text viewer to load all of it (4 MB of numbered lines). */
 export function writeHugeText(): void {
   writeViewerFiles();

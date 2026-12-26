@@ -203,7 +203,7 @@ A button "Follow" in the header; on, the view stays at the end as the file grows
 
 Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. They are guesses.
 
-Done: steps 1, 2, 3 and 5. Step 4 came with the new settings (ADR-0052, ADR-0053): "Word wrap" is one setting with the switch "Everywhere | Phone".
+Done: steps 1, 2, 3, 5 and 6. Step 4 came with the new settings (ADR-0052, ADR-0053): "Word wrap" is one setting with the switch "Everywhere | Phone".
 
 | Step | Track    | What                                                                                                                                                       | Needs    | Size |
 | ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |

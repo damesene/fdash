@@ -19,6 +19,10 @@ measured for it: [plan](../progress/large-text-viewer-plan.md).
   corrects the scroll position by what an element that stays has moved (`overflow-anchor: none`), alike in all browsers. A change of width keeps the row at the top.
 - **The bar** (`text-bar.ts`): `role="scrollbar"`, position = bytes above the view / bytes outside of it, exactly 0 and 1 at the ends. Dragged to `f` it shows byte
   `f * size` at `f` of the view's height, the same formula backwards. The thumb follows the pointer while it is held, else the text.
+- **Across** (`text-bars.ts`): without word wrap the browser scrolls the lines sideways and a second bar stands for the width of what is loaded. That width never shrinks while
+  the file is open, or the text would jump when a wide line is let go.
+- **Options** (`view-options.ts`): "Word wrap" is a setting of the plugin that a button in the viewer switches (`page.saveSettings`, ADR-0052): at once, back with a note
+  when it cannot be saved. All open viewers follow. The options are known before the first paint. The row at the top stays, as its place is a byte.
 - **Selection** (`text-selection.ts`): "Select all" takes what is loaded and a note under the text (`role="status"`) says so, with the sizes. Selected blocks stay loaded up to 4 MiB.
   Copy takes the text of the file, without the breaks of long lines.
 - **The place** saved for a reload (`page.saveState`) is the byte at the top. The first paint is there, never at the beginning.

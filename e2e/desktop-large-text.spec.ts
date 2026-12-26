@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures/test.ts";
-import { HUGE_LINE_BYTES, HUGE_LINES, hugeLine, writeHugeText } from "./fixtures/work-root.ts";
+import { HUGE_LINE_BYTES, HUGE_LINES, hugeLine, writeHugeText, writeWideText } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { LargeText } from "./pages/large-text.ts";
 import { ViewerPlace } from "./pages/viewer-place.ts";
@@ -8,15 +8,16 @@ import { ViewerPlace } from "./pages/viewer-place.ts";
 /** A text file the viewer does not load whole: any place of it is a moment away, and its bar stands for all of it. */
 const HUGE = "huge.txt";
 
-async function view(app: FdashApp, page: Page): Promise<LargeText> {
-  writeHugeText();
+test.beforeEach(() => writeHugeText());
+
+async function view(app: FdashApp, page: Page, file = HUGE): Promise<LargeText> {
   await app.open();
   await app.left.goTo("/work/texts");
   await app.left.expectFolder("texts");
-  await app.left.cursorTo(HUGE);
+  await app.left.cursorTo(file);
   await app.left.list.press("F3");
-  await app.viewers.expectOpen(HUGE, "Text viewer");
-  return new LargeText(page, HUGE);
+  await app.viewers.expectOpen(file, "Text viewer");
+  return new LargeText(page, file);
 }
 
 test("End, Home and the bar go anywhere in a large file with little of it loaded", async ({ page }) => {
@@ -105,4 +106,41 @@ test("select all of a large file says that it is only the loaded part", async ({
   await app.viewers.pressInPage(HUGE, "Text viewer", "End");
   await text.expectLastRow(hugeLine(HUGE_LINES));
   await expect(text.selected).toHaveText("");
+});
+
+const WIDE = "wide.txt";
+
+test("word wrap is switched in the viewer, keeps the place and holds in every viewer", async ({
+  page,
+  context,
+}) => {
+  writeWideText();
+  const app = new FdashApp(page);
+  const text = await view(app, page, WIDE);
+  await text.expectPressed("Wrap", true);
+  await expect(text.lowerBar).toBeHidden();
+  await text.dragBar(0.5);
+  await text.drop();
+  await text.expectPosition(45, 55);
+  const line = await text.firstLine();
+
+  const other = await context.newPage();
+  const second = await view(new FdashApp(other), other, WIDE);
+  await second.expectPressed("Wrap", true);
+
+  await app.viewers.pressInPage(WIDE, "Text viewer", "Alt+z");
+  await text.expectPressed("Wrap", false);
+  await expect(text.lowerBar).toBeVisible();
+  await text.expectFirstLine(line);
+  await second.expectPressed("Wrap", false);
+  await expect(second.lowerBar).toBeVisible();
+
+  // Pressed on the bar beside its thumb, the text goes sideways only.
+  await text.pressLowerBarEnd();
+  await expect(text.lowerBar).not.toHaveAttribute("aria-valuenow", "0");
+
+  await second.button("Wrap").click();
+  await text.expectPressed("Wrap", true);
+  await text.expectFirstLine(line);
+  await expect(text.lowerBar).toBeHidden();
 });

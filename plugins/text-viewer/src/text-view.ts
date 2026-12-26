@@ -63,8 +63,8 @@ export class DomTextView implements TextView {
   /** Where the reader is, and how far it was scrolled when that was looked up. */
   #place: Place = { byte: 0, y: 0 };
   #placedAt = 0;
-  /** Called with each block that is drawn, before it is shown. */
-  onDrawn: (block: Block, element: HTMLElement) => void = () => undefined;
+  /** Whether a byte that is no text was drawn. */
+  hasBroken = false;
   onChanged: () => void = () => undefined;
 
   constructor(
@@ -282,9 +282,9 @@ export class DomTextView implements TextView {
       const line = document.createElement("div");
       line.className = startsLine ? "line" : "line goes-on";
       line.textContent = text;
+      this.hasBroken ||= text.includes("\ufffd");
       element.append(line);
     }
-    this.onDrawn(block, element);
     return element;
   }
 }

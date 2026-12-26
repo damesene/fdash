@@ -10,10 +10,10 @@
     <style>
       /* The page's own rules; the page shell comes from fdash-page.css. */
       #view {
-        display: flex;
+        display: grid;
         flex: 1;
+        grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
         min-height: 0;
-        position: relative;
       }
       /* The page keeps the text in its place itself, in every browser alike. */
       #scroller {
@@ -31,6 +31,12 @@
         overflow-wrap: anywhere;
         tab-size: 4;
       }
+      .nowrap pre {
+        box-sizing: border-box;
+        width: max-content;
+        min-width: max(100%, var(--widest, 0));
+        white-space: pre;
+      }
       /* As wide as the text, but not seen: blocks are measured here before they are shown. */
       #measuring {
         height: 0;
@@ -38,50 +44,86 @@
         overflow: hidden;
         visibility: hidden;
       }
-      #bar {
+      .bar {
         position: relative;
-        width: 0.875rem;
-        flex: none;
-        border-left: 1px solid var(--fd-border, GrayText);
         background: var(--fd-surface, Canvas);
         touch-action: none;
       }
-      #thumb {
+      #bar {
+        width: 0.875rem;
+        border-left: 1px solid var(--fd-border, GrayText);
+      }
+      #lower-bar {
+        grid-area: 2 / 1;
+        height: 0.875rem;
+        border-top: 1px solid var(--fd-border, GrayText);
+      }
+      .thumb {
         position: absolute;
-        inset: 0 0.125rem auto;
-        height: 2.5rem;
         border-radius: 0.375rem;
         background: var(--fd-muted-fg, GrayText);
         opacity: 0.6;
-        transform: translateY(var(--top, 0));
       }
-      #thumb:hover,
-      #bar.held #thumb {
+      .thumb:hover,
+      .held .thumb {
         opacity: 1;
       }
-      #bar-label {
+      #thumb {
+        inset: 0 0.125rem auto;
+        height: 2.5rem;
+        transform: translateY(var(--at, 0));
+      }
+      #lower-thumb {
+        inset: 0.125rem auto 0.125rem 0;
+        width: 2.5rem;
+        transform: translateX(var(--at, 0));
+      }
+      .bar-label {
         position: absolute;
-        right: calc(100% + 0.75rem);
-        top: 0;
         padding: 0.375rem 0.625rem;
         border: 1px solid var(--fd-border, GrayText);
         border-radius: var(--fd-radius-sm, 0.25rem);
         background: var(--fd-surface, Canvas);
         white-space: nowrap;
         pointer-events: none;
-        transform: translateY(var(--top, 0));
+      }
+      #bar-label {
+        top: 0;
+        right: calc(100% + 0.75rem);
+        transform: translateY(var(--at, 0));
+      }
+      #lower-label {
+        bottom: calc(100% + 0.75rem);
+        left: 0;
+        transform: translateX(var(--at, 0));
       }
       /* A finger needs a larger target than the thumb looks. */
       @media (pointer: coarse) {
-        #thumb::before {
-          content: "";
+        .thumb::before {
           position: absolute;
+          content: "";
+        }
+        #thumb::before {
           inset: -0.25rem -0.125rem -0.25rem auto;
-          width: var(--fd-control-height, 2.75rem);
+          width: 44px;
+        }
+        #lower-thumb::before {
+          inset: auto -0.25rem -0.125rem;
+          height: 44px;
         }
         #bar-label {
           right: calc(100% + 3rem);
         }
+        #lower-label {
+          bottom: calc(100% + 3rem);
+        }
+      }
+      #tools {
+        margin-left: auto;
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--fd-accent, Highlight);
+        background: var(--fd-selected-bg, Highlight);
       }
       #selected {
         margin: 0;
@@ -100,6 +142,9 @@
       <p id="place" hidden></p>
       <p id="notice" role="note" hidden></p>
       <button id="retry" type="button" hidden>Retry</button>
+      <div id="tools" class="group">
+        <button id="wrap" type="button" aria-pressed="true" title="Word wrap (Alt+Z)">Wrap</button>
+      </div>
     </header>
     <div id="view">
       <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes the focus so the keyboard scrolls it (WCAG scrollable-region-focusable). -->
@@ -108,9 +153,14 @@
         <pre id="measuring" aria-hidden="true"></pre>
       </main>
       <!-- biome-ignore lint/a11y/useFocusableInteractive: no tab stop, as a bar of the browser is none; the keys scroll the text. -->
-      <div id="bar" role="scrollbar" aria-label="Place in the file" aria-controls="scroller" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
-        <div id="thumb"></div>
-        <div id="bar-label" hidden></div>
+      <div id="bar" class="bar" role="scrollbar" aria-label="Place in the file" aria-controls="scroller" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <div id="thumb" class="thumb"></div>
+        <div id="bar-label" class="bar-label" hidden></div>
+      </div>
+      <!-- biome-ignore lint/a11y/useFocusableInteractive: as the other bar. -->
+      <div id="lower-bar" class="bar" role="scrollbar" aria-label="Place in the lines" aria-controls="scroller" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+        <div id="lower-thumb" class="thumb"></div>
+        <div id="lower-label" class="bar-label" hidden></div>
       </div>
     </div>
     <p id="selected" role="status" aria-label="Selection"></p>
