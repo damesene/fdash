@@ -339,7 +339,8 @@ mod tests {
         let mut shorter = edits.clone();
         shorter[0].pieces.pop();
         let mut without_edit = dto.clone();
-        let fdash_contracts::OperationDto::WriteFile(write) = &mut without_edit.operations[0] else {
+        let fdash_contracts::OperationDto::WriteFile(write) = &mut without_edit.operations[0]
+        else {
             panic!("no writeFile");
         };
         write.edit = None;

@@ -142,7 +142,9 @@ impl<R: FileReader + ?Sized> FileReader for EditedFile<'_, R> {
             }
             let (from, count) = (from - place.start, to - from);
             match &place.bytes {
-                PlaceBytes::Old { offset } => all.extend(self.old.read(offset + from, count).await?),
+                PlaceBytes::Old { offset } => {
+                    all.extend(self.old.read(offset + from, count).await?)
+                }
                 PlaceBytes::New(bytes) => all.extend(bytes.read(from, count).await?),
                 PlaceBytes::Zeros => all.resize(all.len() + count as usize, 0),
                 PlaceBytes::Other { file, offset } => {

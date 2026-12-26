@@ -13,10 +13,9 @@ use fdash_application::testing::{test_manifest, test_path as p};
 use fdash_application::use_cases::{PlanChoices, PluginCommandOutcome, PluginFormView};
 use fdash_domain::{
     ConflictPolicy, DomainError, DomainErrorCode, EditPiece, EntryName, ExpectedFile, FileContent,
-    FileEdit, FilePart, FormFieldKind, FormSchema, FormValue,
-    Job, JobDraft, JobId, JobKind, JobLabel, JobLabelItems, JobStatus, JobTask, NewJob,
-    NumberField, Operation, OutputKind, Plan, PlanOrigin, TemplateOperation, TextField, UserIdentity,
-    create_plugin_task_job,
+    FileEdit, FilePart, FormFieldKind, FormSchema, FormValue, Job, JobDraft, JobId, JobKind,
+    JobLabel, JobLabelItems, JobStatus, JobTask, NewJob, NumberField, Operation, OutputKind, Plan,
+    PlanOrigin, TemplateOperation, TextField, UserIdentity, create_plugin_task_job,
 };
 use fdash_json::{Json, WireText};
 
