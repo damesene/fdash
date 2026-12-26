@@ -127,10 +127,10 @@ test("no column is narrower than one can read, however wide the tab is", async (
   await app.open();
   await albums.openFromList(app);
   const seen = new Set<number>();
-  // One panel in a small window, else half of it: tabs of 320 to 1,600 px.
-  const windows = Array.from({ length: 73 }, (_, at) => 320 + at * 40);
+  // One panel in a small window, else half of it: tabs of 320 to 1,600 px. `screen-vectors.test.ts` takes steps of 10 px.
+  const windows = Array.from({ length: 37 }, (_, at) => 320 + at * 80);
   for (const width of windows) {
-    await page.setViewportSize({ width, height: 900 });
+    await albums.inWindow(width);
     await expect(async () => {
       const { widths, room } = await albums.columns("Albums");
       for (const [title, one] of Object.entries(widths))
