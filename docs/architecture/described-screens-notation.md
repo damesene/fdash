@@ -1067,9 +1067,10 @@ Nobody refuses a letter because the network or the plugin is slow.
    record that shows, and when the press leads to another one (`details.record`) it is told, not stored there, as nobody can have meant a record
    they had not seen. After a press on the way to a row it is unclear for whom, so it is told too. While the plugin has not answered the last one, the details still show the record before it. What is typed there meanwhile is kept as what
    was done to the text (this put in at the end, all of it replaced), and is done to the same field of the record that the answer shows: the field
-   with the same type and label, inside sections with the same titles. An undo that brings back what stood there before takes the whole text out of the
-   line: it was the text of another record, and an undo of what was typed for that one does nothing to this one. Typing the same text again is no undo and
-   counts. Enter in a field (`submits`) belongs to its record too, and what is typed after it is for that record if it stays. What the user does after it waits behind it, so the plugin hears of everything in the order it was done.
+   with the same type and label, inside sections with the same titles. An undo takes the last edits out of the line; one that
+   leads to a text that never stood there since does nothing, as it was typed for another record. Typing the same text again is no undo and counts. The browser keeps the undo of a
+   field that goes on for the next record, so once that shows, an undo of what came along gives the field the text of its own record (`came-along.ts`), and a field that goes on
+   without such a text forgets what it could undo (`use-typed-at.ts`). A text that waits after a press does not stand in the field of another record. Enter in a field (`submits`) belongs to its record too, and what is typed after it is for that record if it stays. What the user does after it waits behind it, so the plugin hears of everything in the order it was done.
 3. **The plugin owns it with the message.** The SDK gives it to the element with that id. When that is gone, or is another one by now, it says so with
    the text (the banner `failure`).
 4. **Until the answer the user interface keeps a copy.** Answered means that the handler has run up to its first `await`, and that the drawing after

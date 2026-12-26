@@ -51,3 +51,13 @@ export function redone(
   }
   return { text, caret };
 }
+
+/** What is left of edits after an undo that led back to `text`; `stood`: what stood in the field before each. `undefined`: that never did. */
+export function editsUntil(
+  edits: readonly TextEdit[],
+  stood: readonly string[],
+  text: string,
+): readonly TextEdit[] | undefined {
+  const at = stood.lastIndexOf(text);
+  return at < 0 ? undefined : edits.slice(0, at);
+}

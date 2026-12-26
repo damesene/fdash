@@ -3,7 +3,7 @@ import { elementOf, labelOf, type ScreenDescription } from "./description.ts";
 import { cellKey, type Draft, type DraftValue, type ScreenCellPlace } from "./drafts.ts";
 import { detailsPlaces, isSameField } from "./field-places.ts";
 import { knownRow } from "./table-view.ts";
-import { editOf, redone, type TypedAt } from "./typed-ahead.ts";
+import { editOf, editsUntil, redone, type TypedAt } from "./typed-ahead.ts";
 import { type GoneTo, isRowGoneTo, type RowGoneTo, type TypedAhead, type Unstored } from "./unstored.ts";
 
 /** What was typed into a field outside the details, or a cell, while its turn had not come. */
@@ -18,7 +18,6 @@ export interface TypedElsewhere {
 /** What was typed into a field of the details, and where the last step of the user leads. */
 export interface TypedInto {
   readonly element: ScreenElement;
-  readonly place: string;
   readonly value: DraftValue;
   readonly at: TypedAt | undefined;
   readonly goneTo: GoneTo;
@@ -55,7 +54,9 @@ export class StepsAhead {
 
   /** The user typed into a field of the details, for a record that is not here yet. */
   type(screen: ScreenDescription, drafts: ReadonlyMap<string, Draft>, into: TypedInto): void {
-    const { element, place, value, at, goneTo } = into;
+    const { element, value, at, goneTo } = into;
+    const { placeOf, recordOf } = detailsPlaces(screen);
+    const place = placeOf.get(element.id) ?? "";
     const isText = element.type === "textField" && typeof value === "string";
     const old = String(shownIn(screen, drafts, element.id) ?? "");
     const typed = {
@@ -63,8 +64,8 @@ export class StepsAhead {
       place,
       label: labelOf(element),
       typed: isText ? [editOf(old, value, at)] : { value },
-      ...(isText ? { began: old } : {}),
-      record: detailsPlaces(screen).recordOf.get(place),
+      ...(isText ? { stood: [old] } : {}),
+      record: recordOf.get(place),
       goneTo,
     } as const;
     if (isText && at?.isUndo === true && goneTo !== "anywhere") this.#undo(typed, value);
@@ -78,9 +79,15 @@ export class StepsAhead {
   #undo(next: Extract<Ahead, { kind: "typed" }>, text: string): void {
     const found = this.#joined(next);
     if (found === undefined) return;
-    const { at, joined } = found;
-    const isAllUndone = joined.kind === "typed" && joined.began === text;
-    this.#line = isAllUndone ? this.#line.toSpliced(at, 1) : this.#line.with(at, joined);
+    const { at } = found;
+    const one = this.#line[at];
+    if (one?.kind !== "typed" || "value" in one.typed || one.stood === undefined) return;
+    const left = editsUntil(one.typed, one.stood, text);
+    // Nor one that never stood here: the browser knows the field from the record before.
+    if (left === undefined) return;
+    const { length } = left;
+    const some = { ...one, typed: left, stood: one.stood.slice(0, length) };
+    this.#line = length === 0 ? this.#line.toSpliced(at, 1) : this.#line.with(at, some);
   }
 
   /** The text that goes on with `next`, and where it stands in the line. */
@@ -132,8 +139,12 @@ export class StepsAhead {
         if (typeof at === "string") shown.set(at, { value });
         else shown.set(cellKey(at), { cell: at, value });
       } else if (one.kind === "typed") {
-        const id = detailsPlaces(screen).idAt.get(one.place);
-        if (id !== undefined) shown.set(id, valueAt(one, screen, shown, id));
+        const { idAt, recordOf } = detailsPlaces(screen);
+        const id = idAt.get(one.place);
+        // After a press it is for the record that showed, so it does not stand in the field of another one.
+        const isElsewhere =
+          (one.goneTo === "anywhere" || one.goneTo === "unclear") && recordOf.get(one.place) !== one.record;
+        if (id !== undefined && !isElsewhere) shown.set(id, valueAt(one, screen, shown, id));
       }
     }
     return shown;
@@ -153,7 +164,11 @@ function joinedTo(last: Ahead, next: Ahead): Ahead | undefined {
   if (last.record !== next.record || JSON.stringify(last.goneTo) !== JSON.stringify(next.goneTo))
     return undefined;
   if ("value" in last.typed || "value" in next.typed) return next;
-  return { ...next, typed: [...last.typed, ...next.typed], began: last.began };
+  return {
+    ...next,
+    typed: [...last.typed, ...next.typed],
+    stood: [...(last.stood ?? []), ...(next.stood ?? [])],
+  };
 }
 
 /** Whether the field, or the table of the cell, is the one that was typed into. */
@@ -174,7 +189,7 @@ function valueAt(
 }
 
 /** What stands in a field: what was typed there, else the plugin's value. */
-function shownIn(
+export function shownIn(
   { elements }: ScreenDescription,
   drafts: ReadonlyMap<string, Draft>,
   id: string,

@@ -124,6 +124,52 @@ for (const latency of [0, 400]) {
   });
 }
 
+test("an undo after the next row showed gives that row its own text back", async ({ page }) => {
+  const app = new FdashApp(page);
+  const library = new DescribedScreen(page, "Library");
+  await app.open();
+  await library.openFromList(app);
+  await library.cell(TRACKS, "Track 0").click();
+  await expect(library.details("Track 0")).toBeVisible();
+  const held = await new CoreTraffic(page).holdRequests(MESSAGES);
+  await library.press(TRACKS, "ArrowDown");
+  await library.typeOver("Title", "x");
+  await held.release();
+  await expect(library.details("x")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await library.expectInDetails("Track 1", "Title", "Track 1");
+  await page.keyboard.press("ControlOrMeta+z");
+  await library.expectInDetails("Track 1", "Title", "Track 1");
+  await library.expectText("1 changed, 1 ticked");
+  await expect(library.cell(TRACKS, "Track 0")).toBeVisible();
+});
+
+test("an undo never brings the text of another row into a field with the same text", async ({ page }) => {
+  const app = new FdashApp(page);
+  const library = new DescribedScreen(page, "Library");
+  await app.open();
+  await library.openFromList(app);
+  for (const [row, changed] of [
+    ["Track 0", "1 changed"],
+    ["Track 1", "2 changed"],
+  ] as const) {
+    await library.cell(TRACKS, row).click();
+    await expect(library.details(row)).toBeVisible();
+    await library.typeOver("Genre", "Same");
+    await library.expectText(`${changed}, 1 ticked`);
+  }
+  await library.press(TRACKS, "ArrowUp");
+  await expect(library.details("Track 0")).toBeVisible();
+  await library.field("Genre").focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await library.expectInDetails("Track 0", "Genre", "Same");
+  // What is typed for the row itself is undone as ever.
+  await library.typeOver("Genre", "Jazz");
+  await library.expectInDetails("Track 0", "Genre", "Jazz");
+  await page.keyboard.press("ControlOrMeta+z");
+  await library.expectInDetails("Track 0", "Genre", "Same");
+});
+
 test("what is typed while nothing reaches the plugin arrives later, in its rows", async ({ page }) => {
   const app = new FdashApp(page);
   const library = new DescribedScreen(page, "Library");

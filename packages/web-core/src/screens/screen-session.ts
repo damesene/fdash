@@ -1,4 +1,5 @@
 import type { ScreenCall, ScreenMessage, ScreenUpdate, ScreenUserMessage } from "@fdash-app/contracts";
+import { CameAlong } from "./came-along.ts";
 import {
   elementOf,
   follows,
@@ -21,6 +22,7 @@ import {
   isThereStill,
   placeOfTyped,
   StepsAhead,
+  shownIn,
   type TypedElsewhere,
   textOf,
 } from "./steps-ahead.ts";
@@ -86,6 +88,7 @@ export class ScreenSession {
   #notices = 0;
   readonly #texts: TypedTexts;
   readonly #ahead = new StepsAhead();
+  readonly #cameAlong = new CameAlong();
   #goneTo: GoneTo;
   readonly #before: SessionBefore;
   readonly #tables: TablesTold;
@@ -152,6 +155,7 @@ export class ScreenSession {
       unasked: unaskedDialogs(this.#view.unasked, before, screen, isAnswer),
     };
     this.#texts.answered(answers, before, this.#view.screen);
+    this.#cameAlong.keepOnly(screen.elements);
     // The cursors come after what was typed before them.
     this.#tables.answered(this.#view.screen, answers);
     this.#before.putBack(this.#view.screen);
@@ -207,14 +211,17 @@ export class ScreenSession {
   }
 
   /** The user changed a field. `at`: where in its text, as far as the user interface knows it. */
-  change(id: string, value: DraftValue, at?: TypedAt): void {
+  change(id: string, typed: DraftValue, typedAt?: TypedAt): void {
     const { screen, drafts } = this.#view;
     const element = screen.elements.get(id);
     if (element === undefined) return;
     this.#before.isOver();
-    const place = detailsPlaces(screen).placeOf.get(id);
-    if (place !== undefined && (this.isAhead || this.#isUnderWay)) {
-      this.#ahead.type(screen, drafts, { element, place, value, at, goneTo: this.#goneTo });
+    const isEarly = detailsPlaces(screen).placeOf.has(id) && (this.isAhead || this.#isUnderWay);
+    // On the way to another record nothing of this one is undone any more.
+    const isStaying = !isEarly || this.#goneTo === "anywhere";
+    const [value, at] = isStaying ? this.#cameAlong.meant(id, typed, typedAt) : [typed, typedAt];
+    if (isEarly) {
+      this.#ahead.type(screen, drafts, { element, value, at, goneTo: this.#goneTo });
       this.#goOn();
     } else this.#type(id, value);
     this.#changed();
@@ -341,8 +348,11 @@ export class ScreenSession {
     } else {
       const { screen } = this.#view;
       const found = placeOfTyped(next, screen, this.#texts.drafts);
-      if (found !== undefined) this.#texts.typeInField(screen, found.id, found.draft.value, found.draft);
-      else if (textOf(next) !== "") this.#note({ kind: "notStored", label: next.label, text: textOf(next) });
+      if (found !== undefined) {
+        this.#cameAlong.add(found.id, next, shownIn(screen, this.#texts.drafts, found.id));
+        this.#texts.typeInField(screen, found.id, found.draft.value, found.draft);
+      } else if (textOf(next) !== "")
+        this.#note({ kind: "notStored", label: next.label, text: textOf(next) });
     }
   }
 

@@ -32,8 +32,8 @@ export interface TypedAhead {
   readonly label: string;
   /** What was done to the text, or the chosen value of another field. */
   readonly typed: readonly TextEdit[] | { readonly value: DraftValue };
-  /** The text that stood there before, for telling that all of it was undone. */
-  readonly began?: string | undefined;
+  /** What stood in the field before each edit, for an undo. */
+  readonly stood?: readonly string[] | undefined;
   /** The record that the details showed then. */
   readonly record: string | undefined;
   readonly goneTo: GoneTo;

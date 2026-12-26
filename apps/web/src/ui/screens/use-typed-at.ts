@@ -5,15 +5,18 @@ type TextControl = HTMLInputElement | HTMLTextAreaElement;
 
 /**
  * Where somebody types in a text field, which web-core needs when the text is for a record that is not here yet. When that comes the
- * field goes on as its field (`id` is another one), and the caret stands where it would have been.
+ * field goes on as its field (`id` is another one), and the caret stands where it would have been. The browser would undo in it what was
+ * done to the record before: only what is typed for this one may be undone, which web-core knows how to (`CameAlong`).
  */
 export function useTypedAt(options: {
   readonly control: RefObject<TextControl | null>;
   readonly id: string;
   readonly isMultiline: boolean;
   readonly draft: Draft | undefined;
+  /** The plugin's value. */
+  readonly value: string;
 }) {
-  const { control, id, isMultiline, draft } = options;
+  const { control, id, isMultiline, draft, value } = options;
   const from = useRef<{ readonly at: number; readonly isUndo: boolean } | null>(null);
   const isAll = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a field of several lines is another control.
@@ -28,12 +31,17 @@ export function useTypedAt(options: {
     field?.addEventListener("beforeinput", remember);
     return () => field?.removeEventListener("beforeinput", remember);
   }, [control, isMultiline]);
+  /** The text of the field where something typed before it came along. */
+  const own = useRef<string | undefined>(undefined);
   const drawn = useRef(id);
   const caret = draft?.caret;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the value as it is when the field becomes another one.
   useLayoutEffect(() => {
     const field = control.current;
     if (drawn.current === id) return;
     drawn.current = id;
+    own.current = caret === undefined ? undefined : value;
+    if (field !== null && caret === undefined) forgetUndo(field);
     if (field === null || field.ownerDocument.activeElement !== field) return;
     if (caret !== undefined) field.setSelectionRange(caret, caret);
     else if (isAll.current) field.select();
@@ -50,8 +58,17 @@ export function useTypedAt(options: {
       isAll.current = false;
       // After an undo what came back is chosen, and the caret stands behind it.
       const { selectionEnd: after } = field;
+      if (began?.isUndo === true && field.value === own.current) forgetUndo(field);
       if (began === null || after === null) return undefined;
       return { from: began.at, caret: after, ...(began.isUndo ? { isUndo: true } : {}) };
     },
   };
+}
+
+/** A browser has no other way to forget what it could undo in a field than a new text. */
+function forgetUndo(field: TextControl): void {
+  const { value, selectionStart, selectionEnd } = field;
+  field.value = `${value} `;
+  field.value = value;
+  if (selectionStart !== null) field.setSelectionRange(selectionStart, selectionEnd);
 }

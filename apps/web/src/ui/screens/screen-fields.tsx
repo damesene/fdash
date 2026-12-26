@@ -38,6 +38,7 @@ export function ScreenTextField({ element }: Drawn<ScreenElementOf<"textField">>
     id,
     isMultiline: element.multiline === true,
     draft: view.drafts.get(id),
+    value: element.value,
   });
   const isTarget = takesSnippets !== undefined;
   const made = useCallback(
