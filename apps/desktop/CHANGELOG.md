@@ -7,6 +7,8 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-26
+
 ### Added
 
 - The app has fdash 0.11.0 inside. What is new in it is in [the changelog of fdash](https://github.com/fdash-app/fdash/blob/main/CHANGELOG.md).

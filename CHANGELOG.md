@@ -7,6 +7,8 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-26
+
 ### Added
 
 - For plugin authors: a plugin can describe a screen as data instead of shipping a web page, and fdash draws it: tables with editable cells, forms, cards, details beside a list, dialogs. It follows the theme and works on a phone. A preview (`pnpm preview:screens`) and test support come with the SDK. The API is new and may still change.
