@@ -1,5 +1,6 @@
 import { BrowserWindow, type BrowserWindowConstructorOptions, shell } from "electron";
 import { APP_URL, isTabWindowUrl } from "./app-url.ts";
+import { goesWithMain } from "./window-of-tab.ts";
 
 /**
  * The title bar's height (ADR-0028, `env(titlebar-area-height)`): the header is that high plus its
@@ -31,9 +32,7 @@ export function createAppWindow(options: AppWindowOptions): BrowserWindow {
   window.webContents.on("did-create-window", (created) => {
     guard(created);
     created.webContents.setWindowOpenHandler(({ url }) => refuse(url));
-  });
-  window.once("closed", () => {
-    for (const other of BrowserWindow.getAllWindows()) other.close();
+    goesWithMain(window, created);
   });
   void window.loadURL(APP_URL);
   return window;
