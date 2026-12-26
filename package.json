@@ -46,6 +46,7 @@
     "measure:startup": "node tooling/startup/measure-startup.mjs",
     "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs",
     "build:rust": "node tooling/rust/build-release.mjs",
+    "size:core": "node tooling/rust/size-core.mjs",
     "bench:core": "node --conditions=@fdash-app/source tooling/bench/src/cli.ts"
   },
   "devDependencies": {

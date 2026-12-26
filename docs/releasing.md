@@ -273,6 +273,20 @@ The Node for plugins in JavaScript makes most of the difference (ADR-0041): 153.
 installer is that of the runs 51632910940 and 51640048615 on GitHub. A 7z archive is not released; it is
 what a machine can measure on which no part of an installer may run, as electron-builder does to make the uninstaller.
 
+### When the core gets larger
+
+The core's executable has a limit of its own (`MAX_EXECUTABLE_BYTES` in `staged-shape.ts`, 33 MB). It is an alarm, not a wall (owner decision
+2026-12-26, ADR-0056):
+
+1. Who hits it finds out what grew, by crate: `pnpm size:core` on Windows, in the tree of the last release and in the new one, there with
+   `--compare <core-size.json of the first>`.
+2. fdash's own code of an approved feature may raise it, in the same change, with a line in the decisions log that names feature and size.
+   The new limit is the measured size plus 5 percent, rounded up to half a megabyte.
+3. A third-party crate that adds more than 0.5 MB needs its alternatives measured and the owner's yes, whether or not the limit is
+   reached. The same holds for an update of one.
+4. It is never raised for symbols left in, a second version of a crate, an unused Cargo feature of a dependency, or a size nobody can explain.
+5. After a release it may also go down by the same formula.
+
 ### Node of the desktop app
 
 The package brings the official Node for JavaScript plugins (ADR-0041), staged by

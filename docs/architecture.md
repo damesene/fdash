@@ -64,6 +64,10 @@ category.
 | `fdash-wasm-host`      | Runs and compiles WebAssembly plugins in wasmtime (ADR-0042).                                           |
 | `fdash-server`         | The executable: composition, HTTP and WebSocket transport, desktop core, worker, WebAssembly plugins.   |
 
+The files of these crates belong to domains too: files, settings, jobs, plugins, and what all of them share. `rust-domains.ts` beside
+`RUST_CRATES` says which file belongs where and which domain may use which. The places that break it are listed in its test, and the
+list may only get shorter.
+
 | Package            | Role                                                                                                           |
 | ------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`); the Rust source. |

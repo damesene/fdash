@@ -18,7 +18,7 @@ export interface StagedShape {
 
 /** The runtime must stay below this many files (owner target 2026-12-23). */
 export const MAX_FILES = 500;
-/** The staged runtime's budget in bytes (docs/releasing.md "Sizes"). The core may take half of it. */
+/** The staged runtime's budget in bytes (docs/releasing.md "Sizes"). */
 export const MAX_BYTES = 62_000_000;
 /**
  * The budget of the core's executable, 10 percent over the 30.0 MB of the Windows build on 2026-12-24. 12.8 MB of them
