@@ -1,11 +1,15 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { at, type EditOperation, editIntoPadding, editOf, submitOperations } from "../harness/operations.ts";
 import { jobIn, resume, retry, stopped, succeeded } from "../harness/requests.ts";
 import { until } from "../harness/until.ts";
 import type { StopPoint } from "../harness/worker-disk.ts";
+
+const run = promisify(execFile);
 
 const SONGS = ["1.song", "2.song"] as const;
 /** Large enough that it is copied in several pieces. */
@@ -16,6 +20,21 @@ const PADDED = `TAG:a${"\0".repeat(10)}${MUSIC}`;
 const GROWN = `TAG:newa${"\0".repeat(7)}${MUSIC}`;
 /** More file calls than a job makes for both songs. */
 const MANY_CALLS = 400;
+
+/**
+ * Gives the file a time in the last 100 ns of a millisecond, which a number of milliseconds rounds up to the next.
+ * The system does it, because `utimes` of Node sets whole milliseconds on Windows.
+ */
+async function changedAtTheEndOfAMillisecond(file: string) {
+  const time = "2026-12-26T05:42:09.1729999Z";
+  const script = "[IO.File]::SetLastWriteTimeUtc($env:FILE, [DateTime]::Parse($env:TIME).ToUniversalTime())";
+  await (process.platform === "win32"
+    ? run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
+        env: { ...process.env, FILE: file, TIME: time },
+      })
+    : run("touch", ["-d", time, file]));
+  expect((await stat(file, { bigint: true })).mtimeNs % 1_000_000n).toBe(999_900n);
+}
 
 /** The file at the path is the old one or the new one, whole, wherever the job is cut off (ADR-0049). */
 describe("the edit of a file", { timeout: 120_000 }, () => {
@@ -102,7 +121,7 @@ describe("the edit of a file", { timeout: 120_000 }, () => {
         const state = await stateOf(folder);
         expect(["old old", "new old", "new new"], `killed at call ${call}`).toContain(state.join(" "));
         const job = await goOn(id, victim);
-        expect(job.result?.warnings ?? [], `killed at call ${call}`).toEqual([]);
+        expect(job.result?.warnings ?? [], `killed at call ${call}: ${state.join(" ")}`).toEqual([]);
         await expectDone(folder);
       }
       expect(kills).toBeGreaterThan(victim === "worker" ? 20 : 4);
@@ -127,6 +146,17 @@ describe("the edit of a file", { timeout: 120_000 }, () => {
       await expectDone(folder);
     },
   );
+
+  it("goes on with a file that the killed worker did not come to, whatever its time", async () => {
+    const { folder, edits } = await songs();
+    const untouched = join(folder, SONGS[1]);
+    await changedAtTheEndOfAMillisecond(untouched);
+    const again = await editOf(untouched, at("media", `songs${count}`, SONGS[1]), 3, "new title");
+    const id = await killAt([...edits.slice(0, 1), again], { stopAt: SONGS[0] }, "worker");
+    expect(await stateOf(folder)).toEqual(["old", "old"]);
+    expect((await goOn(id ?? "", "worker")).result?.warnings ?? []).toEqual([]);
+    await expectDone(folder);
+  });
 
   it("leaves what somebody made of the file after the kill", async () => {
     const { folder, edits } = await songs();
