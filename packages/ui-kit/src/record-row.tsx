@@ -46,6 +46,9 @@ export function RecordTableRow(props: RecordRowProps) {
     columns.some(({ away }, at) => at > 0 && away === undefined);
   const isSelected = !parts.ticks && row.ticked === true;
   const below = !row.heading ? belowOf(columns, row.cells) : [];
+  const shown = columns.filter(({ away }) => away === undefined);
+  // The field over a cell is as high as the row, so the second line would shine through it.
+  const isUnderField = shown.findIndex((column) => column.id === props.editor?.column) >= props.belowFrom;
   return (
     <div
       id={id}
@@ -82,7 +85,7 @@ export function RecordTableRow(props: RecordRowProps) {
               isAtCursor={isCell && column.id === cursorColumn}
             />
           ))}
-          {below.length === 0 ? null : <Below {...props} cells={below} />}
+          {below.length === 0 || isUnderField ? null : <Below {...props} cells={below} />}
         </>
       )}
       {parts.actions ? <MenuButton {...props} /> : null}

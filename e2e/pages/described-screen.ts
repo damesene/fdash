@@ -98,6 +98,11 @@ export class DescribedScreen {
     return this.table(table).getByRole("gridcell", { name: text, exact: true });
   }
 
+  /** What a row says on its second line, where a column has no place of its own. */
+  below(table: string, row: string, text: string): Locator {
+    return this.row(table, row).getByRole("gridcell", { name: text });
+  }
+
   /** The field over the edited cell of a column. */
   editor(table: string, column: string): Locator {
     return this.table(table).getByRole("textbox", { name: column, exact: true });
