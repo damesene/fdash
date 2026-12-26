@@ -115,9 +115,15 @@ function saved(files: readonly Edited[]): number {
   return sum;
 }
 
+/** Files to say something of once; `label`: what tells them from the other files of their folder. */
+interface Part {
+  readonly files: readonly Edited[];
+  readonly label?: string;
+}
+
 /** The files of a folder, or parts of them that have the same value of one label, when more is said once then. */
-function partsOf(files: readonly Edited[]): readonly (readonly Edited[])[] {
-  let best: readonly (readonly Edited[])[] = [files];
+function partsOf(files: readonly Edited[]): readonly Part[] {
+  let best: readonly Part[] = [{ files }];
   let most = saved(files);
   const labels = new Map<string, number>();
   for (const { changes } of files)
@@ -137,18 +143,20 @@ function partsOf(files: readonly Edited[]): readonly (readonly Edited[])[] {
       else part.push(file);
     }
     const sum = [...parts.values()].reduce((total, part) => total + saved(part), 0);
-    if (sum > most) [best, most] = [[...parts.values()], sum];
+    if (sum > most) [best, most] = [[...parts.values()].map((part) => ({ files: part, label })), sum];
   }
   return best;
 }
 
-function rowsOf(files: readonly Edited[]): readonly PlanRow[] {
+function rowsOf({ files, label }: Part): readonly PlanRow[] {
   const [first] = files;
   if (first === undefined) return [];
   const common = commonOf(files);
   const byCount = new Map<number, PlanChange[]>();
   for (const [change, count] of common.values()) byCount.set(count, [...(byCount.get(count) ?? []), change]);
   const said = new Set([...common.values()].map(([change]) => change.label));
+  // A single file with a value of its own, where the others come in groups: a loose one or a misspelt value.
+  if (files.length === 1 && label !== undefined) said.add(label);
   const isAlike = (file: Edited, notice: PlanNotice) =>
     file.notices.includes(notice) && (notice !== "takesFrom" || file.takesFrom === first.takesFrom);
   const notices = first.notices.filter(

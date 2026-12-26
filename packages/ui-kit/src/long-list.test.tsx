@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LongList } from "./long-list.tsx";
 
@@ -43,6 +43,38 @@ describe("LongList", () => {
     near(1);
     expect(places()).toEqual(all.slice(50));
     expect(screen.getByRole("list", { name: "Steps" })).toBeDefined();
+  });
+
+  it("moves the focus to the same control of the next item with the arrow keys, also into the next block", () => {
+    render(
+      <LongList
+        label="Steps"
+        count={120}
+        renderItem={(index) => (
+          <>
+            <input type="checkbox" aria-label={`Step ${index}`} />
+            {index === 50 ? null : <button type="button">{`More ${index}`}</button>}
+          </>
+        )}
+      />,
+    );
+    const list = () => screen.getByRole("list");
+    const focus = () =>
+      list().ownerDocument.activeElement?.getAttribute("aria-label") ??
+      list().ownerDocument.activeElement?.textContent;
+    const press = (key: string) => fireEvent.keyDown(list().ownerDocument.activeElement ?? list(), { key });
+    act(() => screen.getByRole("button", { name: "More 48" }).focus());
+    press("ArrowDown");
+    expect(focus()).toBe("More 49");
+    press("ArrowDown");
+    // Its only control.
+    expect(focus()).toBe("Step 50");
+    press("ArrowUp");
+    press("ArrowUp");
+    expect(focus()).toBe("Step 48");
+    act(() => screen.getByRole("button", { name: "More 119" }).focus());
+    press("ArrowDown");
+    expect(focus()).toBe("More 119");
   });
 
   it("keeps the block with the focus and those beside it wherever the list is scrolled", () => {

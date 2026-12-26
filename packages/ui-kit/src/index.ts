@@ -21,6 +21,7 @@ export {
   buttonVariants,
 } from "./button.tsx";
 export { buttonArea, buttonsOfPanel } from "./button-rows.ts";
+export { CheckRow, type CheckRowProps } from "./check-row.tsx";
 export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { clicksAfterDrag } from "./clicks-after-drag.ts";
 export { cn } from "./cn.ts";
@@ -68,6 +69,7 @@ export {
   type RowLeading,
 } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
+export { type FilterChip, FilterChips, type FilterChipsProps } from "./filter-chips.tsx";
 export { focusIsFree } from "./focus-return.ts";
 export {
   Checkbox,

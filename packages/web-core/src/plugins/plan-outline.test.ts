@@ -64,6 +64,14 @@ describe("the rows of a plan", () => {
     expect(planRows(plan).at(-1)).toMatchObject({ index: 12, differing: [{ after: "1928" }] });
   });
 
+  it("mark a single file with a value of its own beside whole albums in one folder", () => {
+    const albums = ["One", "Two", "Three"].flatMap((Album) => songs(12, { Album }));
+    const plan = planOf([...albums, edited("tape/x.mp3", { Title: "X", Album: "Tow" })]);
+    const rows = planRows(plan);
+    expect(planFilters(plan, rows)).toEqual([{ id: "differs", count: 1 }]);
+    expect(rows.at(-1)).toMatchObject({ index: 36, differing: [{ after: "Tow" }], own: [{ after: "X" }] });
+  });
+
   it("lose nothing: every change of a file stands in its row or in its group", () => {
     const values = ["a", "b", "c"];
     const operations = Array.from({ length: 200 }, (_, at) =>

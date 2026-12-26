@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface LongListProps {
   /** The accessible name of the list. */
@@ -21,7 +21,7 @@ const MARGIN = "600px 0px";
  * Each item says its place and the length of the list (`aria-posinset`, `aria-setsize`), so a screen reader
  * counts the whole list. A block with the focus and the blocks beside it stay, wherever they are scrolled
  * to, so Tab never skips items not drawn yet, and the last block is always drawn: Shift+Tab from what follows the list reaches its end. The browser's page search finds only
- * what is drawn.
+ * what is drawn. The up and down arrow keys go to the same control of the item above or below.
  */
 export function LongList({ label, count, renderItem }: LongListProps) {
   const list = useRef<HTMLDivElement>(null);
@@ -69,7 +69,7 @@ export function LongList({ label, count, renderItem }: LongListProps) {
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: its children are blocks of items, which an `ol` may not hold.
-    <div ref={list} role="list" aria-label={label}>
+    <div ref={list} role="list" aria-label={label} onKeyDown={moveFocus}>
       {Array.from({ length: blockCount }, (_, block) => {
         const first = block * BLOCK_ITEMS;
         const size = Math.min(BLOCK_ITEMS, count - first);
@@ -102,6 +102,24 @@ export function LongList({ label, count, renderItem }: LongListProps) {
       })}
     </div>
   );
+}
+
+const CONTROLS = "button:not(:disabled), input:not(:disabled)";
+
+/** The arrow keys move the focus between items, except in a field that uses them itself. */
+function moveFocus(event: KeyboardEvent<HTMLElement>): void {
+  const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+  const { target, currentTarget: list } = event;
+  if (step === 0 || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  if (!(target instanceof HTMLElement) || !target.matches("button, input[type=checkbox]")) return;
+  const item = target.closest("[aria-posinset]");
+  const place = Number(item?.getAttribute("aria-posinset"));
+  const beside = list.querySelector(`[aria-posinset="${place + step}"]`);
+  if (item === null || beside === null) return;
+  const controls = [...beside.querySelectorAll<HTMLElement>(CONTROLS)];
+  const at = [...item.querySelectorAll(CONTROLS)].indexOf(target);
+  event.preventDefault();
+  (controls[at] ?? controls.at(-1))?.focus();
 }
 
 /** Whether the focus is in a block or in one beside it. */

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { linkSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { MANY_TUNES_PLAN } from "./many-songs.ts";
 import { WORK_ROOT } from "./run-folders.ts";
 
 /** Invented files: a tag of 32 bytes, then the "music". Their time is fixed, because the plugin does not read them. */
@@ -81,7 +82,7 @@ const MANIFEST = {
   version: "1.0.0",
   api: "^0.6.1",
   entry: { server: "server.js" },
-  activation: ["onCommand:e2e-tags.tag"],
+  activation: ["onCommand:e2e-tags.tag", "onCommand:e2e-tags.many"],
   contributes: {
     commands: [
       {
@@ -90,11 +91,17 @@ const MANIFEST = {
         placements: ["contextMenu"],
         when: "targetExtensions in ['.song']",
       },
+      {
+        id: "e2e-tags.many",
+        title: "Tag many tunes",
+        placements: ["contextMenu"],
+        when: "targetExtensions in ['.tune']",
+      },
     ],
   },
 };
 
-const SERVER = `const plan = ${JSON.stringify(PLAN)};
+const SERVER = `const plans = ${JSON.stringify({ "e2e-tags.tag": PLAN, "e2e-tags.many": MANY_TUNES_PLAN })};
 export default {
   create() {
     return {
@@ -103,7 +110,7 @@ export default {
         activate() {},
         deactivate() {},
       },
-      commands: { invoke: () => ({ tag: "submitPlan", val: plan }) },
+      commands: { invoke: (id) => ({ tag: "submitPlan", val: plans[id] }) },
     };
   },
 };
