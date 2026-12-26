@@ -40,10 +40,12 @@ impl ExecutionState<'_> {
         for (part, (files, first)) in std::mem::take(&mut self.lost_parts) {
             let others = match files {
                 0 | 1 => String::new(),
+                2 => " (and 1 more file)".to_owned(),
                 files => format!(" (and {} more files)", files.saturating_sub(1)),
             };
             let part = part.as_str();
-            let message = format!("The new version of the file has not {part} of the old one{others}");
+            let message =
+                format!("The new version of the file has not {part} of the old one{others}");
             self.warn(&message, &first);
         }
     }

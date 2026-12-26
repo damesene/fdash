@@ -11,6 +11,8 @@
 mod changed_disk;
 mod changed_results;
 mod dependent_operations;
+mod edited_file;
+mod edited_file_local;
 mod fewer_calls;
 mod folder_order;
 mod folder_views;

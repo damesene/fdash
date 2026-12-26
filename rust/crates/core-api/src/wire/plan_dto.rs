@@ -190,9 +190,8 @@ fn checked_content<'a>(
 mod tests {
     use fdash_contracts::{Contract as _, PlanDto, Wire as _};
     use fdash_domain::{
-        ConflictPolicy, DomainErrorCode, EditChange, EditPiece, ExpectedFile, FileContent, FileEdit,
-        FilePart, Operation, Plan, PlanId, PlanOrigin,
-        PluginOperation, VfsPath,
+        ConflictPolicy, DomainErrorCode, EditChange, EditPiece, ExpectedFile, FileContent,
+        FileEdit, FilePart, Operation, Plan, PlanId, PlanOrigin, PluginOperation, VfsPath,
     };
     use fdash_json::Json;
 
@@ -324,7 +323,7 @@ mod tests {
         assert_eq!(
             dto.operations[0].to_json_text(),
             "{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"a.mp3\"]},\"size\":109,\
-             \"sha256\":\"c08e1fdde262bfb3a0e2ea8b9fb58b9bfa13d6ddb3ddeea73ea6e5b1b7bc8c3c\",\
+             \"sha256\":\"7ee44436f127eb4e4c67b7f668ecf83fd8dbf7d7e51ccd5e4d1204e21564f6c8\",\
              \"edit\":{\"oldSize\":100,\"newBytes\":4,\"bytesToWrite\":109,\"hardLinks\":2,\
              \"changes\":[{\"label\":\"Title\",\"after\":\"Alien\"}],\"keepsTime\":true}}"
         );

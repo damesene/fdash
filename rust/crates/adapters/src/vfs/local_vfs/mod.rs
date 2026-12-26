@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, Clock, FileReplacement, FileWriter, ListOptions, OpenedContent, ReadOptions,
-    RenameOptions, WriteOptions,
+    BlockingVfs, ByteReader, Clock, FileReplacement, FileWriter, ListOptions, OpenedContent,
+    ReadOptions, RenameOptions, WriteOptions,
 };
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
 use fdash_os::fs::{Folder, Stats};

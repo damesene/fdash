@@ -14,8 +14,8 @@ use super::new_file::NewFile;
 use super::replacing::MemoryReplacement;
 use super::{InMemoryVfs, STEP, refused};
 use crate::ports::{
-    BlockingVfs, ByteReader, BytesReader, CancelSignal, FileReplacement, FileWriter, ListOptions, OpenedContent,
-    OpenedFile, ReadOptions, RenameOptions, WriteOptions,
+    BlockingVfs, ByteReader, BytesReader, CancelSignal, FileReplacement, FileWriter, ListOptions,
+    OpenedContent, OpenedFile, ReadOptions, RenameOptions, WriteOptions,
 };
 
 const CHUNK: usize = 64 * 1024;

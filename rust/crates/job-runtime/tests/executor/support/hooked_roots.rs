@@ -5,9 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use fdash_application::ports::{
-    BlockingRoots, BlockingVfs, ByteReader, CancelSignal, FileReplacement, FileWriter,
-    ListOptions, NewTime, NotCarried, OpenedContent, OriginalFile, ReadOptions, RenameOptions,
-    WriteOptions,
+    BlockingRoots, BlockingVfs, ByteReader, CancelSignal, FileReplacement, FileWriter, ListOptions,
+    NewTime, NotCarried, OpenedContent, OriginalFile, ReadOptions, RenameOptions, WriteOptions,
 };
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, RootId, VfsPath,
@@ -66,6 +65,7 @@ pub(crate) struct HookedRoots {
     hides_devices: Arc<AtomicBool>,
     knows_same_entries: bool,
     syncs: bool,
+    loses: Option<NotCarried>,
     /// Bytes read from files.
     pub(crate) bytes_read: Arc<AtomicU64>,
 }
@@ -92,6 +92,7 @@ impl HookedRoots {
             hides_devices: Arc::default(),
             knows_same_entries: true,
             syncs: true,
+            loses: None,
             bytes_read: Arc::default(),
         }
     }
@@ -128,6 +129,12 @@ impl HookedRoots {
     /// and in which order, is proved by `step_order`.
     pub(crate) fn without_disk_sync(mut self) -> Self {
         self.syncs = false;
+        self
+    }
+
+    /// No new version of a file takes over `part` of the old one.
+    pub(crate) fn losing(mut self, part: NotCarried) -> Self {
+        self.loses = Some(part);
         self
     }
 
@@ -334,7 +341,9 @@ impl FileReplacement for HookedReplacement {
     ) -> Result<Vec<NotCarried>, DomainError> {
         let partial = self.partial.as_ref().unwrap();
         let seal = || self.inner.seal(time, signal);
-        self.roots.around(Call::Sync, partial, seal)
+        let mut lost = self.roots.around(Call::Sync, partial, seal)?;
+        lost.extend(self.roots.loses);
+        Ok(lost)
     }
 
     fn put_in_place(self: Box<Self>) -> Result<(), DomainError> {

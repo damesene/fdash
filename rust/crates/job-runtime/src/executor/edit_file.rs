@@ -168,7 +168,9 @@ fn reason_of(error: &DomainError) -> &'static str {
             "the system keeps it in a special way (encrypted, or not on this disk)"
         }
         DomainErrorCode::OutsideRoot => "its path leads outside the root",
-        _ if io_reason(error) == Some("changed") => "it, or a file it takes something from, was changed or is gone",
+        _ if io_reason(error) == Some("changed") => {
+            "it, or a file it takes something from, was changed or is gone"
+        }
         _ => "another program uses it",
     }
 }

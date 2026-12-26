@@ -3,8 +3,9 @@
 use fdash_application::ports::JobRepository;
 use fdash_domain::{
     ClipboardMode, ConflictPolicy, DownloadRun, EditChange, EditPiece, ExpectedFile, FileContent,
-    FileEdit, FilePart, Job, JobDraft, JobLabel, JobStatus, Operation, Plan, PlanTemplateDraft, TemplateOperation, TransferDraft, UploadConflictPolicy, UploadFileSpec,
-    UploadRun, create_download_job, create_upload_job,
+    FileEdit, FilePart, Job, JobDraft, JobLabel, JobStatus, Operation, Plan, PlanTemplateDraft,
+    TemplateOperation, TransferDraft, UploadConflictPolicy, UploadFileSpec, UploadRun,
+    create_download_job, create_upload_job,
 };
 
 use crate::folder::json;
@@ -96,7 +97,9 @@ fn an_edit_of_a_file_is_stored_whole() {
         let db = JobDatabase::new();
         let mut job = plan_job("edit");
         let plan = Plan {
-            operations: [edit, plain].map(|edit| Operation::EditFile(edit.into())).into(),
+            operations: [edit, plain]
+                .map(|edit| Operation::EditFile(edit.into()))
+                .into(),
             ..(**job.plan.as_ref().unwrap()).clone()
         };
         job.plan = Some(plan.into());

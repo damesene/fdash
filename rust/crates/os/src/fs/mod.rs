@@ -7,9 +7,9 @@ mod file;
 mod file_time;
 mod item_looks;
 mod link_walk;
-mod not_carried;
 #[cfg(target_os = "linux")]
 mod linux;
+mod not_carried;
 mod resolve_error;
 mod stats;
 #[cfg(windows)]

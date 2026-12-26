@@ -89,7 +89,9 @@ fn a_file_is_held_once_and_not_while_it_is_written() {
 fn is_busy(error: &std::io::Error) -> bool {
     // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION have no kind of their own.
     let codes: &[i32] = if cfg!(windows) { &[32, 33] } else { &[16] };
-    error.raw_os_error().is_some_and(|code| codes.contains(&code))
+    error
+        .raw_os_error()
+        .is_some_and(|code| codes.contains(&code))
 }
 
 #[cfg(windows)]
@@ -227,7 +229,11 @@ mod linux {
         fs::create_dir(&bare).unwrap();
         fs::write(bare.join(OLD), "old").unwrap();
         fs::set_permissions(bare.join(OLD), fs::Permissions::from_mode(0o640)).unwrap();
-        assert!(set_attribute(&bare, "system.posix_acl_default", &access_list()));
+        assert!(set_attribute(
+            &bare,
+            "system.posix_acl_default",
+            &access_list()
+        ));
         assert_eq!(replaced(&bare), []);
         assert_eq!(attribute(&bare.join(OLD), LIST), None);
         let now = fs::metadata(bare.join(OLD)).unwrap().permissions().mode() & 0o7777;

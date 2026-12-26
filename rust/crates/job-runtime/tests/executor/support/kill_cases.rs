@@ -2,7 +2,7 @@
 
 use fdash_domain::{ConflictPolicy, ConflictResolution, Operation};
 
-use super::operations::{copy, delete, mkdir, mv, rename, write};
+use super::operations::{copy, delete, edit, mkdir, mv, rename, write};
 use super::place::Place;
 
 /// A plan of the kill matrix, on the files of [`seed_kill_files`].
@@ -73,8 +73,25 @@ fn overwriting_cases() -> Vec<KillCase> {
     cases.map(overwriting).into()
 }
 
-fn other_cases() -> [KillCase; 11] {
+fn other_cases() -> [KillCase; 13] {
     [
+        KillCase::new(
+            "an edited file that goes to another device",
+            vec![
+                edit("/media/one", "FIRST", TIME + 4, 2, "first of all: "),
+                mv("/media/one", "/backup/one"),
+                rename("/backup/one", "two"),
+            ],
+        ),
+        KillCase::new(
+            "files edited one after another",
+            vec![
+                edit("/media/one", "FIRST", TIME + 4, 5, ""),
+                edit("/media/two", "SECOND", -1_500, 0, "The "),
+                copy("/media/two", "/media/three"),
+                delete("/media/two"),
+            ],
+        ),
         KillCase::new(
             "a folder name taken over by another folder",
             vec![
@@ -166,10 +183,11 @@ fn other_cases() -> [KillCase; 11] {
     ]
 }
 
+const TIME: i64 = 1_700_000_000_000;
+
 /// What stands in the two roots before each plan. On disk the times lie just below their
 /// millisecond; one is before 1970.
 pub(crate) fn seed_kill_files(place: &dyn Place) {
-    const TIME: i64 = 1_700_000_000_000;
     place.put("media", "/one", "FIRST", TIME + 4);
     place.put("media", "/two", "SECOND", -1_500);
     place.put("media", "/Docs/a.txt", "aaaa", TIME + 8);

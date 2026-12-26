@@ -40,11 +40,7 @@ pub(super) fn copy_streams(from: BorrowedHandle<'_>, to: BorrowedHandle<'_>) -> 
     Ok(has_all)
 }
 
-fn copy_stream(
-    from: BorrowedHandle<'_>,
-    to: BorrowedHandle<'_>,
-    name: &OsStr,
-) -> io::Result<bool> {
+fn copy_stream(from: BorrowedHandle<'_>, to: BorrowedHandle<'_>, name: &OsStr) -> io::Result<bool> {
     let open = |file, access, disposition| {
         let share = FILE_SHARE_READ | FILE_SHARE_DELETE;
         let opening = Opening {
@@ -301,7 +297,9 @@ fn in_one_list(attributes: &[Attribute]) -> Vec<u32> {
 mod tests {
     use std::os::windows::io::AsHandle as _;
 
-    use super::{attributes_in, attributes_of, copy_extended_attributes, in_one_list, set_attributes};
+    use super::{
+        attributes_in, attributes_of, copy_extended_attributes, in_one_list, set_attributes,
+    };
 
     #[test]
     fn extended_attributes_go_to_the_new_version() {

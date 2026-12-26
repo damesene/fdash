@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, ByteSource, BytesReader, FileReplacement, FileWriter, ListOptions, OpenedContent,
-    ReadOptions, RenameOptions, VfsProvider, WriteOptions,
+    BlockingVfs, ByteReader, ByteSource, BytesReader, FileReplacement, FileWriter, ListOptions,
+    OpenedContent, ReadOptions, RenameOptions, VfsProvider, WriteOptions,
 };
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, VfsPath,
@@ -96,10 +96,8 @@ impl BlockingVfs for MountedVfs {
 
     fn open_to_replace(&self, path: &VfsPath) -> Result<Box<dyn FileReplacement>, DomainError> {
         let message = "This root is read-only";
-        Err(
-            DomainError::new(DomainErrorCode::RootReadOnly, message)
-                .with_details([("path", path.to_string().into())]),
-        )
+        Err(DomainError::new(DomainErrorCode::RootReadOnly, message)
+            .with_details([("path", path.to_string().into())]))
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

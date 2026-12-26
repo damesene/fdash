@@ -1,7 +1,7 @@
 //! Workers killed around every single change they make: the resumed job must end as if it had never stopped,
 //! with the same files under the same names, and so must a retried one.
 
-use fdash_domain::{ConflictPolicy, ConflictResolution};
+use fdash_domain::{ConflictPolicy, ConflictResolution, JobResult, Operation};
 use fdash_job_runtime::executor::ExecutionStatus;
 
 use crate::support::{
@@ -28,7 +28,15 @@ fn seeded(place: Box<dyn Place>) -> Box<dyn Place> {
 type Setup = fn(&KillCase) -> Box<dyn Place>;
 
 fn job(place: &dyn Place, case: &KillCase) -> KillableJob {
-    KillableJob::new(place, case.operations.clone(), case.policy, case.answer)
+    let mut operations = case.operations.clone();
+    for operation in &mut operations {
+        // The time that the files of this place got.
+        if let Operation::EditFile(edit) = operation {
+            let vfs = place.roots().provider(edit.path.root_id()).unwrap();
+            edit.expected.mtime_ms = vfs.stat(&edit.path).unwrap().mtime_ms;
+        }
+    }
+    KillableJob::new(place, operations, case.policy, case.answer)
 }
 
 /// What an undisturbed job leaves, and how many changes it makes.
@@ -37,6 +45,10 @@ fn undisturbed(setup: Setup, case: &KillCase) -> (Tree, usize) {
     let mut whole = job(&*place, case);
     let outcome = whole.run(None).expect("not killed");
     assert_eq!(outcome.status, ExecutionStatus::Succeeded, "{}", case.name);
+    let is_edit = |operation: &Operation| matches!(operation, Operation::EditFile(_));
+    if case.operations.iter().any(is_edit) {
+        assert_eq!(outcome.result, JobResult::default(), "{}", case.name);
+    }
     (tree_of(&*place.roots()), whole.changes())
 }
 

@@ -56,10 +56,7 @@ pub(super) fn take_access_list(
 
 impl Descriptor {
     /// None where the filesystem has no such thing (FAT).
-    fn of(
-        item: BorrowedHandle<'_>,
-        part: OBJECT_SECURITY_INFORMATION,
-    ) -> io::Result<Option<Self>> {
+    fn of(item: BorrowedHandle<'_>, part: OBJECT_SECURITY_INFORMATION) -> io::Result<Option<Self>> {
         let mut buffer = vec![0_u64; 64];
         loop {
             let size = u32::try_from(size_of_val(buffer.as_slice())).map_err(io::Error::other)?;
@@ -166,7 +163,10 @@ mod tests {
             let (old, new) = (opened(&old), opened(&new));
             let list = |file: &File| Descriptor::of(file.as_handle(), DACL_SECURITY_INFORMATION);
             assert_ne!(list(&old).unwrap(), list(&new).unwrap());
-            assert!(take_access_list(old.as_handle(), new.as_handle()).unwrap(), "{arguments:?}");
+            assert!(
+                take_access_list(old.as_handle(), new.as_handle()).unwrap(),
+                "{arguments:?}"
+            );
             assert_eq!(list(&old).unwrap(), list(&new).unwrap());
             assert!(take_owner(old.as_handle(), new.as_handle()).unwrap());
         }

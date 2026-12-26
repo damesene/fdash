@@ -3,9 +3,7 @@
 use std::io;
 use std::sync::Arc;
 
-use fdash_application::ports::{
-    CancelSignal, FileReplacement, NewTime, NotCarried, OriginalFile,
-};
+use fdash_application::ports::{CancelSignal, FileReplacement, NewTime, NotCarried, OriginalFile};
 use fdash_domain::{DomainError, DomainErrorCode, VfsPath};
 use fdash_os::fs::{FileTime, HeldFile, ItemKind, NewVersion, NotCarried as Lost, Stats};
 use sha2::{Digest as _, Sha256};
@@ -62,7 +60,9 @@ impl LocalVfs {
             return Err(path_error(DomainErrorCode::ValidationError, message, path));
         }
         let old = target
-            .call(&self.disk, DiskUse::Read, |folder, name| folder.hold_file(name))
+            .call(&self.disk, DiskUse::Read, |folder, name| {
+                folder.hold_file(name)
+            })
             .map_err(failed)?;
         let look = |_: &_, _: &_| Ok((old.stats()?, old.is_ordinary()?, old.is_read_only()?));
         let (opened, is_ordinary, is_read_only) = target
@@ -72,7 +72,8 @@ impl LocalVfs {
             return Err(changed_error("The file was replaced meanwhile", path));
         }
         if !is_ordinary {
-            let message = "The system keeps this file in a special way (encrypted, or not on this disk)";
+            let message =
+                "The system keeps this file in a special way (encrypted, or not on this disk)";
             return Err(path_error(DomainErrorCode::Unsupported, message, path));
         }
         Ok(Box::new(LocalReplacement {
@@ -218,7 +219,11 @@ impl FileReplacement for LocalReplacement {
         let is_beside = self.path.parent().is_some() && partial.parent() == self.path.parent();
         let (Some(name), true) = (partial.name(), is_beside) else {
             let message = "A new version is written beside the file";
-            return Err(path_error(DomainErrorCode::ValidationError, message, partial));
+            return Err(path_error(
+                DomainErrorCode::ValidationError,
+                message,
+                partial,
+            ));
         };
         let place = self.target.beside(os_name(name, partial)?);
         let old = self.old()?;
@@ -280,9 +285,11 @@ impl FileReplacement for LocalReplacement {
         }
         let disk = Arc::clone(&self.disk);
         let new = self.new_part()?;
-        let names = [new.place.name.as_os_str(), self.target.name.as_os_str()].map(ToOwned::to_owned);
+        let names =
+            [new.place.name.as_os_str(), self.target.name.as_os_str()].map(ToOwned::to_owned);
         disk.rename([&names[0], &names[1]], || {
-            let renamed = retry_while_held(|| self.rename_new(self.new.as_ref().ok_or_else(ended)?));
+            let renamed =
+                retry_while_held(|| self.rename_new(self.new.as_ref().ok_or_else(ended)?));
             match renamed {
                 // FAT and some network shares replace no file that is open, not even one that only we have
                 // open. So it is let go, and looked at again right before the rename.

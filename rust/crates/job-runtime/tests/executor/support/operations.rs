@@ -1,7 +1,10 @@
 //! Short ways to write a plan.
 
 use fdash_application::testing::test_path;
-use fdash_domain::{EntryName, FileContent, Operation};
+use fdash_domain::{
+    EditPiece, EntryName, ExpectedFile, FileContent, FileEdit, FilePart, Operation,
+};
+use sha2::{Digest as _, Sha256};
 
 pub(crate) fn name(text: &str) -> EntryName {
     EntryName::parse(text).expect("a name")
@@ -41,5 +44,64 @@ pub(crate) fn write(path: &str, content: &str) -> Operation {
     Operation::WriteFile {
         path: test_path(path),
         content: FileContent::new(content.as_bytes()),
+    }
+}
+
+/// The first `replaced` bytes of a file that holds `old` replaced by `new`.
+pub(crate) fn edit_of(
+    path: &str,
+    old: &str,
+    mtime_ms: i64,
+    replaced: usize,
+    new: &str,
+) -> FileEdit {
+    let (gone, kept) = old.split_at(replaced);
+    let expected = ExpectedFile {
+        size: old.len() as u64,
+        mtime_ms,
+        parts: vec![part_of(0, gone)],
+    };
+    let pieces = [
+        EditPiece::New {
+            length: new.len() as u64,
+        },
+        EditPiece::Old {
+            offset: replaced as u64,
+            length: kept.len() as u64,
+        },
+    ];
+    let pieces = pieces.into_iter().filter(|piece| piece.length() > 0);
+    let content = FileContent::new(new.as_bytes());
+    let changes = Vec::new();
+    FileEdit::new(
+        test_path(path),
+        expected,
+        pieces.collect(),
+        content,
+        changes,
+        false,
+    )
+}
+
+pub(crate) fn part_of(offset: u64, bytes: &str) -> FilePart {
+    FilePart {
+        offset,
+        length: bytes.len() as u64,
+        sha256: Sha256::digest(bytes).into(),
+    }
+}
+
+/// [`edit_of`] as an operation.
+pub(crate) fn edit(path: &str, old: &str, mtime_ms: i64, replaced: usize, new: &str) -> Operation {
+    edit_of(path, old, mtime_ms, replaced, new).into_operation()
+}
+
+pub(crate) trait IntoOperation {
+    fn into_operation(self) -> Operation;
+}
+
+impl IntoOperation for FileEdit {
+    fn into_operation(self) -> Operation {
+        Operation::EditFile(Box::new(self))
     }
 }

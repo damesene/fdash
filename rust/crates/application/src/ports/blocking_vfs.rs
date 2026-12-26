@@ -6,7 +6,8 @@ use std::sync::Arc;
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, RootId, VfsPath};
 
 use super::{
-    ByteReader, FileReplacement, FileWriter, ListOptions, OpenedContent, ReadOptions, RenameOptions, WriteOptions,
+    ByteReader, FileReplacement, FileWriter, ListOptions, OpenedContent, ReadOptions,
+    RenameOptions, WriteOptions,
 };
 
 /// Access to the files of one root for code that may wait: the job worker, and the thread pool that

@@ -70,9 +70,7 @@ fn piece_to_dto(piece: &EditPiece) -> dto::WorkerFileEditPiecesItem {
             offset: *offset,
             length: *length,
         }),
-        EditPiece::New { length } => {
-            Dto::New(dto::WorkerFileEditPiecesItemNew { length: *length })
-        }
+        EditPiece::New { length } => Dto::New(dto::WorkerFileEditPiecesItemNew { length: *length }),
         EditPiece::Zeros { length } => {
             Dto::Zeros(dto::WorkerFileEditPiecesItemZeros { length: *length })
         }
@@ -96,7 +94,9 @@ pub(super) fn edit_from_dto(
     content: &FileContent,
 ) -> Result<FileEdit, DomainError> {
     if write_file_digest(content) != write.sha256 {
-        return Err(refused("The new bytes of an edit do not match their digest"));
+        return Err(refused(
+            "The new bytes of an edit do not match their digest",
+        ));
     }
     let pieces = edit.pieces.iter().map(piece_from_dto);
     let changes = summary.changes.iter().map(change_from_dto);
@@ -128,8 +128,14 @@ pub(super) fn edit_from_dto(
 fn change_from_dto(change: &dto::EditChange) -> EditChange {
     EditChange {
         label: change.label.to_string_lossy().into(),
-        before: change.before.as_ref().map(|text| text.to_string_lossy().into()),
-        after: change.after.as_ref().map(|text| text.to_string_lossy().into()),
+        before: change
+            .before
+            .as_ref()
+            .map(|text| text.to_string_lossy().into()),
+        after: change
+            .after
+            .as_ref()
+            .map(|text| text.to_string_lossy().into()),
     }
 }
 
