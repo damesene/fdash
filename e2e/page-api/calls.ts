@@ -24,6 +24,8 @@ async function textUrl({ api }: Opened): Promise<void> {
   const asked = `${url.replace("?", "/lines?")}&encoding=utf-8&line=2`;
   const line = '{"type":"line","line":1,"byte":0,"lines":1}';
   expect(await api.read(asked)).toMatchObject({ status: 200, text: `${line}\n{"type":"end","size":5}\n` });
+  const all = `${url.replace("?", "/matches?")}&encoding=utf-8&query=A&limit=0`;
+  expect(await api.read(all)).toMatchObject({ status: 200 });
   expect(await api.read(url.replace("/fs/text?", "/fs/cap?"))).toMatchObject({ status: 403 });
 }
 

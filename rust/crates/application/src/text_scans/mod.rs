@@ -24,8 +24,8 @@ pub use scan_news::{ScanNews, ScanNewsStream};
 use text_indexes::{FileLines, TextIndexes};
 
 use crate::ports::{
-    OTHER_BEGINNING, PlanPluginsLaunch, SOURCE_CHANGED, ScannedFile, TextEncoding, TextScanEvent,
-    TextScanRequest, TextScanTask, TextScanner,
+    OTHER_BEGINNING, PlanPluginsLaunch, SOURCE_CHANGED, ScannedFile, TextEncoding, TextMatch,
+    TextPart, TextScanEvent, TextScanRequest, TextScanTask, TextScanner, TextSearch,
 };
 
 /// How many scans run at a time in the whole core (ADR-0051, 7).
@@ -39,6 +39,13 @@ pub enum TextAt {
     Byte(u64),
     /// The first line is 1.
     Line(u64),
+}
+
+/// What a search has found, part by part.
+#[derive(Debug)]
+pub(crate) enum FoundText {
+    Matches(Vec<TextMatch>),
+    Parts(Vec<TextPart>),
 }
 
 /// The file a scan is about.
@@ -170,10 +177,45 @@ impl TextScans {
                 watch.has_read(read, of);
                 ControlFlow::Continue(())
             }
-            TextScanEvent::Place { .. } => ControlFlow::Continue(()),
+            _ => ControlFlow::Continue(()),
         })
         .await?;
         if has_counted { Ok(()) } else { Err(broken()) }
+    }
+
+    /// Hands on what a search finds, as it finds it. It counts the lines of the steps it reads whole as well.
+    pub(crate) async fn search(
+        &self,
+        subject: &ScanSubject,
+        search: &TextSearch,
+        watch: &dyn ScanWatch,
+        mut take: impl FnMut(FoundText) + Send,
+    ) -> Result<(), DomainError> {
+        let archive = subject.archive.as_ref();
+        let lines = self.indexes.of(&subject.file, archive, subject.encoding);
+        let of = search.within.end - search.within.start;
+        let mut take = |event| {
+            match event {
+                TextScanEvent::Steps(counted) => lines.record(counted),
+                // It also reads a little around what it searches.
+                TextScanEvent::Progress(read) => watch.has_read(read.min(of), of),
+                TextScanEvent::Matches(matches) => take(FoundText::Matches(matches)),
+                TextScanEvent::Parts(parts) => take(FoundText::Parts(parts)),
+                TextScanEvent::Place { .. } => {}
+            }
+            ControlFlow::Continue(())
+        };
+        let task = || TextScanTask::Matches(search.clone());
+        let mut done = self.scan(subject, &lines, task(), watch, &mut take).await;
+        if reason_is(&done, OTHER_BEGINNING) {
+            // Nothing was found yet. What was known of the smaller file is of another one.
+            lines.forget();
+            done = self.scan(subject, &lines, task(), watch, &mut take).await;
+        }
+        if reason_is(&done, SOURCE_CHANGED) {
+            lines.forget();
+        }
+        done
     }
 
     async fn place(
@@ -260,6 +302,13 @@ async fn turn_of<'lines>(
         let (read, of) = *progress.borrow_and_update();
         watch.has_read(read, of);
     }
+}
+
+fn reason_is<T>(result: &Result<T, DomainError>, expected: &str) -> bool {
+    result
+        .as_ref()
+        .err()
+        .is_some_and(|error| has_reason(error, expected))
 }
 
 fn has_reason(error: &DomainError, expected: &str) -> bool {

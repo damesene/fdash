@@ -31,7 +31,7 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
    - `GET /fs/text/lines?token&encoding&byte=` or `&line=`: the line that holds a byte, or where a line starts.
      Answer `line { line, byte }`, with `lines` (how many there are) once the whole file is counted. A number past the end answers the last line.
    - `GET /fs/text/matches?token&encoding&query&matchCase&from&to&direction&limit`: the places of the first `limit` matches (at
-     most 10,000) as `match { byte, bytes }`. With `limit=0` it counts: `part { byte, matches }` for each part of
+     most 10,000) as `match { byte, bytes }`. With `limit=0` it counts: `part { byte, bytes, matches }` for each part of
      the file that has any.
    - Both may send `waiting`, `progress { read, of }` at most four times a second, and end with `end { size, matches? }` or
      `error`. What fails before the first line is an ordinary error answer.
@@ -76,7 +76,10 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
     always bytes of the file. UTF-8 is searched as it is, and invalid bytes match nothing; the others are decoded part by part. A line ends with a line feed.
 15. **Case** is ignored unless `matchCase` is set, by the simple case folding of Unicode. The query is plain text. The new
     dependency `regex` does the search; its time grows only linearly with the text, so regular expressions can be offered later.
-16. **Matches do not overlap** and are counted from the beginning of the file. `direction=back` finds the last ones before `from`.
+16. **Matches do not overlap** and are counted from the beginning of their line, as no query has a line break: so a search from any
+    place finds the same ones. Only in a line with more than 1 MiB before that place it counts from 1 MiB before it, and a query that overlaps itself
+    (`aa` in `aaaaa`) may be found one letter further. `from` and `to` say where a match has to begin; `direction=back` answers the last ones in
+    between, the very last first.
 17. **Bounds of the answer.** Places are at most `limit`. Counts come for at most 8,192 parts of a file (1 MiB each up to 8 GiB,
     then larger). So 20 million matches make an answer of some hundred KB at most.
 18. **A file that changes during a scan:** size, time and identity are compared at the end. Grown is well, and `end` has the size that was read.

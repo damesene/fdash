@@ -3,6 +3,8 @@ import {
   PluginFileUrlResponseSchema,
   type TextLinesItem,
   TextLinesItemSchema,
+  type TextMatchesItem,
+  TextMatchesItemSchema,
 } from "@fdash-app/contracts";
 import { expect } from "vitest";
 import type { TestedCore } from "./core.ts";
@@ -36,4 +38,26 @@ export async function lineOf(response: Response) {
   if (last?.type !== "end" || found === undefined) throw new Error(`Ended with ${JSON.stringify(last)}`);
   const { type: _, ...line } = found;
   return { ...line, size: last.size };
+}
+
+/** Asks `GET /fs/text/matches`, in UTF-8 and for at most 100 matches unless the question says otherwise. */
+export function askMatches(core: TestedCore, token: string, question: LineQuestion, init?: RequestInit) {
+  const query = encodeQuery({ token, encoding: "utf-8", limit: "100", ...question });
+  return core.request(`/fs/text/matches${query}`, init);
+}
+
+/** What an answer found, without how far it was meanwhile. */
+export async function matchesOf(response: Response) {
+  const text = await response.text();
+  expect(response.status, text).toBe(200);
+  const items: TextMatchesItem[] = text
+    .trimEnd()
+    .split("\n")
+    .map((line) => TextMatchesItemSchema.parse(JSON.parse(line)));
+  const of = <T extends TextMatchesItem["type"]>(type: T) =>
+    items.filter((item): item is Extract<TextMatchesItem, { type: T }> => item.type === type);
+  const [end] = of("end");
+  if (end === undefined) throw new Error(`Ended with ${JSON.stringify(items.at(-1))}`);
+  const parts = of("part").map(({ type: _, ...part }) => part);
+  return { matches: of("match").map(({ byte, bytes }) => [byte, bytes]), parts, end };
 }

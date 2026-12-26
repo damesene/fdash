@@ -182,11 +182,17 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("TextByteRangeSchema", &TEXT_BYTE_RANGE_SCHEMA, rewrite::<TextByteRange>),
     ("TextEncodingSchema", &TEXT_ENCODING_SCHEMA, rewrite::<TextEncodingDto>),
     ("TextLinesItemSchema", &TEXT_LINES_ITEM_SCHEMA, rewrite::<TextLinesItem>),
+    ("TextMatchSchema", &TEXT_MATCH_SCHEMA, rewrite::<TextMatch>),
+    ("TextMatchesItemSchema", &TEXT_MATCHES_ITEM_SCHEMA, rewrite::<TextMatchesItem>),
+    ("TextMatchesSchema", &TEXT_MATCHES_SCHEMA, rewrite::<TextMatches>),
+    ("TextPartSchema", &TEXT_PART_SCHEMA, rewrite::<TextPart>),
+    ("TextPartsSchema", &TEXT_PARTS_SCHEMA, rewrite::<TextParts>),
     ("TextPlaceSchema", &TEXT_PLACE_SCHEMA, rewrite::<TextPlace>),
     ("TextProgressSchema", &TEXT_PROGRESS_SCHEMA, rewrite::<TextProgress>),
     ("TextScanSchema", &TEXT_SCAN_SCHEMA, rewrite::<TextScan>),
     ("TextStepRangeSchema", &TEXT_STEP_RANGE_SCHEMA, rewrite::<TextStepRange>),
     ("TextStepsSchema", &TEXT_STEPS_SCHEMA, rewrite::<TextSteps>),
+    ("TextWantedSchema", &TEXT_WANTED_SCHEMA, rewrite::<TextWanted>),
     ("TimestampSchema", &TIMESTAMP_SCHEMA, rewrite::<Timestamp>),
     ("TransferPlanRequestSchema", &TRANSFER_PLAN_REQUEST_SCHEMA, rewrite::<TransferPlanRequest>),
     ("UploadFileResponseSchema", &UPLOAD_FILE_RESPONSE_SCHEMA, rewrite::<UploadFileResponse>),
@@ -345,6 +351,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("route.FileHintsResponse", &FILE_HINTS_RESPONSE, rewrite::<FileHintsResponse>),
     ("route.RenditionContentQuery", &RENDITION_CONTENT_QUERY, rewrite::<RenditionContentQuery>),
     ("route.TextLinesQuery", &TEXT_LINES_QUERY, rewrite::<TextLinesQuery>),
+    ("route.TextMatchesQuery", &TEXT_MATCHES_QUERY, rewrite::<TextMatchesQuery>),
 ];
 
 /// Patterns that are exported on their own, so perhaps in no schema.

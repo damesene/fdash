@@ -5,12 +5,21 @@ import {
   type FrameRpcMethod,
   type TextLinesItem,
   TextLinesItemSchema,
+  type TextMatchesItem,
+  TextMatchesItemSchema,
 } from "@fdash-app/contracts";
 import { fileAccess } from "./file-access.ts";
 import type { FrameWindow } from "./frame-window.ts";
 import { jsonLines } from "./json-lines.ts";
 import { FrameCallError, type FrameFile, type Params, type Result } from "./page-api.ts";
-import type { PageText, TextLine, TextScanOptions } from "./text-scans.ts";
+import type {
+  PageText,
+  TextLine,
+  TextMatch,
+  TextMatchCount,
+  TextScanOptions,
+  TextSearch,
+} from "./text-scans.ts";
 
 type Call = <M extends FrameRpcMethod>(method: M, params: Params<M>) => Promise<Result<M>>;
 
@@ -52,6 +61,31 @@ export function pageText(
     }
   }
 
+  /** Asks for matches or for their counts; answers the end. */
+  async function find(
+    { query, matchCase, from, to }: TextSearch,
+    wanted: Readonly<Record<string, string | undefined>>,
+    options: TextScanOptions,
+    take: (item: TextMatchesItem) => void,
+  ): Promise<MatchesEnd> {
+    const byte = (at: number | undefined) => (at === undefined ? undefined : String(Math.max(0, at)));
+    const asked = {
+      query,
+      matchCase: matchCase === true ? "true" : undefined,
+      from: byte(from),
+      to: byte(to),
+      ...wanted,
+    };
+    let end: MatchesEnd | undefined;
+    await scan<TextMatchesItem>("matches", asked, options, parsed(TextMatchesItemSchema), (item) => {
+      if (item.type === "match" || item.type === "part") take(item);
+      else if (item.type === "end") end = item;
+      else common(item, options);
+    });
+    if (end === undefined) throw interrupted();
+    return end;
+  }
+
   return {
     lines: async (at, options) => {
       let line: Omit<TextLine, "size"> | undefined;
@@ -66,9 +100,25 @@ export function pageText(
       if (line === undefined || size === undefined) throw interrupted();
       return { ...line, size };
     },
+    matches: async ({ limit, back, ...search }, options) => {
+      const direction = back === true ? "back" : undefined;
+      const matches: TextMatch[] = [];
+      const { size } = await find(search, { limit: String(limit), direction }, options, (item) => {
+        if (item.type === "match") matches.push({ byte: item.byte, bytes: item.bytes });
+      });
+      return { matches, size };
+    },
+    countMatches: async (search, options) => {
+      const parts: TextMatchCount[] = [];
+      const { size, matches } = await find(search, { limit: "0" }, options, (item) => {
+        if (item.type === "part") parts.push({ byte: item.byte, bytes: item.bytes, matches: item.matches });
+      });
+      return { parts, matches: matches ?? 0, size };
+    },
   };
 }
 
+type MatchesEnd = Extract<TextMatchesItem, { type: "end" }>;
 type Common = Extract<TextLinesItem, { type: "waiting" | "progress" | "error" }>;
 
 /** The lines both answers may have: how far the scan is, and why it ended without its answer. */

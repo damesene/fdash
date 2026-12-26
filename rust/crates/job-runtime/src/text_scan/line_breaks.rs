@@ -53,6 +53,11 @@ impl LineBreaks {
         }
     }
 
+    /// The place of the character unit that holds `byte`.
+    pub(super) const fn unit_at(self, byte: u64) -> u64 {
+        byte - byte % self.width() as u64
+    }
+
     const fn width(self) -> usize {
         match self {
             Self::Byte => 1,

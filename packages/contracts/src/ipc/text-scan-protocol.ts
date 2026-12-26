@@ -17,6 +17,16 @@ export const TextByteRangeSchema = z.object({ from: z.int().nonnegative(), to: z
 /** The most ranges of steps one scan counts; the supervisor asks again for the rest. */
 export const MAX_TEXT_STEP_RANGES = 1000;
 
+/** Which matches a search answers. */
+export const TextWantedSchema = z.discriminatedUnion("type", [
+  /** The first ones, in order; answered with `textMatches`. */
+  z.object({ type: z.literal("first"), limit: z.int().positive() }),
+  /** The last ones, the very last first; answered with `textMatches`. */
+  z.object({ type: z.literal("last"), limit: z.int().positive() }),
+  /** How many each part of the file has; answered with `textParts`. */
+  z.object({ type: z.literal("parts"), partBytes: z.int().positive() }),
+]);
+
 /** What a scan of a text file looks for (ADR-0051). */
 export const TextScanSchema = z.discriminatedUnion("type", [
   /** Counts the line breaks of these steps, in this order, and answers them with `textSteps`. */
@@ -34,6 +44,14 @@ export const TextScanSchema = z.discriminatedUnion("type", [
     type: z.literal("lineStart"),
     within: TextByteRangeSchema,
     before: TextByteRangeSchema.optional(),
+  }),
+  /** The matches of a text that begin in `within`. A scan that goes forward answers `textSteps` too. */
+  z.object({
+    type: z.literal("matches"),
+    query: z.string().min(1),
+    matchCase: z.boolean(),
+    within: TextByteRangeSchema,
+    wanted: TextWantedSchema,
   }),
 ]);
 
@@ -57,4 +75,22 @@ export const TextPlaceSchema = z.object({
   type: z.literal("textPlace"),
   breaks: z.int().nonnegative(),
   byte: z.int().nonnegative().optional(),
+});
+
+/** A match in bytes of the file. */
+export const TextMatchSchema = z.object({ byte: z.int().nonnegative(), bytes: z.int().positive() });
+
+/** Matches as they are found, in the order the scan was asked for. */
+export const TextMatchesSchema = z.object({
+  type: z.literal("textMatches"),
+  matches: z.array(TextMatchSchema).min(1).max(1000),
+});
+
+/** How many matches begin in the part of the file that begins at `byte`. */
+export const TextPartSchema = z.object({ byte: z.int().nonnegative(), matches: z.int().positive() });
+
+/** How many matches begin in these parts of the file, in order; those without any are left out. */
+export const TextPartsSchema = z.object({
+  type: z.literal("textParts"),
+  parts: z.array(TextPartSchema).min(1),
 });

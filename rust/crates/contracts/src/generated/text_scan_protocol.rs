@@ -47,6 +47,70 @@ pub static TEXT_BYTE_RANGE_SCHEMA: Schema = Schema::Object { others: OtherFields
     Field { name: "to", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
 ] };
 
+/// `TextMatchSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatch {
+    pub byte: u64,
+    pub bytes: u64,
+}
+
+wire_object!(TextMatch = TEXT_MATCH_SCHEMA, [], {
+    required byte "byte",
+    required bytes "bytes",
+});
+
+pub static TEXT_MATCH_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "byte", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "bytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+] };
+
+/// `TextMatchesSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatches {
+    pub matches: Vec<TextMatch>,
+}
+
+wire_object!(TextMatches = TEXT_MATCHES_SCHEMA, ["type" = Literal::Text("textMatches")], {
+    required matches "matches",
+});
+
+pub static TEXT_MATCHES_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("textMatches")]) },
+    Field { name: "matches", required: true, schema: &Schema::List { item: &TEXT_MATCH_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }, LengthCheck { bound: Bound::Max, limit: 1_000, message: None }] } },
+] };
+
+/// `TextPartSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextPart {
+    pub byte: u64,
+    pub matches: u64,
+}
+
+wire_object!(TextPart = TEXT_PART_SCHEMA, [], {
+    required byte "byte",
+    required matches "matches",
+});
+
+pub static TEXT_PART_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "byte", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "matches", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+] };
+
+/// `TextPartsSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextParts {
+    pub parts: Vec<TextPart>,
+}
+
+wire_object!(TextParts = TEXT_PARTS_SCHEMA, ["type" = Literal::Text("textParts")], {
+    required parts "parts",
+});
+
+pub static TEXT_PARTS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("textParts")]) },
+    Field { name: "parts", required: true, schema: &Schema::List { item: &TEXT_PART_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
+] };
+
 /// `TextPlaceSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextPlace {
@@ -86,14 +150,16 @@ pub enum TextScan {
     Count(TextScanCount),
     Break(TextScanBreak),
     LineStart(TextScanLineStart),
+    Matches(TextScanMatches),
 }
 
-wire_tagged!(TextScan = TEXT_SCAN_SCHEMA, "type", [], [Count: [Literal::Text("count")], Break: [Literal::Text("break")], LineStart: [Literal::Text("lineStart")]]);
+wire_tagged!(TextScan = TEXT_SCAN_SCHEMA, "type", [], [Count: [Literal::Text("count")], Break: [Literal::Text("break")], LineStart: [Literal::Text("lineStart")], Matches: [Literal::Text("matches")]]);
 
 pub static TEXT_SCAN_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("count")], schema: &TEXT_SCAN_COUNT_SCHEMA },
     TaggedOption { values: &[Literal::Text("break")], schema: &TEXT_SCAN_BREAK_SCHEMA },
     TaggedOption { values: &[Literal::Text("lineStart")], schema: &TEXT_SCAN_LINE_START_SCHEMA },
+    TaggedOption { values: &[Literal::Text("matches")], schema: &TEXT_SCAN_MATCHES_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -144,6 +210,29 @@ pub static TEXT_SCAN_LINE_START_SCHEMA: Schema = Schema::Object { others: OtherF
     Field { name: "before", required: false, schema: &TEXT_BYTE_RANGE_SCHEMA },
 ] };
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextScanMatches {
+    pub query: WireText,
+    pub match_case: bool,
+    pub within: TextByteRange,
+    pub wanted: TextWanted,
+}
+
+wire_object!(TextScanMatches = TEXT_SCAN_MATCHES_SCHEMA, ["type" = Literal::Text("matches")], {
+    required query "query",
+    required match_case "matchCase",
+    required within "within",
+    required wanted "wanted",
+});
+
+pub static TEXT_SCAN_MATCHES_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("matches")]) },
+    Field { name: "query", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "matchCase", required: true, schema: &Schema::Bool },
+    Field { name: "within", required: true, schema: &TEXT_BYTE_RANGE_SCHEMA },
+    Field { name: "wanted", required: true, schema: &TEXT_WANTED_SCHEMA },
+] };
+
 /// `TextStepRangeSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextStepRange {
@@ -186,4 +275,62 @@ pub static TEXT_STEPS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dro
     Field { name: "end", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "digest", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "open", required: false, schema: &Schema::Bool },
+] };
+
+/// `TextWantedSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TextWanted {
+    First(TextWantedFirst),
+    Last(TextWantedLast),
+    Parts(TextWantedParts),
+}
+
+wire_tagged!(TextWanted = TEXT_WANTED_SCHEMA, "type", [], [First: [Literal::Text("first")], Last: [Literal::Text("last")], Parts: [Literal::Text("parts")]]);
+
+pub static TEXT_WANTED_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
+    TaggedOption { values: &[Literal::Text("first")], schema: &TEXT_WANTED_FIRST_SCHEMA },
+    TaggedOption { values: &[Literal::Text("last")], schema: &TEXT_WANTED_LAST_SCHEMA },
+    TaggedOption { values: &[Literal::Text("parts")], schema: &TEXT_WANTED_PARTS_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextWantedFirst {
+    pub limit: u64,
+}
+
+wire_object!(TextWantedFirst = TEXT_WANTED_FIRST_SCHEMA, ["type" = Literal::Text("first")], {
+    required limit "limit",
+});
+
+pub static TEXT_WANTED_FIRST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("first")]) },
+    Field { name: "limit", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextWantedLast {
+    pub limit: u64,
+}
+
+wire_object!(TextWantedLast = TEXT_WANTED_LAST_SCHEMA, ["type" = Literal::Text("last")], {
+    required limit "limit",
+});
+
+pub static TEXT_WANTED_LAST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("last")]) },
+    Field { name: "limit", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextWantedParts {
+    pub part_bytes: u64,
+}
+
+wire_object!(TextWantedParts = TEXT_WANTED_PARTS_SCHEMA, ["type" = Literal::Text("parts")], {
+    required part_bytes "partBytes",
+});
+
+pub static TEXT_WANTED_PARTS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("parts")]) },
+    Field { name: "partBytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
 ] };

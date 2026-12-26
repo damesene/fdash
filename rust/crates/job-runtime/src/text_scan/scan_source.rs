@@ -13,6 +13,7 @@ use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, VfsPath};
 use fdash_json::to_integer;
 use sha2::{Digest as _, Sha256};
 
+use super::line_breaks::LineBreaks;
 use crate::executor::Mounts;
 use crate::worker_runtime::JobContext;
 
@@ -92,6 +93,23 @@ impl<'a> ScanSource<'a> {
             ControlFlow::Continue(())
         })?;
         Ok(tail)
+    }
+
+    /// Where the last line break in `range` ends. This reading is not told as progress.
+    pub(super) fn last_break(
+        &mut self,
+        range: Range<u64>,
+        breaks: LineBreaks,
+    ) -> Result<Option<u64>, DomainError> {
+        let mut at = range.start;
+        let mut last = None;
+        self.each_chunk(range, false, |bytes| {
+            let end = breaks.ends(bytes).next_back();
+            last = end.map(|end| at + end as u64).or(last);
+            at += bytes.len() as u64;
+            ControlFlow::Continue(())
+        })?;
+        Ok(last)
     }
 
     /// Reads a range from its start and hands on its bytes, a megabyte at a time, until `take` has enough.

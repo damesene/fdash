@@ -97,8 +97,9 @@ pub use rendition_cache::{CachedRendition, Placeholder, RenditionCache, Renditio
 pub use root_registry::RootRegistry;
 pub use task_spawner::TaskSpawner;
 pub use text_scanner::{
-    CountedSteps, OTHER_BEGINNING, SOURCE_CHANGED, ScannedFile, TextEncoding, TextScanEvent,
-    TextScanEvents, TextScanRequest, TextScanTask, TextScanner, TextTail,
+    CountedSteps, OTHER_BEGINNING, SOURCE_CHANGED, ScannedFile, TextEncoding, TextMatch, TextPart,
+    TextScanEvent, TextScanEvents, TextScanRequest, TextScanTask, TextScanner, TextSearch,
+    TextTail, WantedMatches,
 };
 pub use upload_scheduler::{UploadFileOutcome, UploadFileTicket, UploadScheduler};
 pub use url_signer::UrlSigner;

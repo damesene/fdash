@@ -49,6 +49,43 @@ pub enum TextScanTask {
         within: Range<u64>,
         before: Option<Range<u64>>,
     },
+    /// Reports the `Steps` it reads whole as well.
+    Matches(TextSearch),
+}
+
+/// A search for a text of one line. Matches do not overlap.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextSearch {
+    pub query: String,
+    /// Otherwise case is ignored, by the simple case folding of Unicode.
+    pub match_case: bool,
+    /// Where a match has to begin.
+    pub within: Range<u64>,
+    pub wanted: WantedMatches,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WantedMatches {
+    /// So many of the first ones, in order: `Matches`.
+    First(u64),
+    /// So many of the last ones, the very last first: `Matches`.
+    Last(u64),
+    /// How many begin in each part of the file of so many bytes: `Parts`.
+    Parts { part_bytes: u64 },
+}
+
+/// In bytes of the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextMatch {
+    pub byte: u64,
+    pub bytes: u64,
+}
+
+/// How many matches begin in the part of the file that begins at `byte`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TextPart {
+    pub byte: u64,
+    pub matches: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -87,6 +124,9 @@ pub enum TextScanEvent {
         breaks: u64,
         byte: Option<u64>,
     },
+    Matches(Vec<TextMatch>),
+    /// In order; those without a match are left out.
+    Parts(Vec<TextPart>),
 }
 
 /// `details.reason` of a scan of a file that has other bytes at `tail` than it had: it did not only grow.

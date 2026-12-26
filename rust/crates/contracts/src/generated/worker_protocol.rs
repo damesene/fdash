@@ -1149,12 +1149,14 @@ pub enum WorkerToSupervisor {
     TextProgress(text_scan_protocol::TextProgress),
     TextSteps(text_scan_protocol::TextSteps),
     TextPlace(text_scan_protocol::TextPlace),
+    TextMatches(text_scan_protocol::TextMatches),
+    TextParts(text_scan_protocol::TextParts),
     Log(WorkerToSupervisorLog),
     StoreRequest(WorkerToSupervisorStoreRequest),
     Result(WorkerToSupervisorResult),
 }
 
-wire_tagged!(WorkerToSupervisor = WORKER_TO_SUPERVISOR_SCHEMA, "type", [Ready: WorkerToSupervisorReady, NextRecordedSteps: WorkerToSupervisorNextRecordedSteps], [Heartbeat: [Literal::Text("heartbeat")], Progress: [Literal::Text("progress")], StepStarted: [Literal::Text("stepStarted")], StepsDone: [Literal::Text("stepsDone")], StepsIntended: [Literal::Text("stepsIntended")], Download: [Literal::Text("download")], Question: [Literal::Text("question")], TextProgress: [Literal::Text("textProgress")], TextSteps: [Literal::Text("textSteps")], TextPlace: [Literal::Text("textPlace")], Log: [Literal::Text("log")], StoreRequest: [Literal::Text("storeRequest")], Result: [Literal::Text("result")]]);
+wire_tagged!(WorkerToSupervisor = WORKER_TO_SUPERVISOR_SCHEMA, "type", [Ready: WorkerToSupervisorReady, NextRecordedSteps: WorkerToSupervisorNextRecordedSteps], [Heartbeat: [Literal::Text("heartbeat")], Progress: [Literal::Text("progress")], StepStarted: [Literal::Text("stepStarted")], StepsDone: [Literal::Text("stepsDone")], StepsIntended: [Literal::Text("stepsIntended")], Download: [Literal::Text("download")], Question: [Literal::Text("question")], TextProgress: [Literal::Text("textProgress")], TextSteps: [Literal::Text("textSteps")], TextPlace: [Literal::Text("textPlace")], TextMatches: [Literal::Text("textMatches")], TextParts: [Literal::Text("textParts")], Log: [Literal::Text("log")], StoreRequest: [Literal::Text("storeRequest")], Result: [Literal::Text("result")]]);
 
 pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("ready")], schema: &WORKER_TO_SUPERVISOR_READY_SCHEMA },
@@ -1169,6 +1171,8 @@ pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", o
     TaggedOption { values: &[Literal::Text("textProgress")], schema: &text_scan_protocol::TEXT_PROGRESS_SCHEMA },
     TaggedOption { values: &[Literal::Text("textSteps")], schema: &text_scan_protocol::TEXT_STEPS_SCHEMA },
     TaggedOption { values: &[Literal::Text("textPlace")], schema: &text_scan_protocol::TEXT_PLACE_SCHEMA },
+    TaggedOption { values: &[Literal::Text("textMatches")], schema: &text_scan_protocol::TEXT_MATCHES_SCHEMA },
+    TaggedOption { values: &[Literal::Text("textParts")], schema: &text_scan_protocol::TEXT_PARTS_SCHEMA },
     TaggedOption { values: &[Literal::Text("log")], schema: &WORKER_TO_SUPERVISOR_LOG_SCHEMA },
     TaggedOption { values: &[Literal::Text("storeRequest")], schema: &WORKER_TO_SUPERVISOR_STORE_REQUEST_SCHEMA },
     TaggedOption { values: &[Literal::Text("result")], schema: &WORKER_TO_SUPERVISOR_RESULT_SCHEMA },

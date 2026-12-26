@@ -39,8 +39,39 @@ export const TextLinesItemSchema = z.discriminatedUnion("type", [
   FailedSchema,
 ]);
 
+/** The longest text to search for, in characters. */
+export const TEXT_QUERY_MAX_LENGTH = 1000;
+/** The most matches one answer of `GET /fs/text/matches` has. */
+export const TEXT_MATCHES_MAX = 10_000;
+
+/** One line of the answer of `GET /fs/text/matches`, in which every line is a JSON value. */
+export const TextMatchesItemSchema = z.discriminatedUnion("type", [
+  WaitingSchema,
+  ProgressSchema,
+  /** A match: where it begins, and how many bytes of the file it has. */
+  z.object({ type: z.literal("match"), byte: z.int().nonnegative(), bytes: z.int().positive() }),
+  /**
+   * With `limit=0`: how many matches begin in a part of the file, which begins at `byte` and has `bytes` bytes. Parts come
+   * in order; one without a match does not.
+   */
+  z.object({
+    type: z.literal("part"),
+    byte: z.int().nonnegative(),
+    bytes: z.int().positive(),
+    matches: z.int().positive(),
+  }),
+  /** `size`: the size of the file that was looked at. `matches`: with `limit=0`, how many there are. */
+  z.object({
+    type: z.literal("end"),
+    size: z.int().nonnegative(),
+    matches: z.int().nonnegative().optional(),
+  }),
+  FailedSchema,
+]);
+
 /** What the addresses of the routes that take the token of `pluginTextUrl` begin with. */
 export const TEXT_ROUTES_PATH = "/fs/text";
 
 export type TextEncodingDto = z.infer<typeof TextEncodingSchema>;
 export type TextLinesItem = z.infer<typeof TextLinesItemSchema>;
+export type TextMatchesItem = z.infer<typeof TextMatchesItemSchema>;

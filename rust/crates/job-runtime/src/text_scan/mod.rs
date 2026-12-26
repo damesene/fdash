@@ -1,7 +1,10 @@
 //! Scans a text file for its supervisor (ADR-0051): counts line breaks and finds places. Answers numbers, never text.
 
+mod decoded_text;
+mod found_text;
 mod line_breaks;
 mod scan_source;
+mod search;
 mod step_counter;
 
 use std::collections::HashMap;
@@ -17,6 +20,7 @@ use fdash_domain::{DomainError, DomainErrorCode};
 
 use self::line_breaks::LineBreaks;
 use self::scan_source::ScanSource;
+use self::search::search;
 use self::step_counter::StepCounter;
 use crate::executor::{ExecutionOutcome, ExecutionStatus, Mounts};
 use crate::worker_runtime::{JobContext, PluginJobs};
@@ -63,6 +67,10 @@ fn scan(
             }
             None
         }
+        TextScan::Matches(wanted) => {
+            search(&mut source, wanted, job, context)?;
+            None
+        }
         TextScan::Break(wanted) => {
             let nth = wanted.nth;
             let byte = nth_break(&mut source, &wanted.within, nth, breaks)?;
@@ -101,7 +109,7 @@ fn count_steps(
         counter.take(bytes);
         ControlFlow::Continue(())
     })?;
-    counter.report();
+    counter.finish();
     Ok(())
 }
 

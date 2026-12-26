@@ -21,6 +21,8 @@ import { PlanSchema } from "../plans.ts";
 import { CompiledPluginSchema } from "../plugins/runtime-envelope.ts";
 import {
   ScannedFileSchema,
+  TextMatchesSchema,
+  TextPartsSchema,
   TextPlaceSchema,
   TextProgressSchema,
   TextScanSchema,
@@ -388,6 +390,8 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
   TextProgressSchema,
   TextStepsSchema,
   TextPlaceSchema,
+  TextMatchesSchema,
+  TextPartsSchema,
   z.object({
     type: z.literal("log"),
     level: z.enum(["debug", "info", "warn", "error"]),

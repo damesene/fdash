@@ -224,6 +224,12 @@ pub(crate) fn probe(name: RouteName) -> Probe {
             );
             probe.query(&query.replace('}', r#","encoding":"utf-8","line":"1"}"#))
         }
+        RouteName::TextMatches => {
+            let query = token_query(
+                r#"{"v":1,"p":"FILE","u":"owner","g":"PLUGIN","e":9007199254740991,"k":"text"}"#,
+            );
+            probe.query(&query.replace('}', r#","encoding":"utf-8","query":"a","limit":"0"}"#))
+        }
         RouteName::FileHints => {
             probe.body(r#"{"items":[{"path":{file},"probe":true,"rendition":true}],"edge":128}"#)
         }

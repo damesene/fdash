@@ -106,6 +106,7 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         | RouteName::CapabilityContent
         | RouteName::RenditionContent
         | RouteName::TextLines
+        | RouteName::TextMatches
         | RouteName::Upload
         | RouteName::SendUploadFile
         | RouteName::DownloadJob

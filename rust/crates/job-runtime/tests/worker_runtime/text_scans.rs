@@ -150,3 +150,119 @@ fn says_when_the_file_is_not_the_one_it_was_asked_about() {
     let reason = text(&messages[1], &["error", "details", "reason"]);
     assert_eq!(reason, Some("sourceChanged"));
 }
+
+/// The matches or counts a search reports, `place:number`, and the line breaks it counted meanwhile.
+fn searched(content: &[u8], encoding: &str, scan: &str) -> (String, String) {
+    let messages = scanned(content, encoding, scan, "");
+    assert_eq!(result_of(&messages), ("succeeded", None));
+    let (mut found, mut breaks) = (Vec::new(), Vec::new());
+    for message in &messages {
+        let of = |name| match field(message, &[name]) {
+            Some(Json::List(items)) => items.as_slice(),
+            _ => &[],
+        };
+        let items = |name, number| {
+            let items = of(name).iter();
+            items.map(move |item| {
+                let value = |name| field(item, &[name]).unwrap().to_text();
+                format!("{}:{}", value("byte"), value(number))
+            })
+        };
+        found.extend(items("matches", "bytes"));
+        found.extend(items("parts", "matches"));
+        breaks.extend(of("breaks").iter().map(Json::to_text));
+    }
+    (found.join(" "), breaks.join(" "))
+}
+
+fn search(query: &str, within: (u64, u64), wanted: &str) -> String {
+    let (from, to) = within;
+    format!(
+        r#"{{"type":"matches","query":"{query}","matchCase":false,"within":{{"from":{from},"to":{to}}},"wanted":{wanted}}}"#
+    )
+}
+
+const FIRST: &str = r#"{"type":"first","limit":2}"#;
+const LAST: &str = r#"{"type":"last","limit":2}"#;
+const PARTS: &str = r#"{"type":"parts","partBytes":4}"#;
+
+#[test]
+fn finds_the_first_and_the_last_matches_and_counts_them_by_parts() {
+    let content = b"ab\nAB ab\nxab\n";
+    let find = |within, wanted| searched(content, "utf-8", &search("ab", within, wanted)).0;
+    assert_eq!(find((0, 13), FIRST), "0:2 3:2");
+    assert_eq!(find((1, 13), FIRST), "3:2 6:2");
+    assert_eq!(find((0, 13), LAST), "10:2 6:2");
+    assert_eq!(find((0, 10), LAST), "6:2 3:2");
+    assert_eq!(find((4, 10), LAST), "6:2");
+    assert_eq!(find((0, 13), PARTS), "0:2 4:1 8:1");
+    assert_eq!(find((1, 3), FIRST), "");
+}
+
+#[test]
+fn a_search_counts_the_line_breaks_of_the_steps_it_reads_whole() {
+    let content = b"ab\nAB ab\nxab\n";
+    let breaks = |within, wanted| searched(content, "utf-8", &search("ab", within, wanted)).1;
+    assert_eq!(breaks((0, 13), PARTS), "1 0 1 1");
+    // It begins with the step that holds the start of the line.
+    assert_eq!(breaks((9, 13), PARTS), "1 1");
+}
+
+#[test]
+fn a_search_from_any_place_finds_the_same_matches() {
+    // "aa" does not overlap, counted from the start of the line.
+    let content = b"x\naaaaa\n";
+    let find = |within, wanted| searched(content, "utf-8", &search("aa", within, wanted)).0;
+    assert_eq!(find((0, 8), FIRST), "2:2 4:2");
+    assert_eq!(find((3, 8), FIRST), "4:2");
+    assert_eq!(find((0, 5), LAST), "4:2 2:2");
+}
+
+#[test]
+fn searches_utf_16_in_bytes_of_the_file() {
+    let content = utf16("ž😀Ab\nab", u16::to_le_bytes);
+    let find = |query, wanted| searched(&content, "utf-16le", &search(query, (0, 16), wanted)).0;
+    assert_eq!(find("AB", FIRST), "6:4 12:4");
+    assert_eq!(find("😀a", LAST), "2:6");
+}
+
+#[test]
+fn searches_back_over_more_than_it_reads_at_once() {
+    let line = "0123456789abcdefghijklmnopqrstuvwxyz needle\n";
+    let content = line.repeat(60_000);
+    let size = content.len() as u64;
+    let wanted = r#"{"type":"last","limit":10000}"#;
+    let find = searched(
+        content.as_bytes(),
+        "utf-8",
+        &search("NEEDLE", (0, size), wanted),
+    )
+    .0;
+    let expected: Vec<_> = (50_000..60_000)
+        .rev()
+        .map(|at| format!("{}:6", at * 44 + 37))
+        .collect();
+    assert_eq!(find, expected.join(" "));
+}
+
+#[test]
+fn a_very_long_line_is_searched_too() {
+    let content = format!("{}needle{}", "a".repeat(3_000_000), "b".repeat(2_000_000));
+    let size = content.len() as u64;
+    for wanted in [FIRST, LAST] {
+        let find = searched(
+            content.as_bytes(),
+            "utf-8",
+            &search("needle", (0, size), wanted),
+        )
+        .0;
+        assert_eq!(find, "3000000:6");
+        let find = searched(
+            content.as_bytes(),
+            "utf-8",
+            &search("needle", (2_500_000, size), wanted),
+        )
+        .0;
+        assert_eq!(find, "3000000:6");
+    }
+}

@@ -4,12 +4,13 @@ use std::sync::Arc;
 
 use fdash_application::ports::{
     CountedSteps, IdGenerator as _, KillSignal, LinkEvent, LinkEvents, ManagedProcess, ScannedFile,
-    StartedProcess, TextScanEvent, TextScanEvents, TextScanRequest, TextScanTask, TextScanner,
-    TextTail,
+    StartedProcess, TextMatch, TextPart, TextScanEvent, TextScanEvents, TextScanRequest,
+    TextScanTask, TextScanner, TextTail, WantedMatches,
 };
 use fdash_contracts::{
     self as dto, Contract as _, TextByteRange, TextScan, TextScanBreak, TextScanCount,
-    TextScanLineStart, TextStepRange, TextSteps, Wire as _, WorkerJob, WorkerJobTextScan,
+    TextScanLineStart, TextScanMatches, TextStepRange, TextSteps, TextWanted, TextWantedFirst,
+    TextWantedLast, TextWantedParts, Wire as _, WorkerJob, WorkerJobTextScan,
     WorkerJobTextScanTail, WorkerToSupervisor, WorkerToSupervisorResult,
     WorkerToSupervisorResultStatus,
 };
@@ -146,6 +147,18 @@ impl Scanning {
                     let (breaks, byte) = (place.breaks, place.byte);
                     return Ok(Some(TextScanEvent::Place { breaks, byte }));
                 }
+                WorkerToSupervisor::TextMatches(found) => {
+                    let matches = found.matches.into_iter();
+                    let matches =
+                        matches.map(|dto::TextMatch { byte, bytes }| TextMatch { byte, bytes });
+                    return Ok(Some(TextScanEvent::Matches(matches.collect())));
+                }
+                WorkerToSupervisor::TextParts(found) => {
+                    let parts = found.parts.into_iter();
+                    let parts =
+                        parts.map(|dto::TextPart { byte, matches }| TextPart { byte, matches });
+                    return Ok(Some(TextScanEvent::Parts(parts.collect())));
+                }
                 WorkerToSupervisor::Log(log) => {
                     let fields = log.fields.unwrap_or_default().into_iter();
                     let own = ("scanId".into(), self.id.as_str().into());
@@ -266,6 +279,18 @@ fn task_dto(task: &TextScanTask) -> TextScan {
         TextScanTask::Break { within, nth } => TextScan::Break(TextScanBreak {
             within: bytes(within),
             nth: *nth,
+        }),
+        TextScanTask::Matches(search) => TextScan::Matches(TextScanMatches {
+            query: search.query.as_str().into(),
+            match_case: search.match_case,
+            within: bytes(&search.within),
+            wanted: match search.wanted {
+                WantedMatches::First(limit) => TextWanted::First(TextWantedFirst { limit }),
+                WantedMatches::Last(limit) => TextWanted::Last(TextWantedLast { limit }),
+                WantedMatches::Parts { part_bytes } => {
+                    TextWanted::Parts(TextWantedParts { part_bytes })
+                }
+            },
         }),
         TextScanTask::LineStart { within, before } => TextScan::LineStart(TextScanLineStart {
             within: bytes(within),

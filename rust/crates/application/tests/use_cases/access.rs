@@ -82,6 +82,7 @@ probes! {
     read_content_by_capability,
     create_text_url,
     read_text_lines,
+    read_text_matches,
     list_plugin_settings,
     get_plugin_settings,
     update_plugin_settings,

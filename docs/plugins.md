@@ -745,7 +745,18 @@ const { line, byte, lines, size } = await text.lines(
 );
 ```
 
-A line ends with a line feed. `lines`, the number of all of them, is there once fdash has counted the whole file. The first question reads the file up
+`matches` finds a plain text of one line, at most 1,000 characters, ignoring case unless `matchCase` is set; `countMatches` says how often it is there, in
+all and in each part of the file (1 MiB, larger in a file over 8 GiB):
+
+```ts
+const options = { encoding: "utf-8", signal: stop.signal } as const;
+const next = await text.matches({ query: "error", from: 5_000, limit: 1 }, options);
+const before = await text.matches({ query: "error", to: 5_000, limit: 1, back: true }, options);
+next.matches[0]; // { byte, bytes }: where it begins and how many bytes of the file it has
+const { matches, parts } = await text.countMatches({ query: "error" }, options);
+```
+
+Places are bytes of the file: read what stands there with a range of `fileUrl`. Matches do not overlap, and one answer has at most 10,000. A line ends with a line feed. `lines`, the number of all of them, is there once fdash has counted the whole file. The first question reads the file up
 to that place, later ones take some milliseconds. fdash runs four such scans at a time, so give up what the user no longer waits for. A failure is a
 `FrameCallError`; with `details.reason` `sourceChanged` the file was changed meanwhile: ask again.
 

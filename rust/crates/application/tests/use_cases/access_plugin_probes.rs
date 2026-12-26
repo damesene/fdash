@@ -149,14 +149,30 @@ probe!(CreateTextUrl, |it, owner| Seen::of(
     it.execute(owner, PLUGIN, &test_path(FILE)).await
 ));
 probe!(ReadTextLines, |it, owner| {
-    let fields = [
-        ("g", PLUGIN.into()),
-        ("e", Json::Number(EXPIRES_AT)),
-        ("k", "text".into()),
-    ];
-    let token = token(1.into(), owner, &fields);
+    let token = text_token(owner);
     Seen::of(
         it.execute(&token, TextEncoding::Utf8, TextAt::Line(2))
             .await,
     )
 });
+probe!(ReadTextMatches, |it, owner| {
+    let query = TextQuery {
+        query: "a".to_owned(),
+        match_case: false,
+        from: None,
+        to: None,
+        is_back: false,
+        limit: None,
+    };
+    let token = text_token(owner);
+    Seen::of(it.execute(&token, TextEncoding::Utf8, query).await)
+});
+
+fn text_token(owner: &UserIdentity) -> String {
+    let fields = [
+        ("g", PLUGIN.into()),
+        ("e", Json::Number(EXPIRES_AT)),
+        ("k", "text".into()),
+    ];
+    token(1.into(), owner, &fields)
+}

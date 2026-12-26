@@ -11,8 +11,8 @@ use futures_util::stream;
 use super::Recording;
 use super::recording::lock;
 use crate::ports::{
-    CountedSteps, OTHER_BEGINNING, TextScanEvent, TextScanEvents, TextScanRequest, TextScanTask,
-    TextScanner, TextTail,
+    CountedSteps, OTHER_BEGINNING, TextMatch, TextPart, TextScanEvent, TextScanEvents,
+    TextScanRequest, TextScanTask, TextScanner, TextSearch, TextTail, WantedMatches,
 };
 
 /// Answers from the texts it was given, by the text form of their paths; UTF-8 only. Its digest of a tail is all the
@@ -65,6 +65,7 @@ impl FakeTextScanner {
                 let breaks = *nth;
                 vec![Ok(TextScanEvent::Place { breaks, byte })]
             }
+            TextScanTask::Matches(search) => found_in(text, search),
             TextScanTask::LineStart { within, before } => {
                 let inside = ends(text, within);
                 let before = before.iter().flat_map(|before| ends(text, before)).last();
@@ -91,6 +92,43 @@ impl TextScanner for FakeTextScanner {
             events.boxed()
         }
     }
+}
+
+fn found_in(text: &str, search: &TextSearch) -> Vec<Result<TextScanEvent, DomainError>> {
+    let fold = |text: &str| {
+        if search.match_case {
+            text.to_owned()
+        } else {
+            text.to_ascii_lowercase()
+        }
+    };
+    let text = fold(text);
+    let query = fold(&search.query);
+    let found = text.match_indices(&query);
+    let found = found.map(|(byte, text)| TextMatch {
+        byte: byte as u64,
+        bytes: text.len() as u64,
+    });
+    let found = found.filter(|found| search.within.contains(&found.byte));
+    let matches: Vec<_> = match search.wanted {
+        WantedMatches::First(limit) => found.take(position(limit)).collect(),
+        WantedMatches::Last(limit) => {
+            let all: Vec<_> = found.collect();
+            all.into_iter().rev().take(position(limit)).collect()
+        }
+        WantedMatches::Parts { part_bytes } => {
+            let mut parts: Vec<TextPart> = Vec::new();
+            for found in found {
+                let byte = found.byte - found.byte % part_bytes;
+                match parts.last_mut().filter(|last| last.byte == byte) {
+                    Some(last) => last.matches += 1,
+                    None => parts.push(TextPart { byte, matches: 1 }),
+                }
+            }
+            return vec![Ok(TextScanEvent::Parts(parts))];
+        }
+    };
+    vec![Ok(TextScanEvent::Matches(matches))]
 }
 
 fn counted(text: &str, step: u64, step_bytes: u64) -> CountedSteps {

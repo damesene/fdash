@@ -74,8 +74,15 @@ impl<'a> StepCounter<'a> {
         }
     }
 
+    /// Reports the last steps, when what was read ends with one of them.
+    pub(super) fn finish(&mut self) {
+        if self.at.is_multiple_of(self.step_bytes) || self.at == self.size {
+            self.report();
+        }
+    }
+
     /// Reports the steps that were read whole and not reported yet.
-    pub(super) fn report(&mut self) {
+    fn report(&mut self) {
         if self.counted.is_empty() {
             return;
         }

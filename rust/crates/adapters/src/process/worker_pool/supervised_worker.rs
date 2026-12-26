@@ -260,7 +260,9 @@ impl SupervisedWorker {
             }
             WorkerToSupervisor::TextProgress(_)
             | WorkerToSupervisor::TextSteps(_)
-            | WorkerToSupervisor::TextPlace(_) => {
+            | WorkerToSupervisor::TextPlace(_)
+            | WorkerToSupervisor::TextMatches(_)
+            | WorkerToSupervisor::TextParts(_) => {
                 return Err(protocol_error("A job sent what only a scan reports"));
             }
         }

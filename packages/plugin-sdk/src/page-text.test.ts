@@ -82,6 +82,37 @@ describe("pageText", () => {
     expect(cancelled()).toBe(1);
   });
 
+  it("answers matches, forward and back", async () => {
+    const end = '{"type":"end","size":50}\n';
+    const { text, asked } = textOf([
+      { chunks: [`{"type":"match","byte":3,"bytes":2}\n{"type":"match","byte":9,"bytes":2}\n${end}`] },
+      { chunks: [end] },
+    ]);
+    const found = await text.matches({ query: "a &", limit: 2, from: 3 }, UTF8);
+    expect(found).toEqual({
+      matches: [
+        { byte: 3, bytes: 2 },
+        { byte: 9, bytes: 2 },
+      ],
+      size: 50,
+    });
+    const search = { query: "a", limit: 1, to: 3, back: true, matchCase: true };
+    expect(await text.matches(search, UTF8)).toEqual({ matches: [], size: 50 });
+    expect(asked.map((url) => url.replace(/^.*token=t1&/, ""))).toEqual([
+      "query=a%20%26&from=3&limit=2&encoding=utf-8",
+      "query=a&matchCase=true&to=3&limit=1&direction=back&encoding=utf-8",
+    ]);
+  });
+
+  it("counts matches part by part", async () => {
+    const part = { byte: 0, bytes: 10, matches: 7 };
+    const { text, asked } = textOf([
+      { chunks: [`${JSON.stringify({ type: "part", ...part })}\n{"type":"end","size":50,"matches":7}\n`] },
+    ]);
+    expect(await text.countMatches({ query: "a" }, UTF8)).toEqual({ parts: [part], matches: 7, size: 50 });
+    expect(asked[0]).toContain("/matches?token=t1&query=a&limit=0&");
+  });
+
   it("rejects an answer that was cut off or is of another shape", async () => {
     const { text } = textOf([
       { chunks: ['{"type":"line","line":1,"byte":0}\n'] },

@@ -4,6 +4,10 @@
 use crate::schema::{Bound, Field, Literal, NumberCheck, OtherFields, Schema, TaggedOption};
 use super::common;
 
+pub const TEXT_MATCHES_MAX: u64 = 10_000;
+
+pub const TEXT_QUERY_MAX_LENGTH: u64 = 1_000;
+
 pub const TEXT_ROUTES_PATH: &str = "/fs/text";
 
 wire_values!(
@@ -107,6 +111,122 @@ wire_object!(TextLinesItemError = TEXT_LINES_ITEM_ERROR_SCHEMA, ["type" = Litera
 });
 
 pub static TEXT_LINES_ITEM_ERROR_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("error")]) },
+    Field { name: "error", required: true, schema: &common::ERROR_BODY_SCHEMA },
+] };
+
+/// `TextMatchesItemSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TextMatchesItem {
+    Waiting,
+    Progress(TextMatchesItemProgress),
+    Match(TextMatchesItemMatch),
+    Part(TextMatchesItemPart),
+    End(TextMatchesItemEnd),
+    Error(TextMatchesItemError),
+}
+
+wire_tagged!(TextMatchesItem = TEXT_MATCHES_ITEM_SCHEMA, "type", [Waiting: TextMatchesItemWaiting], [Progress: [Literal::Text("progress")], Match: [Literal::Text("match")], Part: [Literal::Text("part")], End: [Literal::Text("end")], Error: [Literal::Text("error")]]);
+
+pub static TEXT_MATCHES_ITEM_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
+    TaggedOption { values: &[Literal::Text("waiting")], schema: &TEXT_MATCHES_ITEM_WAITING_SCHEMA },
+    TaggedOption { values: &[Literal::Text("progress")], schema: &TEXT_MATCHES_ITEM_PROGRESS_SCHEMA },
+    TaggedOption { values: &[Literal::Text("match")], schema: &TEXT_MATCHES_ITEM_MATCH_SCHEMA },
+    TaggedOption { values: &[Literal::Text("part")], schema: &TEXT_MATCHES_ITEM_PART_SCHEMA },
+    TaggedOption { values: &[Literal::Text("end")], schema: &TEXT_MATCHES_ITEM_END_SCHEMA },
+    TaggedOption { values: &[Literal::Text("error")], schema: &TEXT_MATCHES_ITEM_ERROR_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatchesItemWaiting {}
+
+wire_empty!(TextMatchesItemWaiting = TEXT_MATCHES_ITEM_WAITING_SCHEMA, ["type" = Literal::Text("waiting")]);
+
+pub static TEXT_MATCHES_ITEM_WAITING_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("waiting")]) },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatchesItemProgress {
+    pub read: u64,
+    pub of: u64,
+}
+
+wire_object!(TextMatchesItemProgress = TEXT_MATCHES_ITEM_PROGRESS_SCHEMA, ["type" = Literal::Text("progress")], {
+    required read "read",
+    required of "of",
+});
+
+pub static TEXT_MATCHES_ITEM_PROGRESS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("progress")]) },
+    Field { name: "read", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "of", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatchesItemMatch {
+    pub byte: u64,
+    pub bytes: u64,
+}
+
+wire_object!(TextMatchesItemMatch = TEXT_MATCHES_ITEM_MATCH_SCHEMA, ["type" = Literal::Text("match")], {
+    required byte "byte",
+    required bytes "bytes",
+});
+
+pub static TEXT_MATCHES_ITEM_MATCH_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("match")]) },
+    Field { name: "byte", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "bytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatchesItemPart {
+    pub byte: u64,
+    pub bytes: u64,
+    pub matches: u64,
+}
+
+wire_object!(TextMatchesItemPart = TEXT_MATCHES_ITEM_PART_SCHEMA, ["type" = Literal::Text("part")], {
+    required byte "byte",
+    required bytes "bytes",
+    required matches "matches",
+});
+
+pub static TEXT_MATCHES_ITEM_PART_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("part")]) },
+    Field { name: "byte", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "bytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+    Field { name: "matches", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatchesItemEnd {
+    pub size: u64,
+    pub matches: Option<u64>,
+}
+
+wire_object!(TextMatchesItemEnd = TEXT_MATCHES_ITEM_END_SCHEMA, ["type" = Literal::Text("end")], {
+    required size "size",
+    optional matches "matches",
+});
+
+pub static TEXT_MATCHES_ITEM_END_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("end")]) },
+    Field { name: "size", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "matches", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMatchesItemError {
+    pub error: common::ErrorBody,
+}
+
+wire_object!(TextMatchesItemError = TEXT_MATCHES_ITEM_ERROR_SCHEMA, ["type" = Literal::Text("error")], {
+    required error "error",
+});
+
+pub static TEXT_MATCHES_ITEM_ERROR_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("error")]) },
     Field { name: "error", required: true, schema: &common::ERROR_BODY_SCHEMA },
 ] };

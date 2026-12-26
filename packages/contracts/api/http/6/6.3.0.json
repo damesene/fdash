@@ -80,6 +80,7 @@
       "GET /fs/rendition": "a question, answers bytes, identity none",
       "GET /plugins/:id/text-url": "a question, answers JSON",
       "GET /fs/text/lines": "a question, answers JSON lines, identity none",
+      "GET /fs/text/matches": "a question, answers JSON lines, identity none",
       "GET /system/restart": "a question, answers JSON",
       "POST /system/restart": "a change, answers JSON",
       "DELETE /system/restart": "a change, answers JSON",
@@ -533,6 +534,46 @@
         },
         "required": ["token", "encoding"]
       },
+      "GET /fs/text/matches, query": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 65536,
+            "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"
+          },
+          "encoding": {
+            "$ref": "#/types/TextEncoding"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "pattern": "^[^\\r\\n]+$"
+          },
+          "matchCase": {
+            "type": "string",
+            "enum": ["true", "false"]
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,14})$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,14})$"
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["forward", "back"]
+          },
+          "limit": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,4})$"
+          }
+        },
+        "required": ["token", "encoding", "query", "limit"]
+      },
       "POST /system/restart, body": {
         "$ref": "#/types/RestartRequest"
       },
@@ -822,6 +863,9 @@
       },
       "GET /fs/text/lines, each line of the answer": {
         "$ref": "#/types/TextLinesItem"
+      },
+      "GET /fs/text/matches, each line of the answer": {
+        "$ref": "#/types/TextMatchesItem"
       },
       "GET /system/restart, answer": {
         "$ref": "#/types/RestartState"
@@ -4756,6 +4800,118 @@
                 "const": "end"
               },
               "size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["type", "size"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "error"
+              },
+              "error": {
+                "$ref": "#/types/ErrorBody"
+              }
+            },
+            "required": ["type", "error"]
+          }
+        ]
+      },
+      "TextMatchesItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "waiting"
+              }
+            },
+            "required": ["type"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "progress"
+              },
+              "read": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "of": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["type", "read", "of"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "match"
+              },
+              "byte": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "bytes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["type", "byte", "bytes"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "part"
+              },
+              "byte": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "bytes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "matches": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["type", "byte", "bytes", "matches"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "end"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "matches": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991

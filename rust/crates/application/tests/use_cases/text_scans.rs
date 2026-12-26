@@ -1,10 +1,14 @@
 //! The scans of a text file that a plugin page asks for by its token.
 
+use std::num::NonZeroU64;
+
 use fdash_application::plugins::PluginFileAccess;
-use fdash_application::ports::TextEncoding;
+use fdash_application::ports::{TextEncoding, TextMatch, TextScanTask, WantedMatches};
 use fdash_application::testing::{FixedAccessPolicy, TestCore, test_path as p};
 use fdash_application::text_scans::{FoundLine, ScanNews, TextAt};
-use fdash_application::use_cases::{FILE_URL_SECONDS, FileUrlGrant, TextLineFound};
+use fdash_application::use_cases::{
+    FILE_URL_SECONDS, FileUrlGrant, TextFinding, TextLineFound, TextQuery,
+};
 use fdash_domain::{DomainError, DomainErrorCode};
 use futures_util::StreamExt as _;
 
@@ -93,5 +97,88 @@ fn a_disabled_plugin_starts_no_scan() {
     let token = test.text_url("text", "/media/docs/a.txt").unwrap().token;
     test.disable("text");
     assert_eq!(code(&test.line(&token, TextAt::Line(2))), REFUSED);
+    assert!(test.core.text_scanner.requests.all().is_empty());
+}
+
+fn query(text: &str) -> TextQuery {
+    TextQuery {
+        query: text.to_owned(),
+        match_case: false,
+        from: None,
+        to: None,
+        is_back: false,
+        limit: NonZeroU64::new(10),
+    }
+}
+
+impl PluginCore {
+    /// What a search in the file finds, as its answer says it.
+    fn find(&self, query: TextQuery) -> Vec<TextFinding> {
+        let token = self.text_url("text", "/media/docs/a.txt").unwrap().token;
+        let read = &self.use_cases.read_text_matches;
+        self.run(async {
+            let news = read.execute(&token, TextEncoding::Utf8, query).await;
+            let news: Vec<_> = news.unwrap().collect().await;
+            news.into_iter()
+                .filter_map(|news| match news.unwrap() {
+                    ScanNews::Found(found) => Some(found),
+                    _ => None,
+                })
+                .collect()
+        })
+    }
+}
+
+const fn found(byte: u64, bytes: u64) -> TextFinding {
+    TextFinding::Match(TextMatch { byte, bytes })
+}
+
+const fn end(matches: Option<u64>) -> TextFinding {
+    TextFinding::End { size: 13, matches }
+}
+
+#[test]
+fn searches_between_two_places_forward_and_back() {
+    let test = setup();
+    assert_eq!(test.find(query("T")), [found(4, 1), found(8, 1), end(None)]);
+    let back = TextQuery {
+        is_back: true,
+        to: Some(8),
+        ..query("t")
+    };
+    assert_eq!(test.find(back), [found(4, 1), end(None)]);
+    let requests = test.core.text_scanner.requests.all();
+    let within = &requests.last().unwrap().task;
+    let TextScanTask::Matches(search) = within else {
+        panic!("Not a search: {within:?}");
+    };
+    assert_eq!(
+        (search.within.clone(), search.wanted),
+        (0..8, WantedMatches::Last(10))
+    );
+}
+
+#[test]
+fn counts_the_matches_of_the_whole_file() {
+    let count = TextQuery {
+        limit: None,
+        ..query("e")
+    };
+    let part = TextFinding::Part {
+        byte: 0,
+        bytes: 13,
+        matches: 3,
+    };
+    assert_eq!(setup().find(count), [part, end(Some(3))]);
+}
+
+#[test]
+fn a_search_past_the_end_needs_no_scan() {
+    let test = setup();
+    let past = TextQuery {
+        from: Some(100),
+        ..query("e")
+    };
+    assert_eq!(test.find(past), [end(None)]);
     assert!(test.core.text_scanner.requests.all().is_empty());
 }
