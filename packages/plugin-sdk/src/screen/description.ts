@@ -20,7 +20,7 @@ import {
 
 /** What outlives the single drawing: how presses go, and what the user interface wants of tables. */
 export interface Known
-  extends Pick<Describer, "pressState" | "refusal" | "window" | "sort" | "sorter" | "nameOf"> {
+  extends Pick<Describer, "pressState" | "refusal" | "window" | "sort" | "sorter" | "nameOf" | "isClosing"> {
   /** What stands above everything: until it is over, or until the user puts it away. */
   readonly banners: readonly TopBanner[];
 }
@@ -120,6 +120,10 @@ export class Description implements Describer {
 
   refusal(label: string, value: string, id: string, row?: string, column?: string) {
     return this.#known.refusal(this.#identity("field", label, id, row), value, id, row, column);
+  }
+
+  isClosing(id: string): boolean {
+    return this.#known.isClosing(id);
   }
 
   /** With another one of these an element is another element, although it stands at the same place. */

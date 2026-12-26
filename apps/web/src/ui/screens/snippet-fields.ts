@@ -1,3 +1,5 @@
+import type { TypedAt } from "@fdash-app/web-core";
+
 type TextControl = HTMLInputElement | HTMLTextAreaElement;
 
 /** The fields of a screen that snippets are written into: the one the user was in last, else the first. */
@@ -24,11 +26,15 @@ export class SnippetFields {
 }
 
 /** Puts a text where the caret is and leaves the caret behind it. `change` takes the new value of the field. */
-export function insertAtCaret(control: TextControl, text: string, change: (value: string) => void): void {
+export function insertAtCaret(
+  control: TextControl,
+  text: string,
+  change: (value: string, at: TypedAt) => void,
+): void {
   const { value } = control;
   const from = control.selectionStart ?? value.length;
   const to = control.selectionEnd ?? from;
-  change(value.slice(0, from) + text + value.slice(to));
+  change(value.slice(0, from) + text + value.slice(to), { from, caret: from + text.length });
   control.focus();
   control.setSelectionRange(from + text.length, from + text.length);
 }

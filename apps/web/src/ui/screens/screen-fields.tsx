@@ -13,8 +13,9 @@ import {
 import { buttonOfEnter, elementOf, type ScreenView } from "@fdash-app/web-core";
 import { type KeyboardEvent, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { draftProblemText } from "./draft-problem.ts";
+import { draftProblemText } from "../../features/screens/draft-problem.ts";
 import { type Drawn, useDrawing } from "./drawing.ts";
+import { useTypedAt } from "./use-typed-at.ts";
 
 /** What stands in a field: what the user typed until the plugin has answered it, else the plugin's value. */
 const shownValue = <V extends string | boolean>(view: ScreenView, element: { id: string; value: V }): V =>
@@ -28,10 +29,16 @@ function useError({ id, error }: { readonly id: string; readonly error?: string 
 
 export function ScreenTextField({ element }: Drawn<ScreenElementOf<"textField">>) {
   const { id, kind, label, snippets: takesSnippets } = element;
-  const { view, session, press, snippets } = useDrawing();
+  const { view, session, typing, press, snippets } = useDrawing();
   const { t } = useTranslation();
   const error = useError(element);
   const control = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const place = useTypedAt({
+    control,
+    id,
+    isMultiline: element.multiline === true,
+    draft: view.drafts.get(id),
+  });
   const isTarget = takesSnippets !== undefined;
   const made = useCallback(
     (made: HTMLInputElement | HTMLTextAreaElement | null) => {
@@ -68,8 +75,9 @@ export function ScreenTextField({ element }: Drawn<ScreenElementOf<"textField">>
     ref: made,
     value: shownValue(view, element),
     disabled: element.disabled === true,
-    onChange: ({ target }: { readonly target: { readonly value: string } }) =>
-      session()?.change(id, target.value),
+    onChange: ({ target }: { readonly target: HTMLInputElement | HTMLTextAreaElement }) =>
+      typing()?.change(id, target.value, place.typedAt(target)),
+    onSelect: place.onSelect,
     onFocus: () => snippets.entered(id),
     onKeyDown,
     ...(placeholder === undefined ? {} : { placeholder }),
@@ -103,7 +111,7 @@ export function ScreenTextField({ element }: Drawn<ScreenElementOf<"textField">>
 }
 
 export function ScreenCheckbox({ element }: Drawn<ScreenElementOf<"checkbox">>) {
-  const { view, session } = useDrawing();
+  const { view, typing } = useDrawing();
   return (
     <DescribedField label={element.label} info={element.info} error={useError(element)} labelled="own">
       {() => (
@@ -111,7 +119,7 @@ export function ScreenCheckbox({ element }: Drawn<ScreenElementOf<"checkbox">>) 
           label={element.label}
           checked={shownValue(view, element)}
           disabled={element.disabled === true}
-          onCheckedChange={(checked) => session()?.change(element.id, checked)}
+          onCheckedChange={(checked) => typing()?.change(element.id, checked)}
         />
       )}
     </DescribedField>
@@ -119,7 +127,7 @@ export function ScreenCheckbox({ element }: Drawn<ScreenElementOf<"checkbox">>) 
 }
 
 export function ScreenSelect({ element }: Drawn<ScreenElementOf<"select">>) {
-  const { view, session } = useDrawing();
+  const { view, typing } = useDrawing();
   const value = shownValue(view, element);
   const isKnown = element.options.some(({ key }) => key === value);
   return (
@@ -129,7 +137,7 @@ export function ScreenSelect({ element }: Drawn<ScreenElementOf<"select">>) {
           {...described}
           value={value}
           disabled={element.disabled === true}
-          onChange={(event) => session()?.change(element.id, event.target.value)}
+          onChange={(event) => typing()?.change(element.id, event.target.value)}
         >
           {isKnown ? null : <option value={value} />}
           {element.options.map(({ key, label }) => (
@@ -145,7 +153,7 @@ export function ScreenSelect({ element }: Drawn<ScreenElementOf<"select">>) {
 
 export function ScreenFilter({ element }: Drawn<ScreenElementOf<"filter">>) {
   const { i18n } = useTranslation();
-  const { view, session } = useDrawing();
+  const { view, typing } = useDrawing();
   return (
     <FilterBar
       label={element.label}
@@ -157,7 +165,7 @@ export function ScreenFilter({ element }: Drawn<ScreenElementOf<"filter">>) {
         ...(count === undefined ? {} : { count: count.toLocaleString(i18n.language) }),
         ...(tone === undefined ? {} : { tone }),
       }))}
-      onSelect={(key) => session()?.change(element.id, key)}
+      onSelect={(key) => typing()?.change(element.id, key)}
     />
   );
 }

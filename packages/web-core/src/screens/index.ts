@@ -21,6 +21,7 @@ export {
   type ScreenCellPlace,
   textProblem,
 } from "./drafts.ts";
+export { drawnName } from "./field-places.ts";
 export type { ScreenNews, ScreenNotice } from "./notices.ts";
 export { OpenScreens, type ScreenPreview, type ScreenTab } from "./open-screens.ts";
 export { detailsBorder, fitting, isNarrowTable, standBeside } from "./room.ts";
@@ -43,3 +44,4 @@ export {
 } from "./table-keys.ts";
 export { pastedCells, type RowClick, rowClick } from "./table-selection.ts";
 export type { TableView } from "./table-view.ts";
+export type { TypedAt } from "./typed-ahead.ts";

@@ -987,8 +987,11 @@ ui.table("Contacts", contacts, {
 - **Details of a row**: put the table into `ui.split([table], current && { key: current.id, title, parts, open, onClose })` and set `current` in `onCursor`. Set `open` only in
   `onOpen`, and back to `false` in `onClose`: with little room the details cover the list, and moving the cursor should not do that.
 - **`key` says which record the details are of**: the key of the row, or the keys of all rows they are of (`chosen.map(({ id }) => id)`, in any order). What
-  was typed for one record then never goes into another one; when it comes too late for its own, fdash says so with the text. Fields of a record in a
-  dialog or in the screen itself need the same: put them into `ui.step(record.id, parts)` when the record can change under the user.
+  is typed before the details of the next row are here goes into that row once they are; what comes too late for its own record never goes into
+  another one, and fdash says so with the text. Set what `key` is made of at once in `onCursor` and `onSelect`, before any `await`.
+- **`key` must not contain what is edited.** A file whose name the user types keeps its path as it was read, not as it will be: with a new `key` after each letter
+  the fields are those of another record, so the user is thrown out of them. The log of the plugin warns when typing changes `key`. The same goes for `rowKey`.
+- Fields of a record in a dialog or in the screen itself need the same: put them into `ui.step(record.id, parts)` when the record can change under the user.
 - What a table costs was measured with 100,000 rows sorted by a column: about 430 ms for the first sort, then 20 to 45 ms for a step of the user. Rows that
   come from a new array each time are compared again, so keep them in a variable.
 - When the user answers a row and it no longer fits the filter, leave it there until they choose the filter again. A row that jumps away under

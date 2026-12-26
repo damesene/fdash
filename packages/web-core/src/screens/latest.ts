@@ -24,6 +24,11 @@ export class Latest<Value> {
     return flight !== undefined && (flight.n > answers || flight.held !== undefined);
   }
 
+  /** Whether anything waits for its answer. */
+  get isBusy(): boolean {
+    return this.#flights.size > 0;
+  }
+
   isWaiting(key: string): boolean {
     return this.#flights.has(key);
   }

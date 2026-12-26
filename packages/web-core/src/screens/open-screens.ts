@@ -25,6 +25,8 @@ export class OpenScreens {
   readonly #open: (tab: ScreenTab) => ScreenClient;
   readonly #listeners = new Set<() => void>();
   #clients: ReadonlyMap<string, { readonly screen: ScreenOption; readonly client: ScreenClient }> = new Map();
+  /** Those of closed tabs, as long as something typed in them waits for its answer. */
+  #closing: readonly ScreenClient[] = [];
   #jobs: readonly JobDto[] = [];
   #preview: ScreenPreview | null = null;
 
@@ -46,6 +48,7 @@ export class OpenScreens {
       const now = tabs.find((tab) => tab.tabId === tabId)?.screen;
       if (now?.id === screen.id && now.pluginVersion === screen.pluginVersion) continue;
       client.close();
+      this.#closing = [...this.#closing, client].filter(({ isFinished }) => !isFinished);
       kept.delete(tabId);
     }
     for (const tab of tabs) {
@@ -91,6 +94,23 @@ export class OpenScreens {
   /** Told to all of them: a screen passes over a plan that it does not wait for. */
   planChanged(planId: string, state: PlanState): void {
     for (const { client } of this.#clients.values()) client.planChanged(planId, state);
+  }
+
+  /** Something typed in one of them cannot be sent yet. */
+  get isAhead(): boolean {
+    return this.#all.some(({ isAhead }) => isAhead);
+  }
+
+  /** The page goes away now. */
+  sendLast(): void {
+    for (const client of this.#all) client.sendLast();
+  }
+
+  get #all(): readonly ScreenClient[] {
+    return [
+      ...[...this.#clients.values()].map(({ client }) => client),
+      ...this.#closing.filter(({ isFinished }) => !isFinished),
+    ];
   }
 
   closeAll(): void {

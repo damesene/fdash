@@ -17,7 +17,7 @@ export function routeCalls(caller: RouteCaller): RouteCalls {
           [
             name,
             (request: Omit<CallRequest, "signal" | "raw"> = {}, options: CallOptions = {}) =>
-              caller.call(contract, { ...request, signal: options.signal }),
+              caller.call(contract, { ...request, ...options }),
           ] as const,
         ],
   );

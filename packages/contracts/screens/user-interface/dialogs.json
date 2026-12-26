@@ -157,6 +157,68 @@
       },
       "unasked": ["1"],
       "dialog": "1"
+    },
+    {
+      "what": "closed, which takes the plugin a while",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "dismiss",
+          "id": "1"
+        }
+      },
+      "dialog": null
+    },
+    {
+      "what": "it works on that",
+      "update": {
+        "version": 7,
+        "answers": 4,
+        "elements": [
+          {
+            "type": "dialog",
+            "id": "1",
+            "title": "Sure?",
+            "children": ["1.0"],
+            "busy": true
+          }
+        ]
+      },
+      "dialog": null
+    },
+    {
+      "what": "another button is pressed",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "press",
+          "id": "0"
+        }
+      }
+    },
+    {
+      "what": "which does not bring back what is on its way out",
+      "update": {
+        "version": 8,
+        "answers": 5
+      },
+      "dialog": null
+    },
+    {
+      "what": "the plugin is done with it and keeps it",
+      "update": {
+        "version": 9,
+        "answers": 5,
+        "elements": [
+          {
+            "type": "dialog",
+            "id": "1",
+            "title": "Sure?",
+            "children": ["1.0"]
+          }
+        ]
+      },
+      "dialog": "1"
     }
   ]
 }

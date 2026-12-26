@@ -1,6 +1,7 @@
 import { type Platform, showFileFrom, type TabState, viewedName } from "@fdash-app/web-core";
 import type { StartPageTask } from "../plugins/use-page-tasks.ts";
 import type { useShell } from "../shell/use-shell.ts";
+import { newsText } from "./news-text.ts";
 import type { ScreensView } from "./screens-context.ts";
 import type { ScreenShell } from "./tab-screen-host.ts";
 import { useScreens } from "./use-screens.ts";
@@ -12,7 +13,7 @@ export interface ShellScreensDeps {
   readonly startTask: StartPageTask;
   /** Whether the user is in the page of a tab. */
   readonly isAttended: (tabId: string) => boolean;
-  readonly platform: Pick<Platform, "newId" | "screenSplits">;
+  readonly platform: Pick<Platform, "newId" | "screenSplits" | "onLeaving">;
 }
 
 /** The described screens of the tabs, with the shell as what is around them. */
@@ -34,7 +35,7 @@ export function useShellScreens(deps: ShellScreensDeps): ScreensView {
 
 /** What the shell does for the described screens in its tabs. */
 function screenShell({
-  shellState: { t, i18n, store, shell, dialogs, picker },
+  shellState: { t, i18n, store, shell, dialogs, picker, notices },
   startTask,
   isAttended,
 }: Pick<ShellScreensDeps, "shellState" | "startTask" | "isAttended">): ScreenShell {
@@ -50,6 +51,7 @@ function screenShell({
       shell.viewers.controls.view({ path, name: viewedName({ path }) });
     },
     pickFolder: (title) => picker.pick({ title: title ?? t("screens.chooseFolder"), canChoose: () => true }),
+    tell: (news) => notices.setNotice(newsText(t, news), "error"),
     closeTab: (tabId) => shell.run("tab.close", { targetTabId: tabId }),
   };
 }

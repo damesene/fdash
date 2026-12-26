@@ -1,4 +1,4 @@
-import { SCREEN_LIMITS, SCREEN_ROOT, type ScreenElement } from "@fdash-app/contracts";
+import { SCREEN_LIMITS, SCREEN_ROOT } from "@fdash-app/contracts";
 import { childrenOf, type ScreenDescription } from "./description.ts";
 
 type Elements = Pick<ScreenDescription, "elements">;
@@ -28,22 +28,6 @@ export function structureProblem({ elements }: Elements): string | undefined {
   const lost = [...placed].find((id) => !reached.has(id));
   return lost === undefined ? undefined : `The element '${lost}' stands inside itself`;
 }
-
-/** The ids of what stands in the details of a split, at any depth. */
-export function idsInDetails(screen: Elements): ReadonlySet<string> {
-  const known = DETAILS.get(screen.elements);
-  if (known !== undefined) return known;
-  const ids = new Set<string>();
-  for (const element of screen.elements.values()) {
-    if (element.type !== "split" || element.details === undefined) continue;
-    for (let level = element.details.children; level.length > 0; level = inside(screen, level))
-      for (const id of level) ids.add(id);
-  }
-  DETAILS.set(screen.elements, ids);
-  return ids;
-}
-
-const DETAILS = new WeakMap<ReadonlyMap<string, ScreenElement>, ReadonlySet<string>>();
 
 const inside = ({ elements }: Elements, ids: readonly string[]): string[] =>
   ids.flatMap((id) => {

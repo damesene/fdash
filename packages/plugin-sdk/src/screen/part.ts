@@ -36,6 +36,8 @@ export interface Describer {
   listen<T extends ScreenMessageType>(id: string, type: T, listener: Listener<T>): void;
   /** What the runtime knows of a button: its handler is at work, or failed. */
   pressState(label: string, id: string, row?: string, action?: string): PressState;
+  /** The user closed a dialog, and what the author does then still works. */
+  isClosing(id: string): boolean;
   /** Why the last text typed into a field or a cell did not count; forgotten once `value` is another one. */
   refusal(label: string, value: string, id: string, row?: string, column?: string): string | undefined;
   /** The rows of a table that the user interface wants. */
@@ -51,6 +53,9 @@ export interface PressState {
   readonly busy?: true;
   readonly error?: string;
 }
+
+/** Stands between the id of a split and the key of its details in the ids of what is in them. */
+export const DETAILS = ".details";
 
 /** Not exported by the package: what a part is inside is no business of a plugin. */
 export const describe = Symbol("describe");

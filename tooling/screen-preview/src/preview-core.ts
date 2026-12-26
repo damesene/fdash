@@ -112,6 +112,7 @@ export class PreviewCore {
       return ((await this.#answer(call)) as { readonly files: readonly ScreenFile[] }).files;
     },
     close: () => undefined,
+    tell: () => undefined,
   };
 
   #open(session: string, opening: ScreenOpening): void {

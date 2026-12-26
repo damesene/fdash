@@ -5,6 +5,7 @@ import { hardCases } from "../../../packages/plugin-sdk/src/screen/samples/hard-
 import { importer } from "../../../packages/plugin-sdk/src/screen/samples/importer.ts";
 import { rename } from "../../../packages/plugin-sdk/src/screen/samples/rename.ts";
 import { library } from "./library.ts";
+import { notes } from "./notes.ts";
 import { TASKS } from "./tasks.ts";
 
 /** The samples of the SDK as a plugin that works, with tasks that only pretend. */
@@ -16,6 +17,7 @@ const plugin = definePlugin({
     "sample-screens.duplicates": duplicates,
     "sample-screens.rename": rename,
     "sample-screens.hard-cases": hardCases,
+    "sample-screens.notes": notes,
   },
   tasks: TASKS,
 });

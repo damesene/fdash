@@ -54,6 +54,20 @@ describe("HttpCoreClient", () => {
     expect(server.calls[0]?.init.method).toBe("GET");
   });
 
+  it("lets a request go on without the page only when it is asked to and short enough", async () => {
+    const server = respond(200, null);
+    const client = createHttpCoreClient({ fetch: server.fetch });
+    const params = { id: "demo", screenId: "demo.one" };
+    const typed = (value: string) => ({
+      params,
+      body: { session: "s1", messages: [{ type: "change" as const, id: "0", seen: 1, n: 1, value }] },
+    });
+    await client.sendScreenMessages(typed("Ada"));
+    await client.sendScreenMessages(typed("Ada"), { outlivesPage: true });
+    await client.sendScreenMessages(typed("x".repeat(30_000)), { outlivesPage: true });
+    expect(server.calls.map(({ init }) => init.keepalive)).toEqual([undefined, true, undefined]);
+  });
+
   it("lists a directory with the path encoded strictly in the query", async () => {
     const listing = { path: { rootId: "media", segments: ["a+b"] }, entries: [], complete: true };
     const server = respond(200, listing);

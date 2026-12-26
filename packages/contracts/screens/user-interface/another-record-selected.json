@@ -108,7 +108,7 @@
       ]
     },
     {
-      "what": "typed too early",
+      "what": "typed before the details of both are there",
       "user": {
         "do": "change",
         "id": "0.details\"a\".0",
@@ -116,11 +116,11 @@
       },
       "says": [],
       "shows": {
-        "0.details\"a\".0": "Film a"
+        "0.details\"a\".0": "Both"
       }
     },
     {
-      "what": "the details of both",
+      "what": "the details of both get it",
       "update": {
         "version": 2,
         "answers": 1,
@@ -151,14 +151,6 @@
           }
         ],
         "removed": ["0.details\"a\".0", "0.details\"a\".1"]
-      }
-    },
-    {
-      "what": "typed for both",
-      "user": {
-        "do": "change",
-        "id": "0.details\"a,b\".0",
-        "value": "Both"
       },
       "says": [
         {

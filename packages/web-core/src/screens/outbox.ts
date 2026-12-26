@@ -24,10 +24,11 @@ export type Unnumbered = ScreenMessage extends infer M
  * so a request that failed on the way is sent again.
  */
 export class Outbox {
-  readonly #send: (messages: readonly ScreenMessage[]) => Promise<ClientResult<unknown>>;
+  readonly #send: (messages: readonly ScreenMessage[], isLast?: boolean) => Promise<ClientResult<unknown>>;
   readonly #schedule: Schedule;
   readonly #onLost: () => void;
   readonly #onRefused: (message: ScreenMessage) => void;
+  readonly #onSent: () => void;
   #waiting: ScreenMessage[] = [];
   #n = 0;
   /** How many messages go at once; fewer while the core refuses some, until it is known which one. */
@@ -37,24 +38,41 @@ export class Outbox {
   #isClosed = false;
   #cancelTimer: () => void = () => undefined;
 
-  /** `onLost`: the core does not know the session any more. `onRefused`: it does not take this message, whenever it is sent. */
+  /** `onLost`: the core does not know the session any more. `onRefused`: it does not take this message, whenever it is sent. `onSent`: it has taken some. */
   constructor(
-    send: (messages: readonly ScreenMessage[]) => Promise<ClientResult<unknown>>,
+    send: (messages: readonly ScreenMessage[], isLast?: boolean) => Promise<ClientResult<unknown>>,
     schedule: Schedule,
     onLost: () => void,
     onRefused: (message: ScreenMessage) => void,
+    onSent: () => void = () => undefined,
   ) {
     this.#send = send;
     this.#schedule = schedule;
     this.#onLost = onLost;
     this.#onRefused = onRefused;
+    this.#onSent = onSent;
   }
 
-  /** The session is open: messages may go. */
+  /** The session is open: messages may go. Said again it changes nothing. */
   open(): void {
+    if (this.#isOpen) return;
     this.#isOpen = true;
     this.#later(ALIVE_MS);
     void this.#go();
+  }
+
+  /** The core has taken everything. */
+  get isEmpty(): boolean {
+    return this.#waiting.length === 0;
+  }
+
+  /**
+   * The page goes away: all that is left goes at once, also what is on its way, as nobody knows whether that arrives. The core
+   * passes over the numbers it has.
+   */
+  sendLast(): void {
+    if (this.#isOpen && !this.#isClosed && !this.isEmpty)
+      void this.#send(this.#waiting.slice(0, MOST_AT_ONCE), true);
   }
 
   close(): void {
@@ -86,6 +104,7 @@ export class Outbox {
       this.#waiting = this.#waiting.slice(messages.length);
       this.#atOnce = MOST_AT_ONCE;
       this.#later(ALIVE_MS);
+      this.#onSent();
       await this.#go();
     } else if (sent.error.kind !== "api" || !IS_FINAL.has(sent.error.code)) this.#later(RETRY_MS);
     else if (sent.error.code === "NOT_FOUND") this.#onLost();

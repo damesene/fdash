@@ -45,6 +45,8 @@ export interface CallSignal {
  */
 export interface CallOptions {
   readonly signal?: CallSignal;
+  /** The page goes away now: the request goes on without it, as far as the environment can do that. */
+  readonly outlivesPage?: boolean;
 }
 
 export type ClientResult<T> =

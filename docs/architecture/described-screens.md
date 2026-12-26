@@ -60,13 +60,13 @@ These are in the shared cases. Reading them is the quickest way to begin another
 
 - **The user owns what they typed** until the plugin has answered it. One change of a field is on the way at a time; meanwhile the newest
   is kept back, and it goes out before a press does. An answer with `refused` leaves the text and shows the error.
-- **What was typed belongs to the record it was typed for.** The author gives details a `key`, which the SDK puts into the ids of their parts, so
-  fields of another record are other elements. The user interface sends what it holds back before it tells of a cursor, a selection or a
-  press. After a step that may lead to another record a field keeps its value until the plugin has answered: what still stands there
-  is not what the user went to. What cannot be stored any more is told with its text, by the SDK in the banner `failure` (which then stays until it is put
-  away) or by fdash itself (`view.notices`), when the plugin never heard of it. `tooling/screen-preview/src/typed-for-one-record.test.ts` checks
-  this with random steps and delays.
-- **A dialog closes at once** when the user says so, whatever the plugin does (`dialogs.ts`), names its plugin, and gets no focus on its main button when no
+- **What was typed belongs to the record it was typed for, and no field refuses a letter.** The author gives details a `key`, which the SDK puts into the ids of
+  their parts, so fields of another record are other elements. The user interface sends what it holds back before it tells of a cursor, a selection or
+  a press. What is typed into the details while such a step has no answer waits as an edit, with all that the user does after it, and is done to
+  the same field of the record that the answer shows. The whole rule, with who tells what is lost and what happens when a session, a tab or the
+  page ends, is [Who owns a typed text](described-screens-notation.md#who-owns-a-typed-text). `tooling/screen-preview/src/typed-for-one-record.test.ts` checks it with
+  random steps, and `typing-on-a-slow-line.test.ts` beside it at the speed of people over a line of up to a second.
+- **A dialog closes at once** when the user says so, whatever the plugin does (`dialogs.ts`), stays closed while its `onClose` is at work (`busy`), names its plugin, and gets no focus on its main button when no
   press led to it (`view.unasked`).
 - **Each element stands in one place.** A description with an element in itself, or in two places, ends the screen (`structure.ts`), and so does an
   error while drawing (`ScreenBoundary`). The rest of fdash goes on, and so it does after the page is loaded again.

@@ -16,6 +16,8 @@ import { ScreenSession, type ScreenView } from "./screen-session.ts";
 /** Openings in a row that ended with an error before fdash stops and asks the user. */
 const MOST_ATTEMPTS = 4;
 const AGAIN_MS = 500;
+/** A tab that was closed waits so long for the answer to what was typed in it. */
+const CLOSING_MS = 10_000;
 /** One that lasted so long counts as well opened: what ends it later is a new failure. */
 const LASTED_MS = 30_000;
 
@@ -67,7 +69,11 @@ export class ScreenClient {
   #now: Opening | undefined;
   #jobs: readonly FrameJob[] = [];
   #attempts = 0;
+  /** The session before this one, as long as what was typed in it has no other. */
+  #left: ScreenSession | undefined;
   #isClosed = false;
+  /** The last notice that the user could read before the tab was closed. */
+  #noticesSeen = 0;
   #unsubscribe: () => void = () => undefined;
   #cancelTimer: () => void = () => undefined;
 
@@ -87,16 +93,46 @@ export class ScreenClient {
     return () => this.#listeners.delete(listener);
   };
 
+  /**
+   * Where fields take what is typed. While the plugin comes back that is the session before: what is typed meanwhile goes into the
+   * next one with the rest.
+   */
+  get typing(): ScreenSession | undefined {
+    return this.session ?? (this.#snapshot.phase.kind === "opening" ? this.#left : undefined);
+  }
+
+  /** Its tab was closed, and nothing of the user waits any more. */
+  get isFinished(): boolean {
+    return this.#isClosed && this.#now === undefined;
+  }
+
+  /** Something typed cannot be sent yet, so the user should not leave the page. */
+  get isAhead(): boolean {
+    return this.session?.isAhead === true || (this.#left !== undefined && this.#left.unstored().length > 0);
+  }
+
+  /** The page goes away now. */
+  sendLast(): void {
+    this.session?.flush();
+    this.#now?.outbox.sendLast();
+  }
+
   start(): void {
     this.#unsubscribe = this.#deps.client.subscribe((signal) => this.#hear(signal));
     void this.#open();
   }
 
+  /** Ends the session once the plugin has answered what the user did in it, or will not. */
   close(): void {
     if (this.#isClosed) return;
     this.#isClosed = true;
-    this.#unsubscribe();
-    this.#leave();
+    this.#noticesSeen = this.session?.view.notices.at(-1)?.n ?? 0;
+    if (this.session === undefined) this.#finish();
+    else {
+      this.#cancelTimer();
+      this.#cancelTimer = this.#deps.schedule(CLOSING_MS, () => this.#finish());
+      this.#finishIfSettled();
+    }
   }
 
   /** The user wants to try again; `isAnew`: without what the screen saved. */
@@ -133,6 +169,25 @@ export class ScreenClient {
     this.#now?.outbox.add({ type: "plan", planId, state });
   }
 
+  #finishIfSettled(): void {
+    const opening = this.#now;
+    if (this.#isClosed && opening?.session.isSettled === true && opening.outbox.isEmpty) this.#finish();
+  }
+
+  /** Nobody sees the screen any more: what was not stored is told by fdash. */
+  #finish(): void {
+    this.#unsubscribe();
+    const { session } = this.#now ?? {};
+    this.#leave();
+    const left = (session ?? this.#left)?.unstored() ?? [];
+    this.#left = undefined;
+    const { host } = this.#deps;
+    for (const notice of session?.view.notices ?? []) if (notice.n > this.#noticesSeen) host.tell(notice);
+    for (const { label, draft, isWaiting } of left)
+      if (isWaiting && draft.problem === undefined)
+        host.tell({ kind: "notStored", label, text: String(draft.value) });
+  }
+
   async #open(): Promise<void> {
     this.#leave();
     if (this.#isClosed) return;
@@ -162,14 +217,19 @@ export class ScreenClient {
     const { client, pluginId, screenId, host, schedule } = this.#deps;
     const params = { id: pluginId, screenId };
     const outbox = new Outbox(
-      (messages) => client.sendScreenMessages({ params, body: { session: id, messages: [...messages] } }),
+      (messages, outlivesPage = false) =>
+        client.sendScreenMessages(
+          { params, body: { session: id, messages: [...messages] } },
+          { outlivesPage },
+        ),
       schedule,
       () => this.#again(undefined),
       (refused) => session.refused(refused),
+      () => this.#finishIfSettled(),
     );
     const session: ScreenSession = new ScreenSession(
       (message) => outbox.add(message),
-      () => this.#drawn(id),
+      () => this.#drawn(session),
     );
     const jobs = new FrameJobs(
       (job) => outbox.add({ type: "job", job }),
@@ -185,6 +245,8 @@ export class ScreenClient {
     const opening = this.#now;
     this.#now = undefined;
     if (opening === undefined) return;
+    // One that was never drawn has nothing of the user, and what was left before it still waits.
+    if (opening.session.view.screen.version > 0) this.#left = opening.session;
     opening.outbox.close();
     opening.jobs.close();
     const { client, pluginId, screenId } = this.#deps;
@@ -200,6 +262,8 @@ export class ScreenClient {
   }
 
   #changed({ update, ended }: Screened, opening: Opening): void {
+    // The answer to the opening may come later than this, and the user types already.
+    opening.outbox.open();
     if (update !== undefined) {
       const read = ScreenUpdateSchema.safeParse(update);
       if (!read.success) {
@@ -207,6 +271,8 @@ export class ScreenClient {
         this.#isWrong(`${problem?.path.join(".")}: ${problem?.message}`);
         return;
       }
+      if (this.#left !== undefined) opening.session.goOnFrom(this.#left);
+      this.#left = undefined;
       const taken = opening.session.update(read.data);
       if (!taken.ok) {
         this.#isWrong(taken.problem);
@@ -240,15 +306,17 @@ export class ScreenClient {
     if (answer.job !== undefined) opening.jobs.known(answer.job);
   }
 
-  #drawn(id: string): void {
-    if (this.#now?.id !== id) return;
-    const { view } = this.#now.session;
-    if (view.screen.version === 0) return;
+  #drawn(session: ScreenSession): void {
+    const { view } = session;
+    if (session === this.#left && this.#snapshot.phase.kind === "opening")
+      this.#tell({ ...this.#snapshot, view });
+    if (this.#now?.session !== session || view.screen.version === 0) return;
     if (this.#snapshot.phase.kind !== "open")
       this.#cancelTimer = this.#deps.schedule(LASTED_MS, () => {
         this.#attempts = 0;
       });
     this.#tell({ phase: { kind: "open" }, view });
+    this.#finishIfSettled();
   }
 
   #failed(error: ErrorBody): void {
@@ -261,6 +329,10 @@ export class ScreenClient {
   }
 
   #again(error: ErrorBody | undefined, ms = AGAIN_MS): void {
+    if (this.#isClosed) {
+      this.#finish();
+      return;
+    }
     this.#attempts += 1;
     if (this.#attempts > MOST_ATTEMPTS && error !== undefined) {
       this.#ended(error);
@@ -275,6 +347,10 @@ export class ScreenClient {
   }
 
   #ended(error: ErrorBody | undefined): void {
+    if (this.#isClosed) {
+      this.#finish();
+      return;
+    }
     this.#leave();
     const mayBeginAnew = this.#deps.host.opening().state !== undefined;
     this.#tell({ ...this.#snapshot, phase: { kind: "ended", error, mayBeginAnew } });

@@ -4,7 +4,7 @@ import { elementOf, isNarrowTable } from "@fdash-app/web-core";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useListPlaces } from "../../features/panel/list-places-context.tsx";
-import { draftProblemText } from "./draft-problem.ts";
+import { draftProblemText } from "../../features/screens/draft-problem.ts";
 import { type Drawn, useDrawing } from "./drawing.ts";
 import { ScreenButton } from "./screen-buttons.tsx";
 import { TableMenu } from "./table-menu.tsx";

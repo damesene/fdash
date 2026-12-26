@@ -1,6 +1,7 @@
 import type { ErrorBody, ScreenMessage, ScreenUpdate, WsServerMessage } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { ClientResult, CoreSignal } from "../ports/core-client.ts";
+import type { ScreenNews } from "./notices.ts";
 import { ScreenClient, type ScreenClientDeps } from "./screen-client.ts";
 import type { ScreenHost } from "./screen-host.ts";
 
@@ -20,7 +21,13 @@ class Bench {
   /** What the next requests are answered with. */
   onOpen: ClientResult<undefined> = OK;
   onSend: ClientResult<undefined> = OK;
-  answers: ((messages: readonly ScreenMessage[]) => ClientResult<undefined>) | undefined;
+  answers:
+    | ((messages: readonly ScreenMessage[]) => ClientResult<undefined> | Promise<ClientResult<undefined>>)
+    | undefined;
+  /** Told by fdash itself, after the tab was closed. */
+  readonly told: ScreenNews[] = [];
+  /** Requests that go on without the page. */
+  outlived = 0;
   #now = 0;
   #timers: { at: number; run: () => void }[] = [];
   #listener: (signal: CoreSignal) => void = () => undefined;
@@ -33,8 +40,12 @@ class Bench {
         this.opened.push({ session: body.session, state: body.opening.state });
         return this.onOpen;
       },
-      sendScreenMessages: async ({ body }: { body: Bench["sent"][number] }) => {
+      sendScreenMessages: async (
+        { body }: { body: Bench["sent"][number] },
+        { outlivesPage }: { outlivesPage?: boolean },
+      ) => {
         this.sent.push(body);
+        if (outlivesPage === true) this.outlived += 1;
         return this.answers?.(body.messages) ?? this.onSend;
       },
       closePluginScreen: async ({ query }: { query: { session: string } }) => {
@@ -56,6 +67,7 @@ class Bench {
           this.state = state ?? undefined;
           return null;
         },
+        tell: (news: ScreenNews) => void this.told.push(news),
         ...host,
       } as ScreenHost,
       schedule: (ms, run) => {
@@ -89,6 +101,11 @@ class Bench {
     this.tell(session, {
       update: { version, answers: 0, whole: true, elements, ...(calls === undefined ? {} : { calls }) },
     });
+  }
+
+  answer(session: string, version: number, answers: number, value: string): void {
+    const elements: ScreenUpdate["elements"] = [{ type: "textField", id: "0", label: "Name", value }];
+    this.tell(session, { update: { version, answers, elements } });
   }
 
   async settle(): Promise<void> {
@@ -128,7 +145,85 @@ describe("ScreenClient", () => {
     await bench.settle();
     expect(bench.said).toEqual([{ type: "change", id: "0", seen: 1, value: "Ada", n: 1 }]);
     bench.client.close();
+    // The answer is still to come, and with it perhaps a word on the text.
+    expect(bench.closed).toEqual([]);
+    bench.answer("s1", 2, 1, "Ada");
     expect(bench.closed).toEqual(["s1"]);
+    expect(bench.told).toEqual([]);
+  });
+
+  it("sends the last letters of a tab that is closed, and tells what got no answer", async () => {
+    const bench = await started();
+    bench.client.session?.change("0", "A");
+    bench.client.session?.change("0", "Ada");
+    bench.client.close();
+    await bench.settle();
+    bench.answer("s1", 2, 1, "A");
+    await bench.settle();
+    expect(bench.said.map((one) => one.type === "change" && one.value)).toEqual(["A", "Ada"]);
+    expect(bench.closed).toEqual([]);
+    await bench.pass(10_000);
+    expect(bench.closed).toEqual(["s1"]);
+    expect(bench.told).toMatchObject([{ kind: "notStored", label: "Name", text: "Ada" }]);
+  });
+
+  it("sends everything at once when the page goes away, also what is on its way", async () => {
+    const bench = await started();
+    bench.answers = () => new Promise(() => undefined);
+    bench.client.session?.change("0", "A");
+    await bench.settle();
+    bench.client.session?.change("0", "Ada");
+    bench.client.sendLast();
+    expect(bench.sent.map(({ messages }) => messages.map(({ n }) => n))).toEqual([[1], [1, 2]]);
+    expect(bench.outlived).toBe(1);
+  });
+
+  it("sends what was typed before the core answered the opening, as the screen is drawn already", async () => {
+    const bench = new Bench();
+    bench.onOpen = new Promise(() => undefined) as unknown as Bench["onOpen"];
+    bench.client.start();
+    bench.draw("s1");
+    bench.client.session?.change("0", "Ada");
+    await bench.settle();
+    expect(bench.said).toMatchObject([{ type: "change", value: "Ada" }]);
+  });
+
+  it("puts back what was typed when the plugin crashed before its answer, and while it came back", async () => {
+    const bench = await started();
+    bench.client.session?.change("0", "Ada");
+    await bench.settle();
+    bench.tell("s1", { ended: { error: crash(100) } });
+    expect(bench.client.session).toBeUndefined();
+    bench.client.typing?.change("0", "Ada L");
+    expect(bench.client.snapshot().view?.drafts.get("0")?.value).toBe("Ada L");
+    await bench.pass(100);
+    bench.draw("s2");
+    await bench.settle();
+    expect(bench.sent.at(-1)).toMatchObject({
+      session: "s2",
+      messages: [{ type: "change", id: "0", value: "Ada L" }],
+    });
+    expect(bench.client.snapshot().view?.notices).toEqual([]);
+    // Perhaps it is this text that ends the plugin: it is not given to it a third time.
+    bench.tell("s2", { ended: { error: crash(100) } });
+    await bench.pass(200);
+    bench.draw("s3");
+    expect(bench.client.snapshot().view?.notices).toMatchObject([{ label: "Name", text: "Ada L" }]);
+    expect(bench.client.snapshot().view?.drafts.size).toBe(0);
+  });
+
+  it("tells what was typed when its field is not there again, until it comes", async () => {
+    const bench = await started();
+    bench.client.session?.change("0", "Ada");
+    bench.tell("s1", { ended: {} });
+    await bench.pass(500);
+    const root = (...children: string[]) => ({ type: "screen" as const, id: "root", children });
+    bench.tell("s2", { update: { version: 1, answers: 0, whole: true, elements: [root()] } });
+    expect(bench.client.snapshot().view?.notices).toMatchObject([{ label: "Name", text: "Ada" }]);
+    const field = { type: "textField" as const, id: "0", label: "Name", value: "" };
+    bench.tell("s2", { update: { version: 2, answers: 0, elements: [field, root("0")] } });
+    expect(bench.client.snapshot().view?.notices).toEqual([]);
+    expect(bench.client.snapshot().view?.drafts.get("0")?.value).toBe("Ada");
   });
 
   it("does not take what is told to another session", async () => {

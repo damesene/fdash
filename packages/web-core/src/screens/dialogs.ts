@@ -17,7 +17,8 @@ export function withoutClosed(screen: ScreenDescription, closed: ClosedDialogs):
 
 /**
  * Those that stay closed after an update. One that went is forgotten, so it shows when it comes back; and so is one that is still
- * described after the plugin answered something the user pressed later (`pressed`), as that may have opened it again.
+ * described after the plugin answered something the user pressed later (`pressed`), as that may have opened it again. While the
+ * plugin still works on the closing (`busy`) it is on its way out.
  */
 export function stillClosed(
   closed: ClosedDialogs,
@@ -26,9 +27,10 @@ export function stillClosed(
 ): ClosedDialogs {
   if (closed.size === 0) return closed;
   return new Map(
-    [...closed].filter(
-      ([id, n]) => elementOf(screen, id, "dialog") !== undefined && !(pressed > n && answers >= pressed),
-    ),
+    [...closed].filter(([id, n]) => {
+      const dialog = elementOf(screen, id, "dialog");
+      return dialog !== undefined && (dialog.busy === true || !(pressed > n && answers >= pressed));
+    }),
   );
 }
 

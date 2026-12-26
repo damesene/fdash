@@ -27,6 +27,8 @@ export interface Drawing {
   readonly view: ScreenView;
   /** The session as it is now; `undefined` while the plugin hears nothing. */
   readonly session: () => ScreenSession | undefined;
+  /** Where fields take what is typed, also while the plugin comes back. */
+  readonly typing: () => Pick<ScreenSession, "change"> | undefined;
   /** The one button that is drawn as the main one. */
   readonly primary: string | undefined;
   /** The cards that the keys 1 to 9 choose from. */

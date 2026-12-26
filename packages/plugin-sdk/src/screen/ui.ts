@@ -4,6 +4,7 @@ import { checkbox, numberField, select, textField } from "./fields.ts";
 import { filter } from "./filter.ts";
 import { ScreenChangedError } from "./handler-runs.ts";
 import {
+  DETAILS,
   describe,
   type Handled,
   isPlaced,
@@ -55,7 +56,7 @@ export interface Card {
 export interface Details {
   /**
    * What the details are about: the `rowKey` of the row, or of all rows they are for together. With another key the parts are
-   * new ones, so nothing typed for one record can get into another.
+   * new ones, so nothing typed for one record can get into another. Nothing that is edited there belongs into it, such as a name.
    */
   readonly key: string | number | readonly (string | number)[];
   readonly title: string;
@@ -176,7 +177,7 @@ export const ui = {
       }
       const { key, title, parts, actions, open = true, onClose } = details;
       const about = to.nameOf(key);
-      const children = to.children(`${id}.details${about}`, parts);
+      const children = to.children(`${id}${DETAILS}${about}`, parts);
       const more = {
         actions: actions && to.children(`${id}.actions`, actions, about),
         open: flag(open),
@@ -203,7 +204,8 @@ export const ui = {
     type: "dialog",
     ...keyed(options),
     [describe]: (id, to) => {
-      to.add({ type: "dialog", id, title, children: to.children(id, parts) });
+      const busy = to.isClosing(id) ? { busy: true as const } : {};
+      to.add({ type: "dialog", id, title, children: to.children(id, parts), ...busy });
       to.listen(id, "dismiss", onClose);
     },
   }),

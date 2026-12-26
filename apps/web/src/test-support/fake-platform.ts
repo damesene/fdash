@@ -20,6 +20,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     sharedFiles: noShares,
     screenSplits: { get: () => undefined, set: () => undefined },
     vibrate: () => undefined,
+    onLeaving: () => () => undefined,
     coarsePointer: () => coarse,
     onCoarsePointerChange: (listener) => {
       pointerListeners.add(listener);

@@ -1053,6 +1053,31 @@ Lines are those of the first versions, before the review: the same screens in ea
 
 **Chosen: (a).** The order of the arguments is always the same: label or text, value or content, handler, options.
 
+## Who owns a typed text
+
+From the key press to the stored value a text has one owner at each moment, and only its owner may give it on or say that it is lost.
+Nobody refuses a letter because the network or the plugin is slow.
+
+1. **The user interface owns it from the key press on.** It has an address: the id of its element, which in the details of a split holds the `key`
+   of their record. It shows in the field at once. An element outside the details never waits for anything but its own last text.
+2. **In the details a text belongs to the record the user went to.** A step that may lead to another record is a press, a choice or a move of the
+   cursor. While the plugin has not answered the last one, the details still show the record before it. What is typed there meanwhile is kept as what
+   was done to the text (this put in at the end, all of it replaced), and is done to the same field of the record that the answer shows: the field
+   with the same type and label. What the user does after it waits behind it, so the plugin hears of everything in the order it was done.
+3. **The plugin owns it with the message.** The SDK gives it to the element with that id. When that is gone, or is another one by now, it says so with
+   the text (the banner `failure`).
+4. **Until the answer the user interface keeps a copy.** The answer settles it: the value of the plugin counts, or the text stays with the reason
+   (`refused`). When the session ends without an answer (a crash, a restart, a computer that slept), the text goes back into the same field of the
+   next session, once; if that field is not there, it is told.
+5. **Lost is only what has no place any more**: the plugin took the record or the field away, the row that the user went to is gone, or the core did not take the
+   message. Then fdash says so with the text (`view.notices`, or a message of fdash when the tab is closed), and it stays there until it is put away.
+6. **Closing gives it away first.** A tab that closes ends its session only after the plugin has answered what was typed, or after ten seconds. A page that goes away
+   sends what is left at once, and asks the user before it goes while a text still waits for its record.
+
+This is written down in `typed-texts.ts` (1, 4), `steps-ahead.ts` (2) and `screen-client.ts` (4, 6) of web-core, and in `screen-session.ts` of the SDK (3).
+`tooling/screen-preview/src/typed-for-one-record.test.ts` types through everything with random steps and delays, and
+`typing-on-a-slow-line.test.ts` beside it at the speed of people. A browser does the same in `e2e/desktop-described-screens-typing.spec.ts`.
+
 ## The traps, and what is done about them
 
 - **Stale closures.** The trap of React, where each drawing has copies of the state. Here the variables live as long as the
@@ -1226,4 +1251,4 @@ with numbers. What they found:
 | A handler that returned a `Map` by the way compiled and failed when it ran                                                              | Only a promise is waited for                                                                                    |
 | Details that take the place of others ("New names") have no way to be closed while they stand beside the list                           | Open: a button in their `actions` does it today; an X would mean nothing where the details follow the cursor    |
 | A command that matters only where the details cover the list cannot be told from the others                                             | Left: that is a condition on the width. The menu of the rows works for it                                       |
-| Something typed into the details in the moment before they show the newly chosen row is dropped                                         | Meant so, as it was typed for the other row; on a slow connection a person may notice. Open                     |
+| Something typed into the details in the moment before they show the newly chosen row is dropped                                         | It waits for the row and is done to its field ([Who owns a typed text](#who-owns-a-typed-text))                 |

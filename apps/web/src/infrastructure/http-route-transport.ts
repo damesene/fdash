@@ -10,6 +10,9 @@ import {
 } from "@fdash-app/contracts";
 import type { RouteExchange, RouteTransport, TransportReply } from "./route-transport.ts";
 
+/** Letters of the body of a request that outlives its page; the limit is 64 KiB for all of them together. */
+const KEPT_ALIVE = 20_000;
+
 export type FetchFunction = (input: string, init: RequestInit) => Promise<Response>;
 
 /**
@@ -33,6 +36,9 @@ export class HttpRouteTransport implements RouteTransport {
     if (body !== undefined) headers["content-type"] = "application/json";
     if (exchange.raw !== undefined) headers["content-type"] = "application/octet-stream";
     if (exchange.revision !== undefined) headers["if-match"] = revisionTag(exchange.revision);
+    const json = body === undefined ? undefined : JSON.stringify(body);
+    // Browsers refuse a longer one, so that one has to arrive in time.
+    const keepalive = exchange.outlivesPage && (json ?? "").length < KEPT_ALIVE;
     let response: Response;
     try {
       const query = exchange.query === undefined ? "" : encodeQuery(exchange.query);
@@ -44,11 +50,8 @@ export class HttpRouteTransport implements RouteTransport {
         headers,
         credentials: "same-origin",
         signal,
-        ...(exchange.raw === undefined
-          ? body === undefined
-            ? {}
-            : { body: JSON.stringify(body) }
-          : { body: exchange.raw }),
+        ...(keepalive ? { keepalive } : {}),
+        ...(exchange.raw !== undefined ? { body: exchange.raw } : json === undefined ? {} : { body: json }),
       });
     } catch (error) {
       return { reached: false, message: String(error) };

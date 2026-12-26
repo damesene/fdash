@@ -1,5 +1,5 @@
 {
-  "about": "What was typed for one record goes to that one: it is sent before the cursor goes, and nothing is typed into a field while the plugin has not said what the user went to.",
+  "about": "What was typed for one record goes to that one: it is sent before the cursor goes, and what is typed before the details follow waits for the record the user went to.",
   "steps": [
     {
       "what": "the first drawing",
@@ -146,15 +146,19 @@
       ]
     },
     {
-      "what": "typed before the details of the next film are there: the field keeps its value",
+      "what": "typed before the details of the next film are there: it shows, and waits",
       "user": {
         "do": "change",
         "id": "0.details\"a\".0",
-        "value": "Brazil"
+        "value": "Brazil",
+        "at": {
+          "from": 0,
+          "caret": 6
+        }
       },
       "says": [],
       "shows": {
-        "0.details\"a\".0": "Aliens 2"
+        "0.details\"a\".0": "Brazil"
       }
     },
     {
@@ -173,23 +177,27 @@
       },
       "says": [],
       "shows": {
-        "0.details\"a\".0": "Aliens 2"
+        "0.details\"a\".0": "Brazil"
       }
     },
     {
-      "what": "typed again too early",
+      "what": "typed on at its end",
       "user": {
         "do": "change",
         "id": "0.details\"a\".0",
-        "value": "Brazil"
+        "value": "Brazil 2",
+        "at": {
+          "from": 6,
+          "caret": 8
+        }
       },
       "says": [],
       "shows": {
-        "0.details\"a\".0": "Aliens 2"
+        "0.details\"a\".0": "Brazil 2"
       }
     },
     {
-      "what": "the next film: what was no number is told, and does not stand in its field",
+      "what": "the next film: it gets what was typed for it. What was no number for the one before is told, and does not stand in its field",
       "update": {
         "version": 3,
         "answers": 3,
@@ -242,9 +250,17 @@
         ],
         "removed": ["0.details\"a\".0", "0.details\"a\".1"]
       },
-      "says": [],
+      "says": [
+        {
+          "type": "change",
+          "id": "0.details\"b\".0",
+          "seen": 3,
+          "value": "Brazil 2",
+          "n": 4
+        }
+      ],
       "shows": {
-        "0.details\"b\".0": "Film b",
+        "0.details\"b\".0": "Brazil 2",
         "0.details\"b\".1": "1986"
       },
       "problems": {},
@@ -265,29 +281,12 @@
       "user": {
         "do": "change",
         "id": "0.details\"b\".0",
-        "value": "Brazil"
+        "value": "Brazil 3"
       },
-      "says": [
-        {
-          "type": "change",
-          "id": "0.details\"b\".0",
-          "seen": 3,
-          "value": "Brazil",
-          "n": 4
-        }
-      ],
+      "says": [],
       "shows": {
-        "0.details\"b\".0": "Brazil"
+        "0.details\"b\".0": "Brazil 3"
       }
-    },
-    {
-      "what": "held back when the plugin goes elsewhere by itself",
-      "user": {
-        "do": "change",
-        "id": "0.details\"b\".0",
-        "value": "Brazil 2"
-      },
-      "says": []
     },
     {
       "what": "the plugin goes to another film before it has heard of anything",
@@ -339,7 +338,7 @@
           "n": 2,
           "kind": "notStored",
           "label": "Title",
-          "text": "Brazil 2"
+          "text": "Brazil 3"
         }
       ]
     }

@@ -317,12 +317,14 @@ pub struct ScreenElementDialog {
     pub id: ScreenElementId,
     pub title: WireText,
     pub children: Vec<ScreenElementId>,
+    pub busy: bool,
 }
 
 wire_object!(ScreenElementDialog = SCREEN_ELEMENT_DIALOG_SCHEMA, ["type" = Literal::Text("dialog")], {
     required id "id",
     required title "title",
     required children "children",
+    flag busy "busy" (Literal::Bool(true)),
 });
 
 pub static SCREEN_ELEMENT_DIALOG_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -330,6 +332,7 @@ pub static SCREEN_ELEMENT_DIALOG_SCHEMA: Schema = Schema::Object { others: Other
     Field { name: "id", required: true, schema: &SCREEN_ELEMENT_ID_SCHEMA },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "children", required: true, schema: &Schema::List { item: &SCREEN_ELEMENT_ID_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 1_000, message: None }] } },
+    Field { name: "busy", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
