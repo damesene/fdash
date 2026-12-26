@@ -22,7 +22,13 @@ export class ToolPanels {
     window.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Escape" || this.#open === undefined) return;
+        if (this.#open === undefined) return;
+        // In a panel Tab goes through its controls; from the text fdash takes it to the other panel.
+        if (event.key === "Tab" && !event.ctrlKey && !event.altKey && this.#open.has(event.target)) {
+          event.stopImmediatePropagation();
+          return;
+        }
+        if (event.key !== "Escape") return;
         event.preventDefault();
         event.stopImmediatePropagation();
         this.#open.close();
@@ -65,6 +71,10 @@ export class ToolPanel {
 
   get isOpen(): boolean {
     return !this.#elements.row.hidden;
+  }
+
+  has(target: EventTarget | null): boolean {
+    return target instanceof Node && this.#elements.row.contains(target);
   }
 
   open(): void {

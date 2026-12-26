@@ -9,16 +9,14 @@ const MOST_FAILURES = 10;
 
 /** The text as far as following needs it. */
 export interface Followed {
-  /** The size of the file as far as it is known. */
-  readonly end: () => number;
-  /** Whether the text is scrolled down to this place, an end the file had. */
+  /** Whether the text is scrolled down to this place, an end that was shown, or to the end. */
   readonly isAt: (end: number) => boolean;
   /** Whether anybody can see the page. */
   readonly isSeen: () => boolean;
   /** Asks for what was added; rejects with {@link FileReplaced} when the file is another one now. */
   readonly refresh: () => Promise<unknown>;
-  /** Shows the end; at once when it is near. */
-  readonly toEnd: () => Promise<unknown>;
+  /** Shows the end, at once when it is near, and answers which end that was: the file may have grown since. */
+  readonly toEnd: () => Promise<number>;
   /** Reads the file from the beginning of its life again and shows its end. */
   readonly startAnew: () => Promise<unknown>;
   readonly tell: (news: string | undefined) => void;
@@ -29,6 +27,8 @@ export class Follow {
   readonly #followed: Followed;
   #isOn = false;
   #isAsking = false;
+  /** The end shown last. What the file has now is no measure: any read may have told of more. */
+  #shown = 0;
   #failures = 0;
   /** Both a read of the text and the question of this class may find a new file. */
   #starting: Promise<void> | undefined;
@@ -51,13 +51,13 @@ export class Follow {
     this.#isOn = true;
     this.#failures = 0;
     this.onChanged(true);
-    await this.#followed.toEnd();
+    this.#shown = await this.#followed.toEnd();
     await this.#ask();
   }
 
   /** To be called when another place is in view, or the page is shown or hidden: goes on asking, or pauses. */
   look(): void {
-    const isWanted = this.#isOn && this.#followed.isSeen() && this.#followed.isAt(this.#followed.end());
+    const isWanted = this.#isOn && this.#followed.isSeen() && this.#followed.isAt(this.#shown);
     if (!isWanted) {
       clearTimeout(this.#timer);
       this.#timer = undefined;
@@ -68,13 +68,12 @@ export class Follow {
   async #ask(): Promise<void> {
     this.#timer = undefined;
     this.#isAsking = true;
-    const end = this.#followed.end();
     try {
       await this.#followed.refresh();
       if (this.#failures > 0) this.#followed.tell(undefined);
       this.#failures = 0;
       // The reader may have scrolled up meanwhile, or switched it off.
-      if (this.#isOn && this.#followed.isAt(end)) await this.#followed.toEnd();
+      if (this.#isOn && this.#followed.isAt(this.#shown)) this.#shown = await this.#followed.toEnd();
     } catch (error) {
       await this.#missed(error);
     }
@@ -102,7 +101,8 @@ export class Follow {
   }
 
   #startAnew(): Promise<void> {
-    this.#starting ??= this.#followed.startAnew().then(() => {
+    this.#starting ??= this.#followed.startAnew().then(async () => {
+      this.#shown = await this.#followed.toEnd();
       this.#starting = undefined;
       this.#followed.tell("The file was started anew.");
       this.look();

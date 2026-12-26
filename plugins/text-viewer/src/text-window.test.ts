@@ -45,9 +45,13 @@ class RowView implements TextView {
     if (this.blocks[0] === block) this.top -= this.heightOf(block);
     this.blocks = this.blocks.filter((each) => each !== block);
   }
+  #over = (byte: number) =>
+    this.blocks.flatMap(({ lines }) => lines).filter((line) => line.to <= byte).length * ROW;
+  topOf(byte: number) {
+    return byte < (this.blocks[0]?.from ?? 0) ? undefined : this.#over(byte) - this.top;
+  }
   moveTo({ byte, y }: Place) {
-    const over = this.blocks.flatMap(({ lines }) => lines).filter((line) => line.to <= byte).length;
-    this.scrollTo(over * ROW - y);
+    this.scrollTo(this.#over(byte) - y);
   }
   isSelected = (block: Block) => this.selected.has(block);
   get seen(): string[] {
@@ -215,6 +219,50 @@ describe("TextWindow", () => {
       expect(view.seen.at(-1)).toBe(numberedLine(lines));
       expect(view.replaced).toBe(replaced);
     }
+  });
+
+  it("is still at the end it showed when text was added under it, until the reader scrolls up", async () => {
+    const file = TestFile.numbered(100_000);
+    const { bytes, view, window } = await shown(file);
+    await window.goTo({ byte: file.size, fraction: 1 });
+    const end = await window.goToEnd();
+    file.size += 500 * LINE_BYTES;
+    file.version += "+";
+    await bytes.refresh();
+    await window.fill();
+    expect(view.margins().below).toBeGreaterThan(0);
+    expect(window.isAt(end)).toBe(true);
+    view.scrollTo(view.top - 50);
+    expect(window.isAt(end)).toBe(false);
+    // Back at the end, by hand.
+    view.scrollTo(Number.MAX_SAFE_INTEGER);
+    expect(window.isAt(end)).toBe(true);
+    // Far behind what was the end, but not at the end: the reader reads there.
+    view.scrollTo(view.top - 100);
+    expect(window.isAt(end)).toBe(false);
+  });
+
+  it("goes to a place behind the end it knew without loading what lies between", async () => {
+    const file = TestFile.numbered(400_000);
+    const { view, window } = await shown(file);
+    await window.goTo({ byte: 0, fraction: 0 });
+    file.size = 6_000_000 * LINE_BYTES;
+    file.version += "+";
+    file.asked.length = 0;
+    expect(await window.goTo({ byte: 5_000_000 * LINE_BYTES, fraction: 0 })).toBe(true);
+    expect(view.seen[0]).toBe(numberedLine(5_000_001));
+    expect(file.asked.length).toBeLessThan(6);
+    expect((view.blocks.at(-1)?.to ?? 0) - (view.blocks[0]?.from ?? 0)).toBeLessThan(512 * 1024);
+  });
+
+  it("does not load all of a small file that became a large one meanwhile", async () => {
+    const file = TestFile.numbered(1000);
+    const { view, window } = await shown(file);
+    file.size = 6_000_000 * LINE_BYTES;
+    file.version += "+";
+    expect(await window.goTo({ byte: 5_000_000 * LINE_BYTES, fraction: 0 })).toBe(true);
+    expect(view.seen[0]).toBe(numberedLine(5_000_001));
+    expect((view.blocks.at(-1)?.to ?? 0) - (view.blocks[0]?.from ?? 0)).toBeLessThan(512 * 1024);
   });
 
   it("stops after a failed read until it is tried again", async () => {

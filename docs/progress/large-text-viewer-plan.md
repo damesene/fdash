@@ -101,7 +101,7 @@ core, and its manifest asks for the version of the API that has the call, so the
   previous do the same from the current match.
 - **Count.** Then the page asks for the counts of the whole file. "3,214 of 10,482" is the sum of the parts before and the
   place in its part. When more than 10,000 matches lie before it in its part, only the total shows.
-- **Highlighting** in the loaded text: the page asks for the places in the MiB on screen, once for each MiB, and draws them with the CSS Custom
+- **Highlighting** in the loaded text: the page asks for the places in the four views around what is seen, again when they are left, and draws them with the CSS Custom
   Highlight API, which leaves the text nodes alone. The current match is selected when the search is closed; while it is open the field has the focus.
 - **Case** is ignored by default, with a "Match case" button. Regular expressions are not in the first version, but the core's search
   could take them without the risk they have in a page, for about 1 MB more of the core.

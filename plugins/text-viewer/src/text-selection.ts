@@ -75,6 +75,8 @@ export class TextSelection {
 
   /** Copies the text as it is in the file: without the breaks at which long lines are cut. */
   #copy(event: ClipboardEvent): void {
+    // What is selected in a field is copied by the browser; some of them keep a selection of the text beside it.
+    if (event.target instanceof HTMLInputElement) return;
     const range = this.#range();
     if (range === undefined || event.clipboardData === null) return;
     event.preventDefault();

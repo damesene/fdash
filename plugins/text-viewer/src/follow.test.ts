@@ -8,6 +8,7 @@ class Log {
   /** The end of what is scrolled to. */
   at = 0;
   isSeen = true;
+  grownWhileGoing = 0;
   error: unknown;
   readonly refresh = vi.fn(() => {
     if (this.error !== undefined) return Promise.reject(this.error as Error);
@@ -24,13 +25,16 @@ class Log {
   readonly fail = vi.fn();
 
   readonly follow = new Follow({
-    end: () => this.known,
     isAt: (end) => this.at >= end,
     isSeen: () => this.isSeen,
     refresh: this.refresh,
     toEnd: () => {
-      this.at = this.known;
-      return Promise.resolve();
+      const shown = this.known;
+      this.at = shown;
+      // Any read may tell of a larger file.
+      this.known += this.grownWhileGoing;
+      this.size += this.grownWhileGoing;
+      return Promise.resolve(shown);
     },
     startAnew: this.startAnew,
     tell: this.tell,
@@ -55,6 +59,17 @@ describe("Follow", () => {
     await log.follow.toggle();
     await second();
     expect(log.refresh).toHaveBeenCalledTimes(3);
+  });
+
+  it("goes on when the file grows while its end is being shown", async () => {
+    const log = new Log();
+    log.grownWhileGoing = 7;
+    await log.follow.toggle();
+    for (let step = 0; step < 5; step += 1) {
+      const { at } = log;
+      await second();
+      expect(log.at).toBeGreaterThan(at);
+    }
   });
 
   it("pauses while the reader is elsewhere or the page is hidden, and goes on", async () => {

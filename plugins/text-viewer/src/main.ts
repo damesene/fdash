@@ -148,7 +148,6 @@ async function start(): Promise<void> {
   });
   const goToLine = lineTool(page, text, column);
   const follow = new Follow({
-    end: () => page.file.end,
     isAt: (end) => page.window.isAt(end),
     isSeen: () => isShown && document.visibilityState === "visible",
     refresh: () => page.bytes.refresh(),

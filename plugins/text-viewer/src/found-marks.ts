@@ -5,18 +5,26 @@ import type { TextFile } from "./text-file.ts";
 import type { TextSearch } from "./text-search.ts";
 import type { DomTextView } from "./text-view.ts";
 
-/** Matches are asked for by the MiB that is seen. */
-const PART_BYTES = 1024 * 1024;
-const KEPT_PARTS = 4;
+/** How far around the view matches are asked for, in views, so that not every step of scrolling asks. */
+const ASKED_VIEWS = 4;
+/** More marks than this are not drawn: only lines of many KiB have so many near the view. */
+const MOST_MARKS = 2 * TEXT_MATCHES_MAX;
+
+/** The matches that begin in a part of the file. */
+interface Known {
+  readonly from: number;
+  readonly to: number;
+  readonly matches: readonly TextMatch[];
+}
 
 export class FoundMarks {
   readonly #file: TextFile;
   readonly #view: DomTextView;
   readonly #search: TextSearch;
   readonly #text: Pick<PageText, "matches">;
-  readonly #parts = new Map<number, readonly TextMatch[]>();
+  #known: Known | undefined;
   #query: TextSearch["query"] | undefined;
-  /** Of the file the parts are of. */
+  /** Of the file `#known` is of. */
   #size = 0;
   #asked: AbortController | undefined;
 
@@ -33,7 +41,7 @@ export class FoundMarks {
     if (query !== this.#query || this.#file.end !== this.#size) {
       this.#asked?.abort();
       this.#asked = undefined;
-      this.#parts.clear();
+      this.#known = undefined;
       this.#query = query;
       this.#size = this.#file.end;
     }
@@ -42,32 +50,36 @@ export class FoundMarks {
       mark("found", [], this.#view);
       return;
     }
-    // A screen on both sides, as scrolling is seen before this is called again.
-    const from = this.#view.byteAt(-this.#view.height);
+    // A view on both sides, as scrolling is seen before this is called again. A match may begin before the first of these bytes.
+    const from = Math.max(0, this.#view.byteAt(-this.#view.height) - current.bytes);
     const to = this.#view.byteAt(2 * this.#view.height);
-    const found: TextMatch[] = [];
-    for (let part = Math.floor(from / PART_BYTES); part * PART_BYTES < to; part += 1) {
-      const matches = this.#parts.get(part);
-      if (matches === undefined) void this.#ask(part);
-      else found.push(...matches.filter(({ byte, bytes }) => byte < to && byte + bytes > from));
-    }
-    mark(
-      "found",
-      found.filter(({ byte }) => byte !== current.byte),
-      this.#view,
-    );
+    const known = this.#known;
+    const isNear = known !== undefined && known.from <= from && from <= known.to;
+    if (!isNear) void this.#ask(this.#around(from).from);
+    else if (known.to < to && known.matches.length < MOST_MARKS) void this.#ask(known.to, known);
+    const found = known?.matches.filter(({ byte }) => byte >= from && byte < to && byte !== current.byte);
+    mark("found", found ?? [], this.#view);
   }
 
-  async #ask(part: number): Promise<void> {
+  #around(from: number): { readonly from: number; readonly to: number } {
+    const { height } = this.#view;
+    return {
+      from: Math.min(from, this.#view.byteAt(-ASKED_VIEWS * height)),
+      to: this.#view.byteAt((1 + ASKED_VIEWS) * height),
+    };
+  }
+
+  /** Asks for the matches from `from` on, which go on those of `before`. */
+  async #ask(from: number, before?: Known): Promise<void> {
     if (this.#asked !== undefined) return;
     const asked = new AbortController();
     this.#asked = asked;
+    const { from: least, to } = this.#around(from);
     let matches: readonly TextMatch[] = [];
     try {
       const { query, matchCase } = this.#search.query;
-      const from = part * PART_BYTES;
       const answer = await this.#text.matches(
-        { query, matchCase, from, to: from + PART_BYTES, limit: TEXT_MATCHES_MAX },
+        { query, matchCase, from, to, limit: TEXT_MATCHES_MAX },
         { encoding: this.#file.encoding, signal: asked.signal },
       );
       matches = answer.matches;
@@ -76,11 +88,14 @@ export class FoundMarks {
     }
     if (asked.signal.aborted) return;
     this.#asked = undefined;
-    this.#parts.set(part, matches);
-    for (const oldest of this.#parts.keys()) {
-      if (this.#parts.size <= KEPT_PARTS) break;
-      this.#parts.delete(oldest);
-    }
+    const last = matches.length < TEXT_MATCHES_MAX ? undefined : matches.at(-1);
+    // Those far above the view are let go.
+    const kept = before?.matches.filter(({ byte }) => byte >= least) ?? [];
+    this.#known = {
+      from: before === undefined ? from : Math.max(before.from, least),
+      to: last === undefined ? to : last.byte + last.bytes,
+      matches: [...kept, ...matches],
+    };
     this.draw();
   }
 }

@@ -113,6 +113,8 @@ export class TextFile {
 
   /** The line at the byte `at`, or in a very long line the piece of it. */
   async edgeAt(at: number, signal?: AbortSignal): Promise<Edge> {
+    // fdash found something behind the end that is known: the file grew.
+    if (at > this.end) await this.#bytes.refresh(signal);
     const place = Math.max(this.#start, Math.min(at, this.end));
     const nearest = this.#aligned(Math.max(this.#start, place - this.#blockBytes));
     // A little more on both sides, to see where characters begin.

@@ -65,25 +65,37 @@ export class TextWindow {
     return this.#failed !== undefined;
   }
 
-  /** Whether the text is scrolled down to `end`, which the file ended with when that was asked. */
+  /**
+   * Whether the text is scrolled down to `end`, which `goToEnd` answered, or to the end the file has now. What was added since
+   * may be loaded under it without the reader having moved.
+   */
   isAt(end: number): boolean {
-    return !this.isGoing && (this.#view.blocks.at(-1)?.to ?? 0) >= end && this.#view.margins().below < 2;
+    if (this.isGoing) return false;
+    const loaded = this.#view.blocks.at(-1)?.to ?? 0;
+    if (loaded >= this.#file.end && this.#view.margins().below < 2) return true;
+    const top = loaded >= end ? this.#view.topOf(end) : undefined;
+    return top !== undefined && top >= 0 && top <= this.#view.height + 1;
   }
 
-  /** Goes to the end of the file; what is missing of it is only added when it is little. */
-  async goToEnd(): Promise<void> {
+  /** Goes to the end of the file and answers which end that was; what is missing of it is only added when it is little. */
+  async goToEnd(): Promise<number> {
     const { blocks } = this.#view;
-    const missing = this.#file.end - (blocks.at(-1)?.to ?? 0);
+    const { end } = this.#file;
+    const missing = end - (blocks.at(-1)?.to ?? 0);
     if (blocks.length === 0 || missing > MOST_ADDED || this.isGoing) {
-      await this.goTo({ byte: this.#file.end, fraction: 1 });
-      return;
+      await this.goTo({ byte: end, fraction: 1 });
+      return end;
     }
-    let reached: number;
+    const loaded = () => this.#view.blocks.at(-1)?.to ?? 0;
+    let [before, reached] = [0, loaded()];
     do {
-      reached = this.#view.blocks.at(-1)?.to ?? 0;
+      before = reached;
       await this.fill();
-      this.#view.moveTo({ byte: this.#file.end, y: 0 });
-    } while ((this.#view.blocks.at(-1)?.to ?? 0) > reached);
+      reached = loaded();
+      this.#view.moveTo({ byte: reached, y: 0 });
+      // Not on and on with a file that grows faster than it is read.
+    } while (reached > before && reached < end);
+    return reached;
   }
 
   /** Whether it is on its way to another place. */
@@ -235,19 +247,28 @@ export class TextWindow {
   }
 
   /** The blocks that fill the view with `byte` in its place; all of a small file. */
-  async #around({ byte, fraction }: Target, signal: AbortSignal): Promise<Block[]> {
-    const isAll = this.#file.isSmall;
+  async #around({ byte: wanted, fraction }: Target, signal: AbortSignal): Promise<Block[]> {
     const [wantedAbove, wantedBelow] = [fraction * this.#view.height, (1 - fraction) * this.#view.height];
-    const edge = await this.#file.edgeAt(byte, signal);
+    const edge = await this.#file.edgeAt(wanted, signal);
+    // It may have grown up to that place just now, or still end before it.
+    const byte = Math.min(wanted, this.#file.end);
+    const isAll = this.#file.isSmall;
+    const { end } = this.#file;
+    // However the file grows and whatever is measured, there is an end to it.
+    let room = isAll ? Number.POSITIVE_INFINITY : this.#mostBytes;
     const blocks: Block[] = [];
     let [above, below] = [0, 0];
     const add = (block: Block) => {
+      room -= block.to - block.from;
       if (isAll) return;
       const measured = this.#view.measure(block, byte);
       above += measured.above;
       below += measured.below;
     };
-    for (let from = edge; isAll || from.at <= byte || below < wantedBelow; ) {
+    for (
+      let from = edge;
+      (isAll && from.at < end) || (room > 0 && (from.at <= byte || below < wantedBelow));
+    ) {
       const block = await this.#file.blockAfter(from, signal);
       if (block === undefined) break;
       blocks.push(block);
@@ -255,7 +276,7 @@ export class TextWindow {
       from = behind(block);
     }
     // At the end of the file there may be less under the place than wanted, so more is seen over it.
-    for (let to = edge.at; isAll || above < wantedAbove + Math.max(0, wantedBelow - below); ) {
+    for (let to = edge.at; isAll || (room > 0 && above < wantedAbove + Math.max(0, wantedBelow - below)); ) {
       const block = await this.#file.blockBefore(to, signal);
       if (block === undefined) break;
       blocks.unshift(block);

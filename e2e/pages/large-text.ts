@@ -123,6 +123,12 @@ export class LargeText {
     await expect.poll(() => this.#marks()).toEqual(marks);
   }
 
+  /** At least so many other matches are marked in the view. */
+  async expectManyMarked(text: string, least: number): Promise<void> {
+    const count = async () => (await this.#marks()).found.filter((mark) => mark === text).length;
+    await expect.poll(count).toBeGreaterThanOrEqual(least);
+  }
+
   /** The match the reader is at can be seen. */
   async expectMarkInView(text: string): Promise<void> {
     await expect.poll(async () => (await this.#marks()).current).toEqual([text]);

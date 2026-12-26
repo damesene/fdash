@@ -353,3 +353,77 @@ test("a small file is searched while the reader types, and a match far to the si
   await expect(panel.outcome).toHaveText("2 of 11");
   await text.expectMarkInView("needle 30");
 });
+
+test("Follow goes to the end of a file that grew since it was opened, and stays there", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  let last = HUGE_LINES;
+  const grow = (lines: number) => {
+    const added = Array.from({ length: lines }, (_, index) => `${hugeLine(last + index + 1)}\n`);
+    writeText(HUGE, added.join(""), "append");
+    last += lines;
+  };
+  await app.stopTime();
+  grow(3);
+  await text.button("Follow").click();
+  for (const lines of [1, 300, 1]) {
+    await expect(async () => {
+      await app.passTime(1000);
+      expect(await text.lastRow()).toBe(hugeLine(last));
+    }).toPass({ timeout: 10_000 });
+    grow(lines);
+  }
+});
+
+test("Find goes to a match in what was added since the file was opened", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  const added = Array.from({ length: 300_000 }, (_, index) => `${hugeLine(HUGE_LINES + index + 1)}\n`);
+  writeText(HUGE, added.join(""), "append");
+  await text.button("Find").click();
+  const panel = text.panel("Find");
+  await panel.field.fill("Line 440000");
+  await panel.field.press("Enter");
+  await expect(panel.outcome).toHaveText("1 of 1");
+  await text.expectLineSeen(440_000);
+  expect(await text.loadedCharacters()).toBeLessThan(512 * 1024);
+});
+
+test("every match in view is marked, however many there are", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  // Behind the 10,000 matches fdash tells at once.
+  await app.viewers.pressInPage(HUGE, "Text viewer", "Control+g");
+  const line = text.panel("Go to line");
+  await line.field.fill("30000");
+  await line.field.press("Enter");
+  await text.expectFirstLine(30_000);
+  await text.button("Find").click();
+  const panel = text.panel("Find");
+  await panel.field.fill("huge");
+  await panel.field.press("Enter");
+  await text.expectManyMarked("huge", 20);
+});
+
+test("Tab goes through the controls of Find, and from the text to the other panel", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  await text.button("Find").click();
+  const panel = text.panel("Find");
+  await expect(panel.field).toBeFocused();
+  await panel.field.press("Tab");
+  await expect(panel.button("Previous")).toBeFocused();
+  await panel.button("Previous").press("Tab");
+  await expect(panel.button("Next")).toBeFocused();
+  await panel.button("Next").press("Shift+Tab");
+  await panel.button("Previous").press("Shift+Tab");
+  await expect(panel.field).toBeFocused();
+  await panel.field.press("Escape");
+  await expect(text.text).toBeFocused();
+  await text.text.press("Tab");
+  await expect(app.left.list).toBeFocused();
+});

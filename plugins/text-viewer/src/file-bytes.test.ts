@@ -99,4 +99,40 @@ describe("FileBytes", () => {
     file.write("9876543210abcdefghijklmnopqrstuvwxyz, and more");
     await expect(bytes.read(16, 24)).rejects.toThrow(FileReplaced);
   });
+
+  it("bears answers of a growing file in any order", async () => {
+    const all = "0123456789".repeat(8);
+    for (const known of [true, false]) {
+      const waiting: (() => void)[] = [];
+      let size = 20;
+      let isHeld = !known;
+      const bytes = new FileBytes(
+        (from, to) => {
+          const answer = {
+            bytes: new TextEncoder().encode(all.slice(from, Math.min(to, size))),
+            size,
+            version: String(size),
+          };
+          if (!isHeld) return Promise.resolve(answer);
+          return new Promise((resolve) => waiting.push(() => resolve(answer)));
+        },
+        { partBytes: 8, budgetBytes: 800 },
+      );
+      if (known) await bytes.read(16, 20);
+      isHeld = true;
+      const first = bytes.read(0, 8);
+      size = 30;
+      const second = bytes.read(8, 16);
+      size = 40;
+      const third = bytes.look(16, 24);
+      for (const answer of waiting.reverse()) {
+        answer();
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      expect(text(await first)).toBe("01234567");
+      expect(text(await second)).toBe("89012345");
+      expect(text(await third)).toBe("67890123");
+      expect(bytes.size).toBe(40);
+    }
+  });
 });

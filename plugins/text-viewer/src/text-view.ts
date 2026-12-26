@@ -33,6 +33,8 @@ export interface TextView {
   drop(block: Block): void;
   /** Scrolls so that the row with `byte` is `y` pixels under the top. */
   moveTo(place: Place): void;
+  /** How far under the top of the view the row with `byte` begins; `undefined` when it is not loaded. */
+  topOf(byte: number): number | undefined;
   /** Whether the user selected something in it. */
   isSelected(block: Block): boolean;
 }

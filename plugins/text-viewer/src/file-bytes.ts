@@ -185,8 +185,10 @@ export class FileBytes {
       this.#version = version ?? knownVersion;
       return bytes;
     }
-    // Overtaken by the answer that told of a larger file.
+    // Overtaken by an answer that told of a larger file.
     if (size === askedSize && version === askedVersion) return bytes;
+    if (known !== askedSize && size < known && size >= (askedSize ?? 0) && this.#fits(from, bytes))
+      return bytes;
     const isSame = size >= known && this.#fits(from, bytes) && (await this.#isUnchanged(from, signal));
     if (!isSame) {
       this.forget();
