@@ -12,7 +12,7 @@ import { useCallback, useRef, useState } from "react";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { rememberJob, rememberStarted } from "../jobs/use-jobs.ts";
-import { listingQueryKey } from "../panel/use-panel-view.ts";
+import { listingQueryKey } from "../panel/listing-queries.ts";
 import {
   flatUpload,
   sendUploadFiles,

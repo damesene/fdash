@@ -185,6 +185,30 @@
 ["route.ListDirectoryQuery",{"path":"0-/\n  ","hidden":"false","filter":"﻿"}]
 ["route.ListDirectoryQuery",{"path":"/0Z/00","hidden":{"x":1},"limit":"x"},null,[["hidden","Invalid option: expected one of \"true\"|\"false\""],["limit","Invalid string: must match pattern /^[1-9][0-9]{0,5}$/"]]]
 ["route.ListDirectoryQuery",{"path":"7","hidden":"true","limit":"48068","filter":"﻿中"},null,[["path","Too small: expected string to have >=2 characters"]]]
+["route.ListDirectoryPartsQuery",{"hidden":"true","path":"a/"},{"path":"a/","hidden":"true"}]
+["route.ListDirectoryPartsQuery",{"path":"--","hidden":"true","known":"_58Fd"}]
+["route.ListDirectoryPartsQuery",{"path":false,"hidden":"true","known":"-9Vi_"},null,[["path","Invalid input: expected string, received boolean"]]]
+["route.ListDirectoryPartsQuery",{"path":"/0 "}]
+["route.ListDirectoryPartsQuery",{"path":"/ 0-","hidden":"false"}]
+["route.ListDirectoryPartsQuery",{"path":"\udcff\"","known":"_2-"}]
+["route.ListDirectoryPartsQuery",{"path":" \"/\n\\\"","hidden":"false"}]
+["route.ListDirectoryPartsQuery",{"hidden":"false","known":"_t-_z-"},null,[["path","Invalid input: expected string, received undefined"]]]
+["route.ListDirectoryPartsQuery",{"path":"- ﻿ \ud800-中é"}]
+["route.ListDirectoryPartsQuery",{"hidden":"false","path":"-0Zé "},{"path":"-0Zé ","hidden":"false"}]
+["route.ListDirectoryPartsQuery",{"path":{},"known":""},null,[["path","Invalid input: expected string, received object"],["known","Invalid string: must match pattern /^[A-Za-z0-9_-]{1,64}$/"]]]
+["route.ListDirectoryPartsQuery",{"known":"name\udc80","path":"0Zé"},null,[["known","Invalid string: must match pattern /^[A-Za-z0-9_-]{1,64}$/"]]]
+["route.ListDirectoryPartsQuery",{"path":"Z\n\\","hidden":"false","known":"ANakz_--P2_5"}]
+["route.ListDirectoryPartsQuery",{"hidden":"false","path":"\n ﻿﻿"},{"path":"\n ﻿﻿","hidden":"false"}]
+["route.ListDirectoryPartsQuery",{"path":" 𐃿\"﻿é"}]
+["route.ListDirectoryPartsQuery",{"hidden":-1,"path":"/aa"},null,[["hidden","Invalid option: expected one of \"true\"|\"false\""]]]
+["route.ListDirectoryPartsQuery",{"known":"name","path":"é\udc80﻿\n a"},{"path":"é\udc80﻿\n a","known":"name"}]
+["route.ListDirectoryPartsQuery",{"known":"wde--aZ_6_9","path":"Z/ /00Z"},{"path":"Z/ /00Z","known":"wde--aZ_6_9"}]
+["route.ListDirectoryPartsQuery",{"known":"-Sx-I-8-","hidden":"true","path":"﻿ "},{"path":"﻿ ","hidden":"true","known":"-Sx-I-8-"}]
+["route.ListDirectoryPartsQuery",false,null,[["","Invalid input: expected object, received boolean"]]]
+["route.ListDirectoryPartsQuery",{"path":"﻿\u0000","hidden":"true","known":"rCT3---j9"}]
+["route.ListDirectoryPartsQuery",{"path":"-/","hidden":"true"}]
+["route.ListDirectoryPartsQuery",{"path":"0-ZZ000a"}]
+["route.ListDirectoryPartsQuery",{"path":0,"hidden":"false","known":"-dU_-N-I"},null,[["path","Invalid input: expected string, received number"]]]
 ["route.StatQuery",{"path":"aZ"}]
 ["route.StatQuery",{"path":"\u0000\n/中"}]
 ["route.StatQuery",{"path":"","other":1.5},null,[["path","Too small: expected string to have >=2 characters"]]]

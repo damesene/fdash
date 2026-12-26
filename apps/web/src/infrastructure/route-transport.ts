@@ -30,6 +30,8 @@ export type TransportReply =
       readonly versions: ServerVersions | undefined;
       /** The answer's JSON value; rejects when it cannot be read. */
       readonly json: () => Promise<unknown>;
+      /** The answer's JSON values as they come, of a route that has `items`; throws when the answer ends in between. */
+      readonly items?: (() => AsyncIterable<unknown>) | undefined;
     };
 
 /**

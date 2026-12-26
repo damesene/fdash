@@ -13,6 +13,7 @@ mod local_root_registry;
 mod local_roots;
 mod local_vfs;
 mod platform_names;
+mod pooled_listing;
 mod pooled_vfs;
 mod probes;
 mod remove_tree;

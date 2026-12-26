@@ -782,6 +782,7 @@ dependencies = [
  "fdash-json",
  "fdash-os",
  "fdash-wasm-host",
+ "flate2",
  "futures-util",
  "httpdate",
  "hyper",

@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use fdash_application::ports::{
-    ByteSource, CancelSource, OpenedContent, ReadOptions, RootRegistry as _, VfsProvider,
-    WriteOptions,
+    ByteSource, CancelSource, ListOptions, OpenedContent, ReadOptions, RootRegistry as _,
+    VfsProvider, WriteOptions,
 };
 use fdash_application::testing::test_path;
 use fdash_domain::{DomainError, DomainErrorCode as Code};
@@ -40,6 +40,50 @@ async fn writes_and_reads_a_large_file_in_pieces() {
     let content = pieces.concat();
     let expected: Vec<_> = (0..40_u8).flat_map(|index| vec![index; 100_000]).collect();
     assert!(content == expected);
+}
+
+/// More items than a part has.
+#[tokio::test]
+async fn a_listing_in_parts_has_the_items_of_one_in_a_piece() {
+    let (folder, vfs) = setup();
+    folder.folder("root/many");
+    for index in 0..4_200 {
+        std::fs::write(folder.path("root/many").join(format!("{index}")), "x").unwrap();
+    }
+    folder.folder("root/many/7 sub");
+    folder.file("root/many/.hidden", "");
+    let dir = test_path("/media/many");
+    let options = ListOptions::default();
+    let parts = vfs.list_in_parts(&dir, options.clone()).unwrap();
+    let parts: Vec<_> = parts.try_collect().await.unwrap();
+    assert_eq!(parts.iter().map(Vec::len).collect::<Vec<_>>(), [4_096, 106]);
+    let whole = vfs.list(&dir, options).await.unwrap();
+    assert_eq!(parts.concat(), whole.entries);
+}
+
+#[tokio::test]
+async fn an_item_that_goes_between_two_parts_is_left_out() {
+    let (folder, vfs) = setup();
+    folder.folder("root/many");
+    for index in 10_000..14_200 {
+        std::fs::write(folder.path("root/many").join(format!("{index}")), "").unwrap();
+    }
+    let dir = test_path("/media/many");
+    let mut parts = vfs.list_in_parts(&dir, ListOptions::default()).unwrap();
+    assert_eq!(parts.next().await.unwrap().unwrap().len(), 4_096);
+    std::fs::remove_file(folder.path("root/many/14199")).unwrap();
+    assert_eq!(parts.next().await.unwrap().unwrap().len(), 103);
+    assert!(parts.next().await.is_none());
+}
+
+#[tokio::test]
+async fn a_listing_in_parts_of_a_missing_folder_fails_with_its_first_part() {
+    let (_folder, vfs) = setup();
+    let missing = test_path("/media/nope");
+    let mut parts = vfs.list_in_parts(&missing, ListOptions::default()).unwrap();
+    let failed = parts.next().await.unwrap();
+    assert_eq!(code(failed), Some(Code::NotFound));
+    assert!(parts.next().await.is_none());
 }
 
 #[tokio::test]

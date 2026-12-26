@@ -90,6 +90,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
     ],
     thirdParty: [
       "axum",
+      "flate2",
       "futures-util",
       "httpdate",
       "hyper",

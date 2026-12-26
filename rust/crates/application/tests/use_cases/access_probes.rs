@@ -88,6 +88,9 @@ probe!(ListDirectory, |it, owner| {
     };
     Seen::of(it.execute(owner, &test_path("/media"), options).await)
 });
+probe!(ListDirectoryParts, |it, owner| Seen::of(
+    it.execute(owner, &test_path("/media"), true).await
+));
 probe!(StatEntry, |it, owner| Seen::of(
     it.execute(owner, &test_path(FILE)).await
 ));

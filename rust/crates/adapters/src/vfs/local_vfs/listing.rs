@@ -2,9 +2,10 @@
 
 use std::ffi::{OsStr, OsString};
 use std::panic::resume_unwind;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use fdash_application::ports::{CancelSignal, ListOptions};
+use fdash_application::ports::{CancelSignal, ListOptions, ListingReader};
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, EntryKind, EntryName, Symlink, VfsPath,
 };
@@ -15,7 +16,7 @@ use super::super::fs_error::{fs_error, path_error};
 use super::super::item_identity::{born_of, identity_of};
 use super::super::platform_names::{os_name, os_names};
 use super::LocalVfs;
-use super::child_counts::count_children;
+use super::child_counts::ChildCounts;
 use super::place::Place;
 
 /// After so many items it is known how fast the disk answers.
@@ -27,13 +28,45 @@ const LOOKUP_THREADS: usize = 4;
 /// Of so many items several threads look up the rest also on a fast disk; fewer are not worth starting
 /// them.
 const MANY_ITEMS: usize = 2_000;
-/// Looked up by several threads as one watched call: on a disk that is not slow it takes about a
+/// The items of a part. Looked up by several threads as one watched call: on a disk that is not slow it takes about a
 /// second at the most, far less than the supervisor waits.
-const WATCHED_ITEMS: usize = 4_096;
+const PART_ITEMS: usize = 4_096;
 /// What a thread takes at a time.
 const TAKEN_ITEMS: usize = 16;
 
-/// A folder that is listed.
+/// An item whose name was read: as the core and as the system knows it.
+type ItemName = (EntryName, OsString);
+
+/// A folder whose names are read, and how far their look-up is.
+#[derive(Debug)]
+struct Listing {
+    root: Root,
+    dir: VfsPath,
+    place: Place,
+    /// In the order of the listing.
+    names: Vec<ItemName>,
+    looked_up: usize,
+    /// How fast the disk is, known after the first part.
+    is_slow: bool,
+    /// Absent when nobody wants to know.
+    child_counts: Option<ChildCounts>,
+    signal: Option<CancelSignal>,
+}
+
+/// A [`Listing`] that is read when its caller wants more.
+#[derive(Debug)]
+struct LocalListing {
+    vfs: Arc<LocalVfs>,
+    listing: Listing,
+}
+
+impl ListingReader for LocalListing {
+    fn next_part(&mut self) -> Result<Option<Vec<Entry>>, DomainError> {
+        self.listing.next_part(&self.vfs)
+    }
+}
+
+/// The look-up of some items of a folder.
 struct Listed<'a> {
     vfs: &'a LocalVfs,
     root: &'a Root,
@@ -49,6 +82,26 @@ impl LocalVfs {
         dir: &VfsPath,
         options: &ListOptions,
     ) -> Result<DirectoryListing, DomainError> {
+        let mut listing = self.start_listing(dir, options)?;
+        let mut entries = Vec::with_capacity(listing.names.len());
+        while let Some(part) = listing.next_part(self)? {
+            entries.extend(part);
+        }
+        let cursor = None;
+        Ok(DirectoryListing { entries, cursor })
+    }
+
+    pub(super) fn listing_in_parts(
+        self: Arc<Self>,
+        dir: &VfsPath,
+        options: &ListOptions,
+    ) -> Result<Box<dyn ListingReader>, DomainError> {
+        let listing = self.start_listing(dir, options)?;
+        Ok(Box::new(LocalListing { vfs: self, listing }))
+    }
+
+    /// Reads the names.
+    fn start_listing(&self, dir: &VfsPath, options: &ListOptions) -> Result<Listing, DomainError> {
         if options.cursor.is_some() {
             let message = "Unknown listing cursor";
             return Err(path_error(DomainErrorCode::ValidationError, message, dir));
@@ -58,22 +111,19 @@ impl LocalVfs {
         let read = || place.folder.names();
         let names = self.disk.call(DiskUse::Listing, &place.key, read);
         let names = names.map_err(|error| fs_error(&error, dir))?;
-        let listed = Listed {
-            vfs: self,
-            root: &root,
-            dir,
-            place: &place,
-            items: ItemLooks::new(&place.folder),
-            signal: options.signal.as_ref(),
-        };
-        let mut entries = listed.entries(&names)?;
-        if options.child_counts {
-            count_children(&mut entries, &place.folder, &*self.clock, listed.signal);
-        }
-        listed.check_signal()?;
-        entries.sort_by(|a, b| a.path.name().cmp(&b.path.name()));
-        let cursor = None;
-        Ok(DirectoryListing { entries, cursor })
+        let names = names.into_iter().map(|name| Ok((entry_name(&name)?, name)));
+        let mut names = names.collect::<Result<Vec<_>, DomainError>>()?;
+        names.sort_unstable();
+        Ok(Listing {
+            root,
+            dir: dir.clone(),
+            place,
+            names,
+            looked_up: 0,
+            is_slow: false,
+            child_counts: options.child_counts.then(ChildCounts::new),
+            signal: options.signal.clone(),
+        })
     }
 
     pub(super) fn look_up(&self, path: &VfsPath) -> Result<Entry, DomainError> {
@@ -133,6 +183,53 @@ impl LocalVfs {
     }
 }
 
+impl Listing {
+    fn next_part(&mut self, vfs: &LocalVfs) -> Result<Option<Vec<Entry>>, DomainError> {
+        let listed = Listed {
+            vfs,
+            root: &self.root,
+            dir: &self.dir,
+            place: &self.place,
+            items: ItemLooks::new(&self.place.folder),
+            signal: self.signal.as_ref(),
+        };
+        listed.check_signal()?;
+        let rest = self.names.get(self.looked_up..).unwrap_or_default();
+        let (part, _) = rest.split_at(rest.len().min(PART_ITEMS));
+        if part.is_empty() {
+            return Ok(None);
+        }
+        let mut entries = Vec::with_capacity(part.len());
+        let mut part_rest = part;
+        if self.looked_up == 0 {
+            let (probed, rest) = part.split_at(part.len().min(PROBED_ITEMS));
+            let started = vfs.clock.elapsed();
+            entries.extend(listed.look_up_each(probed)?);
+            let took = vfs.clock.elapsed() - started;
+            self.is_slow = took > SLOW_LOOKUP_MS * i64::try_from(probed.len()).unwrap_or(i64::MAX);
+            part_rest = rest;
+        }
+        if self.is_slow {
+            // Not watched: nobody knows how long it takes.
+            entries.extend(listed.look_up_side_by_side(part_rest)?);
+        } else if self.names.len() < MANY_ITEMS {
+            entries.extend(listed.look_up_each(part_rest)?);
+        } else {
+            let look = || listed.look_up_side_by_side(part_rest);
+            let (disk, key) = (&vfs.disk, &self.place.key);
+            entries.extend(disk.call_each(DiskUse::Metadata, key, look)?);
+        }
+        if let Some(counts) = &mut self.child_counts {
+            counts.count(&mut entries, &self.place.folder, &*vfs.clock, listed.signal);
+        }
+        listed.check_signal()?;
+        // Several threads looked them up.
+        entries.sort_unstable_by(|a, b| a.path.name().cmp(&b.path.name()));
+        self.looked_up += part.len();
+        Ok(Some(entries))
+    }
+}
+
 impl Listed<'_> {
     fn check_signal(&self) -> Result<(), DomainError> {
         if self.signal.is_some_and(CancelSignal::is_cancelled) {
@@ -142,29 +239,7 @@ impl Listed<'_> {
         Ok(())
     }
 
-    fn entries(&self, names: &[OsString]) -> Result<Vec<Entry>, DomainError> {
-        self.check_signal()?;
-        let (probed, rest) = names.split_at(names.len().min(PROBED_ITEMS));
-        let started = self.vfs.clock.elapsed();
-        let mut entries = self.look_up_each(probed)?;
-        let took = self.vfs.clock.elapsed() - started;
-        let is_slow = took > SLOW_LOOKUP_MS * i64::try_from(probed.len()).unwrap_or(i64::MAX);
-        if is_slow {
-            // Not watched: nobody knows how long it takes.
-            entries.extend(self.look_up_side_by_side(rest)?);
-        } else if names.len() < MANY_ITEMS {
-            entries.extend(self.look_up_each(rest)?);
-        } else {
-            let (disk, key) = (&self.vfs.disk, &self.place.key);
-            for part in rest.chunks(WATCHED_ITEMS) {
-                let look = || self.look_up_side_by_side(part);
-                entries.extend(disk.call_each(DiskUse::Metadata, key, look)?);
-            }
-        }
-        Ok(entries)
-    }
-
-    fn look_up_each(&self, names: &[OsString]) -> Result<Vec<Entry>, DomainError> {
+    fn look_up_each(&self, names: &[ItemName]) -> Result<Vec<Entry>, DomainError> {
         let mut entries = Vec::with_capacity(names.len());
         for name in names {
             let watched = |look: &dyn Fn() -> Found| {
@@ -177,7 +252,7 @@ impl Listed<'_> {
     }
 
     /// The single calls are not watched: only one thread of a job may be, and it waits for these.
-    fn look_up_side_by_side(&self, names: &[OsString]) -> Result<Vec<Entry>, DomainError> {
+    fn look_up_side_by_side(&self, names: &[ItemName]) -> Result<Vec<Entry>, DomainError> {
         let taken = AtomicUsize::new(0);
         let work = || {
             let mut entries = Vec::with_capacity(names.len() / LOOKUP_THREADS);
@@ -211,13 +286,13 @@ impl Listed<'_> {
     /// The entry of one item; none when it was removed since its name was read.
     fn look_up(
         &self,
-        name: &OsStr,
+        (name, os_name): &ItemName,
         call: &dyn Fn(&dyn Fn() -> Found) -> Found,
     ) -> Result<Option<Entry>, DomainError> {
         self.check_signal()?;
-        let path = self.dir.child(&entry_name(name)?);
+        let path = self.dir.child(name);
         let found = call(&|| {
-            let look = self.items.look(name)?;
+            let look = self.items.look(os_name)?;
             let link = (look.kind == ItemKind::Link).then(|| Symlink {
                 target: self.vfs.link_target(self.root, &path),
             });

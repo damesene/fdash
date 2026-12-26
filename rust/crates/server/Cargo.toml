@@ -23,6 +23,7 @@ fdash-json.workspace = true
 fdash-job-runtime.workspace = true
 fdash-os.workspace = true
 fdash-wasm-host.workspace = true
+flate2.workspace = true
 futures-util.workspace = true
 httpdate.workspace = true
 hyper.workspace = true

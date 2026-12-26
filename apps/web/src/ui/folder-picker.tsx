@@ -1,13 +1,13 @@
 import { formatPathText, formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash-app/contracts";
 import { Button, ChoiceList, FieldGroup, FormError, Modal } from "@fdash-app/ui-kit";
 import { parentOf, sameLocation } from "@fdash-app/web-core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
 import { failureText } from "../features/errors/error-text.ts";
 import type { FolderPickerRequest } from "../features/folder-picker/use-folder-picker.ts";
-import { fetchListing, listingQueryKey } from "../features/panel/use-panel-view.ts";
+import { folderListingQuery } from "../features/panel/listing-queries.ts";
 import type { FolderGroup } from "../modules/index.ts";
 
 export interface FolderPickerProps {
@@ -126,8 +126,10 @@ function Browse({
   const { t } = useTranslation();
   const client = useCoreClient();
   const text = formatPathText(folder);
-  const listing = useQuery({ queryKey: listingQueryKey(text), queryFn: () => fetchListing(client, text) });
-  const subfolders = (listing.data ?? []).filter((entry) => entry.kind === "directory" && !entry.isHidden);
+  const listing = useQuery(folderListingQuery(client, useQueryClient(), folder));
+  const subfolders = (listing.data?.rows ?? []).filter(
+    (entry) => entry.kind === "directory" && !entry.isHidden,
+  );
   const parent = parentOf(folder);
   return (
     <>
@@ -145,7 +147,7 @@ function Browse({
             busy={listing.isPending}
             choices={subfolders.map((entry) => ({
               id: JSON.stringify(entry.path),
-              label: formatSegmentDisplay(entry.path.segments.at(-1) ?? entry.displayName),
+              label: formatSegmentDisplay(entry.name),
               onSelect: () => onOpen(entry.path),
             }))}
           />

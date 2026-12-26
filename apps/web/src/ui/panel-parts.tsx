@@ -266,7 +266,9 @@ export function PanelCount({ folder, view, label, message, ...props }: PanelCoun
   return (
     <p className="m-0 truncate" role="status" aria-label={label}>
       {view.status === "loading"
-        ? t("panel.loading")
+        ? view.total === 0
+          ? t("panel.loading")
+          : t("panel.loadingItems", { count: view.total, formatted: formats.count(view.total) })
         : message !== null
           ? message
           : summary.count > 0

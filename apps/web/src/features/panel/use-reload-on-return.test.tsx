@@ -5,6 +5,7 @@ import { folderIn } from "@fdash-app/web-core/testing";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakePlatform } from "../../test-support/fake-platform.ts";
+import { answerListing, listingItems } from "../../test-support/listing.ts";
 import { renderHookWithApp } from "../../test-support/render.tsx";
 import { type PanelView, usePanelView } from "./use-panel-view.ts";
 import { useReloadOnReturn } from "./use-reload-on-return.ts";
@@ -30,10 +31,10 @@ async function shownFolder() {
       disk.roots += 1;
       return { ok: true, value: { roots: [] } };
     },
-    listDirectory: async () => {
+    readListing: async ({ known }, onItem) => {
       disk.listings += 1;
       await answers;
-      return { ok: true, value: { path: docs, entries: disk.names.map(entry), complete: true } };
+      return answerListing(listingItems(docs, disk.names.map(entry)), known, onItem);
     },
   };
   let now = 0;

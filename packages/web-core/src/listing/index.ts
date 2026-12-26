@@ -31,6 +31,7 @@ export {
   narrowingChange,
   narrowView,
 } from "./narrowing.ts";
+export { partRows } from "./part-rows.ts";
 export {
   holdTick,
   IDLE_POINTER,

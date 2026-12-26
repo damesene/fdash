@@ -43,6 +43,6 @@ filter, marks and the cursor work on all entries, in web-core now and in one Rus
 - In a trial with 100,000 files the first rows came after 0.6 s instead of 2.2 s, the page took 154 MB instead of 225 and
   the core peaked at 14 MB instead of 108.
 - The client's memory still grows with the folder, by about 0.3 kB of heap for each entry.
-- The listing ports change for every provider, and two routes must give the same entries; a test compares them.
+- The listing ports get a second way, with a default for every provider, and two routes must give the same entries; a test compares them.
 - Turning a part into rows is written in TypeScript and in Rust until the web app takes the Rust app logic.
 - A later window of rows for folders of a million files remains possible.

@@ -1,4 +1,4 @@
-import { type DirectoryListingDto, formatPathText, routes } from "@fdash-app/contracts";
+import { type DirectoryListingDto, formatPathText, ListingItemSchema, routes } from "@fdash-app/contracts";
 import { listingAnswer } from "../answers.ts";
 import type { TimedResponse } from "../api-client.ts";
 import { writeFolder } from "../fixtures.ts";
@@ -34,9 +34,65 @@ function wholeListing(id: string, title: string, folder: "listSmall" | "listLarg
   };
 }
 
+/** The large folder in parts (`GET /fs/list/parts`), as the web client loads it; `known`: again, with its tag. */
+async function listingInParts(context: BenchContext, known?: string) {
+  const more = known === undefined ? {} : { known };
+  const url = context.api.url("listDirectoryParts", listingQuery(context, FIXTURES.listLarge, more));
+  const started = performance.now();
+  const response = await fetch(url);
+  if (!response.ok || response.body === null)
+    throw new Error(`HTTP ${response.status} of a listing in parts`);
+  const decoder = new TextDecoder();
+  let text = "";
+  let firstMs = 0;
+  for await (const chunk of response.body) {
+    text += decoder.decode(chunk as Uint8Array, { stream: true });
+    if (firstMs === 0 && text.includes("\n", text.indexOf("\n") + 1)) firstMs = performance.now() - started;
+  }
+  const ms = performance.now() - started;
+  const items = text
+    .trimEnd()
+    .split("\n")
+    .map((line) => ListingItemSchema.parse(JSON.parse(line)));
+  return { ms, firstMs, bytes: Buffer.byteLength(text), items };
+}
+
+const inParts: readonly Scenario[] = [
+  {
+    id: "list-large-parts",
+    title: "Listing of the 100,000-entry folder in parts",
+    units: { ms: "ms", firstMs: "ms", bytes: "B" },
+    parameters: (sizes) => ({ entries: sizes.listLarge }),
+    prepare: prepareLarge,
+    async run(context) {
+      const { items, ...measured } = await listingInParts(context);
+      const parts = items.flatMap((item) => (item.type === "part" ? [item] : []));
+      const entries = parts.reduce((sum, part) => sum + part.names.length, 0);
+      expectCount(entries, context.sizes.listLarge, "list-large-parts");
+      context.answer(parts.map(({ times: _, ...part }) => part));
+      return measured;
+    },
+  },
+  {
+    id: "list-large-unchanged",
+    title: "The 100,000-entry folder again, unchanged",
+    units: { ms: "ms", bytes: "B" },
+    parameters: (sizes) => ({ entries: sizes.listLarge }),
+    prepare: prepareLarge,
+    async run(context) {
+      const end = (await listingInParts(context)).items.at(-1);
+      if (end?.type !== "end") throw new Error("the listing did not end");
+      const { items, ms, bytes } = await listingInParts(context, end.tag);
+      if (items.at(0)?.type !== "same") throw new Error("the folder counted as changed");
+      return { ms, bytes };
+    },
+  },
+];
+
 export const listingScenarios: readonly Scenario[] = [
   wholeListing("list-small", "Listing of a folder with 10,000 entries", "listSmall"),
   wholeListing("list-large", "Listing of a folder with 100,000 entries", "listLarge"),
+  ...inParts,
   {
     id: "list-large-first-page",
     title: "First page (limit) of the 100,000-entry folder",

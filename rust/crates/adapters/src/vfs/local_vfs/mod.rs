@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, Clock, FileReplacement, FileWriter, ListOptions, OpenedContent,
-    ReadOptions, RenameOptions, WriteOptions,
+    BlockingVfs, ByteReader, Clock, FileReplacement, FileWriter, ListOptions, ListingReader,
+    OpenedContent, ReadOptions, RenameOptions, WriteOptions,
 };
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
 use fdash_os::fs::{Folder, Stats};
@@ -107,6 +107,14 @@ impl BlockingVfs for LocalVfs {
 
     fn list(&self, dir: &VfsPath, options: &ListOptions) -> Result<DirectoryListing, DomainError> {
         self.list_folder(dir, options)
+    }
+
+    fn open_listing(
+        self: Arc<Self>,
+        dir: &VfsPath,
+        options: &ListOptions,
+    ) -> Result<Box<dyn ListingReader>, DomainError> {
+        self.listing_in_parts(dir, options)
     }
 
     fn stat(&self, path: &VfsPath) -> Result<Entry, DomainError> {

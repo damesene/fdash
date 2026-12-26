@@ -9,7 +9,7 @@ mod prepare;
 mod reply;
 mod route_table;
 
-pub(crate) use api_errors::messages;
+pub(crate) use api_errors::{ApiErrors, messages};
 pub(crate) use context::Context;
 pub use core_api::{CoreApi, CoreApiParts};
 pub(crate) use idempotency::{idempotency_key, idempotency_scope};

@@ -106,7 +106,8 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         RouteName::RequestRestart => system::request_restart(api, input).boxed(),
         RouteName::CancelRestart => system::cancel_restart(api, input).boxed(),
 
-        RouteName::Content
+        RouteName::ListDirectoryParts
+        | RouteName::Content
         | RouteName::CapabilityContent
         | RouteName::RenditionContent
         | RouteName::TextLines

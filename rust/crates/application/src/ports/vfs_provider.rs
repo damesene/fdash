@@ -4,6 +4,7 @@ use std::fmt;
 
 use async_trait::async_trait;
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
+use futures_util::stream::BoxStream;
 
 use super::{ByteSource, CancelSignal};
 
@@ -79,6 +80,9 @@ impl Default for ListOptions {
     }
 }
 
+/// The entries of a folder in parts, some of which may be empty. After a failure it has ended; dropping it ends the reading.
+pub type EntryParts = BoxStream<'static, Result<Vec<Entry>, DomainError>>;
+
 /// Options of writing a file.
 ///
 /// `confine_to` (here and in [`RenameOptions`]) keeps a mutation inside a directory: no existing item
@@ -137,6 +141,12 @@ pub trait VfsProvider: fmt::Debug + Send + Sync {
         dir: &VfsPath,
         options: ListOptions,
     ) -> Result<DirectoryListing, DomainError>;
+
+    /// The whole folder in parts, where the provider reads it that way: the next part is read when it is asked for, and all
+    /// of them are what `list` answers, in the same order. `None`: the pages of `list` are the parts.
+    fn list_in_parts(&self, _dir: &VfsPath, _options: ListOptions) -> Option<EntryParts> {
+        None
+    }
 
     /// Metadata of one item without following a final symlink. For a symlink, `Entry::symlink` carries
     /// the target when it resolves inside this root (the copy step uses it to recreate links).

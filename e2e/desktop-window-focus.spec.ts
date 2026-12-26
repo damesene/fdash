@@ -77,7 +77,7 @@ test("the focus coming back from a viewer's page loads nothing", async ({ page }
   await app.viewers.expectOpen("a.txt", "Text viewer");
   await expect(app.viewers.textOf("a.txt")).toHaveText("A");
   await app.viewers.expectPageFocused("a.txt", "Text viewer");
-  const listings = await app.traffic.countRequests("/fs/list");
+  const listings = await app.traffic.countRequests("/fs/list/parts");
   rmSync(join(SRC, "c.txt"));
   await app.viewers.pressInPage("a.txt", "Text viewer", "Escape");
   await app.viewers.expectClosed("a.txt");

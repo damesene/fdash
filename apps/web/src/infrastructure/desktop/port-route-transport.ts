@@ -9,8 +9,8 @@ const ROUTE_NAMES = new Map<RouteContract, string>(
 
 /**
  * JSON routes over the desktop app's channel (ADR-0006): the request parts go to the core's API by
- * route name, as JSON text. A raw body (an upload) is not a message: it goes to `bytes`, the HTTP
- * transport on the `fdash:` scheme, which streams it.
+ * route name, as JSON text. A raw body (an upload) and an answer that comes in parts are not messages:
+ * they go to `bytes`, the HTTP transport on the `fdash:` scheme, which streams them.
  */
 export class PortRouteTransport implements RouteTransport {
   readonly #channel: DesktopChannel;
@@ -29,7 +29,8 @@ export class PortRouteTransport implements RouteTransport {
   }
 
   async send(exchange: RouteExchange, signal: AbortSignal): Promise<TransportReply> {
-    if (exchange.raw !== undefined) return this.#bytes.send(exchange, signal);
+    if (exchange.raw !== undefined || exchange.contract.items !== undefined)
+      return this.#bytes.send(exchange, signal);
     const route = ROUTE_NAMES.get(exchange.contract);
     if (route === undefined) return { reached: false, message: `Unknown route ${exchange.contract.path}` };
     const device = this.#device();

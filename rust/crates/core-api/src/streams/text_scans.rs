@@ -2,7 +2,6 @@
 
 use std::num::NonZeroU64;
 
-use bytes::Bytes;
 use fdash_application::ports::{ByteSource, TextMatch};
 use fdash_application::text_scans::{ScanNews, ScanNewsStream, TextAt};
 use fdash_application::use_cases::{TextFinding, TextLineFound, TextQuery};
@@ -16,13 +15,12 @@ use fdash_domain::{DomainError, DomainErrorCode};
 use futures_util::{StreamExt as _, stream};
 
 use super::failed;
+use super::json_lines::{json_lines, lines_of};
 use super::request::StreamRequest;
 use super::response::{ResponseBody, StreamResponse};
 use super::security_headers::CAPABILITY_CONTENT_HEADERS;
 use crate::dispatch::Context;
 use crate::wire::text_encoding_from_dto;
-
-const JSON_LINES: &str = "application/x-ndjson";
 
 /// `GET /fs/text/lines`: the line at a byte, or where a line begins.
 pub(super) async fn text_lines(api: &Context, request: StreamRequest) -> StreamResponse {
@@ -140,22 +138,9 @@ async fn told<T: Send + 'static, Item: Wire>(
     let errors = api.errors.clone();
     let told = stream::iter(first.map(Ok)).chain(news).map(move |news| {
         let news = news.map_err(|error| errors.body(&error).error);
-        let mut lines = String::new();
-        for item in items_of(news) {
-            lines.push_str(&item.to_json_text());
-            lines.push('\n');
-        }
-        Ok(Bytes::from(lines))
+        Ok(lines_of(&items_of(news)))
     });
     Ok(told.boxed())
-}
-
-fn json_lines(body: ResponseBody) -> StreamResponse {
-    StreamResponse::new(200, body)
-        .with("content-type", JSON_LINES)
-        .with("cache-control", "no-store")
-        // A proxy that collects the answer would hold back the progress and what is found first.
-        .with("x-accel-buffering", "no")
 }
 
 /// The schema of the query allows only digits.

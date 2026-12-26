@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import type { EntryDto, RootDto, VfsPathDto } from "@fdash-app/contracts";
+import type { CoreClient } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { answerListing, listingItems } from "../test-support/listing.ts";
 import { renderWithApp } from "../test-support/render.tsx";
 import { FolderPicker, type FolderPickerProps } from "./folder-picker.tsx";
 
@@ -30,12 +32,11 @@ const folders: Record<string, EntryDto[]> = {
   "/work/src": [],
   "/archive": [dir("archive", ["old"])],
 };
-const client = {
-  listDirectory: ({ query: { path: text } }: { query: { path: string } }) =>
-    Promise.resolve({
-      ok: true as const,
-      value: { path: { rootId: "x", segments: [] }, entries: folders[text] ?? [], complete: true },
-    }),
+const client: Partial<CoreClient> = {
+  readListing: async ({ path: text }, onItem) => {
+    const [, rootId = "", ...segments] = text.split("/");
+    return answerListing(listingItems({ rootId, segments }, folders[text] ?? []), undefined, onItem);
+  },
 };
 
 function open(overrides: Partial<FolderPickerProps> = {}) {

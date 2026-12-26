@@ -37,6 +37,8 @@ export const EN = {
     roots: "Roots",
     files: "Files in {{folder}}",
     loading: "Loading…",
+    loadingItems_one: "Loading… {{formatted}} item",
+    loadingItems_other: "Loading… {{formatted}} items",
     cannotList: "Cannot show this folder",
     empty: "This folder is empty.",
     noRoots: "No roots are configured.",

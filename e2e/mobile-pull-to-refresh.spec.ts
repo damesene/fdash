@@ -69,7 +69,7 @@ test("a pull 8 px short of the threshold does not arm or refresh; a full pull ar
   await expect(app.single.rows).toHaveCount(3);
   await pull.expectPhase("idle");
   writeFileSync(join(WORK_ROOT, "src", "new.txt"), "new");
-  const listings = await app.traffic.countRequests("/fs/list");
+  const listings = await app.traffic.countRequests("/fs/list/parts");
 
   // Below the threshold the spinner follows the finger, muted; letting go slides it back.
   const short = await pull.pullAndHold(PULL_TO_REFRESH_PX - 8);
@@ -81,7 +81,7 @@ test("a pull 8 px short of the threshold does not arm or refresh; a full pull ar
   await expect(app.single.rows).toHaveCount(3);
 
   // Past the threshold it locks (armed); released, it spins until the listing arrives.
-  const held = await app.traffic.holdRequests("/fs/list");
+  const held = await app.traffic.holdRequests("/fs/list/parts");
   const full = await pull.pullAndHold(PULL_TO_REFRESH_PX + 8);
   await pull.expectPhase("armed");
   await full.release();

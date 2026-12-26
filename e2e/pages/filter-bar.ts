@@ -64,7 +64,8 @@ export class FilterBar {
     const held: Route[] = [];
     const filtered: string[] = [];
     const listing = (url: URL) =>
-      url.pathname === "/api/v1/fs/list" && (url.searchParams.get("path") ?? "").endsWith(folder);
+      /^\/api\/v1\/fs\/list(\/parts)?$/.test(url.pathname) &&
+      (url.searchParams.get("path") ?? "").endsWith(folder);
     const route = async (route: Route) => {
       const url = new URL(route.request().url());
       const filter = url.searchParams.get("filter");

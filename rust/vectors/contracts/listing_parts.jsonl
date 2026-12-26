@@ -1,0 +1,42 @@
+["ListingItemSchema",{"tag":"_t-_z-","type":"same"},{"type":"same","tag":"_t-_z-"}]
+["ListingItemSchema",{"targets":[{"path":{"rootId":"88-9r8o_-h","segments":[{"bytes":"YWI="},"中é",{"bytes":"YQ=="}]},"at":0},{"at":132054577446912,"path":{"x-other":null,"segments":[],"mount":{"providerId":"9vf0struct.b2nm","source":{"rootId":"7_5--b0_","segments":[]}},"rootId":"o_62t"}},{"at":0,"path":{"rootId":"1-e_a","mount":{"providerId":"i-u--2--q-.5-o-l83-4","source":{"rootId":"b-3q36b_","segments":-1}},"segments":["a/é-é","0",{"bytes":"YWI="}]}}],"displayNames":[{"at":56183944192,"name":"a- /  "},{"at":0,"name":"-00  -"}],"hidden":[0.5],"times":[1633665,-709,4819993],"sizes":[null,null,20577221705728],"kinds":0,"names":[{"bytes":"YWJj"},"7","\\-\\/Z😀"],"type":"part"},null,[["kinds","Invalid input: expected string, received number"],["hidden.0","Invalid input: expected int, received number"],["targets.1.path","Unrecognized key: \"x-other\""],["targets.2.path.mount.source.segments","Invalid input: expected array, received number"]]]
+["ListingItemSchema",{"error":{"code":"INVALID_NAME","message":" ","é\ud800":false},"type":"error"},{"type":"error","error":{"code":"INVALID_NAME","message":" "}}]
+["ListingItemSchema",{"type":"end"},null,[["count","Invalid input: expected number, received undefined"],["tag","Invalid input: expected string, received undefined"]]]
+["ListingItemSchema",{"type":"start","path":{"segments":[{"bytes":"YWJj"}],"rootId":"3"}},{"type":"start","path":{"rootId":"3","segments":[{"bytes":"YWJj"}]}}]
+["ListingItemSchema",{"type":"error","error":{"message":"éa0\\a","code":"CYCLE"}},{"type":"error","error":{"code":"CYCLE","message":"éa0\\a"}}]
+["ListingItemSchema",{"error":{"code":"PROTOCOL_ERROR","message":"0-ZZa/"},"type":"error"},{"type":"error","error":{"code":"PROTOCOL_ERROR","message":"0-ZZa/"}}]
+["ListingItemSchema",{"type":"part","names":[{"bytes":"YWJj"}],"kinds":"sof","sizes":null,"times":[],"modes":-1,"hidden":[0,1e+300,[]],"displayNames":[{"x":1},{"at":575,"name":""}],"childCounts":[{"at":25994193,"count":83839957248},{"at":0,"count":74118}]},null,[["sizes","Invalid input: expected array, received null"],["modes","Invalid input: expected array, received number"],["hidden.1","Too big: expected int to be <=9007199254740991"],["hidden.2","Invalid input: expected number, received array"],["displayNames.0.at","Invalid input: expected number, received undefined"],["displayNames.0.name","Invalid input: expected string, received undefined"],["displayNames.1.name","Too small: expected string to have >=1 characters"]]]
+["ListingItemSchema",{"type":"start","path":{"segments":[],"mount":{"source":{"rootId":"2w-_-","mount":{"source":{"rootId":"b-3q36b_","segments":[]},"providerId":"9c---mp-2.1c"},"segments":[]},"providerId":"gs--u-837-3.f0wzppj9-"},"rootId":"6b"}},{"type":"start","path":{"rootId":"6b","mount":{"source":{"rootId":"2w-_-","mount":{"source":{"rootId":"b-3q36b_","segments":[]},"providerId":"9c---mp-2.1c"},"segments":[]},"providerId":"gs--u-837-3.f0wzppj9-"},"segments":[]}}]
+["ListingItemSchema",{"childCounts":[{"count":269387831443456,"at":9536}],"displayNames":[],"hidden":[0],"times":[109736324982,-410],"sizes":[],"kinds":"fdoss","names":[{"bytes":"YW Jj"},{"bytes":"YR=="},{"bytes":"YQ=="}],"type":"part"},null,[["names.0.bytes","Invalid base64-encoded string"]]]
+["ListingItemSchema",true,null,[["","Invalid input: expected object, received boolean"]]]
+["ListingItemSchema",{"type":"part","names":[-1,"aa0",{"bytes":"7"}],"sizes":[2075393552,6,130578485673984],"times":9007199254740992,"modes":[2,{"x":1}],"hidden":1.5,"displayNames":[]},null,[["names.0","Invalid input"],["names.2.bytes","Invalid base64-encoded string"],["kinds","Invalid input: expected string, received undefined"],["times","Invalid input: expected array, received number"],["modes.1","Invalid input: expected number, received object"],["hidden","Invalid input: expected array, received number"]]]
+["ListingItemSchema",{"error":{"code":"OUTSIDE_ROOT","message":"😀  ","details":{"\udc80\u0000\\\ud800":"\udc80","\udc80\"\"/":[null],"-Z-/0 ":false}},"type":"error"},{"type":"error","error":{"code":"OUTSIDE_ROOT","message":"😀  ","details":{"\udc80\u0000\\\ud800":"\udc80","\udc80\"\"/":[null],"-Z-/0 ":false}}}]
+["ListingItemSchema",{"type":"end","count":-1,"tag":"ANakz_--P2_5"},null,[["count","Too small: expected number to be >=0"]]]
+["ListingItemSchema","7",null,[["","Invalid input: expected object, received string"]]]
+["ListingItemSchema",{"type":"start","path":{"segments":[{"bytes":"YQ=="},{"bytes":"YWJjZA=="},"\u0000😀0\udcff"],"mount":{"source":{"rootId":"6b","mount":{"source":{"rootId":"88-9r8o_-h","segments":[]},"providerId":"ll.9l-62w"},"segments":["a","  a","-a"]},"providerId":"3-.31-"},"rootId":"b-3q36b_"}},{"type":"start","path":{"rootId":"b-3q36b_","mount":{"source":{"rootId":"6b","mount":{"source":{"rootId":"88-9r8o_-h","segments":[]},"providerId":"ll.9l-62w"},"segments":["a","  a","-a"]},"providerId":"3-.31-"},"segments":[{"bytes":"YQ=="},{"bytes":"YWJjZA=="},"\u0000😀0\udcff"]}}]
+["ListingItemSchema",{"type":"error","error":{"details":{"0":[],"a-//Z":{"x":1}},"message":"","code":"WORKER_UNRESPONSIVE"}},{"type":"error","error":{"code":"WORKER_UNRESPONSIVE","message":"","details":{"0":[],"a-//Z":{"x":1}}}}]
+["ListingItemSchema",{"type":"part","names":[{"bytes":"YQ=="},"\\",{"bytes":"YR=="}],"kinds":"ddffdfdf","sizes":[null,null],"times":[[],[null]],"modes":[4963177,4520693],"hidden":[1613],"displayNames":[{"name":" 中éZ﻿","at":376492331008},{"at":0,"name":"-0","other":false},{"at":0,"name":{},"x-other":false}],"targets":[],"another":1},null,[["times.0","Invalid input: expected number, received array"],["times.1","Invalid input: expected number, received array"],["displayNames.2.name","Invalid input: expected string, received object"]]]
+["ListingItemSchema",{"error":{"code":"PLUGIN_ERROR","message":"é\udc80","details":{"a\ud800/ ﻿0":{"x":1},"﻿\udc80é \n":[],"false":false},"é\ud800":"😀","another":1},"type":1.5},null,[["type","Invalid discriminator value. Expected 'start' | 'part' | 'end' | 'same' | 'error'"]]]
+["ListingItemSchema",{"path":{"segments":[" ",{"bytes":"YR=="},"a/ZZ"],"mount":{"source":{"rootId":"o_62t","segments":[{"bytes":"YWJjZA=="},{"bytes":"YWJj"}," \" 😀Z\u0000-"]},"providerId":"gs--u-837-3.f0wzppj9-"},"rootId":"3"},"type":"start"},{"type":"start","path":{"rootId":"3","mount":{"source":{"rootId":"o_62t","segments":[{"bytes":"YWJjZA=="},{"bytes":"YWJj"}," \" 😀Z\u0000-"]},"providerId":"gs--u-837-3.f0wzppj9-"},"segments":[" ",{"bytes":"YR=="},"a/ZZ"]}}]
+["ListingItemSchema",{"type":"same","tag":"_58Fd"}]
+["ListingItemSchema",{"type":"same","tag":"_2-"}]
+["ListingItemSchema",{"type":"part","names":[{"bytes":9007199254740992},{"bytes":""},"a"],"kinds":"dffsofddodd\n","sizes":[1.5],"times":[53165556],"targets":[],"childCounts":[{"at":14780997980,"count":false},{"at":null},{"at":4744006,"count":164331429,"x-other":"😀"}],"x-other":""},null,[["names.0","Invalid input"],["names.1.bytes","Too small: expected string to have >=1 characters"],["kinds","Invalid string: must match pattern /^[fdso]+$/"],["sizes.0","Invalid input: expected int, received number"],["childCounts.0.count","Invalid input: expected number, received boolean"],["childCounts.1.at","Invalid input: expected number, received null"],["childCounts.1.count","Invalid input: expected number, received undefined"]]]
+["ListingTagSchema","ANakz_--P2_5"]
+["ListingTagSchema","_dSjt_-_"]
+["ListingTagSchema","-dU_-N-I"]
+["ListingTagSchema","4g-3_l---n-"]
+["ListingTagSchema","-Sx-I-8-"]
+["ListingTagSchema","ame"]
+["ListingTagSchema","g-3_l---n-"]
+["ListingTagSchema","c2-f27-E9_-"]
+["ListingTagSchema","ap"]
+["ListingTagSchema","4g-3_😀l---n-",null,[["","Invalid string: must match pattern /^[A-Za-z0-9_-]{1,64}$/"]]]
+["ListingTagSchema","--l"]
+["ListingTagSchema","b"]
+["ListingTagSchema","4g-3_l---n-\udc80",null,[["","Invalid string: must match pattern /^[A-Za-z0-9_-]{1,64}$/"]]]
+["ListingTagSchema","name"]
+["ListingTagSchema","na😀me",null,[["","Invalid string: must match pattern /^[A-Za-z0-9_-]{1,64}$/"]]]
+["ListingTagSchema","2-_v9_"]
+["ListingTagSchema","_t-_z-"]
+["ListingTagSchema","-9Vi_"]
+["ListingTagSchema",1.5,null,[["","Invalid input: expected string, received number"]]]

@@ -10,32 +10,53 @@ use super::super::platform_names::os_name;
 
 /// Time one listing may spend on counting before the remaining counts are left out.
 const BUDGET_MS: i64 = 1_500;
-/// Above this many folders in one listing nothing is counted, so huge folders stay fast.
+/// From the part of a listing on with which it has more folders nothing is counted, so huge folders stay fast.
 const MAX_FOLDERS: usize = 2_000;
 /// Items read between two looks at the clock while one folder is counted.
 const CLOCK_CHECK_INTERVAL: u64 = 1_024;
 
-/// Counts the direct children (hidden ones included) of the folders among `entries`, the items of
-/// `folder`. Best effort: a folder that cannot be read or is none any more, one still counted when the
-/// time is spent, and every folder of a listing with too many of them stay without a count. Links are
-/// never followed.
-pub(super) fn count_children(
-    entries: &mut [Entry],
-    folder: &Folder,
-    clock: &dyn Clock,
-    signal: Option<&CancelSignal>,
-) {
-    let is_folder = |entry: &&mut Entry| entry.kind == EntryKind::Directory;
-    if entries.iter_mut().filter(is_folder).count() > MAX_FOLDERS {
-        return;
+/// What one listing may still count.
+#[derive(Debug)]
+pub(super) struct ChildCounts {
+    left_ms: i64,
+    folders: usize,
+}
+
+impl ChildCounts {
+    pub(super) const fn new() -> Self {
+        Self {
+            left_ms: BUDGET_MS,
+            folders: 0,
+        }
     }
-    let deadline = clock.elapsed() + BUDGET_MS;
-    let in_time = || !signal.is_some_and(CancelSignal::is_cancelled) && clock.elapsed() < deadline;
-    for entry in entries.iter_mut().filter(is_folder) {
-        if !in_time() {
+
+    /// Counts the direct children (hidden ones included) of the folders among `entries`, the next items of
+    /// `folder`. Best effort: a folder that cannot be read or is none any more, one still counted when the
+    /// time is spent, and the folders of a listing with too many of them stay without a count. Links are
+    /// never followed.
+    pub(super) fn count(
+        &mut self,
+        entries: &mut [Entry],
+        folder: &Folder,
+        clock: &dyn Clock,
+        signal: Option<&CancelSignal>,
+    ) {
+        let is_folder = |entry: &&mut Entry| entry.kind == EntryKind::Directory;
+        self.folders += entries.iter_mut().filter(is_folder).count();
+        if self.folders > MAX_FOLDERS {
             return;
         }
-        entry.child_count = count(entry, folder, &in_time);
+        let started = clock.elapsed();
+        let deadline = started + self.left_ms;
+        let in_time =
+            || !signal.is_some_and(CancelSignal::is_cancelled) && clock.elapsed() < deadline;
+        for entry in entries.iter_mut().filter(is_folder) {
+            if !in_time() {
+                break;
+            }
+            entry.child_count = count(entry, folder, &in_time);
+        }
+        self.left_ms -= clock.elapsed() - started;
     }
 }
 

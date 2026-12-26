@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ProviderIdSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
 import { DirectoryListingSchema, EntrySchema, ListingCursorSchema, RootSchema } from "../entries.ts";
+import { ListingItemSchema, ListingTagSchema } from "./listing-parts.ts";
 import type { RouteContract } from "./route.ts";
 
 /** The name filter of a listing: what the user typed, at most 256 characters. */
@@ -75,6 +76,24 @@ export const fileRoutes = {
     }),
     response: DirectoryListingSchema,
     mutating: false,
+  },
+  /**
+   * A whole folder as a stream of JSON lines (ADR-0057, API 6.4.0): `start`, its entries in parts as they are read, and
+   * `end`; an answer that ends without `end`, `same` or `error` was cut. Whoever closes it ends the reading. With the
+   * `tag` of an earlier answer in `known` the parts come only when something changed, else `same`.
+   */
+  listDirectoryParts: {
+    method: "GET",
+    path: "/fs/list/parts",
+    query: z.object({
+      path: VfsPathTextSchema,
+      hidden: BooleanQuerySchema.optional(),
+      known: ListingTagSchema.optional(),
+    }),
+    response: null,
+    items: ListingItemSchema,
+    mutating: false,
+    streaming: "response",
   },
   stat: {
     method: "GET",

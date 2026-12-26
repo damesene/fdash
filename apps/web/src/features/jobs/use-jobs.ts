@@ -13,7 +13,8 @@ import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useCallback, useEffect, useState } from "react";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
-import { listingsQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
+import { listingsQueryKey } from "../panel/listing-queries.ts";
+import { rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { allPluginSettingsKey, pluginSettingsKey } from "../plugins/plugin-settings-query.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
