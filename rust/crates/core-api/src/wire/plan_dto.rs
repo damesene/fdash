@@ -338,8 +338,8 @@ mod tests {
         assert_eq!(plan_from_dto(&dto, &contents(b"tag!"), &edits), Ok(plan));
         let mut shorter = edits.clone();
         shorter[0].pieces.pop();
-        let mut plain = dto.clone();
-        let fdash_contracts::OperationDto::WriteFile(write) = &mut plain.operations[0] else {
+        let mut without_edit = dto.clone();
+        let fdash_contracts::OperationDto::WriteFile(write) = &mut without_edit.operations[0] else {
             panic!("no writeFile");
         };
         write.edit = None;
@@ -348,7 +348,7 @@ mod tests {
             plan_from_dto(&dto, &contents(b"tag!"), &[]),
             plan_from_dto(&dto, &WriteFileContents::new(), &edits),
             plan_from_dto(&dto, &contents(b"tag!"), &shorter),
-            plan_from_dto(&plain, &contents(b"tag!"), &edits),
+            plan_from_dto(&without_edit, &contents(b"tag!"), &edits),
         ] {
             assert_eq!(refused.unwrap_err().code, DomainErrorCode::ProtocolError);
         }

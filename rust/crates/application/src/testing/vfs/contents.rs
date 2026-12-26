@@ -90,6 +90,12 @@ impl InMemoryVfs {
         identity.clone_into(&mut lock(&node.identity));
     }
 
+    /// Says that the file at `path` has so many names (hard links).
+    pub fn set_links(&self, path: &str, links: u64) {
+        let node = self.resolve(&self.path(path)).expect("an item");
+        node.links.store(links, Ordering::Relaxed);
+    }
+
     /// Gives the item at `path` the creation time of a removed one, where a filesystem repeats it.
     pub fn repeat_born(&self, path: &str, born: u64) {
         let node = self.resolve(&self.path(path)).expect("an item");
