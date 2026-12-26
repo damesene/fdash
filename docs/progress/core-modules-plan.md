@@ -2,7 +2,8 @@
 
 Plan of 2026-12-26. The owner finds a division by domain better: more readable, it scales better, and it can be made of
 modules. A whole feature stands together in one place, with the layers inside it. The decision is
-[ADR-0056](../adr/0056-the-core-is-divided-by-domain.md) (`Proposed`). Nothing is built, and no rule is changed. Numbers
+[ADR-0056](../adr/0056-the-core-is-divided-by-domain.md) (accepted for steps 0 to 2 and the size rule, owner, 2026-12-26; the rest is open).
+Steps 0 and 1 are built, see [section 12](#12-the-trial). The words for AGENTS.md are in section 9. Numbers of sections 1 to 8
 are of commit `61cdde91`; "estimate" means not measured.
 
 ## In short
@@ -400,7 +401,56 @@ What the principles want stays: rules without I/O, ports, plan before execution,
 own processes, an access check in every use case. ADR-0043 says nothing against it; the plan of the rewrite
 (`rust-plan.md`, section 2) is history then. The web side is not part of this plan.
 
+### The words for AGENTS.md (steps 0 and 1)
+
+To be applied with the merge. Everything else in the table waits for steps 3 to 8.
+
+1. **"Repository layout"**, after the line of `server/` in the tree of `rust/`; the first line of that tree says "one crate per layer in
+   `rust/crates/`, one per removable feature in `rust/modules/` (see "Rust core")":
+
+   ```
+   modules/<name>/  A feature of the core that can be removed, whole: its rules, routes and I/O (ADR-0056)
+   ```
+
+2. **"Rust core", first point**, instead of "One crate per layer in `rust/crates/`; who may depend on what is `RUST_CRATES` in
+   `tooling/architecture/src/rust-workspace.ts`.":
+
+   > One crate per layer in `rust/crates/` and one per removable feature in `rust/modules/<name>/` (ADR-0056), with the layers as folders
+   > inside: `rules/` (no I/O), `wire.rs`, `api/`, `io/`, `worker/`. Only `fdash-server` depends on a module, no module on another, and
+   > nothing else names one. Who may depend on what is `RUST_CRATES` and `RUST_MODULES` in `tooling/architecture/src/rust-workspace.ts`,
+   > what a layer may name is `LAYERS` in `rust-layers.ts`.
+
+3. **"Rust core", a new second point:**
+
+   > Every file in `rust/crates/` belongs to a domain (`rust-domains.ts`): files, settings, jobs, plugins or the shared base. A domain uses
+   > only those before it. The known exceptions are listed in `rust-domains.test.ts`; that list may only get shorter.
+
+4. **"Features are modules", first point**, instead of "Nothing else holds feature code; the server part, if any, stays small (a use case
+   option and one function).":
+
+   > The core's part is one crate `rust/modules/<name>/` with one entry in `MODULES` (`server/src/modules.rs`), and its routes and wire types
+   > are in the contracts folder; a use case option and one function need no crate. Nothing else holds feature code.
+
+5. **"Features are modules", last point**, instead of "Removing it is deleting its folders, its registry lines and its e2e specs
+   (`e2e/*-<name>.spec.ts`) and page objects (`e2e/pages/<name>-*.ts`);":
+
+   > Removing it is deleting its folders, its registry lines, its e2e specs (`e2e/*-<name>.spec.ts`) and page objects
+   > (`e2e/pages/<name>-*.ts`), and its conformance cases and harness files (`<name>*.ts`);
+
+6. **Principle 17**, at the end: "a test of `fdash-core-api` asks every route under a deny-all policy
+   (`rust/crates/core-api/tests/api/dispatcher.rs`), and each module asks its own with `route_problems`."
+7. **"Additional rules", "Request handling ..."**, at the end of "A new route is a contract plus a handler in `core-api/src/handlers/` (or a
+   stream handler in `core-api/src/streams/`)": ", or for a module a contract in its contracts folder plus a handler in its `api/`".
+8. **"Coding conventions", ports**, after "Port interfaces of the core live in `rust/crates/application/src/ports/`": "; those only a module
+   needs live in its `rules/`".
+9. **"Commands"**: at `pnpm check:module-removal <name>` add "for a module with a part in the core it lints and tests the Rust workspace too",
+   and a new line: "`pnpm size:core`: what the release build of the core consists of, by crate; `--compare` shows what grew (Windows,
+   docs/releasing.md "When the core gets larger")."
+
 ## 10. Questions for the owner
+
+Answered on 2026-12-26, "as recommended": yes to 1 and 2 as the direction, go for steps 0 and 1 (question 3), and the size rule
+(question 4). Steps 3 to 8 are decided after the trial.
 
 1. Are these the right domains, and are described screens and mounted archives right inside `plugins` and `files`?
    (Proposed: yes.)
@@ -410,7 +460,100 @@ own processes, an access check in every use case. ADR-0043 says nothing against 
 
 ## 11. Not verified
 
-- No prototype was built. Whether the extension points stay small shows only in the trial.
 - The imports between domains come from a script that follows names in the text. The compiler may find more.
 - Sizes of parts and numbers of files per step are estimates. Only the Windows build was measured, not Linux.
 - Whether more crates make a rebuild after a change faster was not measured.
+
+## 12. The trial
+
+Steps 0 and 1 as built on 2026-12-26, on `f1633018`. Nothing a user or a plugin sees changed: the fingerprints of the APIs are the same,
+and no expectation of a conformance case was changed. Two of its files were renamed after the module, and the small plugin that three files
+share got a file of its own.
+
+### Before and after
+
+| What                                                         | Before                     | After                                           |
+| ------------------------------------------------------------ | -------------------------- | ----------------------------------------------- |
+| Files of the feature in the core                             | 18 in 4 crates, 10 folders | 25 with its tests, in 1 folder                  |
+| Other source files of the core that name it                  | 17                         | 1 (`server/src/modules.rs`)                     |
+| Lines that wire it in                                        | spread over those 17 files | 4: two `Cargo.toml`, `MODULES`, `RUST_MODULES`  |
+| Tests of the feature                                         | in 4 crates                | `cargo test -p fdash-plugin-repositories`       |
+| Removal                                                      | by hand                    | `pnpm check:module-removal plugin-repositories` |
+| Debug build after a change of a rule, median of 5            | 9.7 s                      | 6.1 s                                           |
+| Debug build after a change of the download code, median of 5 | 9.2 s                      | 5.9 s                                           |
+| Building the feature's tests after a change of a rule        | 19.5 s (3 crates)          | 3.2 s (1 crate)                                 |
+| Clean debug build                                            | 254.6 s                    | 254.8 s                                         |
+| `pnpm check` from nothing                                    | 1167 s                     | 1078 s                                          |
+| `pnpm check` when nothing changed                            | 37 s                       | 46 s                                            |
+| Executable (Windows, release)                                | 32,725.0 kB                | 32,861.2 kB, **136 kB more**                    |
+
+The feature itself did not get smaller: about 1610 lines of code, 1566 before. The extension points cost 140 lines once (`core-api/src/modules.rs`,
+`server/src/modules.rs`, `state_document.rs`), and 120 for tests. The next module pays none of them again as far as it needs only routes, a
+process and a state file; what it uses of the core (`ModuleParts`) may have to grow by a few fields. The change touched 41 source files of the old crates, 36 changed and 5 new, most of them to take the feature out.
+
+The times are from a machine with 4 build jobs that other agents used too. The builds after a change were measured in turns, so both sides
+had the same load; single values vary by up to a factor of two. The two runs of `pnpm check` from nothing were not at the same time, so treat
+their difference as noise.
+
+### Against the criteria of section 5
+
+| Criterion                                       | Result                                                                                                                  |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| The conformance cases pass unchanged            | Yes                                                                                                                     |
+| Removal is proven                               | Yes: types, unit and web suites, clippy and all Rust tests pass without it. The conformance suite is not run without it |
+| Nothing else in `rust/crates/` names the module | Yes. The generated contracts keep its types while its contracts folder exists                                           |
+| No extension point is made for this one module  | Yes, but `ModuleParts` hands over three things of plugins that a module like undo does not need                         |
+| The executable is at most 50 kB larger          | **No: 136 kB**                                                                                                          |
+
+**Why it is larger.** Its code moved from three crates into a fourth (440 kB there, 308 kB less in the others), and a crate has its own copies
+of generic code that the others have too: the standard library, tokio's tasks, the wire types it writes. By the names of the symbols the
+module's own code is 185 of the 440 kB. So a further crate costs in the order of 0.1 MB whatever it does (one case measured, not a law). That is
+0.4 percent of the executable and no reason against modules, but 139 kB are left to the limit, so the next module will reach it, and the
+rule of section 8 then raises it to 34.5 or 35 MB.
+
+### Harder than planned
+
+- **Two guarantees of the compiler became tests,** as announced: a route without a handler (`every_route_is_served_once`) and a use case without
+  an access check (`route_problems`, which a check of the sources demands).
+- **More had to become public** than a state document: the macro `stored_object!`, `VersionedFormat` and the lists of `stored`.
+  They are now an interface between crates.
+- **The contracts were tied together,** too: `routes` takes the routes of modules, and the generator had to learn that a group of routes is no
+  constant.
+- **Proving the removal** needed most of the tries. Cargo refuses `modules/*` without a folder, so modules are members only because the server depends on them,
+  and tests that start a plugin host may read only below the copy.
+- **The check of the layers is weaker than the compiler.** It reads text, and it took several rounds to be rid of wrong findings. It knows
+  `use` and paths, not what a macro makes.
+- **The base is not clean.** `ModuleParts` in `fdash-core-api` names ports of plugins. It is one of the 30 wrong imports and has to move up when
+  plugins become a crate.
+- Not needed and so not built: events, timers, something to do at the end, streams, work in a job's process. Undo needs none of them either.
+  Renditions and text scans do.
+
+### What it says about steps 3 to 8
+
+- **For new features the trial is enough.** The gain is the one folder, the one line and the faster round of a change, and steps 0 to 2 give it.
+- **The wrong imports are few and known:** 30 imports, 17 of them jobs that name plugins. The compiler would need them all solved; the list lets
+  one do it when a file is touched anyway.
+- **The steps that move the domains pay less.** They would make a rebuild after a change faster where many crates stand on the changed one, but
+  the trial does not measure that. Each crate more costs size, though old crates go at the same time.
+- **Extraction from the layers is more work than writing a module from the start:** 41 files of the old crates for 18 of the feature.
+
+| Step                      | Estimated    | After the trial                                                                                       |
+| ------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| 0 and 1                   | 86 files     | 127 files, a quarter of them documents and tools                                                      |
+| 2, undo                   | L            | unchanged; `ModuleParts` has to hand over the job repository, the plans and the roots too             |
+| 3, `base`                 | 150, L       | 200, L: handlers, stored state and `ModuleParts` have to be cut, and every module changes its imports |
+| 4 and 5, files, settings  | 150, M and S | the same; 4 wrong imports lead from `base` to files and 4 from files upwards                          |
+| 6, jobs and plugins       | 60, L        | the same and the most useful of them; it can be done without moving anything                          |
+| 7 and 8, jobs, plugins    | 540, L       | 650, L: fakes, probes and seeds of the tests move too, which the estimate did not count               |
+| 9, renditions, text scans | 125, L       | the same, plus the hooks that the trial did not need                                                  |
+
+The right column is an estimate as the left one, only with one case behind it.
+
+**Recommendation:** go on with undo as a module and build every further feature like that. Do step 6 a piece at a time when jobs or plugins are
+worked on. Decide about 3, 4, 5, 7 and 8 again after undo; nothing found here makes them urgent.
+
+### Not verified
+
+- Linux: size and build times were measured on Windows only.
+- The conformance suite was not run on the core without the module.
+- That the next crate costs about as much size as this one.
