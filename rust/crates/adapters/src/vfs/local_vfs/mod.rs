@@ -3,6 +3,7 @@
 mod child_counts;
 mod listing;
 mod new_file;
+mod new_part;
 mod place;
 mod reading;
 mod relation;

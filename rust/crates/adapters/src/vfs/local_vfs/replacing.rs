@@ -6,23 +6,18 @@ use std::sync::Arc;
 
 use fdash_application::ports::{CancelSignal, FileReplacement, NewTime, NotCarried, OriginalFile};
 use fdash_domain::{DomainError, DomainErrorCode, VfsPath};
-use fdash_os::fs::{
-    FileTime, HeldFile, ItemKind, NewVersion, NotCarried as Lost, ReplaceError, Stats,
-};
-use sha2::{Digest as _, Sha256};
+use fdash_os::fs::{FileTime, HeldFile, ItemKind, NotCarried as Lost, ReplaceError, Stats};
 
 use super::super::awake_disk::DiskUse;
 use super::super::fs_error::{changed_error, create_error, fs_error, io_error, path_error};
 use super::super::platform_names::os_name;
 use super::super::watched_root::WatchedRoot;
 use super::LocalVfs;
+use super::new_part::{NewPart, call_for};
 use super::place::Located;
-use super::reading::SMALL_FILE_BYTES;
 use super::syncing::ignore_refusal;
 use super::writing::Confined;
 use crate::system::retry_while_held;
-
-const CHECK_BUFFER: usize = 1024 * 1024;
 
 /// The old file is held from the moment it is opened to its end, or until its name goes to the new version.
 #[derive(Debug)]
@@ -37,15 +32,6 @@ struct LocalReplacement {
     new: Option<NewPart>,
     is_sealed: bool,
     disk: Arc<WatchedRoot>,
-}
-
-/// The new version under its temporary name.
-#[derive(Debug)]
-struct NewPart {
-    file: NewVersion,
-    place: Located,
-    hash: Sha256,
-    size: u64,
 }
 
 impl LocalVfs {
@@ -127,47 +113,6 @@ impl LocalReplacement {
         io_error("The new version is not ready", &self.path, "outOfOrder")
     }
 
-    /// Makes a call that takes long only for much data, which is not watched then.
-    fn call_for<T>(
-        &self,
-        disk_use: DiskUse,
-        bytes_so_far: u64,
-        call: impl FnOnce() -> io::Result<T>,
-    ) -> io::Result<T> {
-        if usize::try_from(bytes_so_far).is_ok_and(|bytes| bytes <= SMALL_FILE_BYTES) {
-            self.disk.call(disk_use, &self.target.place.key, call)
-        } else {
-            call()
-        }
-    }
-
-    /// Reads the new version again and compares it with what was written.
-    fn check_new(&self, new: &NewPart, signal: &CancelSignal) -> Result<(), DomainError> {
-        let mut hash = Sha256::new();
-        let mut buffer = vec![0; CHECK_BUFFER];
-        let mut position = 0;
-        loop {
-            if signal.is_cancelled() {
-                let message = "Write cancelled";
-                return Err(path_error(DomainErrorCode::Cancelled, message, &self.path));
-            }
-            let read = || new.file.read_at(&mut buffer, position);
-            let length = self
-                .call_for(DiskUse::Read, new.size, read)
-                .map_err(|error| self.error(&error))?;
-            let Some(read) = buffer.get(..length).filter(|read| !read.is_empty()) else {
-                break;
-            };
-            hash.update(read);
-            position += u64::try_from(length).unwrap_or(u64::MAX);
-        }
-        if position == new.size && hash.finalize() == new.hash.clone().finalize() {
-            return Ok(());
-        }
-        let message = "The disk does not hold what was written; the file was left as it is";
-        Err(io_error(message, &self.path, "verifyFailed"))
-    }
-
     /// Whether the name still stands for the file that was opened, as it was then, and nobody waits to
     /// write to it.
     fn check_old(&self) -> io::Result<()> {
@@ -242,8 +187,14 @@ impl FileReplacement for LocalReplacement {
     fn read_original(&self, buffer: &mut [u8], position: u64) -> Result<usize, DomainError> {
         let old = self.old()?;
         let read = || old.read_at(buffer, position);
-        self.call_for(DiskUse::Read, self.opened.size, read)
-            .map_err(|error| self.error(&error))
+        call_for(
+            &self.disk,
+            &self.target,
+            DiskUse::Read,
+            self.opened.size,
+            read,
+        )
+        .map_err(|error| self.error(&error))
     }
 
     fn begin(&mut self, partial: &VfsPath) -> Result<(), DomainError> {
@@ -263,23 +214,14 @@ impl FileReplacement for LocalReplacement {
             .call(&self.disk, DiskUse::Create, make)
             .map_err(|error| create_error(&error, partial))?;
         self.is_sealed = false;
-        self.new = Some(NewPart {
-            file,
-            place,
-            hash: Sha256::new(),
-            size: 0,
-        });
+        self.new = Some(NewPart::new(file, place));
         Ok(())
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<(), DomainError> {
         let mut new = self.new.take().ok_or_else(|| self.out_of_order())?;
         self.is_sealed = false;
-        new.hash.update(bytes);
-        new.size += u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-        let size = new.size;
-        let stored = self.disk.stored(&self.target.place.key, bytes);
-        let written = self.call_for(DiskUse::Write, size, || new.file.write(&stored));
+        let written = new.write(&self.disk, bytes);
         // Back before anything returns, so that a failure removes it.
         self.new = Some(new);
         written.map_err(|error| self.error(&error))
@@ -297,7 +239,7 @@ impl FileReplacement for LocalReplacement {
         let mut new = self.new.take().ok_or_else(|| self.out_of_order())?;
         let taken = self.old().and_then(|old| {
             let take = || new.file.take_over(old, time);
-            let taken = self.call_for(DiskUse::Write, new.size, take);
+            let taken = call_for(&self.disk, &self.target, DiskUse::Write, new.size, take);
             taken.map_err(|error| self.error(&error))
         });
         let new = self.new.insert(new);
@@ -306,7 +248,7 @@ impl FileReplacement for LocalReplacement {
         let synced = new.file.sync();
         ignore_refusal(synced, &self.path)?;
         new.file.forget_cached();
-        self.check_new(self.new_part()?, signal)?;
+        new.check(&self.disk, &self.path, signal)?;
         self.is_sealed = true;
         Ok(lost.into_iter().map(not_carried).collect())
     }
@@ -376,8 +318,9 @@ fn not_carried(lost: Lost) -> NotCarried {
     }
 }
 
-#[cfg(all(test, feature = "disk-faults"))]
+#[cfg(test)]
 mod tests {
+    #![cfg(feature = "disk-faults")]
     #![expect(
         clippy::disallowed_methods,
         reason = "a test prepares a file and looks at it"
