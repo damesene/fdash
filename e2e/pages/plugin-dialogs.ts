@@ -57,10 +57,62 @@ export class PluginDialogs {
     await expect(list.getByRole("listitem")).toHaveText([...operations]);
   }
 
-  /** What the preview says of the change of a file (named by its text) contains each of `details`. */
+  /** The rows of the preview with a checkbox named `operation`. */
+  #row(title: string, operation: string): Locator {
+    const box = this.#page.getByRole("checkbox", { name: operation, exact: true });
+    return this.plan(title).getByRole("listitem").filter({ has: box });
+  }
+
+  /** Opens the row of an edited file; what stands there then contains each of `details`. */
   async expectDetails(title: string, operation: string, details: readonly string[]): Promise<void> {
+    const row = this.#row(title, operation);
+    await row.getByRole("button", { name: /^Details of / }).click();
+    for (const text of details) await expect(row).toContainText(text);
+  }
+
+  /** What a screen reader says of the checkbox of an operation after its name contains each of `texts`. */
+  async expectSaid(title: string, operation: string, texts: readonly string[]): Promise<void> {
     const box = this.plan(title).getByRole("checkbox", { name: operation, exact: true });
-    for (const text of details) await expect(box).toHaveAccessibleDescription(new RegExp(escapeRegExp(text)));
+    for (const text of texts) await expect(box).toHaveAccessibleDescription(new RegExp(escapeRegExp(text)));
+  }
+
+  /** The preview counts exactly these under "Show" (the first is all operations). */
+  async expectFilters(title: string, texts: readonly string[]): Promise<void> {
+    const group = this.plan(title).getByRole("group", { name: "Show", exact: true });
+    await expect(group.getByRole("button")).toHaveText([...texts]);
+  }
+
+  /** Narrows the preview by one of the counts under "Show"; the list has `count` operations then. */
+  async showOnly(title: string, filter: string, count: number): Promise<void> {
+    const button = this.plan(title).getByRole("button", { name: filter, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await this.expectOperationCount(title, count);
+  }
+
+  async expectOperationCount(title: string, count: number): Promise<void> {
+    const name = count === 1 ? "1 operation" : `${count} operations`;
+    await expect(this.plan(title).getByRole("list", { name, exact: true })).toBeVisible();
+  }
+
+  /** What a folder's files have in common, said above them; `folder` is the text of its heading. */
+  async expectInCommon(title: string, folder: string, texts: readonly string[]): Promise<void> {
+    const heading = this.#page.getByRole("heading", { name: folder, exact: true });
+    const row = this.plan(title).getByRole("listitem").filter({ has: heading });
+    for (const text of texts) await expect(row).toContainText(text);
+  }
+
+  /** Puts the focus on the checkbox of an operation. */
+  async focusOperation(title: string, operation: string): Promise<void> {
+    await this.plan(title).getByRole("checkbox", { name: operation, exact: true }).focus();
+  }
+
+  async press(key: string): Promise<void> {
+    await this.#page.keyboard.press(key);
+  }
+
+  async expectFocused(title: string, role: "checkbox" | "button", name: string): Promise<void> {
+    await expect(this.plan(title).getByRole(role, { name, exact: true })).toBeFocused();
   }
 
   /** Which operations of the plan are ticked, by their texts. */

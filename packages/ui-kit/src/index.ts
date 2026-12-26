@@ -22,6 +22,7 @@ export {
 } from "./button.tsx";
 export { buttonArea, buttonsOfPanel } from "./button-rows.ts";
 export { type CardItem, CardList, type CardListProps } from "./card-list.tsx";
+export { CheckRow, type CheckRowProps } from "./check-row.tsx";
 export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { clicksAfterDrag } from "./clicks-after-drag.ts";
 export { cn } from "./cn.ts";
@@ -75,6 +76,7 @@ export {
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 export { FilterBar, type FilterBarProps, type FilterChoice } from "./filter-bar.tsx";
 export { focusFirst } from "./focus-first.ts";
+export { type FilterChip, FilterChips, type FilterChipsProps } from "./filter-chips.tsx";
 export { focusIsFree } from "./focus-return.ts";
 export { FoldSection, type FoldSectionProps } from "./fold-section.tsx";
 export {

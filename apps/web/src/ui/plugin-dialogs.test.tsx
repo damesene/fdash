@@ -45,6 +45,25 @@ const song = (name: string, hardLinks: number): PlanDto["operations"][number] =>
   },
 });
 
+/** What a screen reader says of a control after its name. */
+const said = (control: HTMLElement) =>
+  (control.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => control.ownerDocument.getElementById(id)?.textContent)
+    .join("");
+
+/** 300 songs of one album in one folder; the one at 212 gets another year. */
+const manySongs = Array.from({ length: 300 }, (_, at): PlanDto["operations"][number] => {
+  const operation = song(`${at}.mp3`, at === 40 ? 2 : 1);
+  if (operation.type !== "writeFile" || operation.edit === undefined) return operation;
+  const changes = [
+    { label: "Album", after: "Tape Three" },
+    { label: "Year", after: at === 212 ? "1919" : "1991" },
+    { label: "Track", after: `${at}` },
+  ];
+  return { ...operation, edit: { ...operation.edit, changes } };
+});
+
 describe("plan preview", () => {
   it("lists every operation and runs the plan only on Run", () => {
     const onDecide = vi.fn();
@@ -90,15 +109,27 @@ describe("plan preview", () => {
     const [plain, linked] = ["a.mp3", "b.mp3"].map((name) =>
       within(dialog).getByRole<HTMLInputElement>("checkbox", { name: `Change /media/${name}` }),
     ) as [HTMLInputElement, HTMLInputElement];
-    const said = (box: HTMLElement) =>
-      box.ownerDocument.getElementById(box.getAttribute("aria-describedby") ?? "")?.textContent;
-    expect(said(plain)).toBe(
+    // What both change is said once above them, what is to know of one stands at it.
+    expect(within(dialog).getByRole("heading", { name: "/media" })).toBeDefined();
+    expect(said(plain)).toContain("Title: Old → New · Year: (none) → 1999, in 2 files");
+    expect(said(linked)).toBe("Hard linksBytes of another fileTime kept");
+    const details = (name: string, at: number) => {
+      const text = () => within(dialog).getAllByRole("listitem")[at]?.textContent ?? "";
+      const item = within(dialog).getByRole("button", { name: `Details of ${name}` });
+      expect(item.getAttribute("aria-expanded")).toBe("false");
+      const before = text();
+      fireEvent.click(item);
+      expect(item.getAttribute("aria-expanded")).toBe("true");
+      return text().slice(before.length);
+    };
+    expect(details("a.mp3", 0)).toBe(
       "The plugin says it changes:Title: Old → NewYear: (none) → 1999" +
         "Size: 100 B → 110 B. 110 B to write, 20 B of it from the plugin.",
     );
-    expect(said(linked)).toContain("Also takes bytes from /backup/cover.jpg");
-    expect(said(linked)).toContain("This file has 2 names (hard links).");
-    expect(said(linked)).toContain("The modification time stays");
+    const linkedDetails = details("b.mp3", 1);
+    expect(linkedDetails).toContain("Also takes bytes from /backup/cover.jpg");
+    expect(linkedDetails).toContain("This file has 2 names (hard links).");
+    expect(linkedDetails).toContain("The modification time stays");
     expect([plain.checked, linked.checked]).toEqual([true, false]);
     expect(dialog.textContent).toContain("110 B go to the disk");
     fireEvent.click(within(dialog).getByRole("button", { name: "Run" }));
@@ -108,6 +139,64 @@ describe("plan preview", () => {
     expect(onDecide.mock.calls).toEqual([
       [true, [1]],
       [true, []],
+    ]);
+  });
+
+  it("says once what hundreds of files share, and leads to the one that is unlike them", () => {
+    const onDecide = vi.fn();
+    const many = { ...shown, plan: { ...plan, operations: manySongs } };
+    renderWithApp(<PlanPreviewDialog formats={formats} shown={many} onDecide={onDecide} />);
+    const dialog = screen.getByRole("dialog", { name: "Plan: Organize" });
+    const items = () => within(dialog).getAllByRole("listitem");
+    expect(items()[0]?.textContent).toBe(
+      "/media300 files" +
+        "Album: (none) → Tape Three, in 300 filesYear: (none) → 1991, in 299 of 300 files" +
+        "0.mp3Track: 0",
+    );
+    expect(items()[1]?.textContent).toBe("1.mp3Track: 1");
+    const chips = within(dialog).getByRole("group", { name: "Show" });
+    expect(
+      within(chips)
+        .getAllByRole("button")
+        .map((chip) => [chip.textContent, chip.getAttribute("aria-pressed")]),
+    ).toEqual([
+      ["All: 300", "true"],
+      ["Hard links: 1", "false"],
+      ["Unlike the others: 1", "false"],
+      ["Bytes of another file: 1", "false"],
+      ["Time kept: 1", "false"],
+    ]);
+    fireEvent.click(within(chips).getByRole("button", { name: "Unlike the others: 1" }));
+    expect(items().map((item) => item.getAttribute("aria-setsize"))).toEqual(["1"]);
+    const wrong = within(dialog).getByRole("checkbox", { name: "Change /media/212.mp3" });
+    expect(said(wrong)).toContain("Unlike the others: Year: 1919 · Track: 212");
+    fireEvent.click(wrong);
+    // The hard linked one was never ticked.
+    expect(within(dialog).getByRole("status").textContent).toBe("298 of 300 will run.");
+    fireEvent.click(within(chips).getByRole("button", { name: "All: 300" }));
+    expect(within(dialog).getByRole("list", { name: "300 operations" })).toBeDefined();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Run" }));
+    expect(onDecide.mock.calls).toEqual([[true, [40, 212]]]);
+  });
+
+  it("lets a long plan of other operations be looked at by their kinds", () => {
+    const operations = [
+      ...plan.operations,
+      ...Array.from({ length: 10 }, (_, at) => ({
+        type: "delete" as const,
+        path: { rootId: "media", segments: [`${at}.nfo`] },
+      })),
+    ];
+    renderWithApp(
+      <PlanPreviewDialog
+        formats={formats}
+        shown={{ ...shown, plan: { ...plan, operations } }}
+        onDecide={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Move: 1" }));
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Move /media/a.mkv to /media/Movies/a.mkv",
     ]);
   });
 

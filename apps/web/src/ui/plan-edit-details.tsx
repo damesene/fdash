@@ -1,6 +1,7 @@
 import { type FileEditSummaryDto, formatPathText } from "@fdash-app/contracts";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
+import { changeText } from "./plan-texts.ts";
 
 export interface PlanEditDetailsProps {
   readonly edit: FileEditSummaryDto;
@@ -15,18 +16,13 @@ export interface PlanEditDetailsProps {
  */
 export function PlanEditDetails({ edit, newSize, formats }: PlanEditDetailsProps) {
   const { t } = useTranslation();
-  const none = t("plugins.edit.none");
   return (
     <div className="grid gap-1 pb-2 text-sm text-muted-fg wrap-anywhere">
       <span>{t(edit.changes.length === 0 ? "plugins.edit.saysNothing" : "plugins.edit.says")}</span>
       {edit.changes.map((change, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two changes may read the same, and none ever moves.
         <span key={index} className="border-l-2 border-border pl-2">
-          {t("plugins.edit.change", {
-            label: change.label,
-            before: change.before ?? none,
-            after: change.after ?? none,
-          })}
+          {changeText(t, change)}
         </span>
       ))}
       <span>

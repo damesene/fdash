@@ -1,7 +1,5 @@
-import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash-app/contracts";
-import { Button, Checkbox, DataTable, FormError, LongList, Modal } from "@fdash-app/ui-kit";
+import { Button, DataTable, FormError, Modal } from "@fdash-app/ui-kit";
 import { editedBytes, editOf, linkedEdits, type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
-import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
@@ -10,39 +8,8 @@ import type { ShownReport } from "../features/plugins/use-plugins.ts";
 import type { useShellContext } from "../features/shell/use-shell-context.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { OpenWithDialog } from "./open-with-dialog.tsx";
-import { PlanEditDetails } from "./plan-edit-details.tsx";
+import { PlanOperationList } from "./plan-operation-list.tsx";
 import { PluginFormDialog } from "./plugin-form-dialog.tsx";
-
-/** One operation of a plan in words, paths in their text form. */
-function operationText(t: TFunction, operation: PlanDto["operations"][number]): string {
-  switch (operation.type) {
-    case "writeFile":
-      return t(operation.edit === undefined ? "plugins.operation.writeFile" : "plugins.operation.editFile", {
-        path: formatPathText(operation.path),
-      });
-    case "mkdir":
-    case "delete":
-      return t(`plugins.operation.${operation.type}`, { path: formatPathText(operation.path) });
-    case "copy":
-    case "move":
-      return t(`plugins.operation.${operation.type}`, {
-        from: formatPathText(operation.from),
-        to: formatPathText(operation.to),
-      });
-    case "rename":
-      return t("plugins.operation.rename", {
-        path: formatPathText(operation.path),
-        name: formatSegmentDisplay(operation.newName),
-      });
-    case "pluginOperation":
-      return t("plugins.operation.pluginOperation", {
-        operation: operation.operationId,
-        plugin: operation.pluginId,
-        from: operation.inputs.map(formatPathText).join(", "),
-        to: operation.declaredOutputs.map(formatPathText).join(", "),
-      });
-  }
-}
 
 /** How long Run takes nothing in a preview that opened by itself: a press then was meant for something else. */
 export const UNASKED_PAUSE_MS = 1000;
@@ -84,6 +51,7 @@ export function PlanPreviewDialog({ shown, formats, onDecide }: PlanPreviewDialo
   const { paused, press } = usePause(shown.unasked === true);
   const [excluded, setExcluded] = useState<ReadonlySet<number>>(() => new Set(linkedEdits(plan)));
   const written = editedBytes(plan, excluded);
+  const hasEdits = plan.operations.some((operation) => editOf(operation) !== undefined);
   const origin = plan.origin.kind === "plugin" ? plan.origin.pluginId : "fdash";
   const total = plan.operations.length;
   const chosen = total - excluded.size;
@@ -99,6 +67,7 @@ export function PlanPreviewDialog({ shown, formats, onDecide }: PlanPreviewDialo
       title={t("plugins.planTitle", { title: plan.title })}
       onClose={() => onDecide(false, [])}
       unasked={shown.unasked === true}
+      wide={hasEdits}
       actions={
         <>
           <Button onClick={() => onDecide(false, [])}>{t("plugins.cancelPlan")}</Button>
@@ -127,27 +96,11 @@ export function PlanPreviewDialog({ shown, formats, onDecide }: PlanPreviewDialo
       {written === 0 ? null : (
         <p className="m-0">{t("plugins.planWrites", { size: formats.size(written) })}</p>
       )}
-      <LongList
-        label={t("plugins.planOperations", { count: total })}
-        count={total}
-        renderItem={(index) => {
-          const operation = plan.operations[index];
-          const edit = editOf(operation);
-          return operation === undefined ? null : (
-            <Checkbox
-              label={operationText(t, operation)}
-              {...(operation.type === "writeFile" && edit !== undefined
-                ? {
-                    description: <PlanEditDetails edit={edit} newSize={operation.size} formats={formats} />,
-                  }
-                : {})}
-              checked={!excluded.has(index)}
-              // The core has the ticks already.
-              disabled={sending}
-              onCheckedChange={(checked) => toggle(index, checked)}
-            />
-          );
-        }}
+      <PlanOperationList
+        {...{ plan, formats, excluded }}
+        onToggle={toggle}
+        // The core has the ticks already.
+        disabled={sending}
       />
       {chosen < total || refusal !== null ? (
         // In view however far the operations are scrolled.

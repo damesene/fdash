@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ODD_TUNES, writeManyTunes } from "./fixtures/many-songs.ts";
 import { SONGS, writeSongs } from "./fixtures/tag-plugin.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
@@ -35,4 +36,24 @@ test("the preview of edits is read and decided on a phone", async ({ page }) => 
   expect(content(SONGS.plain.name)).toBe(SONGS.plain.before);
   // The other name keeps the old content.
   expect(content("other name.song")).toBe(SONGS.linked.before);
+});
+
+test("the odd ones of 1,000 edited files are found on a phone", async ({ page }) => {
+  const plan = "Tag many tunes";
+  const wrong = `Change /work/tunes/${ODD_TUNES.wrongYear}`;
+  writeManyTunes();
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/tune-start");
+  await app.single.expectFolder("tune-start");
+  await app.single.longPressRow("start.tune");
+  await app.single.action(MORE);
+  await app.menus.choose(MORE, plan);
+  await app.plugins.expectOperationCount(plan, 1000);
+  await app.plugins.expectNoSidewaysScroll(plan);
+  await app.plugins.showOnly(plan, "Unlike the others: 2", 2);
+  await app.plugins.expectDetails(plan, wrong, ["Year: (none) → 1919"]);
+  await app.plugins.expectNoSidewaysScroll(plan);
+  await app.plugins.untick(plan, wrong);
+  await app.plugins.cancelPlan(plan);
 });
