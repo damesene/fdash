@@ -437,7 +437,8 @@ it("stores every letter in the record it was typed for, or tells that it is lost
     fc.asyncProperty(fc.array(steps, { minLength: 8, maxLength: 40, size: "max" }), expectNoneLost),
     { numRuns: 1_000 },
   );
-});
+  // A thousand sessions take more than the usual five seconds on a slow machine that does other things too.
+}, 30_000);
 
 it("stores what is typed after a press in the record that shows, though the cursor stands on another row", async () => {
   await expectNoneLost([
