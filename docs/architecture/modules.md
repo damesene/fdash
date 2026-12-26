@@ -115,7 +115,7 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   (`availablePlugins`: install, update, or replace one from elsewhere), what it says about an installed one (`installedOrigin`), the
   versions to choose from (`versionChoices`) and the texts of problems; apps/web `modules/plugin-repositories/` holds the tab
   "Available", the check for updates and the update in an installed plugin's entry. Its routes and wire types are in contracts
-  `modules/plugin-repositories/`, its part of the core is the crate `rust/modules/plugin-repositories/` (below).
+  `modules/plugin-repositories/`, its part of the core is the crate `rust/modules/plugin-repositories/` ([Modules of the core](core-modules.md)).
 - Job times (`job-times`): web-core `modules/job-times/` holds `jobTime` (when a job ran: ended,
   started or created, owner decision 2026-12-21); apps/web `modules/job-times/` adds it to each
   job row's second line through `jobDetail`, written short by `Formatters.shortDate`.
@@ -167,28 +167,3 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
 - Command categories (`command-categories`): assigns plugin commands to groups through
   `pluginCommandGroups` (see [Command categories](plugin-commands.md)); its app half holds only the
   well-known titles.
-
-## The core's part of a module
-
-A module with more in the core than a use case option is a crate `rust/modules/<name>/` (ADR-0056). The first is
-`fdash-plugin-repositories`.
-
-| Inside    | What                                                                                | May use                                                  |
-| --------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `rules/`  | Rules, use cases and the ports they need. No I/O.                                   | `fdash-domain`, `fdash-application`, `fdash-json`        |
-| `wire.rs` | What maps between rules and wire types for both `api/` and `io/`                    | `rules/`, `fdash-contracts`, `fdash-core-api`            |
-| `api/`    | One handler for each route, and the mapping of its DTOs                             | `rules/`, `wire.rs`, `fdash-contracts`, `fdash-core-api` |
-| `io/`     | The implementations of the ports, its state file, what runs in a process of its own | `rules/`, `wire.rs`, `fdash-adapters`, `fdash-os`        |
-| `worker/` | What runs in a job's process (no module has one yet)                                | `rules/`, `wire.rs`, `io/`                               |
-| `lib.rs`  | `pub static MODULE`, the only public item                                           | everything above                                         |
-
-- **What it gives the core** is a `CoreModule` (`fdash-core-api` `modules.rs`): its name, `connect`, which takes the `ModuleParts` of the
-  start (state folder, executable, launcher, clock, access, plugins) and answers its routes, and optionally a `ModuleProcess`, an argument with
-  which the executable runs code of the module instead of the server.
-- **Wired in** with one entry in `MODULES` (`server/src/modules.rs`), a line in `rust/Cargo.toml` and in `server/Cargo.toml`, and one in
-  `RUST_MODULES` (`tooling/architecture/src/rust-workspace.ts`) that names the third-party crates it may use. Nothing else in `rust/crates/` names it.
-- **Contracts** are in `packages/contracts/src/modules/<name>/`; its routes join the API in `MODULE_ROUTES` (`modules/registry.ts`).
-- **State:** a file of its own through `StateDocument` (`fdash-adapters` `server/`), with a version and migrations as every other.
-- **Checked by:** `rust-workspace.test.ts` (only the server depends on modules, and they not on each other), `rust-layers.test.ts` (the table above,
-  each forbidden pair proven), `every_route_is_served_once` in `server/src/modules.rs`, and a test in the module that runs
-  `route_problems` over its routes: under a deny-all policy each is refused and touches nothing, and with an allowing one each works.

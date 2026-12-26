@@ -171,13 +171,14 @@ function removeModule() {
       removed.push(`its lines in ${file}`);
     }
   }
+  const isOfModule = (file) => file.startsWith(`${name}.`) || file.startsWith(`${name}-`);
   const isSpec = (file) => file.endsWith(`-${name}.spec.ts`);
   for (const [dir, matches] of [
     ["e2e", isSpec],
     ["e2e/electron", isSpec],
     ["e2e/pages", (file) => file.startsWith(`${name}-`)],
-    ["tooling/conformance/src/cases", (file) => file.startsWith(name)],
-    ["tooling/conformance/src/harness", (file) => file.startsWith(name)],
+    ["tooling/conformance/src/cases", isOfModule],
+    ["tooling/conformance/src/harness", isOfModule],
   ]) {
     for (const file of readdirSync(join(copy, dir)).filter(matches)) {
       rmSync(join(copy, dir, file));

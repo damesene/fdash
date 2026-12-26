@@ -44,7 +44,7 @@ WebAssembly plugins in wasmtime: the process of one plugin and the compiler ([We
 
 ## `fdash-plugin-repositories` (`rust/modules/plugin-repositories/`)
 
-Plugin repositories (ADR-0047), a module of the core ([Features are modules](modules.md)). `rules/`: the index, which version fits, what is offered, the use cases and the ports `PluginRepositoryClient` and `PluginIndexStore`. `api/`: its three routes. `io/`: `ProcessRepositoryClient` starts the process that asks a repository, `fetcher.rs` runs in it (address rule, redirects, size and checksum), `index_reader.rs` reads an index and leaves broken entries out, `index_store.rs` keeps the last one in `plugins/repositories.json`.
+Plugin repositories (ADR-0047), a module of the core ([Modules of the core](core-modules.md)). `rules/`: the index, which version fits, what is offered, the use cases and the ports `PluginRepositoryClient` and `PluginIndexStore`. `api/`: its three routes. `io/`: `ProcessRepositoryClient` starts the process that asks a repository, `fetcher.rs` runs in it (address rule, redirects, size and checksum), `index_reader.rs` reads an index and leaves broken entries out, `index_store.rs` keeps the last one in `plugins/repositories.json`.
 
 ## `fdash-server`
 

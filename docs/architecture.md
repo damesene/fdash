@@ -66,7 +66,7 @@ category.
 
 A feature of the core that can be removed is a crate of its own in `rust/modules/<name>/` (ADR-0056), with the layers as folders inside:
 `rules/` (rules, use cases and ports; no I/O), `wire.rs`, `api/` and `io/`. Only `fdash-server` depends on it. So far that is
-`fdash-plugin-repositories`. How one is built and wired in: [Features are modules](architecture/modules.md).
+`fdash-plugin-repositories`. How one is built and wired in: [Modules of the core](architecture/core-modules.md).
 
 The files of the crates above belong to domains too: files, settings, jobs, plugins, and what all of them share. `rust-domains.ts` beside
 `RUST_CRATES` says which file belongs where and which domain may use which. The places that break it are listed in its test, and the
@@ -224,6 +224,7 @@ touch input over CDP.
 
 - [Current state (M6: hardening and release)](architecture/milestones.md): What each milestone added, M1 to M6 (the current state is `docs/progress/STATUS.md`).
 - [Features are modules](architecture/modules.md): Optional features as modules: the folders per side, the registries and `enabled` flags, the extension points the shell offers (commands, typed text, listing narrowing, footer slots, places sections, strings, manifest members) and how each module uses them; ADR-0031 and ADR-0032.
+- [Modules of the core](architecture/core-modules.md): a feature's crate in `rust/modules/`, its layers, and what to do for a new one (ADR-0056).
 - [Plugin lifecycle and restart](architecture/plugin-lifecycle.md): Staged install, upgrade and removal (`PluginPackageManager`), immediate enable and disable, and the controlled restart that applies staged changes (ADR-0012).
 - [Plugin manager and plugin hosts (M5, layer 1)](architecture/plugin-hosts.md): Discovery of manifests, activation, one plugin host process per active plugin, its sandbox, crash limits and the handshake (ADR-0003, ADR-0013, ADR-0020).
 - [Plugin commands and tasks (M5, layer 3)](architecture/plugin-commands.md): Plugin commands, their answers (message, task, plan, form, page), `pluginTask` jobs in plugin sandboxes, forms, settings and columns.

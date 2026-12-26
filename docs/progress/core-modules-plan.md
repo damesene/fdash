@@ -472,20 +472,20 @@ share got a file of its own.
 
 ### Before and after
 
-| What                                                         | Before                     | After                                           |
-| ------------------------------------------------------------ | -------------------------- | ----------------------------------------------- |
-| Files of the feature in the core                             | 18 in 4 crates, 10 folders | 25 with its tests, in 1 folder                  |
-| Other source files of the core that name it                  | 17                         | 1 (`server/src/modules.rs`)                     |
-| Lines that wire it in                                        | spread over those 17 files | 4: two `Cargo.toml`, `MODULES`, `RUST_MODULES`  |
-| Tests of the feature                                         | in 4 crates                | `cargo test -p fdash-plugin-repositories`       |
-| Removal                                                      | by hand                    | `pnpm check:module-removal plugin-repositories` |
-| Debug build after a change of a rule, median of 5            | 9.7 s                      | 6.1 s                                           |
-| Debug build after a change of the download code, median of 5 | 9.2 s                      | 5.9 s                                           |
-| Building the feature's tests after a change of a rule        | 19.5 s (3 crates)          | 3.2 s (1 crate)                                 |
-| Clean debug build                                            | 254.6 s                    | 254.8 s                                         |
-| `pnpm check` from nothing                                    | 1167 s                     | 1078 s                                          |
-| `pnpm check` when nothing changed                            | 37 s                       | 46 s                                            |
-| Executable (Windows, release)                                | 32,725.0 kB                | 32,861.2 kB, **136 kB more**                    |
+| What                                                         | Before                     | After                                                      |
+| ------------------------------------------------------------ | -------------------------- | ---------------------------------------------------------- |
+| Files of the feature in the core                             | 18 in 4 crates, 10 folders | 25 with its tests, in 1 folder                             |
+| Other source files of the core that name it                  | 17                         | 1 (`server/src/modules.rs`)                                |
+| Lines that wire it in                                        | spread over those 17 files | 4: two `Cargo.toml`, `MODULES`, `RUST_MODULES`             |
+| Tests of the feature                                         | in 4 crates                | `cargo test -p fdash-plugin-repositories`                  |
+| Removal                                                      | by hand                    | `pnpm check:module-removal plugin-repositories`            |
+| Debug build after a change of a rule, median of 5            | 9.7 s                      | 6.1 s                                                      |
+| Debug build after a change of the download code, median of 5 | 9.2 s                      | 5.9 s                                                      |
+| Building the feature's tests after a change of a rule        | 19.5 s (3 crates)          | 3.2 s (1 crate)                                            |
+| Clean debug build                                            | 254.6 s                    | 254.8 s                                                    |
+| `pnpm check` from nothing                                    | 1167 s                     | 1078 s                                                     |
+| `pnpm check` when nothing changed                            | 37 s                       | 46 s                                                       |
+| Executable (Windows, release)                                | 32,725.0 kB                | 32,861.2 kB, 136 kB more; about 50 kB after the look below |
 
 The feature itself did not get smaller: about 1610 lines of code, 1566 before. The extension points cost 140 lines once (`core-api/src/modules.rs`,
 `server/src/modules.rs`, `state_document.rs`), and 120 for tests. The next module pays none of them again as far as it needs only routes, a
@@ -503,13 +503,17 @@ their difference as noise.
 | Removal is proven                               | Yes: types, unit and web suites, clippy and all Rust tests pass without it. The conformance suite is not run without it |
 | Nothing else in `rust/crates/` names the module | Yes. The generated contracts keep its types while its contracts folder exists                                           |
 | No extension point is made for this one module  | Yes, but `ModuleParts` hands over three things of plugins that a module like undo does not need                         |
-| The executable is at most 50 kB larger          | **No: 136 kB**                                                                                                          |
+| The executable is at most 50 kB larger          | Not at first: 136 kB. After the look below about 50 kB                                                                  |
 
-**Why it is larger.** Its code moved from three crates into a fourth (440 kB there, 308 kB less in the others), and a crate has its own copies
-of generic code that the others have too: the standard library, tokio's tasks, the wire types it writes. By the names of the symbols the
-module's own code is 185 of the 440 kB. So a further crate costs in the order of 0.1 MB whatever it does (one case measured, not a law). That is
-0.4 percent of the executable and no reason against modules, but 139 kB are left to the limit, so the next module will reach it, and the
-rule of section 8 then raises it to 34.5 or 35 MB.
+**Why it was larger.** Its code moved from three crates into a fourth (440 kB there, 308 kB less in the others), and a crate has its own copies
+of generic code that the others have too. A look at the symbols found the cheap part: derived `Debug` code that nobody calls. A
+port asks for `Debug`, so whoever implements one with a link or a stored format inside got the code to print queues, windows, schemas and
+the engine of regular expressions, once for each crate. `StreamTransport` and `VersionedFormat` now print only their name, which takes 86 kB off
+the executable: 54 in the module, the rest in the older crates. What is left twice are 14 kB in many small pieces, not worth more work.
+So the module costs about 50 kB (136 less 86; the old layout was not built again with the same change, which would have saved a part of it too).
+
+After the rebase onto the plugin windows, which brought about 46 kB, the executable has 32,821 kB, so 179 kB are left to the limit. Undo may still
+reach it; the rule of section 8 would then raise it to 35 MB.
 
 ### Harder than planned
 
