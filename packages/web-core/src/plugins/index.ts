@@ -42,6 +42,7 @@ export { type FrameRenditionAnswer, frameRendition } from "./frame-rendition.ts"
 export { FRAME_THEME_TOKENS } from "./frame-theme-tokens.ts";
 export { mayOpenAsFolder } from "./mount-match.ts";
 export { pageSettings } from "./page-settings.ts";
+export { editedBytes, editOf, linkedEdits } from "./plan-edits.ts";
 export {
   newlyAutoDisabled,
   orderedPlugins,

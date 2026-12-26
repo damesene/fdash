@@ -15,7 +15,11 @@ export interface FileReader {
 }
 
 /** Reads the file at `path`, whose size `files.stat` told. */
-export function fileReader(files: Pick<TaskFiles, "read">, path: pluginRuntime.VfsPath, size: number): FileReader {
+export function fileReader(
+  files: Pick<TaskFiles, "read">,
+  path: pluginRuntime.VfsPath,
+  size: number,
+): FileReader {
   return {
     size,
     async read(offset, length) {

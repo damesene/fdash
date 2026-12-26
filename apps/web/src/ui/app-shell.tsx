@@ -188,7 +188,12 @@ export function AppShell({
             onQuestions={setQuestions}
             onNotice={notices.setNotice}
           />
-          <PluginDialogs shell={shell} platform={platform} onNotice={notices.setNotice} />
+          <PluginDialogs
+            shell={shell}
+            platform={platform}
+            formats={formatters}
+            onNotice={notices.setNotice}
+          />
           <RestartOverlay onReload={onReload} />
           <ShellDialogs
             t={t}

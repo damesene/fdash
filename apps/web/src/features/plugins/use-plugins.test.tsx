@@ -94,6 +94,7 @@ function Shell({ deps, inPage }: { readonly deps: PluginDeps; readonly inPage: (
       <PluginDialogs
         shell={{ plugins, viewers }}
         platform={{ copyText: async () => true }}
+        formats={{ size: String }}
         onNotice={() => undefined}
       />
     </>

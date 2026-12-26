@@ -1,5 +1,5 @@
 import type { PlanDto } from "@fdash-app/contracts";
-import type { CoreClientError } from "@fdash-app/web-core";
+import { type CoreClientError, linkedEdits } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useRef, useState } from "react";
@@ -68,8 +68,13 @@ export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
         if (latest.current?.plan.id === plan.id) put(next);
       };
       settle({ ...preview, sending: true, refusal: null });
-      const request =
-        excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
+      // They were not ticked at first, so the user chose them.
+      const separated = linkedEdits(plan).filter((index) => !excluded.includes(index));
+      const request = {
+        planId: plan.id,
+        ...(excluded.length === 0 ? {} : { excludedOperations: [...excluded] }),
+        ...(separated.length === 0 ? {} : { separateHardLinks: separated }),
+      };
       void client.submitJob({ body: request }).then((result) => {
         if (!result.ok && result.error.kind === "api") {
           settle({ ...preview, sending: false, refusal: refusalText(t, result.error) });
