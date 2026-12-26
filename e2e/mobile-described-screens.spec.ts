@@ -44,3 +44,19 @@ test("a screen on a phone has the phone's settings", async ({ page }) => {
   await app.settings.close();
   await covers.expectText("The covers are large.");
 });
+
+test("the field over a cell stands alone, without the second line of its row", async ({ page }) => {
+  writeScreensFile();
+  const app = new FdashApp(page);
+  const library = new DescribedScreen(page, "Library");
+  await app.openSingle();
+  await library.openOnPhone(app);
+  await library.tapRow("Tracks", "Track 0");
+  await library.goBackFrom("Track 0");
+  await expect(library.below("Tracks", "Track 0", "Artist 0")).toBeVisible();
+  await library.press("Tracks", "F2");
+  await expect(library.editor("Tracks", "Title")).toBeFocused();
+  await expect(library.below("Tracks", "Track 0", "Artist 0")).toBeHidden();
+  await library.editor("Tracks", "Title").press("Escape");
+  await expect(library.below("Tracks", "Track 0", "Artist 0")).toBeVisible();
+});
