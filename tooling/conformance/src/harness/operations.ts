@@ -27,33 +27,44 @@ export interface EditOperation {
   readonly expected: {
     readonly size: number;
     readonly mtimeMs: number;
-    readonly parts: readonly { readonly offset: number; readonly length: number; readonly sha256: string }[];
+    readonly parts: readonly [{ readonly offset: number; readonly length: number; readonly sha256: string }];
   };
   readonly text: string;
 }
 
 /** The edit that replaces the first `length` bytes of a file of the disk, as it is now, by `text`. */
 export async function editOf(
-  file: string,
+  file: string | Buffer,
   path: VfsPathDto,
   length: number,
   text: string,
 ): Promise<EditOperation> {
   const [content, { size, mtimeMs }] = [await readFile(file), await stat(file)];
   const sha256 = createHash("sha256").update(content.subarray(0, length)).digest("hex");
-  const expected = { size, mtimeMs: Math.floor(mtimeMs), parts: [{ offset: 0, length, sha256 }] };
-  return { type: "editFile", path, expected, text };
+  const parts = [{ offset: 0, length, sha256 }] as const;
+  return { type: "editFile", path, expected: { size, mtimeMs: Math.floor(mtimeMs), parts }, text };
 }
 
 /** A path in its wire form: the root, then the names (`at("media", "in", "a.txt")`). */
 export const at = (rootId: string, ...segments: string[]): VfsPathDto => ({ rootId, segments });
 
+const segmentsOfPlugin = (segments: VfsPathDto["segments"]) =>
+  segments.map((name) =>
+    typeof name === "string" ? { tag: "text", val: name } : { tag: "bytes", val: name.bytes },
+  );
+
 /** The path as a plugin gives it. */
-const ofPlugin = ({ rootId, segments }: VfsPathDto) => ({
-  rootId,
-  mounts: [],
-  segments: segments.map((val) => ({ tag: "text", val })),
-});
+function ofPlugin({ rootId, mount, segments }: VfsPathDto): {
+  readonly rootId: string;
+  readonly mounts: readonly object[];
+  readonly segments: readonly object[];
+} {
+  if (mount === undefined) return { rootId, mounts: [], segments: segmentsOfPlugin(segments) };
+  const { providerId } = mount;
+  const source = ofPlugin(mount.source);
+  const mounts = [...source.mounts, { source: source.segments, providerId }];
+  return { rootId, mounts, segments: segmentsOfPlugin(segments) };
+}
 
 function operationOfPlugin(operation: TestOperation) {
   switch (operation.type) {
@@ -65,7 +76,7 @@ function operationOfPlugin(operation: TestOperation) {
       return { tag: operation.type, val: { path: ofPlugin(operation.path) } };
     case "editFile": {
       const { expected, text } = operation;
-      const [{ length }] = expected.parts as [{ length: number }];
+      const [{ length }] = expected.parts;
       const pieces = [
         { tag: "new", val: { tag: "text", val: text } },
         { tag: "old", val: { offset: length, length: expected.size - length } },
@@ -82,16 +93,25 @@ function operationOfPlugin(operation: TestOperation) {
   }
 }
 
-/** Answers the form of the plugin `plans` with the plan and returns what the core makes of it. */
+/** Answers the form of the plugin `plans` with the plan, whatever the core makes of it. */
+export async function sendPlan(
+  core: TestedCore,
+  operations: readonly TestOperation[],
+  conflictPolicy: ConflictPolicyDto = "ask",
+): Promise<Response> {
+  const { form } = await runCommand(core, "form", "plans.propose");
+  const plan = { title: "Proposed", operations: operations.map(operationOfPlugin), conflictPolicy };
+  const values = { plan: JSON.stringify(plan) };
+  return change(core, "POST", `/plugins/plans/forms/${form.id}`, { values });
+}
+
+/** Proposes the plan and answers it as the user sees it before the job. */
 export async function propose(
   core: TestedCore,
   operations: readonly TestOperation[],
   conflictPolicy: ConflictPolicyDto,
 ): Promise<PlanDto> {
-  const { form } = await runCommand(core, "form", "plans.propose");
-  const plan = { title: "Proposed", operations: operations.map(operationOfPlugin), conflictPolicy };
-  const values = { plan: JSON.stringify(plan) };
-  const response = await change(core, "POST", `/plugins/plans/forms/${form.id}`, { values });
+  const response = await sendPlan(core, operations, conflictPolicy);
   const text = await response.text();
   expect(response.status, text).toBe(200);
   const result: PluginCommandResultDto = PluginCommandResultSchema.parse(JSON.parse(text));

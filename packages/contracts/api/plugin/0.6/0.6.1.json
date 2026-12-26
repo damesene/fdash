@@ -101,7 +101,7 @@
       "capability frame.tasks": "offered",
       "capability frame.kv": "offered",
       "capability frame.settings.set": "offered",
-      "capability plan.edit-file": "offered",
+      "capability plan.edit": "offered",
       "page call viewer.showing": "needs the capability frame.viewer.showing",
       "page call rendition.url": "needs the capability frame.renditions",
       "page call settings.get": "needs the capability frame.settings",

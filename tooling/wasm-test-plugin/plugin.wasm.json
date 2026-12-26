@@ -3,7 +3,7 @@
   "inputs": {
     "packages/contracts/wit/guest.wit": "d7f7d9ff46a92a5c203771d0e0de2ebf375ff6d8c9009e7b1732af3f05064414",
     "packages/contracts/wit/host.wit": "aefee3977dc235895c5ff75011817d302e79ce00d9c30b2d00e2e8979c776da1",
-    "packages/contracts/wit/types.wit": "098b740b80ccb365936bdea653d10dcba28f835453d9277ece955064acee9e01",
+    "packages/contracts/wit/types.wit": "6a7ff2c8072d5bddd8ac51a11c606331c6bd6f726263805165fbc214b32e0906",
     "packages/contracts/wit/worlds.wit": "5fe17b19f7c86f22152030ed621b0e4240415a43f0c075b6ed9d1a168f63ecc9",
     "tooling/wasm-test-plugin/Cargo.lock": "f1500bbe0b1497215d0aeba0986ab8d027d982149f75dde5f1ef9b6a1b178cd2",
     "tooling/wasm-test-plugin/Cargo.toml": "a86e0619b37d1e9095e4dd7916ba46c582c1229477bea6ea1acde7c1b599e35a",

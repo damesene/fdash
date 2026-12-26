@@ -192,7 +192,7 @@ export interface EditChange {
 
 /**
  * The new content of an existing file, told as what the whole file is afterwards (API 0.6.1, capability
- * `plan.edit-file`, ADR-0049). The core makes it safely; the old file stays until the new one is complete.
+ * `plan.edit`, ADR-0049). The core makes it safely; the old file stays until the new one is complete.
  */
 export interface EditFileOp {
   path: VfsPath;
@@ -223,7 +223,7 @@ export type Operation =
   | { tag: "delete"; val: DeleteOp }
   | { tag: "writeFile"; val: WriteFileOp }
   | { tag: "pluginOperation"; val: PluginOperationOp }
-  /** API 0.6.1, capability `plan.edit-file`. */
+  /** API 0.6.1, capability `plan.edit`. */
   | { tag: "editFile"; val: EditFileOp };
 
 /**

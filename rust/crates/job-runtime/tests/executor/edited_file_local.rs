@@ -132,7 +132,7 @@ fn leaves_a_file_that_a_program_writes() {
 fn edits_a_file_whose_name_is_no_text() {
     let env = setup();
     #[cfg(unix)]
-    let name = EntryName::from_bytes(b"\xff.mp3".to_vec()).unwrap();
+    let name = EntryName::from_bytes(b"\xff.mp3").unwrap();
     #[cfg(windows)]
     let name = EntryName::parse("\u{10D}\u{1F3B5}.mp3").unwrap();
     let mut edit = retag();
