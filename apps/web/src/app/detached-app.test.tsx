@@ -65,7 +65,13 @@ it("says no more that it has no tab once a busy main window sent it", async () =
     state: null,
   };
   await act(async () => {
-    send({ type: "tab", windowId: "w1", tab: { kind: "viewer", dataVersion: 2, data }, luggage: NO_LUGGAGE });
+    send({
+      type: "tab",
+      until: Number.MAX_SAFE_INTEGER,
+      windowId: "w1",
+      tab: { kind: "viewer", dataVersion: 2, data },
+      luggage: NO_LUGGAGE,
+    });
     await vi.advanceTimersByTimeAsync(100);
   });
   expect(screen.getByRole("region", { name: "notes.txt" })).toBeTruthy();

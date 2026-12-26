@@ -23,7 +23,7 @@ export {
   textProblem,
 } from "./drafts.ts";
 export { drawnName } from "./field-places.ts";
-export type { HandedOver } from "./leaving.ts";
+export type { HandedOver, HandOver } from "./leaving.ts";
 export type { ScreenNews, ScreenNotice } from "./notices.ts";
 export { OpenScreens, type ScreenPreview, type ScreenTab } from "./open-screens.ts";
 export { detailsBorder, fitting, standBeside } from "./room.ts";

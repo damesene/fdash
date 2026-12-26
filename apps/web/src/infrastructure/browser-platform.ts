@@ -72,8 +72,6 @@ export const browserPlatform: Platform = {
     };
   },
 
-  leaveField,
-
   coarsePointer() {
     return window.matchMedia(COARSE_POINTER).matches;
   },

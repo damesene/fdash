@@ -2,6 +2,7 @@ import type { JobDto } from "@fdash-app/contracts";
 import {
   allTabs,
   type InputMode,
+  type OpenDialogs,
   OpenScreens,
   type Platform,
   pageData,
@@ -13,14 +14,10 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCoreClient } from "../core-client-context.tsx";
 import type { ShownPlan } from "../plugins/use-plan-preview.ts";
+import { schedule } from "../schedule.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { ScreenSplits, ScreensView } from "./screens-context.ts";
 import { type ScreenShell, tabScreenHost } from "./tab-screen-host.ts";
-
-const schedule = (ms: number, run: () => void) => {
-  const timer = setTimeout(run, ms);
-  return () => clearTimeout(timer);
-};
 
 export interface ScreensDeps {
   readonly store: WorkspaceStore;
@@ -32,6 +29,7 @@ export interface ScreensDeps {
   readonly jobs: readonly JobDto[];
   /** The plan the user is asked about now. */
   readonly preview: ShownPlan | null;
+  readonly openDialogs: Pick<OpenDialogs, "set">;
   readonly shell: ScreenShell;
   readonly platform: Pick<Platform, "newId" | "onLeaving">;
   readonly input: InputMode;
@@ -43,7 +41,7 @@ export interface ScreensDeps {
  * ask of it is done by the shell as it is then.
  */
 export function useScreens(deps: ScreensDeps): ScreensView {
-  const { workspace, shown, screenOf, jobs, preview, input, splits } = deps;
+  const { workspace, shown, screenOf, jobs, preview, openDialogs, input, splits } = deps;
   const { locale } = deps.shell;
   const client = useCoreClient();
   const latest = useRef(deps);
@@ -86,10 +84,11 @@ export function useScreens(deps: ScreensDeps): ScreensView {
     [open, onLeaving],
   );
   useEffect(() => open.jobsChanged(jobs), [open, jobs]);
-  useEffect(
-    () =>
-      open.previewChanged(preview === null ? null : { planId: preview.plan.id, isSending: preview.sending }),
-    [open, preview],
-  );
+  const isStarted = preview !== null && jobs.some(({ id }) => id === preview.plan.id);
+  useEffect(() => {
+    const isAgreed = preview?.sending === true || isStarted;
+    open.previewChanged(preview === null ? null : { planId: preview.plan.id, isAgreed });
+    openDialogs.set("preview", preview !== null);
+  }, [open, preview, isStarted, openDialogs]);
   return useMemo(() => ({ screenOf, open, input, splits }), [screenOf, open, input, splits]);
 }

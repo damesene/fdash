@@ -1,9 +1,9 @@
-import type { CarriedScreen, JobDto, ScreenMessage } from "@fdash-app/contracts";
+import type { JobDto, ScreenMessage } from "@fdash-app/contracts";
 import { frameJobs } from "../plugins/frame-jobs.ts";
 import type { ScreenOption } from "../plugins/viewers.ts";
-import type { Left } from "./carried.ts";
-import type { HandedOver } from "./leaving.ts";
-import type { ScreenClient } from "./screen-client.ts";
+import { type Left, leftOf } from "./carried.ts";
+import type { HandedOver, HandOver } from "./leaving.ts";
+import { CLOSING_MS, type ScreenClient } from "./screen-client.ts";
 
 /** A tab that shows a described screen. */
 export interface ScreenTab {
@@ -16,8 +16,8 @@ export interface ScreenTab {
 /** The preview of a plan that shows now. */
 export interface ScreenPreview {
   readonly planId: string;
-  /** The user agreed, and the core has not answered yet. */
-  readonly isSending: boolean;
+  /** The user agreed, and the core has not answered yet, or it is a job. */
+  readonly isAgreed: boolean;
 }
 
 type PlanState = Extract<ScreenMessage, { type: "plan" }>["state"];
@@ -30,7 +30,7 @@ export class OpenScreens {
   /** Those of closed tabs, as long as something typed in them waits for its answer. */
   #closing: readonly ScreenClient[] = [];
   /** Screens that came from another window and are not drawn here yet, by their tabs. */
-  readonly #received = new Map<string, CarriedScreen>();
+  readonly #received = new Map<string, HandedOver>();
   #jobs: readonly JobDto[] = [];
   #preview: ScreenPreview | null = null;
 
@@ -64,12 +64,14 @@ export class OpenScreens {
       this.#closing = [...this.#closing, client].filter(({ isFinished }) => !isFinished);
     }
     for (const tab of tabs) {
-      const isWaitedFor = tab.isShown || left.get(tab.tabId) !== undefined;
+      const received = this.#received.get(tab.tabId);
+      const isWaitedFor = tab.isShown || received !== undefined || left.get(tab.tabId) !== undefined;
       if (!isWaitedFor || kept.has(tab.tabId)) continue;
       const client = this.#open(tab);
       kept.set(tab.tabId, { screen: tab.screen, client });
       client.jobsChanged(frameJobs(this.#jobs, tab.screen.pluginId));
-      client.start(this.#received.get(tab.tabId), left.get(tab.tabId));
+      const typed = received?.typed === undefined ? undefined : leftOf(received.typed);
+      client.start(received?.screen, left.get(tab.tabId) ?? typed);
       this.#received.delete(tab.tabId);
     }
     const isSame =
@@ -81,9 +83,10 @@ export class OpenScreens {
   }
 
   /** Stops the screen of a tab for another window ({@link ScreenClient.handOver}). */
-  async handOver(tabId: string, leaveFields: () => void): Promise<HandedOver | undefined> {
+  async handOver(tabId: string, how: HandOver): Promise<HandedOver | undefined> {
     const client = this.clientOf(tabId);
-    return client === undefined ? {} : client.handOver(leaveFields);
+    if (client !== undefined) return client.handOver(how);
+    return (await how.dialogs.whenNone(CLOSING_MS)) ? {} : undefined;
   }
 
   /** The other window did not take it. */
@@ -98,8 +101,8 @@ export class OpenScreens {
     this.#clients = new Map(others);
   }
 
-  /** A tab that comes from another window goes on with its screen once it is shown. */
-  receive(tabId: string, screen: CarriedScreen): void {
+  /** A tab that comes from another window goes on with its screen. */
+  receive(tabId: string, screen: HandedOver): void {
     this.#received.set(tabId, screen);
   }
 
@@ -119,7 +122,7 @@ export class OpenScreens {
     this.#preview = preview;
     if (before?.planId === preview?.planId) return;
     // It goes away while the core answers only when that was a job.
-    if (before !== null) this.planChanged(before.planId, before.isSending ? "started" : "closed");
+    if (before !== null) this.planChanged(before.planId, before.isAgreed ? "started" : "closed");
     if (preview !== null) this.planChanged(preview.planId, "shown");
   }
 

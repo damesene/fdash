@@ -1,5 +1,5 @@
 import type { ErrorBody, JobDto } from "@fdash-app/contracts";
-import { type Platform, screenById } from "@fdash-app/web-core";
+import { type OpenDialogs, type Platform, screenById } from "@fdash-app/web-core";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
@@ -21,6 +21,7 @@ export interface DetachedScreenDeps {
   /** Every job the core has told of. */
   readonly jobs: readonly JobDto[];
   readonly preview: ShownPlan | null;
+  readonly openDialogs: OpenDialogs;
   readonly isAttended: (tabId: string) => boolean;
   readonly startTask: StartPageTask;
   readonly picker: ReturnType<typeof useFolderPicker>;
@@ -43,6 +44,7 @@ export function useDetachedScreen(deps: DetachedScreenDeps): ScreensView {
     screenOf: useCallback((id: string) => screenById(plugins ?? [], id), [plugins]),
     jobs: deps.jobs,
     preview: deps.preview,
+    openDialogs: deps.openDialogs,
     platform,
     input: shape.input,
     splits: useKeptSplits(shape),

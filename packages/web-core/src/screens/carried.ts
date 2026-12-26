@@ -1,4 +1,4 @@
-import type { CarriedScreen, CarriedText } from "@fdash-app/contracts";
+import type { CarriedText, CarriedTexts } from "@fdash-app/contracts";
 import type { ScreenView } from "./screen-view.ts";
 import type { Unstored } from "./unstored.ts";
 
@@ -8,27 +8,28 @@ export interface Left {
   unstored(): readonly Unstored[];
 }
 
-/** A text that a settled session still has: the plugin refused it, or never heard of it as it is no number. */
-export function carriedText({ id, type, label, draft: { value, cell } }: Unstored): CarriedText {
+/** A text that nobody stored: the plugin refused it, never heard of it as it is no number, or ended before it answered. */
+export function carriedText({ id, type, label, isWaiting, draft: { value, cell } }: Unstored): CarriedText {
   return {
     id,
     type,
     label,
     value,
     ...(cell === undefined ? {} : { cell: { row: cell.row, column: cell.column } }),
+    ...(isWaiting ? { isWaiting } : {}),
   };
 }
 
 /** What came from the other window, for the session that goes on here. */
-export function leftOf({ texts, notices }: Pick<CarriedScreen, "texts" | "notices">): Left {
+export function leftOf({ texts, notices }: CarriedTexts): Left {
   const unstored = texts.map(
-    ({ id, type, label, value, cell }): Unstored => ({
+    ({ id, type, label, value, cell, isWaiting = false }): Unstored => ({
       id,
       type,
       label,
       draft: { value, ...(cell === undefined ? {} : { cell: { table: id, ...cell } }) },
       mayReturn: true,
-      isWaiting: false,
+      isWaiting,
     }),
   );
   return { view: { notices }, unstored: () => unstored };

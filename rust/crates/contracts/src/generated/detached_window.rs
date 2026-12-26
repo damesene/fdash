@@ -42,12 +42,14 @@ pub struct AppToDetachedTab {
     pub window_id: WireText,
     pub tab: DetachedTab,
     pub luggage: tab_luggage::TabLuggage,
+    pub until: u64,
 }
 
 wire_object!(AppToDetachedTab = APP_TO_DETACHED_TAB_SCHEMA, ["type" = Literal::Text("tab")], {
     required window_id "windowId",
     required tab "tab",
     required luggage "luggage",
+    required until "until",
 });
 
 pub static APP_TO_DETACHED_TAB_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -55,6 +57,7 @@ pub static APP_TO_DETACHED_TAB_SCHEMA: Schema = Schema::Object { others: OtherFi
     Field { name: "windowId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] } },
     Field { name: "tab", required: true, schema: &DETACHED_TAB_SCHEMA },
     Field { name: "luggage", required: true, schema: &tab_luggage::TAB_LUGGAGE_SCHEMA },
+    Field { name: "until", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -192,12 +195,14 @@ pub struct DetachedToAppAttach {
     pub window_id: WireText,
     pub tab: DetachedTab,
     pub luggage: tab_luggage::TabLuggage,
+    pub until: u64,
 }
 
 wire_object!(DetachedToAppAttach = DETACHED_TO_APP_ATTACH_SCHEMA, ["type" = Literal::Text("attach")], {
     required window_id "windowId",
     required tab "tab",
     required luggage "luggage",
+    required until "until",
 });
 
 pub static DETACHED_TO_APP_ATTACH_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -205,4 +210,5 @@ pub static DETACHED_TO_APP_ATTACH_SCHEMA: Schema = Schema::Object { others: Othe
     Field { name: "windowId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] } },
     Field { name: "tab", required: true, schema: &DETACHED_TAB_SCHEMA },
     Field { name: "luggage", required: true, schema: &tab_luggage::TAB_LUGGAGE_SCHEMA },
+    Field { name: "until", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
 ] };

@@ -274,6 +274,7 @@ pub struct CarriedText {
     pub label: WireText,
     pub value: CarriedTextValue,
     pub cell: Option<CarriedTextCell>,
+    pub is_waiting: Option<bool>,
 }
 
 wire_object!(CarriedText = CARRIED_TEXT_SCHEMA, [], {
@@ -282,6 +283,7 @@ wire_object!(CarriedText = CARRIED_TEXT_SCHEMA, [], {
     required label "label",
     required value "value",
     optional cell "cell",
+    optional is_waiting "isWaiting",
 });
 
 pub static CARRIED_TEXT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -290,6 +292,7 @@ pub static CARRIED_TEXT_SCHEMA: Schema = Schema::Object { others: OtherFields::D
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "value", required: true, schema: &CARRIED_TEXT_VALUE_SCHEMA },
     Field { name: "cell", required: false, schema: &CARRIED_TEXT_CELL_SCHEMA },
+    Field { name: "isWaiting", required: false, schema: &Schema::Bool },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -321,22 +324,175 @@ pub static CARRIED_TEXT_CELL_SCHEMA: Schema = Schema::Object { others: OtherFiel
     Field { name: "column", required: true, schema: &Schema::Text { format: None, checks: &[] } },
 ] };
 
+/// `CarriedTextsSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarriedTexts {
+    pub texts: Vec<CarriedText>,
+    pub notices: Vec<CarriedTextsNoticesItem>,
+}
+
+wire_object!(CarriedTexts = CARRIED_TEXTS_SCHEMA, [], {
+    required texts "texts",
+    required notices "notices",
+});
+
+pub static CARRIED_TEXTS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "texts", required: true, schema: &Schema::List { item: &CARRIED_TEXT_SCHEMA, checks: &[] } },
+    Field { name: "notices", required: true, schema: &Schema::List { item: &CARRIED_TEXTS_NOTICES_ITEM_SCHEMA, checks: &[] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CarriedTextsNoticesItem {
+    NotStored(CarriedTextsNoticesItemNotStored),
+    OpenedAgain(CarriedTextsNoticesItemOpenedAgain),
+    PasteCut(CarriedTextsNoticesItemPasteCut),
+}
+
+wire_tagged!(CarriedTextsNoticesItem = CARRIED_TEXTS_NOTICES_ITEM_SCHEMA, "kind", [], [NotStored: [Literal::Text("notStored")], OpenedAgain: [Literal::Text("openedAgain")], PasteCut: [Literal::Text("pasteCut")]]);
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_SCHEMA: Schema = Schema::Tagged { tag: "kind", options: &[
+    TaggedOption { values: &[Literal::Text("notStored")], schema: &CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_SCHEMA },
+    TaggedOption { values: &[Literal::Text("openedAgain")], schema: &CARRIED_TEXTS_NOTICES_ITEM_OPENED_AGAIN_SCHEMA },
+    TaggedOption { values: &[Literal::Text("pasteCut")], schema: &CARRIED_TEXTS_NOTICES_ITEM_PASTE_CUT_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarriedTextsNoticesItemNotStored {
+    pub n: u64,
+    pub label: WireText,
+    pub text: WireText,
+    pub problem: Option<CarriedTextsNoticesItemNotStoredProblem>,
+}
+
+wire_object!(CarriedTextsNoticesItemNotStored = CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_SCHEMA, ["kind" = Literal::Text("notStored")], {
+    required n "n",
+    required label "label",
+    required text "text",
+    optional problem "problem",
+});
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "n", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "kind", required: true, schema: &Schema::Values(&[Literal::Text("notStored")]) },
+    Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "text", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "problem", required: false, schema: &CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CarriedTextsNoticesItemNotStoredProblem {
+    Required,
+    Number,
+    MinOrMaxOrLong(CarriedTextsNoticesItemNotStoredProblemMinOrMaxOrLong),
+}
+
+wire_tagged!(CarriedTextsNoticesItemNotStoredProblem = CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_SCHEMA, "kind", [Required: CarriedTextsNoticesItemNotStoredProblemRequired, Number: CarriedTextsNoticesItemNotStoredProblemNumber], [MinOrMaxOrLong: [Literal::Text("min"), Literal::Text("max"), Literal::Text("long")]]);
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_SCHEMA: Schema = Schema::Tagged { tag: "kind", options: &[
+    TaggedOption { values: &[Literal::Text("required")], schema: &CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_REQUIRED_SCHEMA },
+    TaggedOption { values: &[Literal::Text("number")], schema: &CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_NUMBER_SCHEMA },
+    TaggedOption { values: &[Literal::Text("min"), Literal::Text("max"), Literal::Text("long")], schema: &CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_MIN_OR_MAX_OR_LONG_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarriedTextsNoticesItemNotStoredProblemRequired {}
+
+wire_empty!(CarriedTextsNoticesItemNotStoredProblemRequired = CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_REQUIRED_SCHEMA, ["kind" = Literal::Text("required")]);
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_REQUIRED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &Schema::Values(&[Literal::Text("required")]) },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarriedTextsNoticesItemNotStoredProblemNumber {}
+
+wire_empty!(CarriedTextsNoticesItemNotStoredProblemNumber = CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_NUMBER_SCHEMA, ["kind" = Literal::Text("number")]);
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_NUMBER_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &Schema::Values(&[Literal::Text("number")]) },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarriedTextsNoticesItemNotStoredProblemMinOrMaxOrLong {
+    pub kind: CarriedTextsNoticesItemNotStoredProblemMinOrMaxOrLongKind,
+    pub limit: f64,
+}
+
+wire_object!(CarriedTextsNoticesItemNotStoredProblemMinOrMaxOrLong = CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_MIN_OR_MAX_OR_LONG_SCHEMA, [], {
+    required kind "kind",
+    required limit "limit",
+});
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_MIN_OR_MAX_OR_LONG_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_MIN_OR_MAX_OR_LONG_KIND_SCHEMA },
+    Field { name: "limit", required: true, schema: &Schema::Number { whole: false, checks: &[] } },
+] };
+
+wire_values!(
+CarriedTextsNoticesItemNotStoredProblemMinOrMaxOrLongKind = CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_MIN_OR_MAX_OR_LONG_KIND_SCHEMA {
+    Min = "min",
+    Max = "max",
+    Long = "long",
+});
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_NOT_STORED_PROBLEM_MIN_OR_MAX_OR_LONG_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("min"), Literal::Text("max"), Literal::Text("long")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarriedTextsNoticesItemOpenedAgain {
+    pub n: u64,
+    pub reason: WireText,
+}
+
+wire_object!(CarriedTextsNoticesItemOpenedAgain = CARRIED_TEXTS_NOTICES_ITEM_OPENED_AGAIN_SCHEMA, ["kind" = Literal::Text("openedAgain")], {
+    required n "n",
+    required reason "reason",
+});
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_OPENED_AGAIN_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "n", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "kind", required: true, schema: &Schema::Values(&[Literal::Text("openedAgain")]) },
+    Field { name: "reason", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarriedTextsNoticesItemPasteCut {
+    pub n: u64,
+    pub taken: u64,
+    pub lines: u64,
+}
+
+wire_object!(CarriedTextsNoticesItemPasteCut = CARRIED_TEXTS_NOTICES_ITEM_PASTE_CUT_SCHEMA, ["kind" = Literal::Text("pasteCut")], {
+    required n "n",
+    required taken "taken",
+    required lines "lines",
+});
+
+pub static CARRIED_TEXTS_NOTICES_ITEM_PASTE_CUT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "n", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "kind", required: true, schema: &Schema::Values(&[Literal::Text("pasteCut")]) },
+    Field { name: "taken", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "lines", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+] };
+
 /// `TabLuggageSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TabLuggage {
     pub screen: Option<CarriedScreen>,
+    pub typed: Option<CarriedTexts>,
     pub places: Vec<TabLuggagePlacesItem>,
     pub jobs: Vec<CarriedJob>,
 }
 
 wire_object!(TabLuggage = TAB_LUGGAGE_SCHEMA, [], {
     optional screen "screen",
+    optional typed "typed",
     required places "places",
     required jobs "jobs",
 });
 
 pub static TAB_LUGGAGE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "screen", required: false, schema: &CARRIED_SCREEN_SCHEMA },
+    Field { name: "typed", required: false, schema: &CARRIED_TEXTS_SCHEMA },
     Field { name: "places", required: true, schema: &Schema::List { item: &TAB_LUGGAGE_PLACES_ITEM_SCHEMA, checks: &[] } },
     Field { name: "jobs", required: true, schema: &Schema::List { item: &CARRIED_JOB_SCHEMA, checks: &[] } },
 ] };

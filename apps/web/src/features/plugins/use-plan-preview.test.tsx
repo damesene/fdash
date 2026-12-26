@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { PlanDto } from "@fdash-app/contracts";
-import type { CoreClient } from "@fdash-app/web-core";
+import { type CoreClient, OpenDialogs } from "@fdash-app/web-core";
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createI18n } from "../../i18n/i18n.ts";
@@ -31,9 +31,10 @@ function setup() {
   const discardPlan = vi.fn(async () => ({ ok: true, value: null }));
   const notice = vi.fn();
   const onStarted = vi.fn();
+  const dialogs = new OpenDialogs(() => () => undefined);
   const discardJob = vi.fn(async () => ({ ok: true, value: null }));
   const client = { submitJob, discardPlan, discardJob } as unknown as Partial<CoreClient>;
-  const { result } = renderHookWithApp(() => usePlanPreview(t, notice, onStarted), client);
+  const { result } = renderHookWithApp(() => usePlanPreview(t, notice, onStarted, dialogs), client);
   act(() => void result.current.showPlan(plan));
   const decide = (run: boolean, excluded?: readonly number[]) =>
     act(() => result.current.decide(run, excluded));

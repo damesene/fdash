@@ -17,12 +17,14 @@ import { useJobCorner } from "../jobs/use-job-corner.ts";
 import type { LayoutState } from "../layout/use-layout.ts";
 import { useMountsInUse } from "../mounts/use-mounts-in-use.ts";
 import { usePageTasks } from "../plugins/use-page-tasks.ts";
+import { usePlanAnswered } from "../plugins/use-plan-answered.ts";
 import { usePluginOutcomes } from "../plugins/use-plugin-outcomes.ts";
 import { useShellData } from "../shell/use-shell-data.ts";
 import { useStatusMessages } from "../shell/use-status-messages.ts";
 import { useWorkspace, type WorkspaceStore } from "../workspace/workspace-store.ts";
 import { useDetachedJobs } from "./use-detached-jobs.ts";
 import { useDetachedScreen } from "./use-detached-screen.ts";
+import { useQuestionAsked } from "./use-question-asked.ts";
 import { useTabCarrier } from "./use-tab-carrier.ts";
 
 export interface DetachedTabDeps {
@@ -72,6 +74,7 @@ export function useDetachedTab({ owner, store, luggage, platform, shape }: Detac
   const tasks = usePageTasks({
     tabJobs,
     jobs: data.knownJobs,
+    workspace,
     isAttended,
     plugins: outcomes,
     dismissCard: corner.dismiss,
@@ -83,6 +86,7 @@ export function useDetachedTab({ owner, store, luggage, platform, shape }: Detac
     shape,
     jobs: data.knownJobs,
     preview: outcomes.preview,
+    openDialogs: outcomes.openDialogs,
     isAttended,
     startTask: tasks.start,
     picker,
@@ -90,7 +94,9 @@ export function useDetachedTab({ owner, store, luggage, platform, shape }: Detac
     post,
     close: () => owner.close(),
   });
-  const carrier = useTabCarrier({ open: screens.open, tabJobs, platform });
+  usePlanAnswered({ t, jobs: data.knownJobs, plugins: outcomes, post });
+  const { openDialogs } = outcomes;
+  const carrier = useTabCarrier({ open: screens.open, tabJobs, openDialogs, desk });
   // Before anything of the tab is drawn or opened.
   useState(() => carrier.receive(tab.id, luggage));
 
@@ -131,6 +137,7 @@ export function useDetachedTab({ owner, store, luggage, platform, shape }: Detac
     jobs,
     corner,
     startTask: tasks.start,
+    questionAsked: useQuestionAsked(openDialogs, tabJobs),
     screens,
     attach,
     /** The app's window did not take the tab back. */

@@ -1,5 +1,5 @@
 import type { JobReportDto, PluginCommandResultDto, VfsPathDto } from "@fdash-app/contracts";
-import type { CoreClientError, PluginCall } from "@fdash-app/web-core";
+import { type CoreClientError, OpenDialogs, type PluginCall } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useState } from "react";
@@ -7,6 +7,7 @@ import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import { rememberJob, rememberStarted } from "../jobs/use-jobs.ts";
+import { schedule } from "../schedule.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import { usePlanPreview } from "./use-plan-preview.ts";
 import type { OpenPluginForm } from "./use-plugin-form.ts";
@@ -47,9 +48,17 @@ export function usePluginOutcomes(deps: PluginOutcomeDeps) {
   const { t, setNotice, openFolder, pointer, onJobStarted } = deps;
   const client = useCoreClient();
   const queryClient = useQueryClient();
-  const { preview, showPlan, decide } = usePlanPreview(t, setNotice, onJobStarted);
+  const [openDialogs] = useState(() => new OpenDialogs(schedule));
+  const { preview, showPlan, decide, dropPlan } = usePlanPreview(t, setNotice, onJobStarted, openDialogs);
   const [report, setReport] = useState<ShownReport | null>(null);
   const [form, setForm] = useState<OpenPluginForm | null>(null);
+  const putForm = useCallback(
+    (next: OpenPluginForm | null) => {
+      openDialogs.set("form", next !== null);
+      setForm(next);
+    },
+    [openDialogs],
+  );
   const failed = useCallback(
     (error: CoreClientError) => setNotice(t("plugins.failed", { message: errorText(t, error) }), "error"),
     [t, setNotice],
@@ -92,28 +101,28 @@ export function usePluginOutcomes(deps: PluginOutcomeDeps) {
           openFolder(result.path);
           return;
         case "form":
-          setForm({ pluginId, form: result.form, unasked });
+          putForm({ pluginId, form: result.form, unasked });
           return;
       }
     },
-    [client, t, setNotice, openFolder, onJobStarted, queryClient, showPlan],
+    [client, t, setNotice, openFolder, onJobStarted, putForm, queryClient, showPlan],
   );
 
   const runCommand = useCallback(
-    (call: PluginCall, by: AskedBy) => {
-      void client
+    (call: PluginCall, by: AskedBy) =>
+      client
         .invokePluginCommand({
           params: { id: call.pluginId, commandId: call.commandId },
           body: { ...call.request, pointer },
         })
-        .then((result) => (result.ok ? outcome(call.pluginId, result.value, by) : failed(result.error)));
-    },
+        .then((result) => (result.ok ? outcome(call.pluginId, result.value, by) : failed(result.error))),
     [client, pointer, outcome, failed],
   );
-  const invoke = useCallback((call: PluginCall) => runCommand(call, BY_USER), [runCommand]);
+  const invoke = useCallback((call: PluginCall) => void runCommand(call, BY_USER), [runCommand]);
   const invokeForPage = useCallback(
-    (call: PluginCall, mayOpen: () => boolean) => runCommand(call, { unasked: true, mayOpen }),
-    [runCommand],
+    (call: PluginCall, mayOpen: () => boolean) =>
+      void openDialogs.during(runCommand(call, { unasked: true, mayOpen })),
+    [runCommand, openDialogs],
   );
 
   const showReport = useCallback(
@@ -130,16 +139,19 @@ export function usePluginOutcomes(deps: PluginOutcomeDeps) {
    * (ADR-0045). With `mayOpen` it opens by itself, if that still holds when the plan is here.
    */
   const reviewPlan = useCallback(
-    async (planId: string, pageTaskId?: string, mayOpen?: () => boolean): Promise<boolean> => {
-      const result = await client.getPlan({ params: { id: planId } });
-      if (!result.ok) {
-        failed(result.error);
-        return false;
-      }
-      if (mayOpen !== undefined && !mayOpen()) return false;
-      return showPlan(result.value, { pageTaskId, unasked: mayOpen !== undefined });
+    (planId: string, pageTaskId?: string, mayOpen?: () => boolean): Promise<boolean> => {
+      const review = async () => {
+        const result = await client.getPlan({ params: { id: planId } });
+        if (!result.ok) {
+          failed(result.error);
+          return false;
+        }
+        if (mayOpen !== undefined && !mayOpen()) return false;
+        return showPlan(result.value, { pageTaskId, unasked: mayOpen !== undefined });
+      };
+      return openDialogs.during(review());
     },
-    [client, failed, showPlan],
+    [client, failed, openDialogs, showPlan],
   );
 
   return {
@@ -151,6 +163,9 @@ export function usePluginOutcomes(deps: PluginOutcomeDeps) {
     invokeForPage,
     preview,
     decide,
+    dropPlan,
+    /** What the plugins ask now, for a tab that is to leave the window. */
+    openDialogs,
     report,
     showReport,
     closeReport: useCallback(() => setReport(null), []),
@@ -159,13 +174,17 @@ export function usePluginOutcomes(deps: PluginOutcomeDeps) {
     /** The command that answered a form led here (it may open another form). */
     formAnswered: useCallback(
       (pluginId: string, result: PluginCommandResultDto) => {
-        setForm(null);
-        outcome(pluginId, result, { unasked: form?.unasked === true });
+        const { unasked = false } = form ?? {};
+        // In this order no tab leaves between two dialogs.
+        openDialogs.set("answer", true);
+        putForm(null);
+        outcome(pluginId, result, { unasked });
+        openDialogs.set("answer", false);
       },
-      [outcome, form],
+      [outcome, form, openDialogs, putForm],
     ),
     formFailed: failed,
-    closeForm: useCallback(() => setForm(null), []),
+    closeForm: useCallback(() => putForm(null), [putForm]),
     reviewPlan,
   };
 }

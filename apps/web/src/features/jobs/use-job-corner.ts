@@ -38,13 +38,20 @@ export interface JobCorner {
   readonly dismiss: (jobId: string) => void;
 }
 
+const NONE_ELSEWHERE: ReadonlySet<string> = new Set();
+
 /**
  * Keeps the job cards in step with the job list (`trackJobCards`, web-core; from the first loaded
  * list on) and renders again when the chip of a job that finished well is due to leave the jobs
  * bar (`nextLingerChange`). The rules live in web-core; this hook only supplies the clock (`now`,
- * injected: `Platform.now`).
+ * injected: `Platform.now`). `elsewhere`: jobs of other windows, which show their cards; the list has them all.
  */
-export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () => number): JobCorner {
+export function useJobCorner(
+  jobs: readonly JobDto[],
+  loaded: boolean,
+  now: () => number,
+  elsewhere = NONE_ELSEWHERE,
+): JobCorner {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [focusJobId, setFocusJobId] = useState<string | undefined>(undefined);
@@ -64,7 +71,11 @@ export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () =
     pinned,
     panelId,
     summary: jobsSummary(jobs),
-    cards: jobCards(state, jobs, open),
+    cards: jobCards(
+      state,
+      jobs.filter(({ id }) => !elsewhere.has(id)),
+      open,
+    ),
     lingering: lingeringJobs(state, jobs, time),
     focusJobId,
     focusedRow,

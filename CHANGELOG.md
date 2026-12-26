@@ -27,6 +27,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ### Changed
 
+- A plugin's plan that is open for review in two windows is decided once: the other preview closes with a message, and fdash refuses to start the plan again with other choices.
 - When a plugin's plan writes over an existing file, the file keeps its permissions, owner and other attributes.
 - Settings are one window with categories and a search over everything, keyboard shortcuts and plugins included. The window keeps its size, and on a phone it fills the screen.
 - Every change in the settings is saved at once; there is no Save button any more. A change that could not be saved is marked at its category until you try it again or change it.

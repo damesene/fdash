@@ -87,6 +87,7 @@ function Harness({
       />
       <JobQuestions
         jobs={jobs}
+        onAsked={() => undefined}
         elsewhere={new Set()}
         loaded
         roots={[]}

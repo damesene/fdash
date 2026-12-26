@@ -1,9 +1,10 @@
-import type { CarriedScreen, FrameJob, ScreenCall } from "@fdash-app/contracts";
+import { type CarriedScreen, type FrameJob, type ScreenCall, ScreenUpdateSchema } from "@fdash-app/contracts";
 import { FrameJobs } from "../plugins/frame-jobs.ts";
 import type { CoreClient } from "../ports/core-client.ts";
+import type { Left } from "./carried.ts";
 import { Outbox, type Schedule } from "./outbox.ts";
 import { answerTo, type ScreenHost } from "./screen-host.ts";
-import { ScreenSession } from "./screen-session.ts";
+import { ScreenSession, type UpdateResult } from "./screen-session.ts";
 
 /** One opening of a screen: the session of the core with what belongs to it. */
 export interface Opening {
@@ -71,6 +72,17 @@ export function stopOpening({ outbox, jobs }: Opening): void {
 /** Whether the plugin has answered everything, and fdash too: what it still does for the plugin would be done twice. */
 export const isOpeningSettled = ({ session, outbox, answering }: Opening): boolean =>
   session.isSettled && outbox.isEmpty && answering.size === 0;
+
+/** Takes an update as the core sent it; `left`: what the session before had, until this one is drawn. */
+export function takeUpdate({ session }: Opening, update: unknown, left: Left | undefined): UpdateResult {
+  const read = ScreenUpdateSchema.safeParse(update);
+  if (!read.success) {
+    const problem = read.error.issues[0];
+    return { ok: false, problem: `${problem?.path.join(".")}: ${problem?.message}` };
+  }
+  if (left !== undefined) session.goOnFrom(left);
+  return session.update(read.data);
+}
 
 /** Does what the plugin asks for, each once. */
 export function takeCalls(

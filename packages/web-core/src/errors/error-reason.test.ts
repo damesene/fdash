@@ -44,6 +44,10 @@ describe("errorReason", () => {
   it("tells a plugin that needs a restart first from a change elsewhere", () => {
     const details = { pluginId: "movies", reason: "restartFirst" };
     expect(errorReason({ kind: "api", code: "CONFLICT", message: "x", details })).toBe("restartFirst");
+    const other = { reason: "startedOtherwise" };
+    expect(errorReason({ kind: "api", code: "CONFLICT", message: "x", details: other })).toBe(
+      "startedOtherwise",
+    );
   });
 
   it("names failures without an answer", () => {

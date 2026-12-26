@@ -56,6 +56,14 @@ export class DetachedWindow {
     await this.expectClosed();
   }
 
+  /**
+   * From now on the page asks to stay, as it does while a text is on its way to a plugin. The desktop app's connection cannot be cut from a
+   * test, so the page is made to ask; what the window then does is the app's own.
+   */
+  async holdAsWithUnsentText(): Promise<void> {
+    await this.page.evaluate("addEventListener('beforeunload', (event) => event.preventDefault())");
+  }
+
   /** The browser asks once before it closes the window, and the user stays. */
   async staysWhenAsked(closing: () => Promise<void>): Promise<void> {
     // Answered at once: until then the window that closes it waits too.

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { JobDto } from "@fdash-app/contracts";
-import { JOB_CHIP_LINGER_MS } from "@fdash-app/web-core";
+import { JOB_CHIP_LINGER_MS, jobsSummary } from "@fdash-app/web-core";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useJobCorner } from "./use-job-corner.ts";
@@ -111,5 +111,16 @@ describe("useJobCorner (M4-11: the clock is injected)", () => {
     });
     expect(result.current.cards.cards.map((card) => card.id)).toEqual(["a"]);
     expect(result.current.lingering.size).toBe(0);
+  });
+
+  it("shows no card of a job of another window, but counts it", () => {
+    const elsewhere = new Set(["there"]);
+    const { result, rerender } = renderHook(
+      ({ jobs }: { jobs: readonly JobDto[] }) => useJobCorner(jobs, true, () => 1, elsewhere),
+      { initialProps: { jobs: [job("running", "here"), job("running", "there")] } },
+    );
+    expect(result.current.summary).toEqual(jobsSummary([job("running", "here"), job("running", "there")]));
+    rerender({ jobs: [job("failed", "here"), job("failed", "there")] });
+    expect(result.current.cards.cards.map(({ id }) => id)).toEqual(["here"]);
   });
 });

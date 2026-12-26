@@ -1,5 +1,12 @@
 import type { JobDto } from "@fdash-app/contracts";
-import { type ClientResult, type FrameTask, pageTaskStep, type TabJobs } from "@fdash-app/web-core";
+import {
+  allTabs,
+  type ClientResult,
+  type FrameTask,
+  pageTaskStep,
+  type TabJobs,
+  type WorkspaceState,
+} from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useCoreClient } from "../core-client-context.tsx";
@@ -21,15 +28,16 @@ export type StartPageTask = (
 export function usePageTasks(options: {
   readonly tabJobs: TabJobs;
   readonly jobs: readonly JobDto[];
+  readonly workspace: WorkspaceState;
   /** Whether the user is in the page of a tab now: a preview that opens by itself reaches nobody else. */
   readonly isAttended: (tabId: string) => boolean;
-  readonly plugins: Pick<PluginOutcomes, "preview" | "reviewPlan">;
+  readonly plugins: Pick<PluginOutcomes, "preview" | "reviewPlan" | "openDialogs">;
   /** The job's card has nothing more to say: its preview is open. */
   readonly dismissCard: (jobId: string) => void;
   /** The plan of such a task does not show by itself: it waits on its job's card. */
   readonly onPlanWaits: (planId: string) => void;
 }): { readonly start: StartPageTask } {
-  const { tabJobs, jobs, plugins } = options;
+  const { tabJobs, jobs, workspace, plugins } = options;
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const ofTabs = useSyncExternalStore(tabJobs.subscribe, tabJobs.all);
@@ -40,8 +48,9 @@ export function usePageTasks(options: {
   const opening = useRef(false);
   const latest = useRef(options);
   latest.current = options;
-  const { preview, reviewPlan } = plugins;
+  const { preview, reviewPlan, openDialogs } = plugins;
 
+  useEffect(() => tabJobs.keep(allTabs(workspace).map(({ id }) => id)), [tabJobs, workspace]);
   useEffect(() => tabJobs.follow(jobs), [tabJobs, jobs]);
   useEffect(() => {
     const busy = preview !== null || opening.current;
@@ -58,15 +67,14 @@ export function usePageTasks(options: {
     opening.current = true;
     // The user may have gone on while the plan was fetched.
     const mayOpen = () => tabId !== undefined && latest.current.isAttended(tabId);
-    void reviewPlan(planId, jobId, mayOpen)
-      .then((shown) => {
-        if (shown) latest.current.dismissCard(jobId);
-        else latest.current.onPlanWaits(planId);
-      })
-      .finally(() => {
-        opening.current = false;
-      });
-  }, [tabJobs, jobs, started, preview, reviewPlan]);
+    const shown = reviewPlan(planId, jobId, mayOpen).then((isShown) => {
+      if (isShown) latest.current.dismissCard(jobId);
+      else latest.current.onPlanWaits(planId);
+    });
+    void openDialogs.during(shown).finally(() => {
+      opening.current = false;
+    });
+  }, [tabJobs, jobs, started, preview, reviewPlan, openDialogs]);
 
   const start = useCallback<StartPageTask>(
     async (tabId, pluginId, { taskId, input, title }) => {

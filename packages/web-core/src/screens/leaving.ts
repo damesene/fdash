@@ -1,13 +1,26 @@
-import type { CarriedScreen } from "@fdash-app/contracts";
+import type { TabLuggage } from "@fdash-app/contracts";
+import type { OpenDialogs } from "../plugins/open-dialogs.ts";
 import type { Schedule } from "./outbox.ts";
 
-/** The screen as it goes to another window; without `screen` it is opened there. */
-export interface HandedOver {
-  readonly screen?: CarriedScreen;
+/** The screen as it goes to another window: its session, or what one that ended left; without both it is opened there. */
+export type HandedOver = Pick<TabLuggage, "screen" | "typed">;
+
+/** What a screen waits for before it leaves its window. */
+export interface HandOver {
+  /** Takes the focus out of a field of the screen: what stands in a cell counts then. */
+  readonly leaveFields: () => void;
+  /** A tab does not leave from under a dialog of its plugin. */
+  readonly dialogs: Pick<OpenDialogs, "isNone" | "subscribe" | "whenNone">;
 }
 
-interface Waiting {
-  readonly leaveFields: () => void;
+/** A screen that was cut off in this window. */
+export interface Cut {
+  readonly handed: HandedOver;
+  /** The other window did not take it: it goes on here. */
+  readonly goBack: () => void;
+}
+
+interface Waiting extends HandOver {
   readonly settle: (screen: HandedOver | undefined) => void;
 }
 
@@ -16,27 +29,31 @@ export class Leaving {
   readonly #schedule: Schedule;
   readonly #limitMs: number;
   #waiting: Waiting | undefined;
-  #carried: CarriedScreen | undefined;
+  #cut: Cut | undefined;
 
   constructor(schedule: Schedule, limitMs: number) {
     this.#schedule = schedule;
     this.#limitMs = limitMs;
   }
 
-  /**
-   * Waits for {@link goIfSettled}; `undefined`: the limit passed or it was given up. `leaveFields`: what stands in a cell counts when
-   * its field is left.
-   */
-  wait(leaveFields: () => void): Promise<HandedOver | undefined> {
+  /** It was handed over, and nobody has said yet whether it was taken. */
+  get isAway(): boolean {
+    return this.#cut !== undefined;
+  }
+
+  /** Waits for {@link goIfSettled}, which `goOn` calls; `undefined`: the limit passed or it was given up. */
+  wait(how: HandOver, goOn: () => void): Promise<HandedOver | undefined> {
     this.giveUp();
     return new Promise((resolve) => {
       const cancel = this.#schedule(this.#limitMs, () => settle(undefined));
+      const stop = how.dialogs.subscribe(goOn);
       const settle = (screen: HandedOver | undefined) => {
         cancel();
+        stop();
         this.#waiting = undefined;
         resolve(screen);
       };
-      this.#waiting = { leaveFields, settle };
+      this.#waiting = { ...how, settle };
     });
   }
 
@@ -45,21 +62,20 @@ export class Leaving {
   }
 
   /** `cut` ends the session in this window and answers what the other one needs. */
-  goIfSettled(isSettled: () => boolean, cut: () => CarriedScreen | undefined): void {
+  goIfSettled(isSettled: () => boolean, cut: () => Cut): void {
     const waiting = this.#waiting;
-    if (waiting === undefined || !isSettled()) return;
+    if (waiting === undefined || !waiting.dialogs.isNone || !isSettled()) return;
     waiting.leaveFields();
     // Leaving a field may have said something, or have led here again.
     if (this.#waiting !== waiting || !isSettled()) return;
-    const screen = cut();
-    this.#carried = screen;
-    waiting.settle(screen === undefined ? undefined : { screen });
+    this.#cut = cut();
+    waiting.settle(this.#cut.handed);
   }
 
   /** What was handed over and is not taken yet; it is forgotten here. */
-  take(): CarriedScreen | undefined {
-    const carried = this.#carried;
-    this.#carried = undefined;
-    return carried;
+  take(): Cut | undefined {
+    const cut = this.#cut;
+    this.#cut = undefined;
+    return cut;
   }
 }

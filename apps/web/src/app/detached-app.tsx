@@ -45,6 +45,7 @@ export function DetachedApp({ client, platform, deviceState, settingsCopy, link,
     if (link === undefined) return undefined;
     const owner = new DetachedTabWindow({
       link,
+      now: platform.now,
       later: (action, delayMs) => {
         const timer = setTimeout(action, delayMs);
         return () => clearTimeout(timer);
@@ -62,7 +63,7 @@ export function DetachedApp({ client, platform, deviceState, settingsCopy, link,
       },
     });
     return () => owner.dispose();
-  }, [link]);
+  }, [link, platform]);
   return (
     <AppProviders client={client} platform={platform} settingsCopy={settingsCopy} i18n={i18n}>
       {shown === null && notice !== null ? <DetachedNote notice={notice.notice} /> : null}
