@@ -46,6 +46,8 @@ pub struct InMemoryJobRepository {
     before_storing_logs: Hook,
     /// Whether copying the steps of a job to another one fails.
     pub refuses_copies: AtomicBool,
+    /// Whether storing the steps a worker is about to begin fails.
+    pub refuses_intents: AtomicBool,
     /// Whether listing jobs fails.
     pub refuses_lists: AtomicBool,
 }
@@ -188,6 +190,10 @@ impl JobRepository for InMemoryJobRepository {
         job_id: &JobId,
         steps: &[IntendedStep],
     ) -> Result<(), DomainError> {
+        if self.refuses_intents.load(Ordering::SeqCst) {
+            let message = "The disk is full";
+            return Err(DomainError::new(DomainErrorCode::IoError, message));
+        }
         self.look(job_id, |stored| {
             let begun = steps.iter().cloned();
             stored
