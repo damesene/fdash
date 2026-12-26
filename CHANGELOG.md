@@ -9,7 +9,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ### Added
 
-- Plugins can propose changes inside existing files, such as the tags of songs. The preview shows for each file what changes (before and after), its old and new size and how much is written, and nothing happens until you confirm. fdash writes the new file beside the old one, checks it and only then replaces the old one. A file that changed meanwhile or that another program uses stays as it is, with a warning.
+- Plugins can propose changes inside existing files, such as the tags of songs. The preview shows for each file what the plugin says it changes (before and after), its old and new size, how much is written and which other files bytes come from, and nothing happens until you confirm. fdash writes the new file beside the old one, checks it and only then replaces the old one. A file that changed meanwhile or that another program uses stays as it is, with a warning.
 - A file with several names (hard links), such as a seeded download, is not ticked in that preview, because the change would separate the names. Tick it to change it anyway.
 
 ### Changed

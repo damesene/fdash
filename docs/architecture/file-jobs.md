@@ -58,7 +58,8 @@ two items are the same.
 A step has one of three recorded states (`job_steps`, schema version 8): `started`, `done`, `skipped`.
 Before it changes anything, the worker sends the step's target and an intent (domain `StepIntent`:
 kind, size, time, identity and creation time of the source, and `lookalike` when the target already held an item
-like it) as `stepsIntended`, and waits for `intentsRecorded`, sent when SQLite has it. Steps that ended
+like it) as `stepsIntended`, and waits for `intentsRecorded`, sent when SQLite has it. An `editFile` sends its
+intent only right before the rename (see "Replacing a file by its new version"). Steps that ended
 go out before new intents, on the same ordered channel, so what a step did is stored before a later
 one uses its names again (`one` renamed to `three`, then `two` to `one`). A delete after another kind
 of step is recorded the same way, because it may remove that step's result; deletes before it that
@@ -329,13 +330,17 @@ An `editFile` (ADR-0049, `executor/edit_file.rs`) and a `writeFile` over an exis
 `FileReplacement` (`local_vfs/replacing.rs`). At every moment the path holds the whole old file or the whole new one;
 nothing is written into the old one.
 
-1. **Open and hold.** The file is opened without following a link. Windows: no other program may write to it meanwhile, and one
+1. **Open and hold.** The user has to be allowed to write the file, although the rename alone would not ask that: Linux asks
+   `faccessat`, Windows the access list by opening it to write. The new version gets the name that the folder holds, so a
+   plan that names `A.MP3` does not rename `a.mp3`. The file is opened without following a link. Windows: no other program may write to it meanwhile, and one
    that has it open to write already makes the file "busy". Linux: `flock`, which only fdash heeds, and a lease, which
    tells that a program wants to write (only on own files and local filesystems).
 2. **Compare with the plan.** Size, time, and the SHA-256 of every `expected` part.
-3. **Record the intent**, as every step, with the size and time that the new file will have.
-4. **Write beside it** under the announced partial name, then carry over what belongs to the file, sync, and read it back from the
+3. **Write beside it** under the announced partial name, then carry over what belongs to the file, sync, and read it back from the
    disk to compare it with the hash of what was written (`verifyFailed`).
+4. **Record the intent** of an edit: the SHA-256 of the whole new file and the mark of the old one (`EditMarks`). SQLite syncs this
+   record to the disk (`lasting_transaction`), so that a power cut does not lose it after the rename. Without the record there is
+   no rename, and the job fails.
 5. **Look again** by name: the same item with the same size, modification and change time, and nobody waiting to write. Then
    rename over it at once, and sync the folder (Windows: the file).
 
@@ -349,25 +354,41 @@ nothing is written into the old one.
 
 What could not be carried is told once per kind, with the first file and the number of the others.
 
+**Nobody gets more access than before.** On Windows a new version whose access list does not have the entries of the old one is not put in
+place: an edit leaves the file, and a `writeFile` takes the older way below, with its warning. Where the filesystem refuses the rights to change owner and
+access list (a network share with the permission "Change"), the partial file is opened without them, and the same rule decides.
+
 **What leaves one file as it is, with a warning, and lets the job go on:** changed since the plan, gone, held by a program, read-only,
 a link, forbidden, encrypted or not on this disk, more than one name (hard links) without the user's choice (`separateHardLinks`),
 and a `file` piece whose source changed. A full or failing disk ends the job. The free space is asked for the largest new
 file, not for all of them, because each old one goes before the next begins.
 
-**After a kill** the partial file is removed as every other. A resumed step finds the expected file (made again), or a file
-with the size and time of the intent whose new bytes are those of the plan (done), or something else (left alone, with a
-warning). Bytes taken over from the old file cannot be compared any more, because the old one is gone.
+**After a kill** the partial file is removed as every other. Size, time and the checked parts do not tell the old file from the new one: with
+`keepTime`, a tag that grows into its padding keeps all three. So a resumed or retried edit asks its record:
+
+| Recorded             | Found                                                     | Result                   |
+| -------------------- | --------------------------------------------------------- | ------------------------ |
+| no intent            | the file that the plan expects                            | made: no rename happened |
+| no intent            | another one                                               | left, with a warning     |
+| an intent with marks | the SHA-256 of the whole file is that of the new one      | done                     |
+| an intent with marks | certainly the old file (its mark), as the plan expects it | made                     |
+| an intent with marks | anything else                                             | left, with a warning     |
+| an intent without    | anything                                                  | left, with a warning     |
+
+The checksum needs no file numbers or creation times, so it holds on FAT and network shares too. A `writeFile` needs none of this: its
+content is all in the plan, so doing it twice makes the same file. Only an edit reads what it replaces.
 
 Known limits:
 
 - On Linux a program that opens the old file between the last look and the rename (some microseconds), or any time on a
   filesystem without leases, keeps the old file open, and what it writes is lost with it.
-- FAT and some network shares on Windows replace no open file. There the old file is let go right before the rename and looked at again, so the
+- FAT and some network shares on Windows replace no open file. There, and only when the rename says that the open file is the reason, the old file is let go and looked at again, so the
   same gap exists.
 - A change that keeps size, modification time and the checked parts is not seen before the job; during it, Linux shows it by the
   change time and Windows forbids it.
 - Reading back may be answered by the disk's own cache, and a disk that confirms a sync it did not do can lose the new file in a power cut.
-- When the sync after the rename fails, the step fails although the new file is in place; a retry sees that.
+- When the sync after the rename fails (`notSynced`), the step fails although the new file is in place; a retry sees that by the checksum.
+- A resume reads the whole file of an interrupted edit once.
 - Where the system cannot hold and replace the file at all, a `writeFile` falls back to the older way (partial file and rename)
   and warns that permissions and attributes were not kept. An edit never does.
 

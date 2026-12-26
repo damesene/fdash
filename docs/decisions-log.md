@@ -1041,3 +1041,6 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: An edited file is a `writeFile` with the field `edit` in the HTTP API, and `editFile` only in the plugin API and inside the core (ADR-0049). Reason: an older client can read the plan, so nothing breaks.
 - 2026-12-26: The Rust SDK for plugins depends on `base64` and `sha2`, both used by the core already. Reason: an edit needs digests of what the plugin read, and every plugin would bring them itself.
 - 2026-12-26: An edit that cannot be done leaves its file with a warning and the job goes on; only a full or failing disk ends the job. Reason: the files of a plan that changes tags do not depend on each other.
+- 2026-12-26: An edit whose record cannot be stored does not happen and fails the job. Reason: without the record a resumed job could not tell the new file from the old one and might edit twice (ADR-0049).
+- 2026-12-26: An edit leaves a file whose access list the new version cannot get, instead of writing it with a warning. Reason: another access list may let more people read the file, and a tag is never worth that.
+- 2026-12-26: `proptest` is a dev-dependency of `fdash-job-runtime` too. Reason: "any edit, cut off anywhere, gives the old or the new file" is a property, not a list of examples.

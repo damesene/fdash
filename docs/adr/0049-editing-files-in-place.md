@@ -160,6 +160,15 @@ conformance fault case with a real worker; a full disk, a lost disk, a foreign c
 - **The lock on Linux** is `flock` and a read lease, which shows a program that opens the file to write. Neither exists on every
   filesystem.
 - **The new version is read back** before the rename, not only synced.
+- **An interrupted edit is recognised by the digest of the new file** (safety review). Size, time and checked parts can be the same before and
+  after an edit with `keepTime`, so a resumed job could edit twice. The intent is recorded once the new version is complete and before the
+  rename, with its SHA-256 and the mark of the old file, synced to the disk. If it cannot be stored, there is no edit. If neither the new nor the old
+  file is certain, the file stays as it is, with a warning.
+- **Permission to write.** A rename needs only the folder. The core asks whether the user may write the file and leaves it otherwise.
+- **Never more access.** A new version whose access list cannot get the entries of the old one does not replace it. An edit leaves the file;
+  a `writeFile` is written the older way, with a warning, as before this ADR.
+- **The name on the disk stays**, also when the plan writes it in another case.
+- **The preview** names the files of `file` pieces and the bytes that the plugin brings, and shows `changes` as what the plugin says.
 
 ## Alternatives considered
 
