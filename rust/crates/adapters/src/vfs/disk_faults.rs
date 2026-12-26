@@ -297,9 +297,17 @@ pub(super) fn is_there(file: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::path::Path;
+    use std::sync::Arc;
 
+    use fdash_application::ports::{BlockingVfs as _, CancelSource, NewTime};
+    use fdash_domain::{EntryName, RootId, VfsPath};
+
+    use super::super::local_vfs::{LocalVfs, LocalVfsOptions};
+    use super::super::probes::default_capabilities;
     use super::{DiskFaults, DiskUse, is_below, is_there};
+    use crate::system::SystemClock;
 
     #[test]
     fn a_switch_is_off_only_when_it_is_certainly_gone() {
@@ -317,6 +325,57 @@ mod tests {
         let job = faults(&given).unwrap();
         assert!(job.call_stop.is_some());
         assert!(job.without_call_stop().call_stop.is_none());
+    }
+
+    #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test prepares a file and looks at it"
+    )]
+    fn a_new_version_that_is_not_what_was_written_does_not_take_the_name() {
+        for is_altering in [false, true] {
+            let folder = tempfile::tempdir().unwrap();
+            fs::write(folder.path().join("a.mp3"), "old").unwrap();
+            let root = VfsPath::root(RootId::parse("media").unwrap());
+            let path = |name| root.child(&EntryName::parse(name).unwrap());
+            let vfs = LocalVfs::new(LocalVfsOptions {
+                root: root.clone(),
+                os_path: folder.path().to_owned(),
+                capabilities: default_capabilities(true),
+                expected_disk: None,
+                clock: Arc::new(SystemClock),
+                calls: Arc::default(),
+            });
+            if is_altering {
+                let given = [
+                    ("disk", "altering"),
+                    ("dir", folder.path().to_str().unwrap()),
+                ];
+                let faults = Arc::new(faults(&given).unwrap());
+                vfs.disk().set_faults(faults, folder.path().to_owned());
+            }
+            let mut new = vfs.open_to_replace(&path("a.mp3")).unwrap();
+            new.begin(&path("partial")).unwrap();
+            new.write(b"new ").unwrap();
+            new.write(b"content").unwrap();
+            let sealed = new.seal(NewTime::At(1), &CancelSource::new().signal());
+            let expected = if is_altering {
+                let details = sealed.unwrap_err().details.unwrap();
+                assert_eq!(details.get("reason"), Some(&"verifyFailed".into()));
+                // Also a caller that goes on all the same must not lose the file.
+                assert!(new.put_in_place().is_err());
+                "old"
+            } else {
+                assert_eq!(sealed, Ok(Vec::new()));
+                new.put_in_place().unwrap();
+                "new content"
+            };
+            assert_eq!(
+                fs::read_to_string(folder.path().join("a.mp3")).unwrap(),
+                expected
+            );
+            assert!(!folder.path().join("partial").exists());
+        }
     }
 
     fn faults(parameters: &[(&str, &str)]) -> Result<DiskFaults, String> {
