@@ -184,6 +184,19 @@ export class DomTextView implements TextView {
     this.onChanged();
   }
 
+  /** Scrolls sideways when these bytes are not seen, as may be without word wrap. */
+  showAcross(from: number, to: number): void {
+    const range = this.rangeOf(from, to);
+    const line = range?.startContainer.parentElement;
+    if (range === undefined || !line) return;
+    const { left, right } = range.getBoundingClientRect();
+    const view = this.#scroller.getBoundingClientRect();
+    // The numbers of the lines lie over the text.
+    const free = view.left + Number.parseFloat(getComputedStyle(line).paddingLeft);
+    if (left >= free && right <= view.left + this.#scroller.clientWidth) return;
+    this.#scroller.scrollLeft += left - free - 0.3 * (view.right - free);
+  }
+
   /** Makes a change of the layout; the same text stays at the top. */
   keepPlace(change: () => void): void {
     const place = this.place;

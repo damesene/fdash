@@ -1064,3 +1064,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: The bar of a large file has the name "Place in the file", and the position beside the status line is no live region. Reason: a screen reader would speak at every step of scrolling.
 - 2026-12-26: Following a file has the key Alt+O. Reason: with two panels Tab leaves a viewer, so each button needs a key; Alt+F opens the menu of Chrome and Edge on Windows.
 - 2026-12-26: A text file whose time changed while its size and the compared bytes did not is the same file. Reason: Windows writes the time later than the size, and a followed log would start anew.
+- 2026-12-26: Closing "Find" in the text viewer selects the match the reader was at, and the count of a query that was stopped is not begun again by "Next". Reason: the match can be copied and stays in sight, and who stops a count does not want it a moment later.
+- 2026-12-26: "Find" says that it searches and offers Stop after 300 ms only. Reason: the most searches are over by then, and a screen reader would read each of the words in between.

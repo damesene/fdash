@@ -1,9 +1,9 @@
 {
   "id": "text-viewer",
   "name": "Text viewer",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "api": "^0.6.1",
-  "description": "Views text files of any size (F3): only the text around what you see is loaded. Text that is not UTF-8 is shown as Windows-1252 and binary files never break it.",
+  "description": "Views text files of any size (F3): only the text around what you see is loaded, and the server searches. Text that is not UTF-8 is shown as Windows-1252 and binary files never break it.",
   "capabilities": {
     "requires": ["frame.v2"],
     "uses": ["frame.settings", "frame.settings.set", "frame.state", "frame.text"]

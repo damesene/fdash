@@ -267,3 +267,89 @@ test("Go to line goes there, says how many lines there are, and Escape closes on
   await app.viewers.pressInPage(HUGE, "Text viewer", "Escape");
   await app.viewers.expectClosed(HUGE);
 });
+
+test("Find goes through the matches of the whole file, counts them and selects the last one", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  const panel = text.panel("Find");
+  await app.viewers.pressInPage(HUGE, "Text viewer", "Control+f");
+  await expect(panel.field).toBeFocused();
+  // One line has this.
+  await panel.field.fill("LINE 077777");
+  await expect(panel.outcome).toHaveText("Press Enter to search");
+  await panel.field.press("Enter");
+  await expect(panel.outcome).toHaveText("1 of 1");
+  await text.expectLineSeen(77_777);
+  await text.expectMarked({ current: ["Line 077777"], found: [] });
+
+  await panel.button("Match case").click();
+  await expect(panel.outcome).toHaveText("Not found");
+  await panel.field.press("Alt+c");
+  await expect(panel.outcome).toHaveText("1 of 1");
+
+  await panel.field.fill("4999");
+  await panel.field.press("Enter");
+  // 18 lines with it are before the one shown.
+  await expect(panel.outcome).toHaveText("19 of 35");
+  await panel.field.press("Enter");
+  await expect(panel.outcome).toHaveText("20 of 35");
+  await panel.button("Next").click();
+  await expect(panel.outcome).toHaveText("21 of 35");
+  await panel.field.press("Shift+Enter");
+  await expect(panel.outcome).toHaveText("20 of 35");
+  await panel.button("Previous").click();
+  await expect(panel.outcome).toHaveText("19 of 35");
+
+  await panel.field.press("Escape");
+  await expect(panel.row).toBeHidden();
+  await expect(text.text).toBeFocused();
+  expect(await text.copied()).toBe("4999");
+  await text.expectMarked({ current: [], found: [] });
+  await app.viewers.expectOpen(HUGE, "Text viewer");
+});
+
+test("a search that takes long says so and can be stopped", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  await app.stopTime();
+  const held = await text.holdSearches();
+  await text.button("Find").click();
+  const panel = text.panel("Find");
+  await panel.field.fill("150000");
+  await panel.field.press("Enter");
+  await expect(panel.button("Stop")).toBeHidden();
+  await app.passTime(400);
+  await expect(panel.outcome).toHaveText("Searching…");
+  await panel.button("Stop").click();
+  await expect(panel.outcome).toHaveText("Stopped");
+  await expect(panel.button("Stop")).toBeHidden();
+  await held.release();
+  await panel.field.press("Enter");
+  await app.passTime(50);
+  await expect(panel.outcome).toHaveText("1 of 1");
+  await text.expectLineSeen(HUGE_LINES);
+});
+
+test("a small file is searched while the reader types, and a match far to the side comes into view", async ({
+  page,
+}) => {
+  const lines = Array.from({ length: 400 }, (_, index) => `${"wide ".repeat(100)}needle ${index + 1}`);
+  writeText("small.txt", lines.join("\n"));
+  const app = new FdashApp(page);
+  const text = await view(app, page, "small.txt");
+  await app.viewers.pressInPage("small.txt", "Text viewer", "Alt+z");
+  await text.expectPressed("Wrap", false);
+  await app.viewers.pressInPage("small.txt", "Text viewer", "Alt+n");
+  await app.viewers.pressInPage("small.txt", "Text viewer", "Control+f");
+  const panel = text.panel("Find");
+  await panel.field.pressSequentially("needle 30");
+  await expect(panel.outcome).toHaveText("1 of 11");
+  await text.expectMarked({ current: ["needle 30"], found: [] });
+  await panel.field.press("Enter");
+  await expect(panel.outcome).toHaveText("2 of 11");
+  await text.expectMarkInView("needle 30");
+});

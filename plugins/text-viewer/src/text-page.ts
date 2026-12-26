@@ -42,6 +42,7 @@ export class TextPage {
   readonly #selection: TextSelection;
   readonly #forgetUrl: () => void;
   readonly #listeners: (() => void)[] = [];
+  #anew: () => void = () => undefined;
   /** Where the first paint will be. */
   #first: Target;
   /** What else is said of the place in the header. */
@@ -91,6 +92,11 @@ export class TextPage {
   /** Calls `listener` when another text or another part of it is seen, at most once for each paint. */
   onSeen(listener: () => void): void {
     this.#listeners.push(listener);
+  }
+
+  /** Calls `listener` when the file is read anew: places in it are none any more. */
+  onAnew(listener: () => void): void {
+    this.#anew = listener;
   }
 
   /** Says something beside the status until it is taken back with `undefined`. */
@@ -189,6 +195,7 @@ export class TextPage {
   #startAt(target: Target): void {
     if (this.#isShown) this.#first = target;
     this.#isShown = false;
+    this.#anew();
   }
 
   /** Reads again after a failure (the server is back, the connection too) with a new URL. */

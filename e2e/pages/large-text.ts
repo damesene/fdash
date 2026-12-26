@@ -5,6 +5,17 @@ import { Viewers } from "./viewers.ts";
 interface Box {
   readonly left: number;
   readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+interface Mark {
+  getBoundingClientRect(): Box;
+}
+
+interface Marks {
+  readonly current: readonly string[];
+  readonly found: readonly string[];
 }
 
 /** An element as far as the text at a point of it is asked for (the e2e code has no DOM types). */
@@ -80,6 +91,59 @@ export class LargeText {
   /** What is selected, said under the text. */
   get selected(): Locator {
     return this.#frame.getByRole("status", { name: "Selection", exact: true });
+  }
+
+  /** The line with this number is somewhere in the view. */
+  async expectLineSeen(line: number): Promise<void> {
+    await expect(async () => {
+      const [first, last] = [await this.firstLine(), Number(/^Line (\d+) /.exec(await this.lastRow())?.[1])];
+      expect(first).toBeLessThanOrEqual(line);
+      expect(last).toBeGreaterThanOrEqual(line);
+    }).toPass({ timeout: 10_000 });
+  }
+
+  /** The texts marked as the match the reader is at and as other ones, without those that are only near the view. */
+  async #marks(): Promise<Marks> {
+    return this.text.evaluate((element: Scroller) => {
+      const view = element.getBoundingClientRect();
+      const { highlights } = (globalThis as unknown as { CSS: { highlights: Map<string, Iterable<Mark>> } })
+        .CSS;
+      const seen = (name: string) =>
+        [...(highlights.get(name) ?? [])]
+          .filter((mark) => {
+            const { left, right, top, bottom } = mark.getBoundingClientRect();
+            return left >= view.left && right <= view.right && top >= view.top && bottom <= view.bottom;
+          })
+          .map(String);
+      return { current: seen("current"), found: seen("found") };
+    });
+  }
+
+  async expectMarked(marks: Marks): Promise<void> {
+    await expect.poll(() => this.#marks()).toEqual(marks);
+  }
+
+  /** The match the reader is at can be seen. */
+  async expectMarkInView(text: string): Promise<void> {
+    await expect.poll(async () => (await this.#marks()).current).toEqual([text]);
+  }
+
+  /** Lets fdash's searches of the text wait until they are released. */
+  async holdSearches(): Promise<{ readonly release: () => Promise<void> }> {
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const url = /\/fs\/text\/matches\?/;
+    await this.#page.route(url, async (route) => {
+      await released;
+      // The page may have given up on it.
+      await route.fallback().catch(() => undefined);
+    });
+    return {
+      release: async () => {
+        release();
+        await this.#page.unroute(url);
+      },
+    };
   }
 
   /** The text of the row \`down\` pixels under the top of the view. */

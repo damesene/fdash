@@ -101,9 +101,9 @@ core, and its manifest asks for the version of the API that has the call, so the
 - **First match.** Enter asks for one match from the place shown to the end, then from the beginning, and goes there. Next and
   previous do the same from the current match.
 - **Count.** Then the page asks for the counts of the whole file. "3,214 of 10,482" is the sum of the parts before and the
-  place in its part. In a part with more than 10,000 matches only the total shows.
+  place in its part. When more than 10,000 matches lie before it in its part, only the total shows.
 - **Highlighting** in the loaded text: the page asks for the places in the MiB on screen, once for each MiB, and draws them with the CSS Custom
-  Highlight API, which leaves the text nodes alone. The current match is selected as well, so it shows in a browser without it.
+  Highlight API, which leaves the text nodes alone. The current match is selected when the search is closed; while it is open the field has the focus.
 - **Case** is ignored by default, with a "Match case" button. Regular expressions are not in the first version, but the core's search
   can take them later without the risk they have in a page.
 - **Progress and Stop.** "Searching, 34 %". A new query, Escape, Stop or closing the page ends the request, and with it the process.
@@ -203,7 +203,7 @@ A button "Follow" in the header; on, the view stays at the end as the file grows
 
 Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. They are guesses.
 
-Done: steps 1 to 8. Step 4 came with the new settings (ADR-0052, ADR-0053): "Word wrap" is one setting with the switch "Everywhere | Phone".
+Done: steps 1 to 9. Step 4 came with the new settings (ADR-0052, ADR-0053): "Word wrap" is one setting with the switch "Everywhere | Phone".
 
 | Step | Track    | What                                                                                                                                                       | Needs    | Size |
 | ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |

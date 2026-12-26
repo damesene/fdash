@@ -10,6 +10,7 @@ import { GoToLine } from "./go-to-line.ts";
 import { isLetter } from "./keys.ts";
 import { LineColumn } from "./line-column.ts";
 import { LineNumbers } from "./line-numbers.ts";
+import { searchTool } from "./search-tool.ts";
 import { TextPage } from "./text-page.ts";
 import { ToolPanel, ToolPanels } from "./tool-panel.ts";
 import { type OptionName, ViewOptions } from "./view-options.ts";
@@ -35,6 +36,13 @@ const OPTIONS: Record<OptionName, { button: HTMLElement; letter: string; classNa
     lineNumbers: { button: element("numbers"), letter: "n", className: "numbers", when: true },
   };
 const panels = new ToolPanels(() => scroller.focus());
+const findPanel = {
+  row: element("find-panel"),
+  field: element<HTMLInputElement>("find-field"),
+  opener: element("find"),
+  closer: element("find-close"),
+  outcome: element("find-outcome"),
+};
 const linePanel = {
   row: element("line-panel"),
   field: element<HTMLInputElement>("line-field"),
@@ -100,6 +108,14 @@ async function start(): Promise<void> {
   );
   const text = opened.page.text(opened.file.path);
   const column = numberColumn(page, text);
+  const find = new ToolPanel(panels, findPanel);
+  const search = searchTool(page, text, find, {
+    field: findPanel.field,
+    previous: element("find-previous"),
+    next: element("find-next"),
+    matchCase: element("find-case"),
+    stop: element("find-stop"),
+  });
   const options = new ViewOptions(opened.page);
   const show = (name: OptionName, isOn: boolean) => {
     const { button, className, when } = OPTIONS[name];
@@ -112,6 +128,16 @@ async function start(): Promise<void> {
   for (const name of OPTION_NAMES)
     OPTIONS[name].button.addEventListener("click", () => void options.toggle(name));
   document.addEventListener("keydown", (event) => {
+    if (isLetter(event, "f", "Ctrl")) {
+      event.preventDefault();
+      find.open();
+      return;
+    }
+    if (find.isOpen && isLetter(event, "c", "Alt")) {
+      event.preventDefault();
+      search.toggleCase();
+      return;
+    }
     if (event.target instanceof HTMLInputElement) return;
     const option = OPTION_NAMES.find((name) => isLetter(event, OPTIONS[name].letter, "Alt"));
     if (option !== undefined) void options.toggle(option);

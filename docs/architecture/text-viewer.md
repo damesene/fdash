@@ -32,6 +32,9 @@ measured for it: [plan](../progress/large-text-viewer-plan.md).
   header says how far counting is. `line-column.ts` draws them as CSS counters, so they are in no selection and no copy, and a screen reader does not read them; the header says the number of the line at the top.
 - **Go to line** (`go-to-line.ts`, Ctrl+G) in a row under the header (`tool-panel.ts`). Escape closes the row and not the viewer: its listener is there before the SDK's. A sandboxed page
   may not submit a form, so the field listens for Enter.
+- **Find** (`search-tool.ts`, Ctrl+F): fdash searches (`page.text().matches` and `countMatches`), for small files too. `text-search.ts` asks for one match from the place shown on, around the ends of the file, then for
+  the counts of all parts of the file, once for a query; the number of the current match is the sum of the parts before and its place in its own. `found-marks.ts` marks the matches near the view as CSS custom highlights,
+  asked for by the MiB, so the text itself is not touched. `search-bar.ts`: a small file is searched 200 ms after the last letter, a large one on Enter. Closing it ends what is going on and selects the match.
 - **Selection** (`text-selection.ts`): "Select all" takes what is loaded and a note under the text (`role="status"`) says so, with the sizes. Selected blocks stay loaded up to 4 MiB.
   Copy takes the text of the file, without the breaks of long lines.
 - **The place** saved for a reload (`page.saveState`) is the byte at the top. The first paint is there, never at the beginning.
