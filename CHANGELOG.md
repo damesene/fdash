@@ -29,6 +29,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - A plugin's settings changed in one window or on one device now reach its open pages everywhere at once.
 - **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
 
+### Fixed
+
+- On a touch screen, "More actions" opens again when the bar has room for all of fdash's own actions and only actions of plugins are left for the menu.
+
 ## 0.10.0 - 2026-12-25
 
 ### Added

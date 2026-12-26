@@ -75,8 +75,8 @@ export {
 } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 export { FilterBar, type FilterBarProps, type FilterChoice } from "./filter-bar.tsx";
-export { focusFirst } from "./focus-first.ts";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./filter-chips.tsx";
+export { focusFirst } from "./focus-first.ts";
 export { focusIsFree } from "./focus-return.ts";
 export { FoldSection, type FoldSectionProps } from "./fold-section.tsx";
 export {
