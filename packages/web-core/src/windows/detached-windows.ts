@@ -4,6 +4,8 @@ import { NO_LUGGAGE, type TabCarrier } from "./tab-carrier.ts";
 
 /** How long a new window may take to show its tab; then it is closed and the tab stays where it is. */
 export const DETACH_LIMIT_MS = 15_000;
+/** How long a window that took the tab at the last moment may take to draw it. */
+export const DRAWN_LATE_MS = 5_000;
 
 /**
  * How long the app's window must outlive a window of its own for that one to count as closed by the user. When
@@ -48,6 +50,8 @@ export interface DetachedWindowsDeps {
   readonly owner: DetachedTabsOwner;
   readonly carrier: Pick<TabCarrier, "pack" | "stay" | "release">;
   readonly newId: () => string;
+  /** Milliseconds since the epoch. */
+  readonly now: () => number;
   /** Runs `action` after `delayMs`; the returned function cancels it. */
   readonly later: (action: () => void, delayMs: number) => () => void;
 }
@@ -59,6 +63,8 @@ type Shown =
 
 interface Entry {
   readonly window: OpenedWindow;
+  /** Until when a new window may take the tab. */
+  readonly until: number;
   shown: Shown;
   jobs: readonly CarriedJob[];
   /** Stops what waits for the window: the limit to show the tab, or the time after it was closed. */
@@ -83,7 +89,7 @@ export class DetachedWindows {
 
   /** Opens a window for a tab; the tab stays here until the window shows it. */
   detach(tabId: string): void {
-    const { host, owner, newId, later } = this.#deps;
+    const { host, owner, newId, later, now } = this.#deps;
     if ([...this.#entries.values()].some(({ shown }) => shown.in === "app" && shown.tabId === tabId)) return;
     const windowId = newId();
     const window = host.open(windowId);
@@ -94,8 +100,9 @@ export class DetachedWindows {
     const cancelWait = later(() => {
       this.#close(windowId);
       this.#stayed(tabId, "silent");
-    }, DETACH_LIMIT_MS);
-    this.#entries.set(windowId, { window, shown: { in: "app", tabId }, jobs: [], cancelWait });
+    }, DETACH_LIMIT_MS + DRAWN_LATE_MS);
+    const until = now() + DETACH_LIMIT_MS;
+    this.#entries.set(windowId, { window, until, shown: { in: "app", tabId }, jobs: [], cancelWait });
     window.onClosed(() => this.#closed(windowId));
   }
 
@@ -108,7 +115,10 @@ export class DetachedWindows {
   /** The app's window goes, and so do the others. It may come back as it was (the browser's Back). */
   #closeAll(): void {
     if (this.#entries.size === 0) return;
-    for (const windowId of [...this.#entries.keys()]) this.#close(windowId);
+    for (const [windowId, { shown }] of [...this.#entries]) {
+      this.#close(windowId);
+      if (shown.in === "app") this.#deps.carrier.stay(shown.tabId);
+    }
     this.#deps.owner.returned();
     this.#jobsChanged();
   }
@@ -141,7 +151,7 @@ export class DetachedWindows {
     const entry = this.#entries.get(windowId);
     // Of a window that another window of the app opened.
     if (entry === undefined) return;
-    const { host, owner, carrier } = this.#deps;
+    const { host, owner, carrier, now } = this.#deps;
     const { shown } = entry;
     const tab = shown.in === "app" ? owner.tab(shown.tabId) : shown.tab;
     if (tab === undefined) {
@@ -152,7 +162,10 @@ export class DetachedWindows {
     switch (message.type) {
       case "ready":
         if (shown.in === "app") void this.#send(windowId, entry, shown);
-        else host.post({ type: "tab", windowId, tab, luggage: { ...NO_LUGGAGE, jobs: [...entry.jobs] } });
+        else {
+          const luggage = { ...NO_LUGGAGE, jobs: [...entry.jobs] };
+          host.post({ type: "tab", windowId, tab, luggage, until: now() + DETACH_LIMIT_MS });
+        }
         return;
       case "shown":
         if (shown.in === "window") return;
@@ -179,6 +192,8 @@ export class DetachedWindows {
           this.#stayed(shown.tabId, "refused");
           return;
         }
+        // This window was busy, and the other one goes on with the tab.
+        if (now() > message.until) return;
         if (owner.attach(windowId, message.tab, message.luggage)) {
           this.#close(windowId);
           this.#jobsChanged();
@@ -206,7 +221,7 @@ export class DetachedWindows {
       return;
     }
     entry.jobs = luggage.jobs;
-    host.post({ type: "tab", windowId, tab, luggage });
+    host.post({ type: "tab", windowId, tab, luggage, until: entry.until });
   }
 
   #jobsChanged(): void {

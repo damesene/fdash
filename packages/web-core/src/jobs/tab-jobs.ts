@@ -4,6 +4,8 @@ interface TabJob {
   readonly tabId: string;
   /** A task whose plan may still open its preview by itself (`pageTaskStep`). */
   readonly isAwaited: boolean;
+  /** The core has listed it, so a list without it means that it is gone. */
+  readonly isListed?: boolean;
 }
 
 /**
@@ -15,6 +17,8 @@ export class TabJobs {
   readonly #only: string | undefined;
   readonly #listeners = new Set<() => void>();
   #jobs: ReadonlyMap<string, TabJob> = new Map();
+  /** Tabs on their way to another window: that one opens what their tasks lead to, or this one if they stay. */
+  readonly #leaving = new Set<string>();
 
   /** `only`: the tab of a window with one, where every job belongs to it, also that of a command. */
   constructor(only?: string) {
@@ -31,7 +35,11 @@ export class TabJobs {
 
   /** The tab of each task that is awaited, by job id. */
   get awaited(): ReadonlyMap<string, string> {
-    return new Map([...this.#jobs].flatMap(([id, { tabId, isAwaited }]) => (isAwaited ? [[id, tabId]] : [])));
+    return new Map(
+      [...this.#jobs].flatMap(([id, { tabId, isAwaited }]) =>
+        isAwaited && !this.#leaving.has(tabId) ? [[id, tabId]] : [],
+      ),
+    );
   }
 
   /** The page or screen in a tab started a task. */
@@ -45,13 +53,21 @@ export class TabJobs {
     if (tabId !== undefined) this.#put(jobId, { tabId, isAwaited: false });
   }
 
-  /** The list of jobs came: a job that runs one of these again belongs to the same tab. */
+  /** The list of jobs came: a job that runs one of these again belongs to the same tab, and those that are gone to none. */
   follow(jobs: readonly JobDto[]): void {
     for (const { id, retriedAs } of jobs) {
       const tabId = this.#jobs.get(id)?.tabId;
       if (tabId === undefined || retriedAs === undefined || this.#jobs.has(retriedAs)) continue;
       this.#put(retriedAs, { tabId, isAwaited: false });
     }
+    const listed = new Set(jobs.map(({ id }) => id));
+    const isNews = [...this.#jobs].some(([id, job]) => (job.isListed === true) !== listed.has(id));
+    if (isNews)
+      this.#change(
+        [...this.#jobs].flatMap(([id, job]) =>
+          listed.has(id) ? [[id, { ...job, isListed: true }]] : job.isListed === true ? [] : [[id, job]],
+        ),
+      );
   }
 
   /** Nothing opens by itself for these tasks any more. */
@@ -61,7 +77,25 @@ export class TabJobs {
     );
   }
 
-  /** What goes with a tab to another window. */
+  /** These tabs are open; the jobs of others belong to nobody. */
+  keep(openTabs: readonly string[]): void {
+    const isOpen = ({ tabId }: TabJob) => openTabs.includes(tabId);
+    if (![...this.#jobs.values()].every(isOpen))
+      this.#change([...this.#jobs].filter(([, job]) => isOpen(job)));
+  }
+
+  /** What goes with a tab to another window; nothing opens for its tasks here until it stays after all. */
+  handOver(tabId: string): readonly CarriedJob[] {
+    this.#leaving.add(tabId);
+    this.#change([...this.#jobs]);
+    return this.ofTab(tabId);
+  }
+
+  /** The other window did not take the tab. */
+  stay(tabId: string): void {
+    if (this.#leaving.delete(tabId)) this.#change([...this.#jobs]);
+  }
+
   ofTab(tabId: string): readonly CarriedJob[] {
     return [...this.#jobs].flatMap(([id, job]) =>
       job.tabId === tabId ? [{ id, isAwaited: job.isAwaited }] : [],
@@ -73,6 +107,7 @@ export class TabJobs {
   }
 
   release(tabId: string): void {
+    this.#leaving.delete(tabId);
     this.#change([...this.#jobs].filter(([, job]) => job.tabId !== tabId));
   }
 

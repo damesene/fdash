@@ -17,6 +17,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("CarriedScreenSchema", &CARRIED_SCREEN_SCHEMA, rewrite::<CarriedScreen>),
     ("CarriedTableSchema", &CARRIED_TABLE_SCHEMA, rewrite::<CarriedTable>),
     ("CarriedTextSchema", &CARRIED_TEXT_SCHEMA, rewrite::<CarriedText>),
+    ("CarriedTextsSchema", &CARRIED_TEXTS_SCHEMA, rewrite::<CarriedTexts>),
     ("ChoiceAnswerSchema", &CHOICE_ANSWER_SCHEMA, rewrite::<ChoiceAnswer>),
     ("ChoiceQuestionSchema", &CHOICE_QUESTION_SCHEMA, rewrite::<ChoiceQuestion>),
     ("ClearFinishedJobsResponseSchema", &CLEAR_FINISHED_JOBS_RESPONSE_SCHEMA, rewrite::<ClearFinishedJobsResponse>),

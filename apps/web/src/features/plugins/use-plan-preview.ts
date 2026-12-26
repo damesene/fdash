@@ -1,5 +1,5 @@
 import type { PlanDto } from "@fdash-app/contracts";
-import { type CoreClientError, linkedEdits } from "@fdash-app/web-core";
+import { type CoreClientError, linkedEdits, type OpenDialogs } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useRef, useState } from "react";
@@ -38,16 +38,22 @@ export function usePlanPreview(
   t: TFunction,
   setNotice: PostMessage,
   onJobStarted: (jobId: string, taskId?: string) => void,
+  openDialogs: Pick<OpenDialogs, "set">,
 ) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<ShownPlan | null>(null);
   /** What is shown now, also between two renders. */
   const latest = useRef<ShownPlan | null>(null);
-  const put = useCallback((next: ShownPlan | null) => {
-    latest.current = next;
-    setPreview(next);
-  }, []);
+  const put = useCallback(
+    (next: ShownPlan | null) => {
+      latest.current = next;
+      // That it is closed is said once the screens know (`useScreens`): one that left before would never hear of it.
+      if (next !== null) openDialogs.set("preview", true);
+      setPreview(next);
+    },
+    [openDialogs],
+  );
 
   /**
    * Runs the previewed plan as a job without the operations the user unticked (`true`), or discards it
@@ -111,5 +117,12 @@ export function usePlanPreview(
       [put],
     ),
     decide,
+    /** The plan was answered in another window: its preview closes. */
+    dropPlan: useCallback(
+      (planId: string) => {
+        if (latest.current?.plan.id === planId) put(null);
+      },
+      [put],
+    ),
   };
 }

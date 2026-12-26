@@ -45,6 +45,7 @@ export type { JobsBarItem, JobsBarKind } from "./job-tiles.ts";
 export { jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
 export { type JobsPanelList, jobsPanelList } from "./jobs-panel-list.ts";
 export { listedJobs, type PageTaskStep, pageTaskStep } from "./page-tasks.ts";
+export { planAnswered } from "./plan-answered.ts";
 export { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "./start-job.ts";
 export { TabJobs } from "./tab-jobs.ts";
 export { isWaitingJob, type WaitingJob, waitingJobs } from "./waiting-jobs.ts";

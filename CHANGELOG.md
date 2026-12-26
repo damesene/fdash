@@ -12,6 +12,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - A plugin's tab can move to a window of its own and back, as a viewer can: "Move to a new window" in its header or in the menu of its tab. What you were doing goes along, and previews of plans, questions and the progress of its jobs show in that window. Closing the window closes the plugin; "Attach back" returns it to its panel.
 - For plugin authors: in a window of its own `invokeCommand`, `startTask` and `cancelTask` now work, for viewers too. `openPath` and commands that open a page are still refused.
 
+### Changed
+
+- A plugin's plan that is open for review in two windows is decided once: the other preview closes with a message, and fdash refuses to start the plan again with other choices.
+
 ## 0.11.0 - 2026-12-26
 
 ### Added

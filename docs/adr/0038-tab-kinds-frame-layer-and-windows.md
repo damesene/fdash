@@ -241,7 +241,7 @@ screen (ADR-0050) and a page in a frame.
    places, folded sections, notices. The other window goes on with the same session and asks for the whole drawing
    (`repeat`). Neither the HTTP API nor the plugin API changes, and a plugin notices nothing.
 2. **Only a settled screen moves.** A plugin that has not answered within 10 s, or a lost connection, keeps the tab where it
-   is, and the user is told. So no text is ever in two places or on its way between them.
+   is, and the user is told. So does an open form, preview or question, which would be cut off. So no text is ever in two places or on its way between them.
 3. **A frame's page** is loaded again with its saved state, as a viewer is. One that saved none gets its files again.
 4. **A job belongs to the window that started it.** The tasks a tab started, and the jobs of their plans, move with it. Their
    questions, previews, progress, reports and errors show in that window alone. The app's window lists the jobs as before,

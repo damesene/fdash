@@ -3,6 +3,8 @@ import type { WindowOwnerLink } from "../ports/window-host.ts";
 
 /** How long an app's window that is there may take to answer. */
 export const OWNER_LIMIT_MS = 2_000;
+/** How long this window then still waits to be closed by one that took the tab at the last moment. */
+export const TAKEN_LATE_MS = 1_000;
 /** How long the window then still waits for its tab before it closes, where the browser lets it. */
 export const TAB_LIMIT_MS = 13_000;
 
@@ -20,6 +22,8 @@ export interface DetachedTabWindowDeps {
   /** The tab to show; once per load of the window. */
   readonly show: (tab: DetachedTab, luggage: TabLuggage) => void;
   readonly notice: (notice: DetachedNotice) => void;
+  /** Milliseconds since the epoch. */
+  readonly now: () => number;
   /** Runs `action` after `delayMs`; the returned function cancels it. */
   readonly later: (action: () => void, delayMs: number) => () => void;
 }
@@ -58,11 +62,11 @@ export class DetachedTabWindow {
     link.post({ type: "jobs", windowId: link.windowId, jobs: [...jobs] });
   }
 
-  /** Asks the app's window to take the tab; it then closes this one. */
+  /** Asks the app's window to take the tab; it then closes this one. One that is busy for longer leaves the tab here. */
   attach(tab: DetachedTab, luggage: TabLuggage): void {
-    const { link, notice } = this.#deps;
-    this.#wait(() => notice("alone"));
-    link.post({ type: "attach", windowId: link.windowId, tab, luggage });
+    const { link, notice, now } = this.#deps;
+    this.#wait(() => notice("alone"), OWNER_LIMIT_MS + TAKEN_LATE_MS);
+    link.post({ type: "attach", windowId: link.windowId, tab, luggage, until: now() + OWNER_LIMIT_MS });
   }
 
   /** Closes the window, and its tab with it. */
@@ -77,7 +81,7 @@ export class DetachedTabWindow {
   }
 
   #receive(message: AppToDetached): void {
-    const { link, show, notice, later } = this.#deps;
+    const { link, show, notice, later, now } = this.#deps;
     switch (message.type) {
       case "soon":
         if (this.#shown) return;
@@ -85,6 +89,8 @@ export class DetachedTabWindow {
         this.#cancelWait = later(() => this.#isEmpty(), TAB_LIMIT_MS);
         return;
       case "tab":
+        // Too late: the tab stayed in the app's window, which closes this one.
+        if (now() > message.until) return;
         this.#cancelWait();
         if (this.#shown) return;
         this.#shown = true;
@@ -108,8 +114,8 @@ export class DetachedTabWindow {
     this.#cancelWait = later(() => link.close(), TAB_LIMIT_MS);
   }
 
-  #wait(giveUp: () => void): void {
+  #wait(giveUp: () => void, limitMs = OWNER_LIMIT_MS): void {
     this.#cancelWait();
-    this.#cancelWait = this.#deps.later(giveUp, OWNER_LIMIT_MS);
+    this.#cancelWait = this.#deps.later(giveUp, limitMs);
   }
 }

@@ -99,10 +99,10 @@ describe("the open screens", () => {
     const { open, take } = opened();
     open.keep([tab("a", screenOf("x"))]);
     take();
-    open.previewChanged({ planId: "one", isSending: false });
-    open.previewChanged({ planId: "one", isSending: true });
+    open.previewChanged({ planId: "one", isAgreed: false });
+    open.previewChanged({ planId: "one", isAgreed: true });
     open.previewChanged(null);
-    open.previewChanged({ planId: "two", isSending: false });
+    open.previewChanged({ planId: "two", isAgreed: false });
     open.previewChanged(null);
     expect(take()).toEqual(["a one shown", "a one started", "a two shown", "a two closed"]);
   });

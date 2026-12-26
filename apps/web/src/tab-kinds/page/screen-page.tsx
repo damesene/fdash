@@ -17,11 +17,10 @@ import {
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../features/drag/drop-zones.ts";
-import { useFrameDesk } from "../../features/frames/frame-desk-context.ts";
 import { useScreenClient } from "../../features/screens/screens-context.ts";
 import { ScreenBoundary } from "../../ui/screens/screen-boundary.tsx";
-import { DIALOG_OF_TAB } from "../../ui/screens/screen-buttons.tsx";
 import { ScreenDrawing } from "../../ui/screens/screen-drawing.tsx";
+import { usePlaceOfUser } from "../../ui/screens/use-place-of-user.ts";
 import { HeaderTools } from "../header-tools.tsx";
 import type { PageViewPlace } from "../page-view.tsx";
 
@@ -119,26 +118,6 @@ function EndedScreen({
 }
 
 type Place = { readonly current: HTMLDivElement | null };
-
-/** Whether the user is in the screen: only then may a preview open for it (ADR-0045). */
-function usePlaceOfUser(tabId: string, place: Place) {
-  const desk = useFrameDesk();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `place` is a ref.
-  useEffect(
-    () =>
-      desk.onHasUser(tabId, () => {
-        const element = place.current;
-        if (element === null || !element.ownerDocument.hasFocus()) return false;
-        const { activeElement, body } = element.ownerDocument;
-        const dialog = activeElement?.closest("[role=dialog]");
-        const marked = dialog?.querySelector(`[${DIALOG_OF_TAB}]`)?.getAttribute(DIALOG_OF_TAB);
-        if (marked === tabId) return true;
-        const isIn = activeElement === null || activeElement === body || element.contains(activeElement);
-        return isIn && element.closest("[inert], [aria-hidden=true]") === null;
-      }),
-    [desk, tabId],
-  );
-}
 
 /** Files dropped on the screen go to the plugin. Answers whether some would be dropped now. */
 function useDroppedFiles(tabId: string, place: Place, client: ScreenClient | undefined): boolean {

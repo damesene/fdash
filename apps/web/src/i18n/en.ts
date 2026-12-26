@@ -198,7 +198,7 @@ export const EN = {
     windowClosed: "The new window was closed before it showed the tab. The tab stayed here.",
     windowSilent: "The new window did not load. The tab stayed here.",
     windowBusy:
-      "The plugin is still working on something, or is not reached. The tab stayed here. Try again in a moment.",
+      "The plugin is still working on something, waits for an answer or is not reached. The tab stayed here. Try again in a moment.",
     windowRefused:
       "The new window cannot show this tab. The tab stayed here. Load fdash again and try once more.",
     leftPanel: "left panel",
@@ -322,7 +322,8 @@ export const EN = {
     attachFull: "The panel of this tab is full. Close a tab there and try again.",
     windowEmpty: "This window has no tab any more. Look for it among the tabs of fdash's main window.",
     attachAlone: "The main window does not answer. Open fdash again: this tab is among its tabs.",
-    attachBusy: "The plugin is still working on something, or is not reached. Try again in a moment.",
+    attachBusy:
+      "The plugin is still working on something, waits for an answer or is not reached. Try again in a moment.",
     needsMainWindow: "This does not work in a window of its own. Attach the tab back to use this.",
     missing:
       "The viewer of this file cannot be shown: its plugin is not there or disabled, or it does not work with touch.",
@@ -374,6 +375,8 @@ export const EN = {
     planDiscarded: "The plan {{title}} was discarded, because another one was open. Start it again.",
     pageLeft:
       "{{title}} was not opened, because you were not in its page any more or a dialog was open. Start it again.",
+    planStartedElsewhere: "{{title}} was started in another window.",
+    planDiscardedElsewhere: "{{title}} was discarded in another window.",
     planUnknown:
       "It is not known whether {{title}} started: {{reason}} Look at the jobs before you start it again.",
     planRefusedAt: "{{path}}: {{reason}}",
@@ -883,6 +886,7 @@ export const EN = {
       "The upload stopped: the browser stopped sending or fdash restarted; upload the files again.",
     rootMissing: "This drive or folder is not connected. It opens again when it is back.",
     otherDisk: "Another disk is connected in its place now. Connect the disk this job is for and try again.",
+    startedOtherwise: "It was started already, with other choices. Look at the jobs.",
     restartFirst: "Its last change is not finished yet. Restart fdash first.",
     network: "fdash cannot be reached; check the connection.",
     protocol: "fdash answered something unexpected; reload the page.",

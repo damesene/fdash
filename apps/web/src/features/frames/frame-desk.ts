@@ -43,6 +43,7 @@ export class FrameDesk {
   readonly #focusLeave = new Map<string, () => void>();
   readonly #focusPage = new Map<string, () => void>();
   readonly #hasUser = new Map<string, () => boolean>();
+  readonly #leaveField = new Map<string, () => void>();
   readonly #takeFiles = new Map<string, (files: readonly PageFile[]) => void>();
   readonly #covers = new Map<object, FrameCover>();
   /** The tab whose page gets the focus once it can take it, and what had the focus when it was asked for. */
@@ -145,6 +146,19 @@ export class FrameDesk {
    */
   hasUser(tabId: string): boolean {
     return this.#state.cover === null && this.#hasUser.get(tabId)?.() === true;
+  }
+
+  /** How to take the focus out of a field of a tab's page, set by the view that draws the page itself. */
+  onLeaveField(tabId: string, leave: () => void): () => void {
+    this.#leaveField.set(tabId, leave);
+    return () => {
+      if (this.#leaveField.get(tabId) === leave) this.#leaveField.delete(tabId);
+    };
+  }
+
+  /** What stands in a field of a tab's page counts as entered. A field elsewhere keeps the focus. */
+  leaveField(tabId: string): void {
+    this.#leaveField.get(tabId)?.();
   }
 
   /** Whether the page of a tab is what a drag would drop its files on, told by the view that shows it. */

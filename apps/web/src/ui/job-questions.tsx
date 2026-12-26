@@ -38,6 +38,8 @@ export interface JobQuestionsProps {
   readonly questions: QuestionState;
   readonly onQuestions: (change: (state: QuestionState) => QuestionState) => void;
   readonly onNotice: PostMessage;
+  /** Which job's question is open now; `null`: none. */
+  readonly onAsked: (jobId: string | null) => void;
 }
 
 /**
@@ -49,7 +51,7 @@ export interface JobQuestionsProps {
  * and the list shows which.
  */
 export function JobQuestions(props: JobQuestionsProps) {
-  const { jobs, elsewhere, roots, questions, onQuestions, onNotice } = props;
+  const { jobs, elsewhere, roots, questions, onQuestions, onNotice, onAsked } = props;
   const { t } = useTranslation();
   const { answer, run } = useJobActions();
   // The state of an answer belongs to its question: a new question starts without an error (W-8).
@@ -61,6 +63,8 @@ export function JobQuestions(props: JobQuestionsProps) {
   } | null>(null);
   const waiting = questionToAsk(jobsAskedHere(jobs, elsewhere, questions), questions);
   const question = waiting?.question;
+  const askedJob = waiting?.id ?? null;
+  useEffect(() => onAsked(askedJob), [onAsked, askedJob]);
   const answerState =
     answering !== null && answering.jobId === waiting?.id && answering.questionId === question?.questionId
       ? answering

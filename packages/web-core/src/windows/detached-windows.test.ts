@@ -1,7 +1,7 @@
 import type { DetachedTab, TabLuggage } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { MemoryWindowHost } from "../testing/memory-window-host.ts";
-import { CLOSED_AFTER_MS, DETACH_LIMIT_MS, DetachedWindows } from "./detached-windows.ts";
+import { CLOSED_AFTER_MS, DETACH_LIMIT_MS, DetachedWindows, DRAWN_LATE_MS } from "./detached-windows.ts";
 import { NO_LUGGAGE } from "./tab-carrier.ts";
 
 const tabOf = (data: unknown): DetachedTab => ({ kind: "viewer", dataVersion: 2, data });
@@ -13,6 +13,7 @@ function app(returned?: readonly string[]) {
   const said: unknown[][] = [];
   const timers = new Set<() => void>();
   const delays: number[] = [];
+  const clock = { now: 0 };
   /** What the plugin of a tab leaves for the window; `undefined`: it does not answer. */
   let luggage: TabLuggage | undefined = NO_LUGGAGE;
   const carried: string[] = [];
@@ -22,6 +23,7 @@ function app(returned?: readonly string[]) {
   const windows = new DetachedWindows(
     {
       host,
+      now: () => clock.now,
       newId: () => `w${++ids}`,
       later: (action, delayMs) => {
         delays.push(delayMs);
@@ -73,7 +75,21 @@ function app(returned?: readonly string[]) {
   const leaves = (next: TabLuggage | undefined) => {
     luggage = next;
   };
-  return { host, tabs, said, timers, delays, windows, shown, noRoom, ready, carried, elsewhere, leaves };
+  return {
+    host,
+    tabs,
+    said,
+    timers,
+    delays,
+    clock,
+    windows,
+    shown,
+    noRoom,
+    ready,
+    carried,
+    elsewhere,
+    leaves,
+  };
 }
 
 describe("DetachedWindows", () => {
@@ -83,7 +99,7 @@ describe("DetachedWindows", () => {
     await ready();
     expect(host.posted).toEqual([
       { type: "soon", windowId: "w1" },
-      { type: "tab", windowId: "w1", tab: tabOf("here"), luggage: NO_LUGGAGE },
+      { type: "tab", windowId: "w1", tab: tabOf("here"), luggage: NO_LUGGAGE, until: DETACH_LIMIT_MS },
     ]);
     expect(said).toEqual([]);
     host.say({ type: "shown", windowId: "w1" });
@@ -143,19 +159,20 @@ describe("DetachedWindows", () => {
       windowId: "w1",
       tab: tabOf("further"),
       luggage: NO_LUGGAGE,
+      until: DETACH_LIMIT_MS,
     });
   });
 
   it("takes the tab back and closes the window, unless there is no room", async () => {
     const back = app();
     await back.shown();
-    back.host.say({ type: "attach", windowId: "w1", tab: tabOf("last"), luggage: NO_LUGGAGE });
+    back.host.say({ type: "attach", windowId: "w1", tab: tabOf("last"), luggage: NO_LUGGAGE, until: 9 });
     expect([back.said, back.host.openWindows]).toEqual([[["attach", "w1", "last"]], []]);
 
     const full = app();
     await full.shown();
     full.noRoom();
-    full.host.say({ type: "attach", windowId: "w1", tab: tabOf("last"), luggage: NO_LUGGAGE });
+    full.host.say({ type: "attach", windowId: "w1", tab: tabOf("last"), luggage: NO_LUGGAGE, until: 9 });
     expect(full.host.openWindows).toEqual(["w1"]);
     expect(full.host.posted.at(-1)).toEqual({ type: "full", windowId: "w1" });
   });
@@ -164,7 +181,7 @@ describe("DetachedWindows", () => {
     const { host, said, timers, delays, shown } = app();
     await shown();
     host.closeByUser("w1");
-    expect([said, delays]).toEqual([[], [DETACH_LIMIT_MS, CLOSED_AFTER_MS]]);
+    expect([said, delays]).toEqual([[], [DETACH_LIMIT_MS + DRAWN_LATE_MS, CLOSED_AFTER_MS]]);
     for (const pass of [...timers]) pass();
     expect(said).toEqual([["closed", "w1"]]);
   });
@@ -204,7 +221,7 @@ describe("DetachedWindows", () => {
     const { host, said, timers, windows } = app();
     windows.detach("t1");
     host.say({ type: "ready", windowId: "w1" });
-    host.say({ type: "attach", windowId: "w1", tab: tabOf("here"), luggage: NO_LUGGAGE });
+    host.say({ type: "attach", windowId: "w1", tab: tabOf("here"), luggage: NO_LUGGAGE, until: 9 });
     expect([said, host.openWindows, timers.size]).toEqual([[["stayed", "t1", "refused"]], [], 0]);
   });
 
@@ -228,7 +245,7 @@ describe("DetachedWindows", () => {
   it("does not listen to windows of another window of the app", () => {
     const { host, said } = app();
     host.say({ type: "ready", windowId: "other" });
-    host.say({ type: "attach", windowId: "other", tab: tabOf(1), luggage: NO_LUGGAGE });
+    host.say({ type: "attach", windowId: "other", tab: tabOf(1), luggage: NO_LUGGAGE, until: 9 });
     expect([host.posted, said]).toEqual([[], []]);
   });
 
@@ -270,5 +287,21 @@ describe("DetachedWindows", () => {
     host.closeByUser("w1");
     for (const pass of [...timers]) pass();
     expect(elsewhere).toEqual([]);
+  });
+
+  it("does not take a tab back whose window goes on with it, as this one was busy", async () => {
+    const { host, said, clock, shown } = app();
+    await shown();
+    clock.now = 10;
+    host.say({ type: "attach", windowId: "w1", tab: tabOf("last"), luggage: NO_LUGGAGE, until: 9 });
+    expect([said, host.openWindows]).toEqual([[], ["w1"]]);
+  });
+
+  it("goes on with a tab that no window shows yet when the browser brings the app's window back", async () => {
+    const { host, said, windows, ready, carried } = app();
+    windows.detach("t1");
+    await ready();
+    host.leave();
+    expect([said, carried]).toEqual([[["returned"]], ["pack t1", "stay t1"]]);
   });
 });

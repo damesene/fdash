@@ -14,7 +14,10 @@ other window and gets its saved state; a described screen goes on where it was.
   place in the panel stays reserved (`canOpenTab`), so there is room when it comes back. The list is stored with the
   workspace, at once when a tab leaves or returns.
 - **Messages.** Schemas in `contracts/src/windows/detached-window.ts`. From the window: `ready`, `shown`, `changed`,
-  `jobs`, `attach`; to it: `soon` (the plugin is still asked), `tab`, `full`, `close`. A tab travels in the stored form of its kind, with its luggage (below). web-core `DetachedWindows` is the
+  `jobs`, `attach`; to it: `soon` (the plugin is still asked), `tab`, `full`, `close`. The two that give the tab away, `tab` and
+  `attach`, say `until` when they count: a window that was blocked passes over an older one, and the giver goes on only a while after
+  that (15 s and 5 s more for `tab`, 2 s and 1 s more for `attach`). A withdrawal would wait behind the offer in the queue of the
+  blocked window, and a confirmation could be late in the same way. Both windows read the same computer's clock. A tab travels in the stored form of its kind, with its luggage (below). web-core `DetachedWindows` is the
   app's end, over the port `WindowHost`; `DetachedTabWindow` is the other end, over `WindowOwnerLink`. Both are in
   `apps/web/src/infrastructure/browser-windows.ts`: `window.open`, a `BroadcastChannel`, and a look at the window's
   handle twice a second, as nothing else tells that it was closed. A window counts as closed by the user only when the
@@ -44,12 +47,16 @@ The luggage (`TabLuggage`, contracts `windows/tab-luggage.ts`) is what the windo
 `TabCarrier` packs it, `apps/web/src/features/windows/use-tab-carrier.ts` in both windows alike:
 
 - **The session of a described screen** (`screen`). The core knows a session by its id and its user, not by its window, so the other window goes
-  on with it. `OpenScreens.handOver` waits until the plugin has answered everything (`Leaving`), takes the focus out of a field so that what
+  on with it. `OpenScreens.handOver` waits until the plugin has answered everything (`Leaving`) and no form, preview, question or answer to one is open or on its way (`OpenDialogs`), takes the focus out of a field of this screen, no other, so that what
   stands in a cell counts, ends the client here without ending the session, and gives away its id, the number of the last message and what only
   the user interface knows: refused texts, cursors, folded sections, closed panes, notices. The other window asks for the whole drawing (`repeat`).
-  Until it says `shown`, or the app's window has the tab back, the old one can go on (`stay`). Meanwhile the screen takes no input (`moving`).
+  Until it says `shown`, or the app's window has the tab back, the old one can go on (`stay`). Meanwhile the screen takes no input (`moving`)
+  and does not object to the closing of its window. A screen that is not drawn in the other window within 10 s of a reached core (`ARRIVING_MS`)
+  is opened anew with the texts.
+- **What was typed into a screen that has ended** (`screen.typed`): without a session its texts and notices travel alone. The next opening puts a
+  text back where its place is still sure, and tells it in a notice otherwise.
 - **The places in its lists** (`places`): cursor and scroll place, as `RecentPlaces` keeps them for a tab that was behind another one.
-- **Its jobs** (`jobs`): the tasks the tab started and the jobs of their plans (`TabJobs`). The window reports them with each change, so they come
+- **Its jobs** (`jobs`): the tasks the tab started and the jobs of their plans (`TabJobs`), until the tab closes or the core lists the job no more. The window reports them with each change, so they come
   back also when it goes without a word.
 
 ## What the window has of the shell
@@ -60,8 +67,11 @@ The luggage (`TabLuggage`, contracts `windows/tab-luggage.ts`) is what the windo
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | Forms, previews of plans, reports (`usePluginOutcomes`, `PluginDialogs`) | What this tab's plugin leads to. Only the user's press runs a plan, and Run waits a second                               |
 | Questions (`JobQuestions`)                                               | Those of the tab's jobs. The app's window does not ask them by itself (`jobsElsewhere`), but still answers from its list |
-| Jobs bar, cards and list (`DetachedJobs`)                                | The tab's jobs; it takes no room until there is one. The app's window lists all jobs as before                           |
+| Jobs bar, cards and list (`DetachedJobs`)                                | The tab's jobs; it takes no room until there is one. The app's window lists all jobs as before, without cards for these  |
 | Messages, the chooser of folders                                         | Its own                                                                                                                  |
+
+A plan is decided once. An open preview closes with a message when its plan was started or discarded in another window or on another device
+(`usePlanAnswered`). Should two still press Run, the core starts the plan once: the same choices get the same job, others are refused (ADR-0017).
 
 What needs the panels, the menus or the settings is refused with `UNSUPPORTED`, and the user is told to attach the tab back (`noPanels`): `openPath`,
 a command that opens a tab, and of a described screen `showFile` and `openSettings`. Feature modules do not run there, so Retry and "Clear finished"

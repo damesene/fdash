@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { PlanDto, PluginCommandResultDto } from "@fdash-app/contracts";
+import type { JobDto, PlanDto, PluginCommandResultDto } from "@fdash-app/contracts";
 import { Button } from "@fdash-app/ui-kit";
 import { CommandRegistry, type CoreClient } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
@@ -8,6 +8,7 @@ import { createI18n } from "../../i18n/i18n.ts";
 import { renderHookWithApp, renderWithApp } from "../../test-support/render.tsx";
 import type { AppContext } from "../../ui/app-shell-parts.ts";
 import { PluginDialogs } from "../../ui/plugin-dialogs.tsx";
+import { usePlanAnswered } from "./use-plan-answered.ts";
 import { type PluginDeps, usePlugins } from "./use-plugins.ts";
 
 afterEach(cleanup);
@@ -173,5 +174,43 @@ describe("usePlugins: a form on the way to a plan", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(planned.client.discardPlan).toHaveBeenCalledExactlyOnceWith({ params: { id: "a" } });
     expect(planned.setNotice).toHaveBeenCalledExactlyOnceWith(text("Plan a"), "error");
+  });
+});
+
+describe("a preview whose plan is answered in another window", () => {
+  const task = { id: "task", result: { planId: "a" } } as unknown as JobDto;
+  const started = { id: "a" } as unknown as JobDto;
+
+  it.each([
+    [[task, started], "Plan a was started in another window."],
+    [[], "Plan a was discarded in another window."],
+  ])("closes with a message", async (next, text) => {
+    const { result, discardPlan, setNotice } = setup();
+    let jobs: readonly JobDto[] = [task];
+    const { rerender } = renderHookWithApp(() =>
+      usePlanAnswered({ t, jobs, plugins: result.current, post: setNotice }),
+    );
+    await act(async () => void (await result.current.reviewPlan("a")));
+    rerender();
+    expect(result.current.preview?.plan.id).toBe("a");
+    jobs = next;
+    act(() => rerender());
+    expect(result.current.preview).toBeNull();
+    expect(setNotice).toHaveBeenCalledExactlyOnceWith(text);
+    expect(discardPlan).not.toHaveBeenCalled();
+  });
+});
+
+describe("the dialogs that keep a tab in its window", () => {
+  it("are those that show and those on their way", async () => {
+    const { result } = setup();
+    const { openDialogs } = result.current;
+    expect(openDialogs.isNone).toBe(true);
+    const opened: boolean[] = [];
+    openDialogs.subscribe(() => opened.push(!openDialogs.isNone));
+    await act(async () => result.current.invokeForPage(call, () => true));
+    expect(result.current.preview?.plan.id).toBe("a");
+    // At no moment between the page's call and its preview could the tab leave.
+    expect(opened).toEqual([true, true, true]);
   });
 });

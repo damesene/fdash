@@ -33,6 +33,7 @@ import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
 import { useOldDeviceSettings } from "../settings/use-old-device-settings.ts";
 import { useTabDefaultsSync } from "../settings/use-tab-defaults-sync.ts";
 import { useDetachedWindows } from "../windows/use-detached-windows.ts";
+import { useQuestionAsked } from "../windows/use-question-asked.ts";
 import { useWorkspace } from "../workspace/workspace-store.ts";
 import type { ShellInputs } from "./shell-inputs.ts";
 import { useActionBar } from "./use-action-bar.ts";
@@ -72,7 +73,6 @@ export function useShell(inputs: ShellInputs) {
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const surface = useLayoutSurface(shownTabId(workspace));
-  const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const hasDraft = clipboardDrafts(jobs).length > 0;
@@ -88,6 +88,7 @@ export function useShell(inputs: ShellInputs) {
   const carrier = useRef<TabCarrier | null>(null);
   const windowsDeps = { t, windows, store, platform, tabDefaults, homeFolder, post, carrier };
   const { jobsElsewhere, ...detached } = useDetachedWindows(windowsDeps);
+  const corner = useJobCorner(jobs, data.jobsLoaded, platform.now, jobsElsewhere);
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
     shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info, modules }) ||
@@ -196,6 +197,7 @@ export function useShell(inputs: ShellInputs) {
     menus,
     questions,
     setQuestions,
+    questionAsked: useQuestionAsked(shell.plugins.openDialogs, tabJobs),
     jobsElsewhere,
     tabJobs,
     carrier,

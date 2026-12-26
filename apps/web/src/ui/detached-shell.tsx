@@ -5,7 +5,6 @@ import {
   type DeviceStateStore,
   HIDDEN_FRAMES,
   keymapOf,
-  opensTab,
   pageById,
   viewerById,
 } from "@fdash-app/web-core";
@@ -21,10 +20,11 @@ import { usePluginList } from "../features/plugins/use-plugin-list.ts";
 import { ScreensProvider } from "../features/screens/screens-context.ts";
 import { jobContext } from "../features/shell/job-context.ts";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
-import { type TabPagesDeps, useTabPages } from "../features/viewers/use-tab-pages.ts";
+import { useTabPages } from "../features/viewers/use-tab-pages.ts";
 import { ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
 import { type DetachedContext, detachedCommandRegistry } from "../features/windows/detached-commands.ts";
 import { DETACHED_NOTICES } from "../features/windows/detached-notices.ts";
+import { runInWindow } from "../features/windows/run-in-window.ts";
 import { type DetachedTabDeps, useDetachedTab } from "../features/windows/use-detached-tab.ts";
 import { contentOf } from "../tab-kinds/tab-contents.ts";
 import { standingMessages } from "./app-shell-parts.ts";
@@ -100,12 +100,6 @@ export function DetachedShell(props: DetachedShellProps) {
     run: (_tabId, id) => run(id),
     commandOn: (_tabId, id) => registry.get(id),
   };
-  const runOnFile: TabPagesDeps["shell"]["runOnFile"] = (pluginId, commandId, file, mayOpen) => {
-    if (opensTab(plugins ?? [], { pluginId, commandId })) return noPanels();
-    const selection = file === undefined ? [] : [file];
-    outcomes.invokeForPage({ pluginId, commandId, request: { selection, layout: "dual" } }, mayOpen);
-    return null;
-  };
   const pages = useTabPages({
     store,
     workspace,
@@ -116,7 +110,15 @@ export function DetachedShell(props: DetachedShellProps) {
     runOnTab: view.run,
     shell: {
       noPanels,
-      runOnFile,
+      runOnFile: runInWindow({
+        plugins: plugins ?? [],
+        noPanels,
+        invoke: (command, selection, mayOpen) =>
+          outcomes.invokeForPage(
+            { ...command, request: { selection: [...selection], layout: "dual" } },
+            mayOpen,
+          ),
+      }),
       isAttended: state.isAttended,
       openFolder: () => false,
       rowsOfTab: () => undefined,
@@ -172,6 +174,7 @@ export function DetachedShell(props: DetachedShellProps) {
             <JobQuestions
               jobs={jobs}
               elsewhere={NONE_ELSEWHERE}
+              onAsked={state.questionAsked}
               loaded={data.jobsLoaded}
               roots={roots}
               formats={formats}

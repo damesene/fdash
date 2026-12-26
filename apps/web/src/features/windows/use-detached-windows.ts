@@ -19,7 +19,7 @@ export interface DetachedWindowsOptions {
   /** Absent where the environment opens no windows. */
   readonly windows: WindowHost | undefined;
   readonly store: WorkspaceStore;
-  readonly platform: Pick<Platform, "newId">;
+  readonly platform: Pick<Platform, "newId" | "now">;
   readonly tabDefaults: TabDefaults;
   readonly homeFolder: VfsPathDto | null;
   readonly post: PostMessage;
@@ -56,6 +56,7 @@ export function useDetachedWindows(options: DetachedWindowsOptions): {
       {
         host,
         newId: () => latest.current.platform.newId(),
+        now: () => latest.current.platform.now(),
         later: (action, delayMs) => {
           const timer = setTimeout(action, delayMs);
           return () => clearTimeout(timer);

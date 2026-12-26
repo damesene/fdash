@@ -4,7 +4,6 @@ import { FrameCovers } from "../features/frames/frame-covers.tsx";
 import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
 import { FrameLayer } from "../features/frames/frame-layer.tsx";
 import { useFrameDesk } from "../features/frames/use-frame-desk.ts";
-import { usePageTasks } from "../features/plugins/use-page-tasks.ts";
 import { ScreensProvider } from "../features/screens/screens-context.ts";
 import { useShellScreens } from "../features/screens/use-shell-screens.ts";
 import type { ShellInputs } from "../features/shell/shell-inputs.ts";
@@ -50,16 +49,8 @@ export function AppShell({
   const { files, inlineEditor, shell, registry, run, keymap, longPress, listEvents, hold, drag } = shellState;
   const { desk, isAttended } = useFrameDesk(store);
   const onTab = commandsOnTab({ store, registry, context: shell.context, run });
-  const pageTasks = usePageTasks({
-    tabJobs: shellState.tabJobs,
-    jobs: data.knownJobs,
-    isAttended,
-    plugins: shell.plugins,
-    dismissCard: corner.dismiss,
-    onPlanWaits: (planId) => screens.open.planChanged(planId, "waiting"),
-  });
   const shown = tabsOnScreen(layout ?? "dual", workspace);
-  const screens = useShellScreens({ shellState, shown, startTask: pageTasks.start, isAttended, platform });
+  const { screens, startTask } = useShellScreens({ shellState, shown, isAttended, platform, desk });
   const framePages = useTabPages({
     store,
     workspace,
@@ -73,7 +64,7 @@ export function AppShell({
       noPanels: null,
       isAttended,
       rowsOfTab: shellState.rowsOfTab,
-      startTask: pageTasks.start,
+      startTask,
       jobs: data.knownJobs,
     },
     onNotice: notices.setNotice,
@@ -185,6 +176,7 @@ export function AppShell({
             <JobQuestions
               jobs={jobs}
               elsewhere={shellState.jobsElsewhere}
+              onAsked={shellState.questionAsked}
               loaded={data.jobsLoaded}
               roots={roots}
               formats={formatters}

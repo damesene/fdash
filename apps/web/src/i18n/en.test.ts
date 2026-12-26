@@ -8,6 +8,7 @@ const REASONS: readonly ErrorReason[] = [
   ...ERROR_CODES,
   "rootMissing",
   "otherDisk",
+  "startedOtherwise",
   "restartFirst",
   "network",
   "protocol",
