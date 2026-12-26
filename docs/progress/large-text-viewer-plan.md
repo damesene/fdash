@@ -104,7 +104,7 @@ core, and its manifest asks for the version of the API that has the call, so the
 - **Highlighting** in the loaded text: the page asks for the places in the MiB on screen, once for each MiB, and draws them with the CSS Custom
   Highlight API, which leaves the text nodes alone. The current match is selected when the search is closed; while it is open the field has the focus.
 - **Case** is ignored by default, with a "Match case" button. Regular expressions are not in the first version, but the core's search
-  can take them later without the risk they have in a page.
+  could take them without the risk they have in a page, for about 1 MB more of the core.
 - **Progress and Stop.** "Searching, 34 %". A new query, Escape, Stop or closing the page ends the request, and with it the process.
 - **Typing** searches after a pause of 200 ms in small files; in large ones Enter starts.
 - **Keys.** Ctrl+F (Cmd+F on a Mac) opens the bar in the page's header, Enter and Shift+Enter are next and previous, Alt+C
@@ -207,7 +207,7 @@ Done: steps 1 to 9, and of step 10 what can be measured in Chromium (section 12)
 | Step | Track    | What                                                                                                                                                       | Needs    | Size |
 | ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |
 | 1    | Core     | Worker kind `textScan`, port `TextScanner`, its limits and end, the line index, `GET /fs/text/lines`, `text.url`, `page.text().lines()`                    | ADR-0051 | L    |
-| 2    | Core     | `GET /fs/text/matches`, `matches()`, files in archives, dependency `regex` in a commit of its own                                                          | 1        | M    |
+| 2    | Core     | `GET /fs/text/matches`, `matches()`, files in archives                                                                                                     | 1        | M    |
 | 3    | Page     | File parts (ranges, budget, abort, changed file), encoding of a part, cutting into blocks. Pure classes; large files are still read as today               |          | M    |
 | 4    | Settings | `settings.set`, the event, `shown`, `page.saveSettings()`                                                                                                  | ADR-0052 | M    |
 | 5    | Page     | The window for large files, its bar, Home and End, the place in bytes, selection and "select all". The first paint is the saved place, never the beginning | 3        | M    |
@@ -267,14 +267,19 @@ on the machine. Files: a log of 501 MiB with 3,540,000 lines, one JSON line of 1
 | 100 wheel steps of 1,200 px in the log; 40 of 2,500 px in the other two | 0 blank frames; slowest 18 ms, 19 ms and 31 ms                                                                             |
 | End, until the number of the last line is there (first count)           | 298 ms                                                                                                                     |
 | Go to line 1,000,000, 2,000,000 or 3,333,333 after that                 | 54 to 58 ms                                                                                                                |
-| A text that is in the log once, at 85 %, until "1 of 1"                 | 1.1 s, the match itself is found after 0.3 s                                                                               |
-| A text with 3,034,286 matches, until "2,571,430 of 3,034,286"           | 0.8 s, the first match after about 30 ms; Next 16 to 19 ms                                                                 |
-| Nothing found                                                           | 182 ms                                                                                                                     |
-| The last match in the one line, and in UTF-16 without regard to case    | 179 ms, 196 ms                                                                                                             |
+| Enter until the count is said, median of 5, from the start of the file: |                                                                                                                            |
+| the log, 3,034,286 matches; 58,227,967; one, near the end; none         | 240 ms; 803 ms; 322 ms; 151 ms                                                                                             |
+| 501 MiB of Czech, 4,500,000 matches typed in capitals; none             | 491 ms; 301 ms                                                                                                             |
+| 501 MiB of Greek, 3,760,000 matches typed in capitals; none             | 518 ms; 513 ms                                                                                                             |
+| the last match in the one line, and in UTF-16                           | 60 ms, 131 ms                                                                                                              |
+| Next, with 3,034,286 matches                                            | 16 to 19 ms                                                                                                                |
 | Follow, a program that keeps the file open and writes 8 lines           | Each seen after 26 ms to 1.3 s                                                                                             |
 | Private memory of the viewer's process, opened                          | 81 MB                                                                                                                      |
 | The same after 10, 20 and 30 drags over the whole bar                   | 409, 446 and 452 MB; after a garbage collection 103, 108 and 99 MB, of which 16 MB are the parts of the file it keeps      |
 
+- **The search** was timed again after `memchr` took the place of `regex`, by a `MutationObserver` in the page. The first numbers here (0.8 s for 3 million matches) came from
+  Playwright, which looks only every 500 ms in the end. Timed the same way `regex` took 554, 966, 589 and 125 ms in the log, 781 and 319 ms in Czech, 617 and 161 ms in Greek.
+- **The size of `fdash-server.exe`:** 31,637,504 bytes before this work (c9314ad2), 33,052,160 with `regex`, 32,557,056 with `regex` without any of its fast ways, 31,972,864 with `memchr`.
 - **Memory** has a limit, but Chromium takes its time with garbage: what each stop of a drag built stays until it collects. Script heap (3 MB) and buffers (16 MB) stay the same.
   It was measured in a browser started without Playwright, driven through its debugging port, with a collection forced by `HeapProfiler.collectGarbage`. Under Playwright the numbers were up to
   300 MB higher, as its network domain keeps the answers.

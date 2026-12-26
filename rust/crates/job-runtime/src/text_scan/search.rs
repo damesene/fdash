@@ -35,7 +35,7 @@ pub(super) fn search(
     let breaks = LineBreaks::of(job.encoding);
     let search = Search {
         context,
-        query: Query::new(&wanted.query.to_string_lossy(), wanted.match_case)?,
+        query: Query::new(&wanted.query.to_string_lossy(), wanted.match_case),
         encoding: job.encoding,
         breaks,
         step_bytes: job.step_bytes,

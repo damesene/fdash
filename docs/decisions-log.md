@@ -1066,3 +1066,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: A text file whose time changed while its size and the compared bytes did not is the same file. Reason: Windows writes the time later than the size, and a followed log would start anew.
 - 2026-12-26: Closing "Find" in the text viewer selects the match the reader was at, and the count of a query that was stopped is not begun again by "Next". Reason: the match can be copied and stays in sight, and who stops a count does not want it a moment later.
 - 2026-12-26: "Find" says that it searches and offers Stop after 300 ms only. Reason: the most searches are over by then, and a screen reader would read each of the words in between.
+- 2026-12-26: The search in text files folds case itself and searches with `memchr` instead of `regex` (ADR-0051 amended). Reason: `regex` added 1.1 MB to the core and put it over its size budget, and a search is plain text.

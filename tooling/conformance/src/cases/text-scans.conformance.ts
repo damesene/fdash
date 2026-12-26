@@ -69,6 +69,22 @@ describe("the lines of a large text", { timeout: 60_000 }, () => {
     expect(wide.matches).toEqual([[10, 6]]);
   });
 
+  it.each([
+    ["Czech", "ŽLUŤOUČKÝ žluťoučký", "Žluťoučký", 2],
+    ["German", "STRAẞE straße STRASSE", "Straße", 2],
+    ["Greek, with both small sigmas", "ΟΔΥΣΣΕΥΣ οδυσσευς οδυσσευσ", "Οδυσσευς", 3],
+    ["Turkish: I with a dot is a letter of its own", "İstanbul istanbul ISTANBUL", "istanbul", 2],
+    ["Turkish: so is i without one", "ırmak irmak IRMAK", "ırmak", 1],
+  ])("ignore case letter for letter: %s", async (_language, text, query, count) => {
+    await writeFile(join(core().media, "case.txt"), text);
+    await writeFile(join(core().media, "case16.txt"), Buffer.from(text, "utf16le"));
+    expect((await find("/media/case.txt", { query })).matches).toHaveLength(count);
+    const wide = await find("/media/case16.txt", { query, encoding: "utf-16le" });
+    expect(wide.matches).toHaveLength(count);
+    const exact = await find("/media/case.txt", { query, matchCase: "true" });
+    expect(exact.matches).toHaveLength(text.split(query).length - 1);
+  });
+
   it("are searched and counted by parts in a file of several of them", async () => {
     const [size, part] = [ROW.length * 100_000, 1024 * 1024];
     await writeFile(join(core().media, "parts.log"), ROW.repeat(100_000));

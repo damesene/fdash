@@ -3,10 +3,10 @@
 use std::ops::ControlFlow;
 
 use fdash_contracts::TextEncodingDto;
-use fdash_domain::{DomainError, DomainErrorCode};
-use regex::bytes::{Regex, RegexBuilder};
+use memchr::memmem;
 
 use super::decoded_text::DecodedText;
+use super::folded_text::FoldedText;
 
 /// The longest match in UTF-8: every character of the query as long as one can be.
 const MAX_CHAR_BYTES: usize = 4;
@@ -14,21 +14,26 @@ const MAX_CHAR_BYTES: usize = 4;
 /// What a file is searched for: a text of one line.
 #[derive(Debug, Clone)]
 pub(super) struct Query {
-    regex: Regex,
+    /// Without its case unless that has to match. It takes a time that grows with the text only, whatever the two are.
+    finder: memmem::Finder<'static>,
+    match_case: bool,
     longest: usize,
 }
 
 impl Query {
     /// Case is ignored by the simple case folding of Unicode unless `match_case`.
-    pub(super) fn new(text: &str, match_case: bool) -> Result<Self, DomainError> {
-        let mut regex = RegexBuilder::new(&regex::escape(text));
-        let regex = regex.case_insensitive(!match_case).build();
-        let regex = regex.map_err(|_| {
-            let message = "This text cannot be searched for";
-            DomainError::new(DomainErrorCode::ValidationError, message)
-        })?;
+    pub(super) fn new(text: &str, match_case: bool) -> Self {
+        let finder = if match_case {
+            memmem::Finder::new(text).into_owned()
+        } else {
+            memmem::Finder::new(FoldedText::of(text.as_bytes()).as_utf8()).into_owned()
+        };
         let longest = text.chars().count() * MAX_CHAR_BYTES;
-        Ok(Self { regex, longest })
+        Self {
+            finder,
+            match_case,
+            longest,
+        }
     }
 
     /// The most bytes a match can have, in any encoding.
@@ -50,13 +55,19 @@ pub(super) struct Finder<'a> {
     query: &'a Query,
     /// What was read and not searched to its end yet.
     text: DecodedText,
+    /// Without its case; empty when that has to match.
+    folded: FoldedText,
 }
 
 impl<'a> Finder<'a> {
     /// `byte` is where the first bytes come from, the beginning of a character.
     pub(super) fn new(query: &'a Query, encoding: TextEncodingDto, byte: u64) -> Self {
         let text = DecodedText::new(encoding, byte);
-        Self { query, text }
+        Self {
+            query,
+            text,
+            folded: FoldedText::default(),
+        }
     }
 
     /// The matches that are sure with these bytes, until `found` breaks.
@@ -89,15 +100,24 @@ impl<'a> Finder<'a> {
         } else {
             (text.len() + 1).saturating_sub(self.query.longest())
         };
+        let searched = if self.query.match_case {
+            text
+        } else {
+            self.folded.set(text);
+            self.folded.as_utf8()
+        };
+        let mut origins = self.folded.origins();
+        let length = self.query.finder.needle().len();
         let mut place = self.text.start();
         let mut done = 0;
-        for each in self.query.regex.find_iter(text) {
-            if each.start() >= sure {
+        for found_at in self.query.finder.find_iter(searched) {
+            let start = origins.of(found_at);
+            if start >= sure {
                 break;
             }
-            place = self.text.place_of(each.start(), place);
-            let end = self.text.place_of(each.end(), place);
-            done = each.end();
+            place = self.text.place_of(start, place);
+            done = origins.of(found_at + length);
+            let end = self.text.place_of(done, place);
             let (byte, bytes) = (place.byte, end.byte - place.byte);
             place = end;
             found(Match { byte, bytes })?;
@@ -122,7 +142,7 @@ mod tests {
         text: &str,
         match_case: bool,
     ) -> Vec<(u64, u64)> {
-        let query = Query::new(text, match_case).unwrap();
+        let query = Query::new(text, match_case);
         let mut finder = Finder::new(&query, encoding, 100);
         let mut all = Vec::new();
         let mut found = |Match { byte, bytes }: Match| {
@@ -189,6 +209,17 @@ mod tests {
     }
 
     #[test]
+    fn lengths_are_those_of_the_file() {
+        // ẞ has three bytes and ß two, in UTF-16 one unit each.
+        let text = "STRAẞE Straße \u{212a}\u{212a}";
+        let utf8 = find_in(&[text.as_bytes()], Encoding::Utf8, "straße", false);
+        assert_eq!(utf8, [(100, 8), (109, 7)]);
+        let utf16 = encoded(text, Encoding::Utf16le);
+        let kelvin = find_in(&[&utf16], Encoding::Utf16le, "kk", false);
+        assert_eq!(kelvin, [(128, 4)]);
+    }
+
+    #[test]
     fn broken_characters_match_nothing_and_hide_nothing() {
         assert_eq!(
             find_in(&[b"\xff\xfeab\xc5"], Encoding::Utf8, "ab", false),
@@ -212,7 +243,7 @@ mod tests {
 
     #[test]
     fn stops_when_told_to() {
-        let query = Query::new("a", true).unwrap();
+        let query = Query::new("a", true);
         let mut finder = Finder::new(&query, Encoding::Utf8, 0);
         let mut count = 0;
         let stopped = finder.take(b"aaaaaaaaaa", &mut |_| {
@@ -236,6 +267,36 @@ mod tests {
 
     proptest! {
         /// Whatever the reads are, the answer is that of a plain search of the whole text.
+        #[test]
+        fn finds_the_same_ignoring_case_whatever_the_reads_are(
+            text in "[aAsSſk\u{212a}ßẞσΣς😀\n]{0,40}",
+            wanted in "[aAsSſk\u{212a}ßẞσΣς]{1,3}",
+            size in 1_usize..9,
+        ) {
+            // Each case by hand, one letter for all of them.
+            let folded = |text: &str| -> Vec<char> {
+                let one = |char| match char { 'A' => 'a', 'S' | 'ſ' => 's', '\u{212a}' => 'k', 'ẞ' => 'ß', 'Σ' | 'ς' => 'σ', _ => char };
+                text.chars().map(one).collect()
+            };
+            let (all, query) = (folded(&text), folded(&wanted));
+            for encoding in [Encoding::Utf8, Encoding::Utf16le] {
+                let bytes = encoded(&text, encoding);
+                let chunks: Vec<_> = bytes.chunks(size).collect();
+                let at = |char: usize| 100 + encoded(&text.chars().take(char).collect::<String>(), encoding).len() as u64;
+                let mut expected = Vec::new();
+                let mut from = 0;
+                while from + query.len() <= all.len() {
+                    if all[from..].starts_with(&query) {
+                        expected.push((at(from), at(from + query.len()) - at(from)));
+                        from += query.len();
+                    } else {
+                        from += 1;
+                    }
+                }
+                prop_assert_eq!(find_in(&chunks, encoding, &wanted, false), expected);
+            }
+        }
+
         #[test]
         fn finds_the_same_as_a_plain_search(
             wide in text(8, 0..60),

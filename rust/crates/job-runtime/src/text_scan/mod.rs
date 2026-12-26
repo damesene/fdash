@@ -1,6 +1,7 @@
 //! Scans a text file for its supervisor (ADR-0051): counts line breaks and finds places. Answers numbers, never text.
 
 mod decoded_text;
+mod folded_text;
 mod found_text;
 mod line_breaks;
 mod scan_source;

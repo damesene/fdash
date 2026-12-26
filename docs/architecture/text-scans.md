@@ -17,8 +17,9 @@ numbers, never text; the page reads the text it shows with ranges of the content
   killed as soon as nobody listens. At most four run (`MAX_SCANS`), the others wait in the order they came. Heartbeats
   and sleeping disks are those of jobs; a scan that hangs or dies is an `IO_ERROR` with a reason.
 - **Search** (`text_scan/search.rs`, `found_text.rs`): `GET /fs/text/matches` finds the first or the last matches of a plain text between two places, or counts
-  them for each part of the file. `regex` searches the bytes of UTF-8 as they are; other encodings are decoded part by part with their
-  places kept (`decoded_text.rs`). Back, it reads a megabyte of whole lines at a time from the end on; in an archive it always goes forward. A search
+  them for each part of the file. `memchr` searches the bytes of UTF-8; other encodings are decoded part by part with their
+  places kept (`decoded_text.rs`). To ignore case, text and query are folded first (`folded_text.rs`): the simple case folding of Unicode, one character for one, alike in every
+  language. So `ς`, `σ` and `Σ` are one letter, `ß` is `ẞ` but not `ss`, and the Turkish `İ` and `ı` are only themselves, never `i` or `I`. Back, it reads a megabyte of whole lines at a time from the end on; in an archive it always goes forward. A search
   that goes forward reports the line breaks of the steps it reads whole too, so it fills the line index.
 - **The line index** (`text_scans/line_index.rs`): the number of line breaks of each step of 64 KiB, in the memory of the server, for the files used
   last (`text_indexes.rs`, 32 MiB). It is filled as far as a question goes, by one scan at a time for a file. A question

@@ -745,7 +745,8 @@ const { line, byte, lines, size } = await text.lines(
 );
 ```
 
-`matches` finds a plain text of one line, at most 1,000 characters, ignoring case unless `matchCase` is set; `countMatches` says how often it is there, in
+`matches` finds a plain text of one line, at most 1,000 characters, ignoring case unless `matchCase` is set (letter for letter as Unicode folds them, in every
+language alike: `ß` finds `ẞ` but not `ss`, and the Turkish `İ` and `ı` are no `i`); `countMatches` says how often it is there, in
 all and in each part of the file (1 MiB, larger in a file over 8 GiB):
 
 ```ts

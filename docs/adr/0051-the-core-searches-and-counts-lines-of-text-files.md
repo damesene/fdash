@@ -74,8 +74,9 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
 
 14. **Encodings** are named by the page, which shows the text: `utf-8`, `windows-1252`, `utf-16le`, `utf-16be`. Places are
     always bytes of the file. UTF-8 is searched as it is, and invalid bytes match nothing; the others are decoded part by part. A line ends with a line feed.
-15. **Case** is ignored unless `matchCase` is set, by the simple case folding of Unicode. The query is plain text. The new
-    dependency `regex` does the search; its time grows only linearly with the text, so regular expressions can be offered later.
+15. **Case** is ignored unless `matchCase` is set, by the simple case folding of Unicode. The query is plain text. `memchr`, which
+    is in the core anyway, searches the folded text in a time that grows only linearly with it. (Amended 2026-12-26: first the dependency `regex` did it, which made
+    the executable 1.1 MB larger for something no query uses. Regular expressions, if they are ever wanted, bring it back.)
 16. **Matches do not overlap** and are counted from the beginning of their line, as no query has a line break: so a search from any
     place finds the same ones. Only in a line with more than 1 MiB before that place it counts from 1 MiB before it, and a query that overlaps itself
     (`aa` in `aaaaa`) may be found one letter further. `from` and `to` say where a match has to begin; `direction=back` answers the last ones in
