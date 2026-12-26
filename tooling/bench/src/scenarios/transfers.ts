@@ -27,7 +27,8 @@ const clearWork = async (context: BenchContext) => {
 /** Every file of a folder per second, from the job's total time. */
 const filesPerSecond = (files: number, ms: number) => (ms <= 0 ? 0 : files / (ms / 1000));
 
-function moveScenario(id: string, title: string, targetRoot: "a" | "b"): Scenario {
+/** With `merge` a folder of its name is there already, so every file is a rename and a recorded step of its own. */
+function moveScenario(id: string, title: string, targetRoot: "a" | "b", merge = false): Scenario {
   return {
     id,
     title,
@@ -36,6 +37,7 @@ function moveScenario(id: string, title: string, targetRoot: "a" | "b"): Scenari
     prepare: prepareSmallFiles,
     async before(context, repetition) {
       await freshTarget(context, targetRoot, `moved-${repetition}`);
+      if (merge) await freshTarget(context, targetRoot, `moved-${repetition}/move-source-${repetition}`);
       const source = diskPath(context.roots.a, FIXTURES.work, `move-source-${repetition}`);
       await removePath(source);
       await copyFolder(diskPath(context.roots.a, FIXTURES.smallFiles), source);
@@ -126,6 +128,12 @@ export const transferScenarios: readonly Scenario[] = [
     },
   },
   moveScenario("move-within-root", "Move a folder of 10,000 small files within a root (job)", "a"),
+  moveScenario(
+    "merge-within-root",
+    "Move 10,000 small files one by one into a folder that is there already (job)",
+    "a",
+    true,
+  ),
   moveScenario("move-across-roots", "Move a folder of 10,000 small files to another root (job)", "b"),
   {
     id: "delete-small-files",
