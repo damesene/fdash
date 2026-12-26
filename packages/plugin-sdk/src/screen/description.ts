@@ -19,7 +19,8 @@ import {
 } from "./part.ts";
 
 /** What outlives the single drawing: how presses go, and what the user interface wants of tables. */
-export interface Known extends Pick<Describer, "pressState" | "refusal" | "window" | "sort"> {
+export interface Known
+  extends Pick<Describer, "pressState" | "refusal" | "window" | "sort" | "sorter" | "nameOf"> {
   /** What stands above everything: until it is over, or until the user puts it away. */
   readonly banners: readonly TopBanner[];
 }
@@ -40,6 +41,10 @@ export class Description implements Describer {
   readonly #known: Known;
   /** The ids of the parts that the author gave a key. */
   readonly #named = new Set<string>();
+  /** What parts are for that stay when the details are of another record. */
+  readonly #about = new Map<string, string>();
+  /** The ids of the banners above everything, and of their buttons. */
+  readonly #banners = new Set<string>();
   #depth = 0;
   #hasFooter = false;
 
@@ -54,9 +59,11 @@ export class Description implements Describer {
     const same = new Description([], { ...drawing.#known, banners: [banner] });
     const { children: top } = same.elements.get(SCREEN_ROOT) as ScreenElementOf<"screen">;
     const root = drawing.elements.get(SCREEN_ROOT) as ScreenElementOf<"screen">;
-    const below = root.children.filter((id) => !drawing.#known.banners.some((one) => one.id === id));
-    for (const [id, element] of drawing.elements) same.elements.set(id, element);
+    const below = root.children.filter((id) => !drawing.#banners.has(id));
+    for (const [id, element] of drawing.elements)
+      if (!drawing.#banners.has(id)) same.elements.set(id, element);
     for (const id of drawing.#named) same.#named.add(id);
+    for (const [id, about] of drawing.#about) same.#about.set(id, about);
     same.elements.set(SCREEN_ROOT, { ...root, children: [...top, ...below] });
     for (const [table, rows] of drawing.tables) same.tables.set(table, rows);
     for (const [key, listener] of drawing.#listeners) same.#listeners.set(key, listener);
@@ -69,7 +76,11 @@ export class Description implements Describer {
     this.elements.set(element.id, element);
   }
 
-  children(id: string, parts: Parts): string[] {
+  nameOf(keys: string | number | readonly (string | number)[]): string {
+    return this.#known.nameOf(keys);
+  }
+
+  children(id: string, parts: Parts, about?: string): string[] {
     this.#depth += 1;
     if (this.#depth > SCREEN_LIMITS.depth)
       throw new Error(`The parts of a screen lie at most ${SCREEN_LIMITS.depth} levels deep`);
@@ -79,6 +90,7 @@ export class Description implements Describer {
       const child = id === "" ? name : `${id}.${name}`;
       if (this.elements.has(child)) throw new Error(`Two parts beside each other have the key '${part.key}'`);
       if (part.key !== undefined && !part[isPlaced]) this.#named.add(child);
+      if (about !== undefined) this.#about.set(child, about);
       part[describe](child, this);
       ids.push(child);
     };
@@ -119,7 +131,8 @@ export class Description implements Describer {
   }
 
   #identity(type: string, label: string, id: string, row?: string): string {
-    return row !== undefined || this.#named.has(id) ? type : `${type} ${label}`;
+    const about = this.#about.get(id) ?? "";
+    return row !== undefined || this.#named.has(id) ? `${type}${about}` : `${type}${about} ${label}`;
   }
 
   /** Whether an element is there that is known by its label, which is another one than in the drawing before. */
@@ -134,6 +147,10 @@ export class Description implements Describer {
 
   sort(id: string) {
     return this.#known.sort(id);
+  }
+
+  sorter(id: string) {
+    return this.#known.sorter(id);
   }
 
   rows(table: string, from: number, rows: readonly ScreenRow[]): void {
@@ -151,6 +168,7 @@ export class Description implements Describer {
   #top(banners: readonly TopBanner[]): string[] {
     return banners.map(({ id, text, onClose }) => {
       const button = `${id}.close`;
+      this.#banners.add(id).add(button);
       const children = onClose === undefined ? {} : { children: [button] };
       this.add({ type: "banner", id, tone: "error", text, ...children });
       if (onClose !== undefined) {

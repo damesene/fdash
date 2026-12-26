@@ -19,6 +19,7 @@ import {
   ScreenSession,
   type ScreenShortcut,
   shortcutOf,
+  TableHands,
   type TablePress,
   type TableShape,
   tableStep,
@@ -35,7 +36,22 @@ interface Step {
     | { readonly do: "edit"; readonly cell: ScreenCellPlace; readonly value: string }
     | { readonly do: "act"; readonly action: UserAction }
     | { readonly do: "cursorTo"; readonly table: string; readonly at: number }
-    | { readonly do: "showRows"; readonly table: string; readonly first: number; readonly end: number };
+    | { readonly do: "showRows"; readonly table: string; readonly first: number; readonly end: number }
+    | { readonly do: "repeat" }
+    /** In the table `table`, through its `TableHands`. */
+    | { readonly do: "key"; readonly table: string; readonly press: TablePress }
+    | { readonly do: "typeInCell"; readonly table: string; readonly value: string }
+    | { readonly do: "endEdit"; readonly table: string; readonly how: Parameters<typeof afterEdit>[0] }
+    | { readonly do: "paste"; readonly table: string; readonly text: string };
+  /** Why the update cannot be drawn. */
+  readonly wrong?: string;
+  /** What fdash tells above the screen. */
+  readonly notices?: readonly unknown[];
+  /** The dialog in front, and those that nobody asked for. */
+  readonly dialog?: string | null;
+  readonly unasked?: readonly string[];
+  /** The cell that is edited, by its table. */
+  readonly editor?: Readonly<Record<string, object | null>>;
   /** The messages it leads to. */
   readonly says?: readonly ScreenMessage[];
   /** The values that stand in fields. */
@@ -70,17 +86,42 @@ describe.each(readdirSync(FOLDER))("%s", (file) => {
       },
       () => undefined,
     );
+    const hands = new Map<string, TableHands>();
+    const handsOn = (table: string) => {
+      const around = () => ({ view: session.view, session, isNarrow: false, mouse: "standard" as const });
+      const known = hands.get(table) ?? new TableHands(table, around, () => undefined);
+      hands.set(table, known);
+      return known;
+    };
     for (const step of steps) {
       said = [];
-      if (step.update !== undefined) session.update(ScreenUpdateSchema.parse(step.update));
-      if (step.user !== undefined) act(session, step.user);
+      if (step.update !== undefined) {
+        const taken = session.update(ScreenUpdateSchema.parse(step.update));
+        expect(taken.ok ? undefined : taken.problem, step.what).toBe(step.wrong);
+        for (const each of hands.values()) each.rowsChanged();
+      }
+      if (step.user !== undefined) act(session, handsOn, step.user);
       check(step, session, said);
+      for (const [table, editor] of Object.entries(step.editor ?? {})) {
+        const now = handsOn(table).editor;
+        if (editor === null) expect(now, step.what).toBeUndefined();
+        else expect(now, step.what).toMatchObject(editor);
+      }
     }
   });
 });
 
-function act(session: ScreenSession, user: NonNullable<Step["user"]>): void {
-  if (user.do === "change") session.change(user.id, user.value);
+function act(
+  session: ScreenSession,
+  handsOn: (table: string) => TableHands,
+  user: NonNullable<Step["user"]>,
+): void {
+  if (user.do === "repeat") session.repeat();
+  else if (user.do === "key") handsOn(user.table).key(user.press, 10);
+  else if (user.do === "typeInCell") handsOn(user.table).type(user.value);
+  else if (user.do === "endEdit") handsOn(user.table).endEdit(user.how);
+  else if (user.do === "paste") handsOn(user.table).paste(user.text);
+  else if (user.do === "change") session.change(user.id, user.value);
   else if (user.do === "edit") session.edit(user.cell, user.value);
   else if (user.do === "act") session.act(user.action);
   else if (user.do === "cursorTo") session.cursorTo(user.table, user.at);
@@ -115,6 +156,9 @@ function check(step: Step, { view }: ScreenSession, said: readonly ScreenMessage
     const places = [...(screen.rows.get(id)?.keys() ?? [])].sort((a, b) => a - b);
     expect([places.length, places[0], (places.at(-1) ?? 0) + 1], what).toEqual([end - from, from, end]);
   }
+  if (step.notices !== undefined) expect(view.notices, what).toEqual(step.notices);
+  if (step.dialog !== undefined) expect(arranged(screen).dialog ?? null, what).toBe(step.dialog);
+  if (step.unasked !== undefined) expect([...view.unasked], what).toEqual(step.unasked);
   if (step.arranged !== undefined) expect(arranged(screen), what).toEqual(step.arranged);
   for (const [id, button] of Object.entries(step.enter ?? {}))
     expect(buttonOfEnter(screen, id) ?? null, what).toBe(button);

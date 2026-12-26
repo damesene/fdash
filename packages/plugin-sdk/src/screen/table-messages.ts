@@ -17,8 +17,8 @@ export interface DescribedTable<Row> {
 }
 
 /** Typed or pressed for something that is gone: that is said, not passed over. */
-const needed = <T>(value: T | undefined): T => {
-  if (value === undefined) throw new ScreenChangedError();
+const needed = <T>(value: T | undefined, typed?: string): T => {
+  if (value === undefined) throw new ScreenChangedError(typed);
   return value;
 };
 
@@ -47,8 +47,8 @@ export function listenToTable<Row>(id: string, to: Describer, table: DescribedTa
   if (!columns.some(({ onEdit }) => onEdit !== undefined)) return;
   to.listen(id, "edit", ({ row, column, value }) => {
     const known = columns.find((each) => columnKey(each) === column);
-    const { row: one } = needed(find(row));
-    if (known === undefined || one === undefined || !canEdit(known, one)) throw new ScreenChangedError();
+    const { row: one } = needed(find(row), value);
+    if (known === undefined || one === undefined || !canEdit(known, one)) throw new ScreenChangedError(value);
     return after(edit(known, one, value), () => options.onEdited?.([one]));
   });
   to.listen(id, "paste", (message, atCell) => paste(message, table, atCell));

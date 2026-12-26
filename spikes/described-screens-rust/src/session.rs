@@ -18,8 +18,18 @@ use crate::{
 
 const GATHER_MS: u64 = 30;
 const SAVE_AFTER_MS: u64 = 300;
-/// What the user did was for something that is not there any more.
-pub const SCREEN_CHANGED: &str = "The screen changed meanwhile, so this did not count";
+const SCREEN_CHANGED: &str = "The screen changed meanwhile, so this ";
+const NOT_STORED: &str = "was not stored: ";
+/// So many lost texts are told at once.
+const MOST_LOST: usize = 10;
+
+/// What the user did was for something that is not there any more; `typed`: the text that was not stored.
+pub fn screen_changed(typed: &str) -> Error {
+    Error(match typed {
+        "" => format!("{SCREEN_CHANGED}did not count"),
+        typed => format!("{SCREEN_CHANGED}{NOT_STORED}{typed}"),
+    })
+}
 
 /// In a component `screen.next` of the host would wake it; here a test polls until nothing goes on any more.
 pub struct Session<S: Screen> {
@@ -30,6 +40,10 @@ pub struct Session<S: Screen> {
     runs: Runs,
     /// Of a handler without a place, or whose place is gone: until the user does something else or puts it away.
     failure: Option<String>,
+    /// Texts that were not stored, until the user puts them away.
+    lost: Vec<String>,
+    /// What was asked of the user interface and is not answered.
+    waiting: Vec<Value>,
     told: Option<Drawing<S>>,
     /// Since which update the user interface has each element.
     ages: HashMap<String, (String, u64)>,
@@ -61,6 +75,8 @@ impl<S: Screen> Session<S> {
             works: vec![],
             runs: Runs::default(),
             failure: None,
+            lost: vec![],
+            waiting: vec![],
             told: None,
             ages: HashMap::new(),
             pressed: None,
@@ -94,6 +110,7 @@ impl<S: Screen> Session<S> {
                     None => Ok(message["result"].clone()),
                 };
                 self.has_answer = true;
+                self.waiting.retain(|asked| asked["id"] != call);
                 self.shared.borrow_mut().answers.insert(call, answer);
             }
             "job" => {
@@ -118,19 +135,23 @@ impl<S: Screen> Session<S> {
         let is_input = matches!(kind, "change" | "press" | "edit" | "open");
         let is_repeated = matches!(&self.pressed, Some((last, at)) if *last == what && seen <= *at);
         let place = place_of(kind, message, &newest);
+        let typed = message["value"].as_str().filter(|_| is_input);
+        let typed = typed.unwrap_or_default().to_owned();
         let now = newest.identity_of(id);
         let since = self.ages.get(id).map_or(0, |(_, since)| *since);
         let is_same = told.and_then(|told| told.identity_of(id)) == now;
         if now.is_none() || !is_same || seen < since {
             let is_busy = place.as_ref().is_some_and(|place| self.runs.is_busy(place));
             if is_input && !is_repeated && !is_busy {
-                let is_there = newest.is_relabelled(id, told);
-                self.refuse(place.filter(|_| is_there));
+                // What was typed for another field must not stand in this one.
+                let is_there = kind != "change" && newest.is_relabelled(id, told);
+                self.refuse(place.filter(|_| is_there), &typed);
             }
             return;
         }
         if id == "failure.close" {
             self.failure = None;
+            self.lost.clear();
             return;
         }
         let key = (kind.to_owned(), id.clone());
@@ -143,7 +164,7 @@ impl<S: Screen> Session<S> {
         };
         if !is_heard(&newest) {
             if is_input && told.is_some_and(is_heard) && !is_repeated {
-                self.refuse(place);
+                self.refuse(place, &typed);
             }
             return;
         }
@@ -168,14 +189,19 @@ impl<S: Screen> Session<S> {
     }
 
     /// Says at a place that what the user did there did not count; above everything when there is no such place.
-    fn refuse(&mut self, place: Option<Place>) {
+    fn refuse(&mut self, place: Option<Place>, typed: &str) {
         self.failure = None;
-        self.fail(place, SCREEN_CHANGED.to_owned());
+        self.fail(place, screen_changed(typed).0);
     }
 
     fn fail(&mut self, place: Option<Place>, error: String) {
         match place {
             Some(place) => self.runs.fail(place, error),
+            None if error.starts_with(&format!("{SCREEN_CHANGED}{NOT_STORED}")) => {
+                self.lost.push(error);
+                let most = self.lost.len().saturating_sub(MOST_LOST);
+                self.lost.drain(..most);
+            }
             None => self.failure = Some(error),
         }
     }
@@ -203,7 +229,7 @@ impl<S: Screen> Session<S> {
         };
         if let Err(Error(error)) = ended {
             // Said by a listener that did not find its row.
-            let place = place.filter(|_| error != SCREEN_CHANGED);
+            let place = place.filter(|_| !error.starts_with(SCREEN_CHANGED));
             self.fail(place, error);
         }
     }
@@ -284,9 +310,11 @@ impl<S: Screen> Session<S> {
             last.failed = next.failed;
             return Some(last);
         }
-        let failure = self.failure.iter();
-        let banners = failure.map(|error| next.banner("failure", error, true));
-        let banners = banners.collect();
+        let failures: Vec<_> = self.lost.iter().chain(&self.failure).cloned().collect();
+        let banners = match failures.is_empty() {
+            true => vec![],
+            false => vec![next.banner("failure", &failures.join("\n"), true)],
+        };
         Some(next.finish(banners, children))
     }
 
@@ -324,8 +352,13 @@ impl<S: Screen> Session<S> {
         self.updates.push(whole);
     }
 
-    fn take_calls(&self, update: &mut Map<String, Value>) {
-        let calls = std::mem::take(&mut self.shared.borrow_mut().calls);
+    /// The new calls; with a whole update all that have no answer, as they may have been lost on the way.
+    fn take_calls(&mut self, update: &mut Map<String, Value>) {
+        let mut calls = std::mem::take(&mut self.shared.borrow_mut().calls);
+        self.waiting.extend(calls.iter().cloned());
+        if self.is_asked {
+            calls = self.waiting.clone();
+        }
         if !calls.is_empty() {
             update.insert("calls".to_owned(), json!(calls));
         }

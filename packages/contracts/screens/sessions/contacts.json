@@ -245,7 +245,7 @@
             },
             {
               "type": "textField",
-              "id": "1.details.0",
+              "id": "1.details[\"b\",\"c\",\"d\"].0",
               "label": "Phone",
               "value": "",
               "mixed": true
@@ -259,7 +259,7 @@
               "details": {
                 "title": "3 selected",
                 "children": [
-                  "1.details.0"
+                  "1.details[\"b\",\"c\",\"d\"].0"
                 ]
               }
             }
@@ -363,7 +363,7 @@
             },
             {
               "type": "textField",
-              "id": "1.details.0",
+              "id": "1.details[\"b\",\"c\",\"d\"].0",
               "label": "Phone",
               "value": "7"
             }
@@ -435,7 +435,7 @@
             },
             {
               "type": "textField",
-              "id": "1.details.0",
+              "id": "1.details[\"b\",\"c\",\"d\"].0",
               "label": "Phone",
               "value": "",
               "mixed": true
@@ -602,6 +602,13 @@
               "style": "danger"
             },
             {
+              "type": "textField",
+              "id": "1.details[\"d\",\"e\"].0",
+              "label": "Phone",
+              "value": "",
+              "mixed": true
+            },
+            {
               "type": "split",
               "id": "1",
               "main": [
@@ -610,10 +617,13 @@
               "details": {
                 "title": "2 selected",
                 "children": [
-                  "1.details.0"
+                  "1.details[\"d\",\"e\"].0"
                 ]
               }
             }
+          ],
+          "removed": [
+            "1.details[\"b\",\"c\",\"d\"].0"
           ],
           "rows": [
             {
@@ -808,6 +818,13 @@
               "style": "danger"
             },
             {
+              "type": "textField",
+              "id": "1.details[\"a\",\"b\",\"c\",\"d\",\"e\"].0",
+              "label": "Phone",
+              "value": "",
+              "mixed": true
+            },
+            {
               "type": "split",
               "id": "1",
               "main": [
@@ -816,10 +833,13 @@
               "details": {
                 "title": "5 selected",
                 "children": [
-                  "1.details.0"
+                  "1.details[\"a\",\"b\",\"c\",\"d\",\"e\"].0"
                 ]
               }
             }
+          ],
+          "removed": [
+            "1.details[\"d\",\"e\"].0"
           ],
           "rows": [
             {
@@ -873,7 +893,7 @@
             }
           ],
           "removed": [
-            "1.details.0"
+            "1.details[\"a\",\"b\",\"c\",\"d\",\"e\"].0"
           ],
           "rows": [
             {

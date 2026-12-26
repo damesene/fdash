@@ -14,6 +14,8 @@ import { useTranslation } from "react-i18next";
 import { useDropState } from "../../features/drag/drop-zones.ts";
 import { useFrameDesk } from "../../features/frames/frame-desk-context.ts";
 import { useScreenClient } from "../../features/screens/screens-context.ts";
+import { ScreenBoundary } from "../../ui/screens/screen-boundary.tsx";
+import { DIALOG_OF_TAB } from "../../ui/screens/screen-buttons.tsx";
 import { ScreenDrawing } from "../../ui/screens/screen-drawing.tsx";
 import type { PageViewPlace } from "../page-view.tsx";
 
@@ -72,7 +74,9 @@ export function ScreenPage({ tab, form, active, focusToken, onFocus, name, scree
             className="flex min-h-0 min-w-0 flex-1 flex-col inert:opacity-60"
             inert={phase.kind !== "open"}
           >
-            <ScreenDrawing tabId={tab.id} screen={screen} client={client} view={view} width={width} />
+            <ScreenBoundary client={client}>
+              <ScreenDrawing tabId={tab.id} screen={screen} client={client} view={view} width={width} />
+            </ScreenBoundary>
           </div>
         )}
       </div>
@@ -117,6 +121,9 @@ function usePlaceOfUser(tabId: string, place: Place) {
         const element = place.current;
         if (element === null || !element.ownerDocument.hasFocus()) return false;
         const { activeElement, body } = element.ownerDocument;
+        const dialog = activeElement?.closest("[role=dialog]");
+        const marked = dialog?.querySelector(`[${DIALOG_OF_TAB}]`)?.getAttribute(DIALOG_OF_TAB);
+        if (marked === tabId) return true;
         const isIn = activeElement === null || activeElement === body || element.contains(activeElement);
         return isIn && element.closest("[inert], [aria-hidden=true]") === null;
       }),

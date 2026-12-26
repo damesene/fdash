@@ -94,6 +94,12 @@ export class DescribedScreen {
     await expect(this.root).toContainText(text);
   }
 
+  /** What the screen saves reaches the tab a moment after it shows (`saveState` is gathered). */
+  async expectSaved(part: string): Promise<void> {
+    const saved = () => this.#page.evaluate<string | null>("localStorage.getItem('fdash.workspace')");
+    await expect.poll(saved).toContain(part);
+  }
+
   /** The sign in a cell that says what is wrong. */
   async expectProblem(table: string, reason: string): Promise<void> {
     await expect(this.table(table).getByRole("img", { name: reason })).toBeVisible();
@@ -101,6 +107,10 @@ export class DescribedScreen {
 
   async typeInDetails(title: string, field: string, value: string): Promise<void> {
     await this.details(title).getByLabel(field, { exact: true }).fill(value);
+  }
+
+  async expectInDetails(title: string, field: string, value: string): Promise<void> {
+    await expect(this.details(title).getByLabel(field, { exact: true })).toHaveValue(value);
   }
 
   /** A tap on the row, as on a phone. */

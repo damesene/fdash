@@ -28,7 +28,7 @@ export function recordParts(table: Table, rows: Iterable<ScreenRow>): RecordPart
   };
 }
 
-export const cellOf = (row: ScreenRow, at: number): ScreenCell => {
+const cellOf = (row: ScreenRow, at: number): ScreenCell => {
   const cell = row.cells[at] ?? "";
   return typeof cell === "string" ? { text: cell } : cell;
 };
@@ -38,6 +38,20 @@ export interface RowDrawing {
   readonly drafts: ReadonlyMap<string, Draft>;
   readonly picture: (picture: ScreenPicture) => PictureSource;
   readonly problemText: (problem: DraftProblem) => string;
+}
+
+/** What is wrong in the cells of a row, the cell of `column` first. */
+export function problemsOf(
+  row: ScreenRow,
+  { table, drafts }: Pick<RowDrawing, "table" | "drafts">,
+  column: string | undefined,
+): readonly { readonly title: string; readonly problem: string | DraftProblem }[] {
+  const wrong = table.columns.flatMap(({ key, title }, at) => {
+    const draft = drafts.get(cellKey({ table: table.id, row: row.key, column: key }));
+    const problem = draft?.problem ?? cellOf(row, at).error;
+    return problem === undefined ? [] : [{ key, title, problem }];
+  });
+  return wrong.sort((a, b) => Number(b.key === column) - Number(a.key === column));
 }
 
 /** A row as the table draws it, with what the user typed into its cells. */

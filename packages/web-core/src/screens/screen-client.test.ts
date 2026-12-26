@@ -20,6 +20,7 @@ class Bench {
   /** What the next requests are answered with. */
   onOpen: ClientResult<undefined> = OK;
   onSend: ClientResult<undefined> = OK;
+  answers: ((messages: readonly ScreenMessage[]) => ClientResult<undefined>) | undefined;
   #now = 0;
   #timers: { at: number; run: () => void }[] = [];
   #listener: (signal: CoreSignal) => void = () => undefined;
@@ -34,7 +35,7 @@ class Bench {
       },
       sendScreenMessages: async ({ body }: { body: Bench["sent"][number] }) => {
         this.sent.push(body);
-        return this.onSend;
+        return this.answers?.(body.messages) ?? this.onSend;
       },
       closePluginScreen: async ({ query }: { query: { session: string } }) => {
         this.closed.push(query.session);
@@ -81,13 +82,17 @@ class Bench {
     this.#listener({ type: "event", message: message as WsServerMessage });
   }
 
-  draw(session: string, calls?: ScreenUpdate["calls"]): void {
+  resync(): void {
+    this.#listener({ type: "resync" });
+  }
+
+  draw(session: string, calls?: ScreenUpdate["calls"], version = 1): void {
     const elements: ScreenUpdate["elements"] = [
       { type: "screen", id: "root", children: ["0"] },
       { type: "textField", id: "0", label: "Name", value: "" },
     ];
     this.tell(session, {
-      update: { version: 1, answers: 0, whole: true, elements, ...(calls === undefined ? {} : { calls }) },
+      update: { version, answers: 0, whole: true, elements, ...(calls === undefined ? {} : { calls }) },
     });
   }
 
@@ -240,5 +245,58 @@ describe("ScreenClient", () => {
       [1, "NOT_FOUND"],
       [2, "NOT_FOUND"],
     ]);
+  });
+
+  it("goes on without a message the core does not take, and tells what was typed", async () => {
+    const bench = await started();
+    const refused = {
+      ok: false,
+      error: { kind: "api", code: "VALIDATION_ERROR", message: "Too big" },
+    } as const;
+    bench.onSend = refused;
+    bench.client.session?.change("0", "Ada");
+    bench.client.localeChanged("cs");
+    const { sent } = bench;
+    // The core refuses a request for the one message in it that it does not take.
+    bench.answers = (messages) => (messages.some(({ type }) => type === "change") ? refused : OK);
+    await bench.settle();
+    expect(bench.opened).toHaveLength(1);
+    expect(bench.phase.kind).toBe("open");
+    expect(sent.slice(-2).flatMap(({ messages }) => messages)).toEqual([
+      { type: "repeat", n: 1 },
+      { type: "locale", locale: "cs", n: 2 },
+    ]);
+    expect(bench.client.snapshot().view?.notices).toMatchObject([{ label: "Name", text: "Ada" }]);
+  });
+
+  it("asks for the whole screen after every reconnect, and does a call that comes again once", async () => {
+    let asked = 0;
+    const bench = await started({
+      chooseFiles: async () => {
+        asked += 1;
+        return [];
+      },
+    });
+    bench.resync();
+    bench.resync();
+    await bench.settle();
+    expect(bench.said.map(({ type }) => type)).toEqual(["repeat", "repeat"]);
+    const calls = [{ name: "chooseFiles" as const, id: 1 }];
+    bench.tell("s1", { update: { version: 2, answers: 1, calls } });
+    bench.draw("s1", calls, 3);
+    await bench.settle();
+    expect(asked).toBe(1);
+  });
+
+  it("ends a screen that cannot be drawn, for the plugin's own reasons or while it is drawn", async () => {
+    const bench = await started();
+    const elements = [{ type: "section", id: "0", title: "One", children: ["0"] }] as never;
+    bench.tell("s1", { update: { version: 2, answers: 0, elements } });
+    expect(JSON.stringify(bench.phase)).toContain("more than one place");
+    expect(bench.closed).toEqual(["s1"]);
+    const other = await started();
+    other.client.notDrawn("Too much recursion");
+    expect(other.phase).toMatchObject({ kind: "ended" });
+    expect(JSON.stringify(other.phase)).toContain("Too much recursion");
   });
 });

@@ -76,6 +76,21 @@ export function ConfirmPress(props: {
       }
     >
       <p className="m-0 whitespace-pre-line wrap-anywhere">{button.confirm}</p>
+      <PluginName />
     </Modal>
+  );
+}
+
+/** Marks a dialog with the tab whose screen it belongs to: who is in the one is in the other. */
+export const DIALOG_OF_TAB = "data-dialog-of-tab";
+
+/** Stands in every dialog of a plugin, so that none looks like one of fdash itself. */
+export function PluginName() {
+  const { t } = useTranslation();
+  const { tabId, plugin } = useDrawing();
+  return (
+    <p className="m-0 text-meta text-muted-fg" {...{ [DIALOG_OF_TAB]: tabId }}>
+      {t("screens.dialogOf", { plugin })}
+    </p>
   );
 }

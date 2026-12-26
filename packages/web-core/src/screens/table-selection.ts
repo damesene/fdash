@@ -27,13 +27,14 @@ export function pastedCells(
   columns: readonly Pick<ScreenColumn, "key">[],
   column: number,
 ): Paste | undefined {
-  const lines = text.replace(/\r?\n$/, "").split(/\r?\n/);
-  const cells = lines.slice(0, SCREEN_LIMITS.pastedRows).map((line) =>
-    line
-      .split("\t")
-      .slice(0, columns.length - column)
-      .map((value) => value.slice(0, SCREEN_LIMITS.label)),
-  );
+  const cells = linesOf(text)
+    .slice(0, SCREEN_LIMITS.pastedRows)
+    .map((line) =>
+      line
+        .split("\t")
+        .slice(0, columns.length - column)
+        .map((value) => value.slice(0, SCREEN_LIMITS.label)),
+    );
   const width = Math.max(...cells.map(({ length }) => length));
   if (text === "" || width === 0) return undefined;
   return {
@@ -44,3 +45,8 @@ export function pastedCells(
     ...(cells.length === 1 && row.selected === true ? { everySelected: true } : {}),
   };
 }
+
+const linesOf = (text: string) => text.replace(/\r?\n$/, "").split(/\r?\n/);
+
+/** How many lines a text from the clipboard has: more than a paste takes are left out, and the user has to hear of it. */
+export const linesPasted = (text: string): number => linesOf(text).length;

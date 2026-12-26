@@ -76,17 +76,24 @@ impl ScreenLink {
     pub async fn next(&self) -> Option<Vec<Json>> {
         let mut state = self.state.subscribe();
         let is_ready = |state: &LinkState| state.is_closed || state.first.is_some();
-        // It fails only without its sender, which `self` holds.
-        let is_closed = state
-            .wait_for(is_ready)
-            .await
-            .map_or(true, |state| state.is_closed);
-        if is_closed {
-            return None;
+        loop {
+            // It fails only without its sender, which `self` holds.
+            let is_closed = state
+                .wait_for(is_ready)
+                .await
+                .map_or(true, |state| state.is_closed);
+            if is_closed {
+                return None;
+            }
+            // The lock is held over both: a message that came in between would wait without anybody being told.
+            let mut waiting = self.waiting();
+            let messages = std::mem::take(&mut waiting.messages);
+            self.state.send_modify(|state| state.first = None);
+            drop(waiting);
+            if !messages.is_empty() {
+                return Some(messages);
+            }
         }
-        let messages = std::mem::take(&mut self.waiting().messages);
-        self.state.send_modify(|state| state.first = None);
-        Some(messages)
     }
 
     /// Waits until the link is closed.
@@ -116,5 +123,77 @@ impl ScreenLink {
 
     fn waiting(&self) -> MutexGuard<'_, Waiting> {
         self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::pin::pin;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::task::{Context, Poll, Wake, Waker};
+    use std::thread::{self, Thread};
+    use std::time::Duration;
+
+    use super::ScreenLink;
+
+    struct Unpark(Thread, AtomicBool);
+
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.1.store(true, Ordering::Release);
+            self.0.unpark();
+        }
+    }
+
+    /// Runs a future on this thread; `None` when nobody woke it for long.
+    fn wait_for<T>(future: impl Future<Output = T>) -> Option<T> {
+        let unpark = Arc::new(Unpark(thread::current(), AtomicBool::new(false)));
+        let waker = Waker::from(Arc::clone(&unpark));
+        let mut future = pin!(future);
+        loop {
+            if let Poll::Ready(value) = future.as_mut().poll(&mut Context::from_waker(&waker)) {
+                return Some(value);
+            }
+            // One of the rounds may end at once, by a wake that came before the last look.
+            let is_woken = (0..5).any(|_| {
+                if !unpark.1.load(Ordering::Acquire) {
+                    thread::park_timeout(Duration::from_secs(1));
+                }
+                unpark.1.swap(false, Ordering::AcqRel)
+            });
+            if !is_woken {
+                return None;
+            }
+        }
+    }
+
+    #[test]
+    fn a_message_that_comes_while_others_are_taken_is_not_left_waiting() {
+        const PAIRS: u64 = 100_000;
+        let link = ScreenLink::new(|_| ());
+        let taken = AtomicU64::new(0);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                for pair in 0..PAIRS {
+                    // Nothing comes after the second one, so nothing else would wake whoever waits.
+                    while taken.load(Ordering::Acquire) < pair * 2 {
+                        if link.state.borrow().is_closed {
+                            return;
+                        }
+                        std::hint::spin_loop();
+                    }
+                    link.send([(pair * 2 + 1, 1.into())]);
+                    link.send([(pair * 2 + 2, 2.into())]);
+                }
+            });
+            while taken.load(Ordering::Acquire) < PAIRS * 2 {
+                let Some(messages) = wait_for(link.next()).flatten() else {
+                    link.close();
+                    panic!("a message waits and nobody is told");
+                };
+                taken.fetch_add(messages.len() as u64, Ordering::AcqRel);
+            }
+        });
     }
 }

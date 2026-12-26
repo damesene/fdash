@@ -22,10 +22,22 @@ interface Run {
 
 /** What the user did was for something that is not there any more, so there is no place to say it at. */
 export class ScreenChangedError extends Error {
-  constructor() {
-    super("The screen changed meanwhile, so this did not count");
+  /** A text of the user is lost. */
+  readonly isLoss: boolean;
+
+  /** `typed`: the text that was not stored, so that the user has it. */
+  constructor(typed?: string) {
+    super(
+      typed === undefined || typed === ""
+        ? "The screen changed meanwhile, so this did not count"
+        : `The screen changed meanwhile, so this was not stored: ${typed}`,
+    );
+    this.isLoss = typed !== undefined && typed !== "";
   }
 }
+
+/** So many lost texts are told at once; older ones than that nobody puts right any more. */
+const MOST_LOST = 10;
 
 const keyOf = (id: string, row = "", inRow = "") => JSON.stringify([id, row, inRow]);
 
@@ -35,6 +47,7 @@ export class HandlerRuns {
   readonly #onEnd: () => void;
   readonly #onError: (error: unknown) => void;
   #failure: string | undefined;
+  #lost: readonly string[] = [];
 
   constructor(onEnd: () => void, onError: (error: unknown) => void) {
     this.#onEnd = onEnd;
@@ -59,13 +72,18 @@ export class HandlerRuns {
     return undefined;
   }
 
-  /** Of a handler without a place, or whose place is gone: until the user does something else or puts it away. */
+  /**
+   * Of a handler without a place, or whose place is gone: until the user does something else or puts it away. That a text was
+   * lost stays until it is put away: the next step of the user came perhaps before they could see it.
+   */
   get failure(): string | undefined {
-    return this.#failure;
+    const all = this.#failure === undefined ? this.#lost : [...this.#lost, this.#failure];
+    return all.length === 0 ? undefined : all.join("\n");
   }
 
   forgetFailure(): void {
     this.#failure = undefined;
+    this.#lost = [];
   }
 
   /** Forgets what belongs to elements that are gone, or others by now. */
@@ -83,11 +101,18 @@ export class HandlerRuns {
   }
 
   /** Says at a place that what the user did there did not count; above everything when there is no such place. */
-  refuse(place: Place | undefined): void {
+  refuse(place: Place | undefined, typed?: string): void {
     this.#failure = undefined;
-    const error = new ScreenChangedError().message;
-    if (place === undefined) this.#failure = error;
-    else this.#runs.set(keyOf(place.id, place.row, place.inRow), { place, state: { error } });
+    const error = new ScreenChangedError(typed);
+    if (place === undefined) this.#changed(error);
+    else
+      this.#runs.set(keyOf(place.id, place.row, place.inRow), { place, state: { error: reasonOf(error) } });
+  }
+
+  #changed(error: ScreenChangedError): void {
+    const reason = reasonOf(error);
+    if (error.isLoss) this.#lost = [...this.#lost, reason].slice(-MOST_LOST);
+    else this.#failure = reason;
   }
 
   /** What the user did. While the handler of a button works a second press of it does nothing. */
@@ -105,10 +130,10 @@ export class HandlerRuns {
     const isThere = () => run !== undefined && this.#runs.get(key) === run;
     const failed = (error: unknown) => {
       this.#onError(error);
-      const reason = messageOf(error).slice(0, SCREEN_LIMITS.label);
+      const reason = reasonOf(error);
       if (error instanceof ScreenChangedError) {
         if (isThere()) this.#runs.delete(key);
-        this.#failure = reason;
+        this.#changed(error);
       } else if (run === undefined || !this.#runs.has(key)) this.#failure = reason;
       else if (isThere()) run.state = { error: reason };
       // Else the user has done the same again, and only that counts.
@@ -132,6 +157,8 @@ export class HandlerRuns {
 }
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const reasonOf = (error: unknown) => messageOf(error).slice(0, SCREEN_LIMITS.label);
 
 /** Not what a handler returns by the way, such as the `Map` of `(row, typed) => names.set(row, typed)`. */
 export const isPromise = (value: unknown): value is PromiseLike<unknown> =>

@@ -11,11 +11,14 @@ export interface ShellScreensDeps {
   /** The tabs on screen (web-core `tabsOnScreen`). */
   readonly shown: readonly TabState[];
   readonly startTask: StartPageTask;
+  /** Whether the user is in the page of a tab. */
+  readonly isAttended: (tabId: string) => boolean;
   readonly platform: Pick<Platform, "newId">;
 }
 
 /** The described screens of the tabs, with the shell as what is around them. */
-export function useShellScreens({ shellState, shown, startTask, platform }: ShellScreensDeps): ScreensView {
+export function useShellScreens(deps: ShellScreensDeps): ScreensView {
+  const { shellState, shown, startTask, isAttended, platform } = deps;
   const { store, workspace, shell, data, settings } = shellState;
   const { state, saveState } = shellState.shape;
   const splits = useMemo(
@@ -36,7 +39,7 @@ export function useShellScreens({ shellState, shown, startTask, platform }: Shel
     platform,
     mouse: settings.mouseSelection,
     splits,
-    shell: screenShell({ shellState, startTask }),
+    shell: screenShell({ shellState, startTask, isAttended }),
   });
 }
 
@@ -44,9 +47,11 @@ export function useShellScreens({ shellState, shown, startTask, platform }: Shel
 function screenShell({
   shellState: { t, i18n, store, shell, dialogs, picker },
   startTask,
-}: Pick<ShellScreensDeps, "shellState" | "startTask">): ScreenShell {
+  isAttended,
+}: Pick<ShellScreensDeps, "shellState" | "startTask" | "isAttended">): ScreenShell {
   return {
     locale: i18n.language,
+    isAttended,
     startTask,
     openPluginSettings: dialogs.openPluginSettings,
     showFile: (tabId, path) => showFileFrom(shell.context(), tabId, path),

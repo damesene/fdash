@@ -22,6 +22,8 @@ export interface Drawing {
   readonly tabId: string;
   /** The screen whatever tab it is in, and its plugin. */
   readonly screenKey: string;
+  /** The name of the plugin. */
+  readonly plugin: string;
   readonly view: ScreenView;
   /** The session as it is now; `undefined` while the plugin hears nothing. */
   readonly session: () => ScreenSession | undefined;

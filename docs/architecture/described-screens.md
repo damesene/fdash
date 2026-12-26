@@ -67,15 +67,30 @@ These are in the shared cases. Reading them is the quickest way to begin another
 
 - **The user owns what they typed** until the plugin has answered it. One change of a field is on the way at a time; meanwhile the newest
   is kept back, and it goes out before a press does. An answer with `refused` leaves the text and shows the error.
+- **What was typed belongs to the record it was typed for.** The author gives details a `key`, which the SDK puts into the ids of their parts, so
+  fields of another record are other elements. The user interface sends what it holds back before it tells of a cursor, a selection or a
+  press. After a step that may lead to another record a field keeps its value until the plugin has answered: what still stands there
+  is not what the user went to. What cannot be stored any more is told with its text, by the SDK in the banner `failure` (which then stays until it is put
+  away) or by fdash itself (`view.notices`), when the plugin never heard of it. `tooling/screen-preview/src/typed-for-one-record.test.ts` checks
+  this with random steps and delays.
+- **A dialog closes at once** when the user says so, whatever the plugin does (`dialogs.ts`), names its plugin, and gets no focus on its main button when no
+  press led to it (`view.unasked`).
+- **Each element stands in one place.** A description with an element in itself, or in two places, ends the screen (`structure.ts`), and so does an
+  error while drawing (`ScreenBoundary`). The rest of fdash goes on, and so it does after the page is loaded again.
+- **Lengths are checked before sending.** A text that is too long stays in its field with the reason. When the core refuses a message all the same, only
+  that one is given up, and what was typed is told as lost; only `NOT_FOUND` means that the session is gone.
+- **Whoever lost something asks for all of it** (`repeat`), after each reconnect too. The SDK sends every call without an answer again with it, and the user
+  interface passes over numbers of calls it knows.
 - **`seen` and `n`.** What the user does names the version of the drawing they saw. The plugin drops what was meant for another element,
   and says so.
 - **An update never moves** the cursor, the scroll position or the focus. The cursor of a table follows the key of its row. `table.cursor` counts
-  only when it becomes another one.
+  only when it becomes another one. When its row goes and another one comes under the cursor, the plugin hears of that one.
 - **One main button at a time**: that of the open dialog, else of the details, else of the footer, else of the rest (`arranged`). Others with
   `style: "primary"` are drawn as usual ones.
 - **Bars and grids come from the order**: buttons that follow each other are a bar, fields that follow each other a grid (`blocksOf`).
 - **What keys do** is `tableStep`, `shortcutOf`, `numberedCards` and `buttonOfEnter`; clicks are `rowClick`, which follows the device setting "Mouse
-  selection". A drawing asks and does what the answer says.
+  selection". A drawing asks and does what the answer says. In a table `TableHands` does it: where a range begins, which cell is edited, paste and
+  fill. An edited cell stays with its row, by the row's key.
 - **Escape** goes to the innermost: an open editor, a selection of rows, the dialog, then the details that cover the list. The details take
   the focus when they cover the list and give it back.
 - **The width that decides is the tab's**, not the window's, in rem, and only `room.ts` decides by it: from 64 the details stand beside the
@@ -101,7 +116,8 @@ again; read the difference, as it is what plugins will see.
 
 - `features/screens/` connects: `OpenScreens` keeps a `ScreenClient` for each tab, `tab-screen-host.ts` does what a plugin asks for.
 - `ui/screens/screen-drawing.tsx` draws the blocks, one file for each kind of part. A component gets the element and calls
-  `session()`; it holds no state of the screen but which cell is being edited and what is unfolded.
+  `session()`; it holds no state of the screen. `use-table-hands.ts` is all that ties a table to web-core.
+- Bars and grids get their React keys from `BlockKeys`, so a field that appears does not take the focus from the one after it.
 - `ui-kit` got `RecordTable`, `CardList`, `DetailsPane`, `Notice`, `OverflowBar`, `Picture`, which know nothing of plugins.
 
 `tooling/sample-screens` is a plugin with these screens and a larger one, "Library", which has every element. Use it to look at a change.
@@ -110,7 +126,7 @@ again; read the difference, as it is what plugins will see.
 
 Compared with the element list of the prototype (branch `proto/gpui-desktop`, `docs/progress/gpui-elements.md`): all elements exist there or are moderate work.
 
-1. Port `packages/web-core/src/screens/` (about 1,600 lines) and pass `user-interface/` and `decisions/`.
+1. Port `packages/web-core/src/screens/` (about 2,300 lines) and pass `user-interface/` and `decisions/`.
 2. Give each control the id of its element and each row its key.
 3. Write a value into an input only when `ScreenSession` says so, or the input loses its undo history.
 4. Take text widths for `fitting` from the framework; which buttons go is decided there.
@@ -127,6 +143,9 @@ Compared with the element list of the prototype (branch `proto/gpui-desktop`, `d
 | A cell edited to the count that the plugin changes  | 33 ms  | 40 ms   |
 | Ctrl+End to the last of 10,000 rows                 | 43 ms  | 49 ms   |
 | A letter in the filter to the rows left of 10,000   | 49 ms  | 54 ms   |
+
+The SDK alone, with 100,000 rows sorted by a column (Node on the same machine): the first sort 426 ms, then 27 to 42 ms for a move of the cursor and 22 to 26 ms for
+an edited cell, as `SortedRows` keeps the order and puts back only the rows whose value changed. Sorting anew took about 450 ms each time.
 
 With other builds running on the machine the same took up to twice as long. The plugin's process was running already.
 

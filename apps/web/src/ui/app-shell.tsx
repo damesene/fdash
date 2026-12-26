@@ -57,7 +57,7 @@ export function AppShell({
     onPlanWaits: (planId) => screens.open.planChanged(planId, "waiting"),
   });
   const shown = tabsOnScreen(layout ?? "dual", workspace);
-  const screens = useShellScreens({ shellState, shown, startTask: pageTasks.start, platform });
+  const screens = useShellScreens({ shellState, shown, startTask: pageTasks.start, isAttended, platform });
   const framePages = useTabPages({
     store,
     workspace,

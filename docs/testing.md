@@ -410,7 +410,11 @@ A screen that a plugin describes (ADR-0050, [Described screens](architecture/des
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `packages/plugin-sdk/src/screen/samples.test.ts`              | The sample screens answer the messages in `packages/contracts/screens/sessions/` with exactly these updates; `-u` writes them |
 | `tooling/architecture/src/screen-vectors.test.ts`             | web-core does with updates, keys and clicks what `user-interface/` and `decisions/` beside them say                           |
-| `packages/web-core/src/screens/screen-client.test.ts`         | Opening, trying again after a crash, saying it is there, closing                                                              |
+| `packages/web-core/src/screens/screen-client.test.ts`         | Opening, trying again after a crash or a refused message, reconnects, what cannot be drawn, closing                           |
+| `packages/web-core/src/screens/table-hands.test.ts`           | What a table tells beside the shared cases: cut pastes, long texts, a table that went                                         |
+| `packages/plugin-sdk/src/screen/details.test.ts`              | Details of one record after another, lost texts, calls that are asked again                                                   |
+| `tooling/screen-preview/src/typed-for-one-record.test.ts`     | The SDK and web-core together: with random steps and delays nothing typed goes into another record or is lost unsaid          |
+| `apps/web/src/ui/screens/screen-drawing.test.tsx`             | Focus, dialogs, notices and an error while drawing                                                                            |
 | `tooling/conformance/src/cases/plugin-screens.conformance.ts` | A session over HTTP and WebSocket with a plugin in JavaScript and one in WebAssembly                                          |
 | `e2e/desktop-described-screens.spec.ts`, `mobile-...`         | The drawing, with the plugin of `tooling/sample-screens`                                                                      |
 

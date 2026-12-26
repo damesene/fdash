@@ -53,9 +53,14 @@ export interface Card {
 }
 
 export interface Details {
+  /**
+   * What the details are about: the `rowKey` of the row, or of all rows they are for together. With another key the parts are
+   * new ones, so nothing typed for one record can get into another.
+   */
+  readonly key: string | number | readonly (string | number)[];
   readonly title: string;
   readonly parts: Parts;
-  /** Small buttons at the title, such as "Previous" and "Next". */
+  /** Small buttons at the title, such as "Previous" and "Next". They keep the focus when the details become others. */
   readonly actions?: Parts<Part<"button">> | undefined;
   /**
    * Where there is no room for both, the details cover the rest of the screen. `false` leaves them out there, so a screen that shows
@@ -169,9 +174,13 @@ export const ui = {
         to.add({ type: "split", id, ...own });
         return;
       }
-      const { title, parts, actions, open = true, onClose } = details;
-      const children = to.children(`${id}.details`, parts);
-      const more = { actions: actions && to.children(`${id}.actions`, actions), open: flag(open) };
+      const { key, title, parts, actions, open = true, onClose } = details;
+      const about = to.nameOf(key);
+      const children = to.children(`${id}.details${about}`, parts);
+      const more = {
+        actions: actions && to.children(`${id}.actions`, actions, about),
+        open: flag(open),
+      };
       to.add({ type: "split", id, ...own, details: { title, children, ...defined(more) } });
       to.listen(id, "dismiss", onClose);
     },

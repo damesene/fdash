@@ -11,5 +11,7 @@ export function draftProblemText(t: TFunction, problem: DraftProblem): string {
       return t("screens.least", { limit: problem.limit });
     case "max":
       return t("screens.most", { limit: problem.limit });
+    case "long":
+      return t("screens.tooLong", { limit: problem.limit });
   }
 }

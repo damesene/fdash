@@ -1,6 +1,6 @@
 import type { ScreenSort } from "@fdash-app/contracts";
 import { keyOf } from "./part.ts";
-import { sortedRows } from "./sorted-rows.ts";
+import type { SortedRows } from "./sorted-rows.ts";
 import type { Cell, Column, RowGroup, Rows, TableOptions } from "./table-options.ts";
 
 /** What stands below each other in a table: a row of the author, or the heading of a group. */
@@ -13,12 +13,16 @@ export function linesOf<Row>(
   rows: Rows<Row>,
   sort: ScreenSort | undefined,
   options: TableOptions<Row>,
+  sorter: SortedRows,
 ): readonly Line<Row>[] {
   const line = (row: Row): Line<Row> => ({ key: keyOf(options.rowKey(row)), row });
-  if (!("groups" in rows)) return sorted(rows, sort, options).map(line);
+  if (!("groups" in rows)) return sorted("", rows, sort, options, sorter).map(line);
+  sorter.keepOnly(new Set(rows.groups.map(({ key }) => partOf(key))));
   return rows.groups.flatMap((group) => [
     { key: `group:${group.key}`, group },
-    ...(group.collapsed === true ? [] : sorted(group.rows, sort, options).map(line)),
+    ...(group.collapsed === true
+      ? []
+      : sorted(partOf(group.key), group.rows, sort, options, sorter).map(line)),
   ]);
 }
 
@@ -44,16 +48,20 @@ export function groupSelected<Row>(
   return all || (any && "some");
 }
 
+const partOf = (group: string | number) => `group:${group}`;
+
 function sorted<Row>(
+  part: string,
   rows: readonly Row[],
   sort: ScreenSort | undefined,
   options: TableOptions<Row>,
+  sorter: SortedRows,
 ): readonly Row[] {
   const column = options.columns.find((one) => columnKey(one) === sort?.column);
   if (sort === undefined || column?.sort === undefined) return rows;
   const { value, sort: by } = column;
   const sortedBy = by === true ? (row: Row) => shownIn(value(row)) : by;
-  return sortedRows(rows, sort, sortedBy, options.level);
+  return sorter.sort(part, rows, sort, sortedBy, options.level);
 }
 
 export const columnKey = <Row>({ key, title }: Pick<Column<Row>, "key" | "title">) => key ?? title;

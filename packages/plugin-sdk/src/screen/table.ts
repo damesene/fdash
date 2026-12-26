@@ -12,7 +12,7 @@ export const table = <Row>(label: string, rows: Rows<Row>, options: TableOptions
   [describe]: (id, to) => {
     const { columns, empty, menu, selection } = options;
     const sort = to.sort(id);
-    const lines = linesOf(rows, sort, options);
+    const lines = linesOf(rows, sort, options, to.sorter(id));
     const { from, count } = to.window(id);
     const own = defined({
       selection: selection === "rows" ? selection : undefined,

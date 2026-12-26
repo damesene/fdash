@@ -1,32 +1,23 @@
-import {
-  SCREEN_LIMITS,
-  type ScreenMessage,
-  type ScreenOpening,
-  type ScreenSort,
-  type ScreenUpdate,
-  type ScreenUserMessage,
-} from "@fdash-app/contracts";
+import type { ScreenMessage, ScreenOpening, ScreenUpdate, ScreenUserMessage } from "@fdash-app/contracts";
 import { changesOf } from "./changes.ts";
 import { Description, type Known, type TopBanner } from "./description.ts";
 import { ElementAges } from "./element-ages.ts";
 import { HandlerRuns, messageOf } from "./handler-runs.ts";
-import { IS_INPUT, notDrawn, placeOf, relabelled } from "./message-places.ts";
+import { KeyNames } from "./key-names.ts";
+import { IS_INPUT, notDrawn, placeOf, relabelled, typedIn } from "./message-places.ts";
 import type { AtCell, Handled } from "./part.ts";
 import { SavedState } from "./saved-state.ts";
 import type { PlanState, ScreenDefinition, ScreenItem, View } from "./screen.ts";
 import { itemOf, type ScreenHost, screenContext } from "./screen-context.ts";
 import { ScreenTasks } from "./screen-tasks.ts";
+import { TableStates } from "./table-states.ts";
 import { Timers } from "./timers.ts";
 import { UiCalls } from "./ui-calls.ts";
 
-/** The rows described before the user interface has said which ones it shows. */
-const FIRST_ROWS = 60;
 const SLOW_VIEW_MS = 100;
 /** What a plugin tells by itself (progress) is gathered for so long; an answer to the user never waits. */
 const GATHER_MS = 30;
 const SAVE_AFTER_MS = 300;
-
-type RowsWanted = { readonly from: number; readonly count: number };
 
 /** One opened screen: runs the author's code, draws its view after everything that happened and tells what changed. */
 export class ScreenSession {
@@ -38,13 +29,13 @@ export class ScreenSession {
   readonly #tasks = new ScreenTasks(this.#calls);
   readonly #runs: HandlerRuns;
   readonly #saved: SavedState;
-  readonly #windows = new Map<string, RowsWanted>();
-  readonly #sorts = new Map<string, ScreenSort>();
+  readonly #tables = new TableStates();
   readonly #closers: (() => void)[] = [];
   readonly #dropListeners: ((files: readonly ScreenItem[]) => Handled)[] = [];
   readonly #planListeners: ((planId: string, state: PlanState) => Handled)[] = [];
   readonly #settingsListeners: (() => Handled)[] = [];
   readonly #ages = new ElementAges();
+  readonly #names = new KeyNames();
   readonly #toldAuthor = new Set<string>();
   /** The last view threw, so its state is no good to begin with. */
   #isViewBroken = false;
@@ -164,10 +155,7 @@ export class ScreenSession {
         this.#locale = message.locale;
         return;
       case "rows":
-        this.#windows.set(message.id, {
-          from: message.from,
-          count: Math.min(message.count, SCREEN_LIMITS.rowsAtOnce),
-        });
+        this.#tables.shown(message);
         return;
       case "cursor":
       case "open":
@@ -196,23 +184,22 @@ export class ScreenSession {
       if (!IS_INPUT.has(message.type) || this.#ages.isRepeated(message)) return;
       const place = placeOf(message, drawing);
       if (place !== undefined && this.#runs.isBusy(place)) return;
-      this.#runs.refuse(drawing.isRelabelled(message.id, told) ? place : undefined);
+      // What was typed for another field must not stand in this one.
+      const isSame = message.type !== "change" && drawing.isRelabelled(message.id, told);
+      this.#runs.refuse(isSame ? place : undefined, typedIn(message));
       this.#tellAuthor(message.id, drawing, told);
       return;
     }
     if (message.type === "sort") {
-      this.#sorts.set(message.id, { column: message.column, descending: message.descending });
+      this.#tables.sorted(message);
       return;
     }
     const listener = drawing.listenerOf(message);
     if (listener === undefined) {
       // The user interface sends nothing for what it shows as disabled, so the user saw it otherwise.
-      if (
-        IS_INPUT.has(message.type) &&
-        told?.listenerOf(message) !== undefined &&
-        !this.#ages.isRepeated(message)
-      )
-        this.#runs.refuse(placeOf(message, drawing));
+      const wasThere = told?.listenerOf(message) !== undefined;
+      if (IS_INPUT.has(message.type) && wasThere && !this.#ages.isRepeated(message))
+        this.#runs.refuse(placeOf(message, drawing), typedIn(message));
       return;
     }
     if (this.#ages.isRepeated(message) && message.type !== "press") return;
@@ -275,7 +262,7 @@ export class ScreenSession {
   }
 
   #tell(changes: Omit<ScreenUpdate, "version" | "answers" | "calls">): void {
-    const calls = this.#calls.take();
+    const calls = this.#calls.take(changes.whole === true);
     const isNews = Object.keys(changes).length > 0 || calls.length > 0 || this.#answered < this.#heard;
     if (!isNews) return;
     this.#version += 1;
@@ -289,11 +276,9 @@ export class ScreenSession {
     });
   }
 
-  /** A table that comes back begins at its top again, and a button that comes back is a new one. */
+  /** What comes back after it was gone is a new one. */
   #forgetGone(drawing: Description): void {
-    const { elements } = drawing;
-    for (const known of [this.#windows, this.#sorts])
-      for (const id of known.keys()) if (!elements.has(id)) known.delete(id);
+    this.#tables.keepOnly(drawing.elements);
     this.#runs.keepOnly((id) => drawing.identityOf(id));
   }
 
@@ -325,8 +310,10 @@ export class ScreenSession {
       banners,
       pressState: (...place) => this.#runs.press(...place),
       refusal: (...place) => this.#runs.refusal(...place),
-      window: (id) => this.#windows.get(id) ?? { from: 0, count: FIRST_ROWS },
-      sort: (id) => this.#sorts.get(id),
+      window: this.#tables.window,
+      sort: this.#tables.sort,
+      sorter: this.#tables.sorter,
+      nameOf: (keys) => this.#names.nameOf(keys),
     };
   }
 

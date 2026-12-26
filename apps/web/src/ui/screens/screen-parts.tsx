@@ -1,10 +1,18 @@
 import type { ScreenElement, ScreenElementOf } from "@fdash-app/contracts";
 import { Button, cn, FoldSection, Modal, OverflowBar, type OverflowBarItem } from "@fdash-app/ui-kit";
-import { type Block, blocksOf, elementOf, fitting, footerParts, standBeside } from "@fdash-app/web-core";
-import type { ReactNode } from "react";
+import {
+  type Block,
+  BlockKeys,
+  blocksOf,
+  elementOf,
+  fitting,
+  footerParts,
+  standBeside,
+} from "@fdash-app/web-core";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Drawn, useDrawing } from "./drawing.ts";
-import { ScreenButton, ScreenButtons, ScreenLink } from "./screen-buttons.tsx";
+import { PluginName, ScreenButton, ScreenButtons, ScreenLink } from "./screen-buttons.tsx";
 import { ScreenCheckbox, ScreenFilter, ScreenSelect, ScreenTextField } from "./screen-fields.tsx";
 import { ScreenSplit } from "./screen-split.tsx";
 import { ScreenTable } from "./screen-table.tsx";
@@ -70,11 +78,13 @@ function PartOf({ id, fills = false }: { readonly id: string; readonly fills?: b
 
 /** The parts that follow each other, arranged by web-core. */
 export function Blocks({ blocks }: { readonly blocks: readonly Block[] }): ReactNode {
-  return blocks.map((block) => {
+  const [names] = useState(() => new BlockKeys());
+  const keys = names.keysOf(blocks);
+  return blocks.map((block, at) => {
     if (block.kind === "one") {
       return (
         <div
-          key={block.id}
+          key={keys[at]}
           className={cn(
             "min-w-0",
             block.fills
@@ -88,7 +98,7 @@ export function Blocks({ blocks }: { readonly blocks: readonly Block[] }): React
     }
     return (
       <div
-        key={block.ids[0]}
+        key={keys[at]}
         className={
           block.kind === "buttons"
             ? "flex min-w-0 shrink-0 flex-wrap items-start gap-2"
@@ -187,6 +197,7 @@ export function ScreenFooter({ element }: Drawn<ScreenElementOf<"footer">>) {
 export function ScreenDialog({ element }: Drawn<ScreenElementOf<"dialog">>) {
   const { t } = useTranslation();
   const { view, session } = useDrawing();
+  const [isUnasked] = useState(view.unasked.has(element.id));
   const blocks = blocksOf(view.screen, element.children, false);
   const last = blocks.at(-1);
   const actions = last?.kind === "buttons" ? last.ids : [];
@@ -195,6 +206,7 @@ export function ScreenDialog({ element }: Drawn<ScreenElementOf<"dialog">>) {
     <Modal
       title={element.title}
       onClose={close}
+      unasked={isUnasked}
       actions={
         actions.length === 0 ? (
           <Button onClick={close}>{t("screens.close")}</Button>
@@ -204,6 +216,7 @@ export function ScreenDialog({ element }: Drawn<ScreenElementOf<"dialog">>) {
       }
     >
       <Blocks blocks={actions.length === 0 ? blocks : blocks.slice(0, -1)} />
+      <PluginName />
     </Modal>
   );
 }

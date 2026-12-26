@@ -8,8 +8,8 @@ import { draftProblemText } from "./draft-problem.ts";
 import { type Drawn, useDrawing } from "./drawing.ts";
 import { ScreenButton } from "./screen-buttons.tsx";
 import { TableMenu } from "./table-menu.tsx";
-import { recordColumns, recordParts, recordRow } from "./table-rows.ts";
-import { useTableSteps } from "./use-table-steps.ts";
+import { problemsOf, recordColumns, recordParts, recordRow } from "./table-rows.ts";
+import { useTableHands } from "./use-table-hands.ts";
 
 type Table = ScreenElementOf<"table">;
 const NO_PLACES = { get: () => undefined, set: () => undefined };
@@ -17,7 +17,7 @@ const NO_ROWS: ReadonlyMap<number, ScreenRow> = new Map();
 /** A table among other parts shows all of its rows, up to so many. */
 const MOST_AMONG_OTHERS = 20;
 
-/** A table of the plugin's rows; what keys and clicks do is in `useTableSteps`. */
+/** A table of the plugin's rows; what keys and clicks do is in web-core (`TableHands`). */
 export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills: boolean }) {
   const { t } = useTranslation();
   const { tabId, view, session, picture } = useDrawing();
@@ -29,7 +29,7 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
 
   const rows = view.screen.rows.get(id) ?? NO_ROWS;
   const isNarrow = width !== undefined && isNarrowTable(width);
-  const steps = useTableSteps({
+  const { hands, cursor, editor, onKey, openMenu } = useTableHands({
     table: element,
     rows,
     isNarrow,
@@ -69,7 +69,7 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
           tall={view.tables.get(id)?.isTall === true}
           narrow={isNarrow}
           mostRows={fills ? undefined : MOST_AMONG_OTHERS}
-          cursor={steps.cursor}
+          cursor={cursor}
           sort={
             sort === undefined ? undefined : { column: sort.column, dir: sort.descending ? "desc" : "asc" }
           }
@@ -80,7 +80,7 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
             actions: t("screens.rowActions"),
             was: (text) => t("screens.was", { text }),
           }}
-          editor={steps.editor}
+          editor={editor}
           place={{ id: `${tabId} ${id}`, content: id, places }}
           focusToken={0}
           onSort={(key) =>
@@ -91,19 +91,42 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
               descending: sort?.column === key && !sort.descending,
             })
           }
-          onKey={steps.onKey}
-          onPress={steps.onPress}
-          onOpen={steps.onOpen}
-          onTick={steps.tick}
-          onFold={(index) => steps.fold(index, rows.get(index)?.collapsed !== true)}
-          onMenu={steps.openMenu}
-          onCopy={steps.onCopy}
-          onPaste={steps.onPaste}
+          onKey={onKey}
+          onPress={(index, column, keys) => hands.press(index, column, keys)}
+          onOpen={(index, column) => hands.open(index, column)}
+          onTick={(index, isRange) => hands.tick(index, isRange)}
+          onFold={(index) => hands.fold(index, rows.get(index)?.collapsed !== true)}
+          onMenu={openMenu}
+          onCopy={() => hands.copy()}
+          onPaste={(text) => hands.paste(text)}
           onVisibleRange={onVisibleRange}
         />
       )}
+      <CellProblem table={element} row={rows.get(cursor.index)} column={cursor.column} />
       {menu === null ? null : <TableMenu table={element} {...menu} onClose={() => setMenu(null)} />}
     </div>
+  );
+}
+
+/** What is wrong with the cell under the cursor, or with its row, for who has no pointer to rest on it and for who hears it. */
+function CellProblem(props: {
+  readonly table: Table;
+  readonly row: ScreenRow | undefined;
+  readonly column: string | undefined;
+}) {
+  const { table, row, column } = props;
+  const { t } = useTranslation();
+  const { view } = useDrawing();
+  const [wrong] = row === undefined ? [] : problemsOf(row, { table, drafts: view.drafts }, column);
+  return (
+    <p role="status" aria-label={t("screens.cellProblem")} className="m-0 text-meta text-danger">
+      {wrong === undefined ? null : (
+        <span className="block px-2 py-1">
+          {wrong.title}:{" "}
+          {typeof wrong.problem === "string" ? wrong.problem : draftProblemText(t, wrong.problem)}
+        </span>
+      )}
+    </p>
   );
 }
 

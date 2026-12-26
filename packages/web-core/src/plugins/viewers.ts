@@ -92,14 +92,15 @@ export interface ScreenOption {
   readonly id: string;
   readonly title: string;
   readonly pluginId: string;
+  readonly pluginName: string;
   readonly pluginVersion: string;
 }
 
 /** `undefined` when its plugin is not there or not enabled. */
 export function screenById(plugins: readonly PluginDto[], id: string): ScreenOption | undefined {
-  for (const { status, screens = [], id: pluginId, version: pluginVersion } of plugins) {
+  for (const { status, screens = [], id: pluginId, name: pluginName, version: pluginVersion } of plugins) {
     const screen = status === "enabled" ? screens.find((each) => each.id === id) : undefined;
-    if (screen !== undefined) return { id, title: screen.title, pluginId, pluginVersion };
+    if (screen !== undefined) return { id, title: screen.title, pluginId, pluginName, pluginVersion };
   }
   return undefined;
 }
