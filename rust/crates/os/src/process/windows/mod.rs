@@ -25,8 +25,8 @@ pub use pipe::PipeEnd;
 const SIGKILL: i32 = 9;
 const SIGTERM: i32 = 15;
 
-/// A started process. It is in a job object with everything it starts, which ends when this value
-/// is dropped, so also when this process dies.
+/// A started process. It is in a job object with everything it starts, from its first moment, and the job ends
+/// when this value is dropped, so also when this process dies.
 #[derive(Debug)]
 pub struct Child {
     process: OwnedHandle,

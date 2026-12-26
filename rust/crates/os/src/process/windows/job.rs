@@ -1,7 +1,7 @@
 //! A job object that ends a child with everything it started (ADR-0040, 4).
 
 use std::io;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::ptr;
 
 use windows_sys::Win32::System::JobObjects::{
@@ -20,7 +20,7 @@ const KILLED_EXIT_CODE: u32 = 1;
 pub(super) struct Job(OwnedHandle);
 
 impl Job {
-    /// Ends its processes with the last handle to it.
+    /// Ends its processes with the last handle to it. No child inherits the handle, so that is this process's own.
     pub(super) fn new() -> io::Result<Self> {
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -48,11 +48,9 @@ impl Job {
         Ok(Self(job))
     }
 
-    pub(super) fn add(&self, process: &OwnedHandle) -> io::Result<()> {
-        // SAFETY: both handles are open.
-        succeeded(unsafe {
-            AssignProcessToJobObject(self.0.as_raw_handle(), process.as_raw_handle())
-        })
+    /// For the start of a process inside the job.
+    pub(super) fn handle(&self) -> RawHandle {
+        self.0.as_raw_handle()
     }
 
     pub(super) fn end_processes(&self) -> io::Result<()> {

@@ -1,15 +1,16 @@
-//! `CreateProcessW` with a list of inherited handles.
+//! `CreateProcessW` with a list of inherited handles, inside the job that ends the child with its parent.
 
 use std::io;
+use std::marker::PhantomData;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::ptr;
 use std::sync::atomic::AtomicI32;
 
 use windows_sys::Win32::System::Threading::{
-    CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
+    CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
     EXTENDED_STARTUPINFO_PRESENT, InitializeProcThreadAttributeList,
-    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES,
-    STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST, PROCESS_INFORMATION,
+    STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute,
 };
 
 use super::command_line::{command_line, environment_block};
@@ -36,7 +37,13 @@ fn start(spec: &ChildSpec, standard: &[OwnedHandle; 3]) -> io::Result<Child> {
     let mut line = command_line(&spec.program, &spec.args)?;
     let environment = environment_block(&spec.env)?;
     let inherited = standard.each_ref().map(AsRawHandle::as_raw_handle);
-    let attributes = HandleList::new(&inherited)?;
+    let job = Job::new()?;
+    // In its job from the first moment. Put there after its start, it would stay for good when this process
+    // is killed in between.
+    let jobs = [job.handle()];
+    let mut attributes = Attributes::new()?;
+    attributes.set(PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &inherited)?;
+    attributes.set(PROC_THREAD_ATTRIBUTE_JOB_LIST, &jobs)?;
 
     let mut startup = STARTUPINFOEXW::default();
     let [input, output, errors] = inherited;
@@ -48,15 +55,10 @@ fn start(spec: &ChildSpec, standard: &[OwnedHandle; 3]) -> io::Result<Child> {
     startup.StartupInfo.hStdError = errors;
     startup.lpAttributeList = attributes.list();
 
-    let job = Job::new()?;
     let mut started = PROCESS_INFORMATION::default();
-    // Suspended until it is in its job, so that nothing it starts can be outside.
-    let flags = creation_flags()
-        | CREATE_SUSPENDED
-        | CREATE_UNICODE_ENVIRONMENT
-        | EXTENDED_STARTUPINFO_PRESENT;
+    let flags = creation_flags() | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT;
     // SAFETY: the texts end with a zero and the line is writable; `startup` is the extended form, as the
-    // flag says, and what it points to (the handle list, the handles) outlives the call.
+    // flag says, and what it points to (the attributes, the handles) outlives the call.
     succeeded(unsafe {
         CreateProcessW(
             application.as_ref().map_or(ptr::null(), Vec::as_ptr),
@@ -71,62 +73,60 @@ fn start(spec: &ChildSpec, standard: &[OwnedHandle; 3]) -> io::Result<Child> {
             &raw mut started,
         )
     })?;
-    // SAFETY: the call succeeded, so both handles are open and ours.
-    let (process, thread) = unsafe {
+    // SAFETY: the call succeeded, so both handles are open and ours. Nobody needs that of the thread.
+    let (process, _thread) = unsafe {
         (
             OwnedHandle::from_raw_handle(started.hProcess),
             OwnedHandle::from_raw_handle(started.hThread),
         )
     };
-    let child = Child {
+    Ok(Child {
         process,
         pid: started.dwProcessId,
         job,
         killed: AtomicI32::new(0),
-    };
-    if let Err(error) = child.job.add(&child.process).and_then(|()| resume(&thread)) {
-        // SAFETY: the handle is open. The process never ran, so nothing of it is lost.
-        unsafe { TerminateProcess(child.process.as_raw_handle(), 1) };
-        return Err(error);
-    }
-    Ok(child)
+    })
 }
 
-fn resume(thread: &OwnedHandle) -> io::Result<()> {
-    // SAFETY: the handle is open.
-    if unsafe { ResumeThread(thread.as_raw_handle()) } == u32::MAX {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
-}
+/// How many kinds of attributes a child gets.
+const ATTRIBUTES: u32 = 2;
 
-/// The attribute that limits what the child inherits to the given handles.
-struct HandleList<'a> {
+/// What a child gets beyond its start information: which handles it inherits, and its job.
+struct Attributes<'a> {
     /// Words, because the list needs the alignment of a pointer.
     memory: Vec<usize>,
-    _handles: &'a [RawHandle],
+    /// The list points to the handles until it is deleted.
+    _handles: PhantomData<&'a [RawHandle]>,
 }
 
-impl<'a> HandleList<'a> {
-    fn new(handles: &'a [RawHandle]) -> io::Result<Self> {
+impl<'a> Attributes<'a> {
+    fn new() -> io::Result<Self> {
         let mut size = 0;
         // SAFETY: without a list the call only answers the size it needs, and reports a failure.
-        unsafe { InitializeProcThreadAttributeList(ptr::null_mut(), 1, 0, &raw mut size) };
+        unsafe { InitializeProcThreadAttributeList(ptr::null_mut(), ATTRIBUTES, 0, &raw mut size) };
         let mut memory = vec![0_usize; size.div_ceil(size_of::<usize>())];
         // SAFETY: the memory has the size the system asked for.
         succeeded(unsafe {
-            InitializeProcThreadAttributeList(memory.as_mut_ptr().cast(), 1, 0, &raw mut size)
+            InitializeProcThreadAttributeList(
+                memory.as_mut_ptr().cast(),
+                ATTRIBUTES,
+                0,
+                &raw mut size,
+            )
         })?;
-        let mut list = Self {
+        Ok(Self {
             memory,
-            _handles: handles,
-        };
-        let attribute =
-            usize::try_from(PROC_THREAD_ATTRIBUTE_HANDLE_LIST).map_err(io::Error::other)?;
+            _handles: PhantomData,
+        })
+    }
+
+    /// Both attributes are lists of handles.
+    fn set(&mut self, attribute: u32, handles: &'a [RawHandle]) -> io::Result<()> {
+        let attribute = usize::try_from(attribute).map_err(io::Error::other)?;
         // SAFETY: the list is initialised; the handles are borrowed for as long as the list lives.
         succeeded(unsafe {
             UpdateProcThreadAttribute(
-                list.memory.as_mut_ptr().cast(),
+                self.memory.as_mut_ptr().cast(),
                 0,
                 attribute,
                 handles.as_ptr().cast(),
@@ -134,8 +134,7 @@ impl<'a> HandleList<'a> {
                 ptr::null_mut(),
                 ptr::null(),
             )
-        })?;
-        Ok(list)
+        })
     }
 
     fn list(&self) -> *mut core::ffi::c_void {
@@ -143,7 +142,7 @@ impl<'a> HandleList<'a> {
     }
 }
 
-impl Drop for HandleList<'_> {
+impl Drop for Attributes<'_> {
     fn drop(&mut self) {
         // SAFETY: the list was initialised in `new` and is not used after this.
         unsafe { DeleteProcThreadAttributeList(self.memory.as_mut_ptr().cast()) };

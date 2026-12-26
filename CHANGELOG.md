@@ -24,6 +24,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - Rename (F2) and the menu of a file opened with the keyboard scroll to the file they are for. After you had scrolled away, the name was edited out of view.
 - Files that appear or go above what you are looking at no longer move the list, or make it jump to the cursor.
 - A list no longer jumps back to the cursor when only its height changes: another window size, a turned phone, a bar that appears under it.
+- On Windows no process of fdash stays behind when fdash ends just as it starts a plugin or a job. Such a process did nothing, but it kept the program's file in use until you ended it or restarted the computer.
 
 ## 0.11.0 - 2026-12-26
 
