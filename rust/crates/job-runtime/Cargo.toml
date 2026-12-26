@@ -20,6 +20,7 @@ sha2.workspace = true
 
 [dev-dependencies]
 fdash-application = { workspace = true, features = ["testing"] }
+proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 

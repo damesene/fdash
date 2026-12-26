@@ -6,12 +6,13 @@ use fdash_application::ports::{CancelSource, NotCarried};
 use fdash_application::testing::test_path;
 use fdash_domain::{
     DomainError, DomainErrorCode, EditPiece, FileContent, FileEdit, JobStepStatus, Operation,
+    RecordedOutcome,
 };
 use fdash_job_runtime::executor::ExecutionStatus;
 
 use crate::support::{
-    Call, Env, HookedRoots, IntoOperation as _, PlanRun, RunOptions, When, copy, delete, edit,
-    edit_of, names_in, part_of, run_plan, write,
+    Call, Env, HookedRoots, IntoOperation, MOVED, PlanRun, RunOptions, TAGGED, When, copy, delete,
+    edit, edit_of, names_in, padded_edits, part_of, run_plan, write,
 };
 
 const OLD: &str = "old tag, music";
@@ -253,12 +254,39 @@ fn never_goes_through_a_link_and_needs_no_file_that_is_gone() {
 }
 
 #[test]
-fn a_picture_that_was_not_taken_stays() {
+fn a_file_that_was_not_edited_is_not_deleted_later() {
     let env = setup();
     env.media.seed_file_at("/a.mp3", "changed", TIME);
     let run = run(&env, vec![retag("/media/a.mp3"), delete("/media/a.mp3")]);
     assert_eq!(run.skipped(), 2);
     assert_eq!(text(&env, "/a.mp3"), "changed");
+}
+
+/// A plan that puts a picture into a file and deletes the picture: it goes only if the file has it.
+#[test]
+fn a_picture_that_was_not_taken_stays() {
+    for (song, is_taken) in [(OLD, true), ("changed", false)] {
+        let env = setup();
+        env.media.seed_file_at("/a.mp3", song, TIME);
+        env.backup.seed_file_at("/cover", "COVER", TIME);
+        let mut made = edit_of("/media/a.mp3", OLD, TIME, 7, "");
+        made.pieces.push(EditPiece::File {
+            path: test_path("/backup/cover"),
+            part: part_of(0, "COVER"),
+        });
+        let made = FileEdit::new(
+            made.path,
+            made.expected,
+            made.pieces,
+            made.content,
+            Vec::new(),
+            false,
+        );
+        let run = run(&env, vec![made.into_operation(), delete("/backup/cover")]);
+        let picture = env.backup.read_text("/cover");
+        assert_eq!(picture.is_none(), is_taken, "{:?}", run.warnings);
+        assert_eq!(run.skipped(), if is_taken { 0 } else { 2 });
+    }
 }
 
 /// The worker ended after the file was replaced, and the report of that was lost.
@@ -288,6 +316,69 @@ fn a_resumed_job_knows_the_file_it_replaced() {
     assert_eq!((run.skipped(), run.warnings.len()), (0, 0));
     assert_eq!(text(&env, "/a.mp3"), NEW);
     assert_eq!(env.stat("/media/a.mp3").mtime_ms, 1_000);
+}
+
+/// A program changes the new file so that it has the size, the time and the checked parts of the old one.
+#[test]
+fn a_resumed_job_leaves_a_new_file_that_was_changed_to_look_expected() {
+    let env = Env::new(1_000);
+    env.media.seed_file_at("/tagged", TAGGED, TIME);
+    env.media.seed_file_at("/moved", MOVED, TIME);
+    let plan = || padded_edits("/media/tagged", "/media/moved", TIME).map(FileEdit::into_operation);
+    let lost = |_: &fdash_domain::JobStep| false;
+    let options = RunOptions {
+        on_ended: &lost,
+        ..RunOptions::default()
+    };
+    let first = run_plan(&env, plan().into(), options);
+    let theirs = "TAG:mine\0\0\0\0\0\0\0music";
+    env.media.edit_file_at("/tagged", theirs, TIME);
+    let options = RunOptions {
+        recorded: Some(first.recorded),
+        ..RunOptions::default()
+    };
+    let second = run_plan(&env, plan().into(), options);
+    assert_eq!(text(&env, "/tagged"), theirs);
+    assert_eq!((second.skipped(), second.warnings.len()), (1, 1));
+    let warning = second.warnings.first().unwrap();
+    assert!(warning.contains("cannot be told"), "{warning}");
+}
+
+/// The record of an attempt is there, but nothing can be read from it: that attempt may have done the edit.
+#[test]
+fn a_resumed_job_leaves_a_file_with_an_unreadable_record() {
+    let env = setup();
+    let first = run(&env, vec![retag("/media/a.mp3")]);
+    let mut recorded = first.recorded;
+    for outcome in recorded.values_mut() {
+        if let RecordedOutcome::Done { target, intent } = outcome {
+            let mut intent = intent.clone().unwrap();
+            intent.edit = None;
+            let target = target.clone().unwrap();
+            *outcome = RecordedOutcome::Started { target, intent };
+        }
+    }
+    env.media.seed_file_at("/a.mp3", OLD, TIME);
+    let options = RunOptions {
+        recorded: Some(recorded),
+        ..RunOptions::default()
+    };
+    let plan = vec![retag("/media/a.mp3"), retag("/media/b.mp3")];
+    let run = run_plan(&env, plan, options);
+    assert_left(&env, &run, OLD, "cannot be told");
+}
+
+#[test]
+fn does_not_edit_what_it_cannot_record() {
+    let env = setup();
+    let options = RunOptions {
+        records_steps: false,
+        ..RunOptions::default()
+    };
+    let run = run_plan(&env, vec![retag("/media/a.mp3")], options);
+    assert_eq!(run.failure(), Some(DomainErrorCode::IoError));
+    assert_eq!(text(&env, "/a.mp3"), OLD);
+    assert_eq!(names_in(&*env.roots, "/media"), ["a.mp3", "b.mp3"]);
 }
 
 #[test]
