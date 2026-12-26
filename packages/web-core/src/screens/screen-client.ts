@@ -52,6 +52,8 @@ interface Opening {
   readonly session: ScreenSession;
   readonly outbox: Outbox;
   readonly jobs: FrameJobs;
+  /** The calls of the plugin that were taken: after something was lost it sends all again that it has no answer to. */
+  readonly calls: Set<number>;
 }
 
 /**
@@ -102,6 +104,11 @@ export class ScreenClient {
     if (isAnew) this.#deps.host.saveState(null);
     this.#attempts = 0;
     void this.#open();
+  }
+
+  /** The user interface broke while it drew the screen. */
+  notDrawn(problem: string): void {
+    this.#ended({ code: "PLUGIN_ERROR", message: `fdash could not draw this screen: ${problem}` });
   }
 
   /** The jobs of the plugin, whenever a list of them came. */
@@ -158,8 +165,9 @@ export class ScreenClient {
       (messages) => client.sendScreenMessages({ params, body: { session: id, messages: [...messages] } }),
       schedule,
       () => this.#again(undefined),
+      (refused) => session.refused(refused),
     );
-    const session = new ScreenSession(
+    const session: ScreenSession = new ScreenSession(
       (message) => outbox.add(message),
       () => this.#drawn(id),
     );
@@ -168,7 +176,7 @@ export class ScreenClient {
       (jobId) => host.findJob(jobId),
     );
     jobs.changed(this.#jobs);
-    return { id, session, outbox, jobs };
+    return { id, session, outbox, jobs, calls: new Set() };
   }
 
   /** Ends the running session here and in the core. */
@@ -196,16 +204,28 @@ export class ScreenClient {
       const read = ScreenUpdateSchema.safeParse(update);
       if (!read.success) {
         const problem = read.error.issues[0];
-        const message = `The plugin describes its screen wrongly: ${problem?.path.join(".")}: ${problem?.message}`;
-        this.#ended({ code: "PLUGIN_ERROR", message });
+        this.#isWrong(`${problem?.path.join(".")}: ${problem?.message}`);
         return;
       }
-      for (const call of opening.session.update(read.data)) void this.#answer(call, opening);
+      const taken = opening.session.update(read.data);
+      if (!taken.ok) {
+        this.#isWrong(taken.problem);
+        return;
+      }
+      for (const call of taken.calls) {
+        if (opening.calls.has(call.id)) continue;
+        opening.calls.add(call.id);
+        void this.#answer(call, opening);
+      }
     }
     if (ended === undefined || this.#now !== opening) return;
     // The core closed it without an error: nobody was heard of for long, as the computer slept.
     if (ended.error === undefined) this.#again(undefined);
     else this.#failed(ended.error);
+  }
+
+  #isWrong(problem: string): void {
+    this.#ended({ code: "PLUGIN_ERROR", message: `The plugin describes its screen wrongly: ${problem}` });
   }
 
   async #answer(call: ScreenCall, opening: Opening): Promise<void> {

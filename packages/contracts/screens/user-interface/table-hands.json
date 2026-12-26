@@ -1,0 +1,401 @@
+{
+  "about": "Keys in a table: where a range begins, which cell is edited, and that an edit stays with its row.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "selection": "rows"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0.main.0"]
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"],
+                "selected": false
+              },
+              {
+                "key": "b",
+                "cells": ["Film b", "1986"],
+                "selected": false
+              },
+              {
+                "key": "c",
+                "cells": ["Film c", "1986"],
+                "selected": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "what": "down",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "ArrowDown",
+          "ctrl": false,
+          "shift": false
+        }
+      },
+      "says": [],
+      "cursor": {
+        "0.main.0": {
+          "at": 1,
+          "row": "b"
+        }
+      }
+    },
+    {
+      "what": "down with Shift: from where the cursor stood",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "ArrowDown",
+          "ctrl": false,
+          "shift": true
+        }
+      },
+      "says": [
+        {
+          "type": "select",
+          "id": "0.main.0",
+          "row": "b",
+          "to": "c",
+          "selected": true,
+          "only": true,
+          "seen": 1,
+          "n": 1
+        }
+      ],
+      "cursor": {
+        "0.main.0": {
+          "at": 2,
+          "row": "c"
+        }
+      }
+    },
+    {
+      "what": "and back: the range begins at the same row",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "ArrowUp",
+          "ctrl": false,
+          "shift": true
+        }
+      },
+      "says": [
+        {
+          "type": "select",
+          "id": "0.main.0",
+          "row": "b",
+          "to": "b",
+          "selected": true,
+          "only": true,
+          "seen": 1,
+          "n": 2
+        }
+      ]
+    },
+    {
+      "what": "a letter edits the cell",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "x",
+          "ctrl": false,
+          "shift": false
+        }
+      },
+      "says": [],
+      "editor": {
+        "0.main.0": {
+          "row": "b",
+          "index": 1,
+          "value": "x",
+          "before": "Film b",
+          "selectsAll": false
+        }
+      }
+    },
+    {
+      "what": "a row comes above it",
+      "update": {
+        "version": 2,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 4,
+            "selection": "rows"
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "n",
+                "cells": ["Film n", "1986"],
+                "selected": false
+              },
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"],
+                "selected": false
+              },
+              {
+                "key": "b",
+                "cells": ["Film b", "1986"],
+                "selected": true
+              },
+              {
+                "key": "c",
+                "cells": ["Film c", "1986"],
+                "selected": false
+              }
+            ]
+          }
+        ]
+      },
+      "editor": {
+        "0.main.0": {
+          "row": "b",
+          "index": 2,
+          "value": "x"
+        }
+      }
+    },
+    {
+      "what": "typed on",
+      "user": {
+        "do": "typeInCell",
+        "table": "0.main.0",
+        "value": "xy"
+      }
+    },
+    {
+      "what": "Enter stores it in its row and goes down",
+      "user": {
+        "do": "endEdit",
+        "table": "0.main.0",
+        "how": "enter"
+      },
+      "says": [
+        {
+          "type": "edit",
+          "id": "0.main.0",
+          "row": "b",
+          "column": "Title",
+          "seen": 2,
+          "value": "xy",
+          "n": 3
+        }
+      ],
+      "editor": {
+        "0.main.0": null
+      },
+      "cursor": {
+        "0.main.0": {
+          "at": 3,
+          "row": "c"
+        }
+      }
+    },
+    {
+      "what": "what an edit is given up for is not sent",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "y",
+          "ctrl": false,
+          "shift": false
+        }
+      },
+      "editor": {
+        "0.main.0": {
+          "row": "c",
+          "value": "y"
+        }
+      }
+    },
+    {
+      "what": "Escape",
+      "user": {
+        "do": "endEdit",
+        "table": "0.main.0",
+        "how": "escape"
+      },
+      "says": [],
+      "editor": {
+        "0.main.0": null
+      }
+    },
+    {
+      "what": "pasted from the cursor on",
+      "user": {
+        "do": "paste",
+        "table": "0.main.0",
+        "text": "One\t1999"
+      },
+      "says": [
+        {
+          "type": "paste",
+          "id": "0.main.0",
+          "row": "c",
+          "columns": ["Title", "Year"],
+          "lines": [["One", "1999"]],
+          "seen": 2,
+          "n": 4
+        }
+      ]
+    },
+    {
+      "what": "Ctrl+D: the cell under the cursor goes into every selected row",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "d",
+          "ctrl": true,
+          "shift": false
+        }
+      },
+      "says": [
+        {
+          "type": "paste",
+          "id": "0.main.0",
+          "row": "c",
+          "columns": ["Title"],
+          "lines": [["Film c"]],
+          "everySelected": true,
+          "seen": 2,
+          "n": 5
+        }
+      ]
+    },
+    {
+      "what": "an accent begins an edit without a letter",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "Dead",
+          "ctrl": false,
+          "shift": false
+        }
+      },
+      "editor": {
+        "0.main.0": {
+          "row": "c",
+          "value": "Film c",
+          "selectsAll": true
+        }
+      }
+    },
+    {
+      "what": "its row goes: the text was the old one, so nothing is lost",
+      "update": {
+        "version": 3,
+        "answers": 5,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "selection": "rows"
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "n",
+                "cells": ["Film n", "1986"],
+                "selected": false
+              },
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"],
+                "selected": false
+              },
+              {
+                "key": "b",
+                "cells": ["Film b", "1986"],
+                "selected": true
+              }
+            ]
+          }
+        ]
+      },
+      "says": [],
+      "editor": {
+        "0.main.0": null
+      },
+      "notices": []
+    }
+  ]
+}

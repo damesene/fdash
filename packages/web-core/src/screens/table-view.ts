@@ -38,7 +38,7 @@ function cursorAfter(
   mayMove: boolean,
 ): TableView["cursor"] {
   const wanted = table.cursor;
-  if (mayMove && wanted !== undefined && wanted.row !== before?.cursor?.row)
+  if (mayMove && wanted !== undefined && (wanted.row !== before?.cursor?.row || wanted.row === cursor.row))
     return { at: wanted.at, row: wanted.row };
   // The row under the cursor may stand elsewhere now, after a sort or because others came before it.
   const isThere = cursor.row !== undefined && rows.get(cursor.at)?.key === cursor.row;
@@ -47,6 +47,11 @@ function cursorAfter(
   const known = Math.max(at, table.rowCount === 0 ? -1 : 0);
   return { at: known, row: rows.get(known)?.key ?? (known === cursor.at ? cursor.row : undefined) };
 }
+
+export const cellText = (row: ScreenRow, column: number): string => {
+  const cell = row.cells[column] ?? "";
+  return typeof cell === "string" ? cell : cell.text;
+};
 
 /** A row that is known, by its key. */
 export function knownRow(screen: ScreenDescription, table: string, key: string): ScreenRow | undefined {

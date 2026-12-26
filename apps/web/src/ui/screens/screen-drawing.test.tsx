@@ -1,0 +1,145 @@
+// @vitest-environment happy-dom
+import type { ScreenElement, ScreenMessage, ScreenRow } from "@fdash-app/contracts";
+import {
+  OpenScreens,
+  type ScreenClient,
+  type ScreenOption,
+  ScreenSession,
+  type ScreenView,
+} from "@fdash-app/web-core";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ScreensProvider } from "../../features/screens/screens-context.ts";
+import { renderWithApp } from "../../test-support/render.tsx";
+import { ScreenBoundary } from "./screen-boundary.tsx";
+import { ScreenDrawing } from "./screen-drawing.tsx";
+
+afterEach(cleanup);
+
+const SCREEN = { id: "books", pluginId: "shelf", pluginName: "Shelf", pluginVersion: "1" } as ScreenOption;
+const field = (id: string, value = ""): ScreenElement => ({ type: "textField", id, label: id, value });
+const root = (...children: string[]): ScreenElement => ({ type: "screen", id: "root", children });
+
+function Drawn(props: {
+  readonly client: ScreenClient;
+  readonly subscribe: (draw: () => void) => () => void;
+  readonly view: () => ScreenView;
+}) {
+  const view = useSyncExternalStore(props.subscribe, props.view);
+  return (
+    <ScreenBoundary client={props.client}>
+      <ScreenDrawing tabId="1" screen={SCREEN} client={props.client} view={view} width={60} />
+    </ScreenBoundary>
+  );
+}
+
+/** Draws the screen of a session whose plugin is the test. */
+function show(...elements: ScreenElement[]) {
+  const said: ScreenMessage[] = [];
+  const drawn = new Set<() => void>();
+  const session = new ScreenSession(
+    (message) => said.push({ ...message, n: said.length + 1 }),
+    () => {
+      for (const draw of drawn) draw();
+    },
+  );
+  const notDrawn = vi.fn<(problem: string) => void>();
+  const client = { session, notDrawn } as unknown as ScreenClient;
+  let version = 0;
+  const update = (next: readonly ScreenElement[], rows: readonly ScreenRow[] = []) => {
+    version += 1;
+    session.update({
+      version,
+      answers: said.length,
+      ...(version === 1 ? { whole: true } : {}),
+      elements: [...next],
+      ...(rows.length === 0 ? {} : { rows: [{ table: "songs", from: 0, rows: [...rows] }] }),
+    });
+  };
+  update(elements);
+  const context = {
+    screenOf: () => SCREEN,
+    open: new OpenScreens(() => client),
+    mouse: "standard" as const,
+    splits: { get: () => undefined, set: () => undefined },
+  };
+  const subscribe = (draw: () => void) => {
+    drawn.add(draw);
+    return () => drawn.delete(draw);
+  };
+  renderWithApp(
+    <ScreensProvider value={context}>
+      <Drawn client={client} subscribe={subscribe} view={() => session.view} />
+    </ScreensProvider>,
+  );
+  return {
+    said,
+    session,
+    notDrawn,
+    update: (next: readonly ScreenElement[], rows?: readonly ScreenRow[]) => act(() => update(next, rows)),
+  };
+}
+
+const DIALOG: ScreenElement = { type: "dialog", id: "sure", title: "Sign in again", children: ["yes"] };
+const YES: ScreenElement = { type: "button", id: "yes", label: "Yes", style: "primary" };
+
+describe("a described screen", () => {
+  it("leaves the focus in a field when another one appears before it", () => {
+    const { update } = show(field("Title"), root("Title"));
+    const title = screen.getByRole("textbox", { name: "Title" });
+    title.focus();
+    update([field("Artist"), root("Artist", "Title")]);
+    expect(screen.getByRole("textbox", { name: "Artist" })).toBeDefined();
+    expect(title.ownerDocument.activeElement).toBe(title);
+  });
+
+  it("says whose dialog it is, and closes it although the plugin keeps it", async () => {
+    const { said, update } = show(DIALOG, YES, root("sure"));
+    const dialog = screen.getByRole("dialog", { name: "Sign in again" });
+    expect(dialog.textContent).toContain("From the plugin Shelf");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(said).toMatchObject([{ type: "dismiss", id: "sure" }]);
+    update([{ ...DIALOG, title: "Really?" }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not put the focus on the main button of a dialog that came by itself", () => {
+    const { update } = show(root());
+    update([DIALOG, YES, root("sure")]);
+    const button = screen.getByRole("button", { name: "Yes" });
+    expect(button.ownerDocument.activeElement).not.toBe(button);
+  });
+
+  it("tells what fdash could not store until the user has read it", async () => {
+    const { session } = show(root());
+    act(() => session.tell({ kind: "notStored", label: "Title", text: "Aliens" }));
+    expect(screen.getByRole("alert").textContent).toContain("This was not stored in “Title”: Aliens");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("says below a table what is wrong with the cell under the cursor", () => {
+    const table: ScreenElement = {
+      type: "table",
+      id: "songs",
+      label: "Songs",
+      columns: [{ key: "t", title: "Title", editable: true }],
+      rowCount: 1,
+    };
+    const { update } = show(table, root("songs"));
+    const problem = screen.getByRole("status", { name: "Problem of the row" });
+    expect(problem.textContent).toBe("");
+    update([], [{ key: "a", cells: [{ text: "bad", error: "Not this one." }] }]);
+    expect(problem.textContent).toBe("Title: Not this one.");
+  });
+
+  it("ends alone when it cannot be drawn", () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const broken = { type: "facts", id: "facts" } as unknown as ScreenElement;
+    const { notDrawn } = show(broken, root("facts"));
+    expect(notDrawn).toHaveBeenCalledOnce();
+    quiet.mockRestore();
+  });
+});

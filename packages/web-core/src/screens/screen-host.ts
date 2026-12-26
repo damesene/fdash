@@ -15,7 +15,7 @@ export interface ScreenHost {
   findJob(jobId: string): Promise<FoundJob>;
   openSettings(property: string | undefined): Refusal;
   showFile(path: VfsPathDto, isOpened: boolean): Refusal;
-  chooseFiles(title: string | undefined): Promise<readonly ScreenFile[]>;
+  chooseFiles(title: string | undefined): Promise<readonly ScreenFile[] | ErrorBody>;
   close(): void;
 }
 
@@ -66,8 +66,10 @@ export async function answerTo(
       return refusedOr(host.openSettings(call.property));
     case "showFile":
       return refusedOr(host.showFile(call.path, call.open === true));
-    case "chooseFiles":
-      return { result: { files: await host.chooseFiles(call.title) } };
+    case "chooseFiles": {
+      const files = await host.chooseFiles(call.title);
+      return "code" in files ? { error: files } : { result: { files } };
+    }
     case "close":
       host.close();
       return DONE;

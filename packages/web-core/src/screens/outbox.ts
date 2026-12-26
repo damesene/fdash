@@ -1,10 +1,13 @@
-import type { ScreenMessage } from "@fdash-app/contracts";
+import type { ErrorCode, ScreenMessage } from "@fdash-app/contracts";
 import type { ClientResult } from "../ports/core-client.ts";
 
 const RETRY_MS = 2_000;
 /** Something is said so often, so that the core knows that somebody still looks. */
 const ALIVE_MS = 45_000;
 const MOST_AT_ONCE = 500;
+
+/** Sent again it would be answered the same. */
+const IS_FINAL: ReadonlySet<ErrorCode> = new Set(["NOT_FOUND", "VALIDATION_ERROR"]);
 
 /** Runs something later; the answer cancels it. */
 export type Schedule = (ms: number, run: () => void) => () => void;
@@ -24,22 +27,27 @@ export class Outbox {
   readonly #send: (messages: readonly ScreenMessage[]) => Promise<ClientResult<unknown>>;
   readonly #schedule: Schedule;
   readonly #onLost: () => void;
+  readonly #onRefused: (message: ScreenMessage) => void;
   #waiting: ScreenMessage[] = [];
   #n = 0;
+  /** How many messages go at once; fewer while the core refuses some, until it is known which one. */
+  #atOnce = MOST_AT_ONCE;
   #isSending = false;
   #isOpen = false;
   #isClosed = false;
   #cancelTimer: () => void = () => undefined;
 
-  /** `onLost`: the core does not know the session any more. */
+  /** `onLost`: the core does not know the session any more. `onRefused`: it does not take this message, whenever it is sent. */
   constructor(
     send: (messages: readonly ScreenMessage[]) => Promise<ClientResult<unknown>>,
     schedule: Schedule,
     onLost: () => void,
+    onRefused: (message: ScreenMessage) => void,
   ) {
     this.#send = send;
     this.#schedule = schedule;
     this.#onLost = onLost;
+    this.#onRefused = onRefused;
   }
 
   /** The session is open: messages may go. */
@@ -70,16 +78,32 @@ export class Outbox {
 
   async #request(): Promise<void> {
     this.#isSending = true;
-    const messages = this.#waiting.slice(0, MOST_AT_ONCE);
+    const messages = this.#waiting.slice(0, this.#atOnce);
     const sent = await this.#send(messages);
     this.#isSending = false;
     if (this.#isClosed) return;
     if (sent.ok) {
       this.#waiting = this.#waiting.slice(messages.length);
+      this.#atOnce = MOST_AT_ONCE;
       this.#later(ALIVE_MS);
       await this.#go();
-    } else if (sent.error.kind === "api") this.#onLost();
-    else this.#later(RETRY_MS);
+    } else if (sent.error.kind !== "api" || !IS_FINAL.has(sent.error.code)) this.#later(RETRY_MS);
+    else if (sent.error.code === "NOT_FOUND") this.#onLost();
+    else {
+      if (messages.length > 1) this.#atOnce = Math.ceil(messages.length / 2);
+      else this.#passOver(messages[0]);
+      await this.#go();
+    }
+  }
+
+  /** The number of a refused message has to be used, as the plugin's answers are counted: it asks how everything is now. */
+  #passOver(refused: ScreenMessage | undefined): void {
+    if (refused === undefined || refused.type === "repeat") {
+      this.#onLost();
+      return;
+    }
+    this.#waiting = [{ type: "repeat", n: refused.n }, ...this.#waiting.slice(1)];
+    this.#onRefused(refused);
   }
 
   #later(ms: number): void {

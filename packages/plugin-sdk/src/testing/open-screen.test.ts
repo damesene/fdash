@@ -45,6 +45,7 @@ const songs = screen(async ({ kv, startTask, savedState, chooseFiles, showFile }
         ),
       ],
       details !== undefined && {
+        key: details,
         title: details,
         parts: [ui.text("One song")],
         onClose: () => {

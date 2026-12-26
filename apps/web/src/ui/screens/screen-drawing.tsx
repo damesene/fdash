@@ -11,6 +11,7 @@ import { type KeyboardEvent, useCallback, useState } from "react";
 import { useScreenPictures } from "../../features/screens/use-screen-pictures.ts";
 import { type Drawing, DrawingProvider, type Press } from "./drawing.ts";
 import { ConfirmPress } from "./screen-buttons.tsx";
+import { ScreenNotices } from "./screen-notices.tsx";
 import { Blocks, ScreenDialog, ScreenFooter } from "./screen-parts.tsx";
 import { SnippetFields } from "./snippet-fields.ts";
 
@@ -43,6 +44,7 @@ export function ScreenDrawing(props: {
   const drawing: Drawing = {
     tabId,
     screenKey: `${screen.pluginId}/${screen.id}`,
+    plugin: screen.pluginName,
     view,
     session,
     primary,
@@ -77,10 +79,11 @@ export function ScreenDrawing(props: {
       {/* biome-ignore lint/a11y/noStaticElementInteractions: it only hears what the parts inside leave over. */}
       <div className="contents" onKeyDown={onKeyDown}>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-3">
+          <ScreenNotices />
           <Blocks blocks={blocks} />
         </div>
         {bar === undefined ? null : <ScreenFooter element={bar} />}
-        {front === undefined ? null : <ScreenDialog element={front} />}
+        {front === undefined ? null : <ScreenDialog key={front.id} element={front} />}
         {asked === null ? null : (
           <ConfirmPress
             press={asked}

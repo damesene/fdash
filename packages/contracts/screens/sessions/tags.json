@@ -601,7 +601,7 @@
               "type": "banner",
               "id": "failure",
               "tone": "error",
-              "text": "The screen changed meanwhile, so this did not count",
+              "text": "The screen changed meanwhile, so this was not stored: x",
               "children": [
                 "failure.close"
               ]
@@ -670,20 +670,7 @@
               ],
               "rowCount": 1,
               "empty": "Read the files to see their tags."
-            },
-            {
-              "type": "screen",
-              "id": "root",
-              "children": [
-                "0",
-                "1",
-                "2"
-              ]
             }
-          ],
-          "removed": [
-            "failure",
-            "failure.close"
           ],
           "rows": [
             {

@@ -5,6 +5,8 @@ import { Input } from "./form.tsx";
 /** A cell that is edited in its place. */
 export interface RecordEditor {
   readonly index: number;
+  /** The id of the row: the field stays the same one when the row moves. */
+  readonly row: string;
   readonly column: string;
   /** The accessible name of the field. */
   readonly label: string;
@@ -35,9 +37,7 @@ export function useRecordEditor(
         table.current?.focus({ preventScroll: true });
     };
   }, [isEditing]);
-  return editor === undefined ? undefined : (
-    <CellField key={`${editor.index} ${editor.column}`} {...editor} />
-  );
+  return editor === undefined ? undefined : <CellField key={`${editor.row} ${editor.column}`} {...editor} />;
 }
 
 function CellField({

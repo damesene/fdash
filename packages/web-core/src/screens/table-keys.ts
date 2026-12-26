@@ -40,8 +40,11 @@ export type TableStep =
   /** The user interface hears of it as a copy or a paste; nobody else should. */
   | { readonly do: "clipboard" }
   | { readonly do: "fold"; readonly collapsed: boolean }
-  /** `text`: what was typed, which takes the place of the old value. */
-  | { readonly do: "edit"; readonly text?: string }
+  /**
+   * `text`: what was typed, which takes the place of the old value. `composes`: the key begins a letter that takes several keys;
+   * the field has to have the focus before the next one, and takes the place of the old value.
+   */
+  | { readonly do: "edit"; readonly text?: string; readonly composes?: true }
   | { readonly do: "menu" };
 
 /** A table with a column that can be edited is worked in like a spreadsheet: the cursor stands on a cell. */
@@ -111,6 +114,10 @@ export function tableStep({ key, ctrl, shift }: TablePress, shape: TableShape): 
       return { do: "menu" };
     case "F10":
       return shift ? { do: "menu" } : undefined;
+    // An accent, or an input method for Chinese, Japanese or Korean.
+    case "Dead":
+    case "Process":
+      return canEdit(shape) ? { do: "edit", composes: true } : undefined;
     default:
       if (ctrl) return withCtrl(key.toLowerCase(), shape);
       return key.length === 1 && canEdit(shape) ? { do: "edit", text: key } : undefined;

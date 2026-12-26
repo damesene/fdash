@@ -5,6 +5,7 @@ import type {
   ScreenRow,
   ScreenSort,
 } from "@fdash-app/contracts";
+import type { SortedRows } from "./sorted-rows.ts";
 
 /**
  * What a handler may answer: nothing, or a promise, which fdash shows as work until it ends. Not any value, so that
@@ -25,8 +26,13 @@ export type Listener<T extends ScreenMessageType = ScreenMessageType> = (
 /** Where the parts of a view put what they are, while it is described. */
 export interface Describer {
   add(element: ScreenElement): void;
-  /** Describes the parts inside an element and answers their ids. */
-  children(id: string, parts: Parts): string[];
+  /**
+   * Describes the parts inside an element and answers their ids. `about`: what they are for, where the same parts stay for
+   * another record; what was done to them for the one before does not count for it.
+   */
+  children(id: string, parts: Parts, about?: string): string[];
+  /** A short name of what the details of a split are about; never the same for two. */
+  nameOf(keys: string | number | readonly (string | number)[]): string;
   listen<T extends ScreenMessageType>(id: string, type: T, listener: Listener<T>): void;
   /** What the runtime knows of a button: its handler is at work, or failed. */
   pressState(label: string, id: string, row?: string, action?: string): PressState;
@@ -37,6 +43,8 @@ export interface Describer {
   rows(table: string, from: number, rows: readonly ScreenRow[]): void;
   /** How the user sorted a table. */
   sort(id: string): ScreenSort | undefined;
+  /** Keeps the order of a table's rows from drawing to drawing. */
+  sorter(id: string): SortedRows;
 }
 
 export interface PressState {

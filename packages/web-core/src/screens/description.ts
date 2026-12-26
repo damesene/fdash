@@ -124,3 +124,19 @@ export function childrenOf(element: ScreenElement): readonly string[] {
       return [];
   }
 }
+
+/** What is known of elements that are still the same ones. */
+export function kept<T>(
+  known: ReadonlyMap<string, T>,
+  { elements }: ScreenDescription,
+  before: ScreenDescription,
+): ReadonlyMap<string, T> {
+  const isSame = (now: ScreenElement | undefined, id: string) =>
+    now !== undefined && now.type === before.elements.get(id)?.type;
+  const after = [...known].filter(([id]) => isSame(elements.get(id), id));
+  return after.length === known.size ? known : new Map(after);
+}
+
+/** What an element is called; empty for one without a label. */
+export const labelOf = (element: ScreenElement | undefined): string =>
+  element !== undefined && "label" in element ? element.label : "";

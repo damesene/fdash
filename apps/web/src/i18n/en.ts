@@ -350,6 +350,12 @@ export const EN = {
     notNumber: "This is not a number.",
     least: "At least {{limit}}.",
     most: "At most {{limit}}.",
+    tooLong: "Too long: at most {{limit}} letters are stored.",
+    notStored: "This was not stored: {{text}}",
+    notStoredIn: "This was not stored in “{{label}}”: {{text}}",
+    cellProblem: "Problem of the row",
+    pasteCut: "Only the first {{taken}} of {{lines}} pasted lines were taken.",
+    dialogOf: "From the plugin {{plugin}}",
     chooseFolder: "Choose a folder",
   },
   plugins: {

@@ -3,9 +3,14 @@ import type { ScreenCall, ScreenMessage } from "@fdash-app/contracts";
 type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
 type Answer = Extract<ScreenMessage, { type: "answer" }>;
 
+/** As many as an update may have. */
+const MOST_AT_ONCE = 100;
+
 /** What the screen asks of the user interface: it goes out with the next update and is answered by a message. */
 export class UiCalls {
   readonly #answers = new Map<number, (answer: Answer) => void>();
+  /** Those without an answer. */
+  readonly #waiting = new Map<number, ScreenCall>();
   readonly #onCall: () => void;
   #next = 0;
   #open: ScreenCall[] = [];
@@ -24,7 +29,9 @@ export class UiCalls {
         else reject(Object.assign(new Error(error.message), { code: error.code }));
       });
     });
-    this.#open.push({ ...call, id });
+    const asked = { ...call, id };
+    this.#waiting.set(id, asked);
+    this.#open.push(asked);
     this.#onCall();
     return answered;
   }
@@ -32,12 +39,17 @@ export class UiCalls {
   answered(answer: Answer): void {
     this.#answers.get(answer.call)?.(answer);
     this.#answers.delete(answer.call);
+    this.#waiting.delete(answer.call);
   }
 
-  /** The calls nobody has sent yet. */
-  take(): ScreenCall[] {
-    const open = this.#open;
-    this.#open = [];
-    return open;
+  /**
+   * The calls to send now: those nobody has sent yet, or with `isAgain` all that wait for an answer, as they may have been lost
+   * on the way. The user interface passes over one it knows.
+   */
+  take(isAgain: boolean): ScreenCall[] {
+    if (isAgain) this.#open = [...this.#waiting.values()];
+    const now = this.#open.splice(0, MOST_AT_ONCE);
+    if (this.#open.length > 0) this.#onCall();
+    return now;
   }
 }

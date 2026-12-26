@@ -1,0 +1,164 @@
+{
+  "about": "The plugin hears of a row under the cursor as soon as the user interface knows which one it is.",
+  "steps": [
+    {
+      "what": "the first rows of many",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 9,
+            "followsCursor": true
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0.main.0"]
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"]
+              },
+              {
+                "key": "b",
+                "cells": ["Film b", "1986"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "what": "to the end, which is not known yet",
+      "user": {
+        "do": "cursorTo",
+        "table": "0.main.0",
+        "at": 8
+      },
+      "says": [],
+      "cursor": {
+        "0.main.0": {
+          "at": 8
+        }
+      }
+    },
+    {
+      "what": "its rows come",
+      "update": {
+        "version": 2,
+        "answers": 0,
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 7,
+            "rows": [
+              {
+                "key": "h",
+                "cells": ["Film h", "1986"]
+              },
+              {
+                "key": "i",
+                "cells": ["Film i", "1986"]
+              }
+            ]
+          }
+        ]
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 2,
+          "row": "i",
+          "n": 1
+        }
+      ],
+      "cursor": {
+        "0.main.0": {
+          "at": 8,
+          "row": "i"
+        }
+      }
+    },
+    {
+      "what": "the row goes, and another one comes under the cursor",
+      "update": {
+        "version": 3,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 8,
+            "followsCursor": true
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 6,
+            "rows": [
+              {
+                "key": "g",
+                "cells": ["Film g", "1986"]
+              },
+              {
+                "key": "h",
+                "cells": ["Film h", "1986"]
+              }
+            ]
+          }
+        ]
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 3,
+          "row": "h",
+          "n": 2
+        }
+      ],
+      "cursor": {
+        "0.main.0": {
+          "at": 7,
+          "row": "h"
+        }
+      }
+    }
+  ]
+}

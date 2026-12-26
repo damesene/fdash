@@ -1,0 +1,162 @@
+{
+  "about": "fdash closes a dialog itself, whatever the plugin does, and knows which one came without being asked for.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "button",
+            "id": "0",
+            "label": "Remove"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      },
+      "unasked": [],
+      "dialog": null
+    },
+    {
+      "what": "pressed",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "press",
+          "id": "0"
+        }
+      }
+    },
+    {
+      "what": "the dialog of the button",
+      "update": {
+        "version": 2,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "dialog",
+            "id": "1",
+            "title": "Sure?",
+            "children": ["1.0"]
+          },
+          {
+            "type": "button",
+            "id": "1.0",
+            "label": "Yes",
+            "style": "primary"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0", "1"]
+          }
+        ]
+      },
+      "unasked": [],
+      "dialog": "1"
+    },
+    {
+      "what": "closed: it goes at once",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "dismiss",
+          "id": "1"
+        }
+      },
+      "says": [
+        {
+          "type": "dismiss",
+          "id": "1",
+          "seen": 2,
+          "n": 2
+        }
+      ],
+      "dialog": null
+    },
+    {
+      "what": "the plugin keeps it, which does not bring it back",
+      "update": {
+        "version": 3,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "dialog",
+            "id": "1",
+            "title": "Really sure?",
+            "children": ["1.0"]
+          }
+        ]
+      },
+      "dialog": null
+    },
+    {
+      "what": "pressed again",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "press",
+          "id": "0"
+        }
+      }
+    },
+    {
+      "what": "now it was asked for",
+      "update": {
+        "version": 4,
+        "answers": 3
+      },
+      "dialog": "1"
+    },
+    {
+      "what": "the plugin takes it away",
+      "update": {
+        "version": 5,
+        "answers": 3,
+        "elements": [
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ],
+        "removed": ["1", "1.0"]
+      },
+      "dialog": null
+    },
+    {
+      "what": "one comes by itself",
+      "update": {
+        "version": 6,
+        "answers": 3,
+        "elements": [
+          {
+            "type": "dialog",
+            "id": "1",
+            "title": "Sure?",
+            "children": ["1.0"]
+          },
+          {
+            "type": "button",
+            "id": "1.0",
+            "label": "Yes",
+            "style": "primary"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0", "1"]
+          }
+        ]
+      },
+      "unasked": ["1"],
+      "dialog": "1"
+    }
+  ]
+}

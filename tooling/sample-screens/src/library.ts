@@ -85,12 +85,13 @@ export const library = screen(({ startTask }) => {
   const together = (some: readonly Track[]) => {
     const artists = new Set(some.map(({ artist }) => artist));
     return {
+      key: some.map(({ key }) => key),
       title: `${some.length} tracks`,
       open: isOpen,
       onClose: () => {
         isOpen = false;
       },
-      parts: ui.step("many", [
+      parts: [
         ui.textField(
           "Artist",
           artists.size === 1 ? (some[0]?.artist ?? "") : "",
@@ -100,11 +101,12 @@ export const library = screen(({ startTask }) => {
           },
           { mixed: artists.size > 1, suggestions: [...artists] },
         ),
-      ]),
+      ],
     };
   };
 
   const details = (track: Track) => ({
+    key: track.key,
     title: track.title,
     actions: [
       ui.button("Previous", () => step(track, -1), { disabled: track.key === 0 }),
@@ -114,7 +116,7 @@ export const library = screen(({ startTask }) => {
     onClose: () => {
       isOpen = false;
     },
-    parts: ui.step(`${track.key}`, [
+    parts: [
       ui.image(ui.asset("logo.svg", { dark: "logo-dark.svg" }), "Logo of the sample", {
         size: "line",
       }),
@@ -142,7 +144,7 @@ export const library = screen(({ startTask }) => {
           ],
         }),
       ]),
-    ]),
+    ],
   });
 
   return () => {

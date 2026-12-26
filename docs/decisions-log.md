@@ -1042,3 +1042,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: The state that a described screen saves is kept with its tab, at most 16 KiB. Reason: it comes back where the tab does, and the workspace of a browser stays small.
 - 2026-12-26: Described screens are read by the web app in JavaScript (web-core), not by the core. Reason: typing must not wait for a request; the shared cases in `packages/contracts/screens` check another interpreter.
 - 2026-12-26: The preview of described screens listens on port 4190. Reason: Windows reserves ranges around the usual ports of Vite.
+- 2026-12-26: The details of a described screen have a required `key`, the record or records they are of, and a field takes no text while the plugin has not answered a step that may lead to another record. Reason: a text typed for one record was written into the next one, and an author cannot be expected to know a trick against it.
+- 2026-12-26: fdash closes a plugin's dialog itself and writes the plugin's name into it. Reason: a plugin could keep the user in a dialog, or let it pass for one of fdash.

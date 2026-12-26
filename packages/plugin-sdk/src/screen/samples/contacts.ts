@@ -104,6 +104,7 @@ export const contacts = screen(async ({ kv, close }) => {
         ),
       ],
       selected.size > 0 && {
+        key: [...selected],
         title: `${selected.size} selected`,
         parts: [
           ui.textField(

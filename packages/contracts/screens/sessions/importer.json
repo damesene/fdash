@@ -320,7 +320,7 @@
               "type": "banner",
               "id": "failure",
               "tone": "error",
-              "text": "The screen changed meanwhile, so this did not count",
+              "text": "The screen changed meanwhile, so this was not stored: other",
               "children": [
                 "failure.close"
               ]
@@ -377,6 +377,7 @@
               "type": "screen",
               "id": "root",
               "children": [
+                "failure",
                 ":source/0",
                 ":source/1"
               ]
@@ -385,9 +386,7 @@
           "removed": [
             ":check/0",
             ":check/1",
-            ":check/2",
-            "failure",
-            "failure.close"
+            ":check/2"
           ]
         }
       ]
@@ -482,6 +481,7 @@
               "type": "screen",
               "id": "root",
               "children": [
+                "failure",
                 ":check/0",
                 ":check/1",
                 ":check/2"
@@ -579,6 +579,7 @@
               "type": "screen",
               "id": "root",
               "children": [
+                "failure",
                 ":import/0",
                 ":import/4"
               ]

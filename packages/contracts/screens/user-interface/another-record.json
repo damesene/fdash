@@ -1,0 +1,347 @@
+{
+  "about": "What was typed for one record goes to that one: it is sent before the cursor goes, and nothing is typed into a field while the plugin has not said what the user went to.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true,
+            "cursor": {
+              "row": "a",
+              "at": 0
+            }
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".0",
+            "label": "Title",
+            "value": "Film a"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"a\".0", "0.details\"a\".1"],
+              "open": true
+            }
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"]
+              },
+              {
+                "key": "b",
+                "cells": ["Film b", "1986"]
+              },
+              {
+                "key": "c",
+                "cells": ["Film c", "1986"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "what": "typed",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Aliens"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0.details\"a\".0",
+          "seen": 1,
+          "value": "Aliens",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "what": "typed on, held back",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Aliens 2"
+      },
+      "says": []
+    },
+    {
+      "what": "no number, which the plugin does not hear of",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".1",
+        "value": "19x"
+      },
+      "says": [],
+      "problems": {
+        "0.details\"a\".1": {
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "what": "to the next film: what was held goes first",
+      "user": {
+        "do": "cursorTo",
+        "table": "0.main.0",
+        "at": 1
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0.details\"a\".0",
+          "seen": 1,
+          "value": "Aliens 2",
+          "n": 2
+        },
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 1,
+          "row": "b",
+          "n": 3
+        }
+      ]
+    },
+    {
+      "what": "typed before the details of the next film are there: the field keeps its value",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Brazil"
+      },
+      "says": [],
+      "shows": {
+        "0.details\"a\".0": "Aliens 2"
+      }
+    },
+    {
+      "what": "the first text is answered; the plugin still has to follow the cursor",
+      "update": {
+        "version": 2,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0.details\"a\".0",
+            "label": "Title",
+            "value": "Aliens"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0.details\"a\".0": "Aliens 2"
+      }
+    },
+    {
+      "what": "typed again too early",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Brazil"
+      },
+      "says": [],
+      "shows": {
+        "0.details\"a\".0": "Aliens 2"
+      }
+    },
+    {
+      "what": "the next film: what was no number is told, and does not stand in its field",
+      "update": {
+        "version": 3,
+        "answers": 3,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true,
+            "cursor": {
+              "row": "b",
+              "at": 1
+            }
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"b\".0",
+            "label": "Title",
+            "value": "Film b"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"b\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"b\".0", "0.details\"b\".1"],
+              "open": true
+            }
+          }
+        ],
+        "removed": ["0.details\"a\".0", "0.details\"a\".1"]
+      },
+      "says": [],
+      "shows": {
+        "0.details\"b\".0": "Film b",
+        "0.details\"b\".1": "1986"
+      },
+      "problems": {},
+      "notices": [
+        {
+          "n": 1,
+          "kind": "notStored",
+          "label": "Year",
+          "text": "19x",
+          "problem": {
+            "kind": "number"
+          }
+        }
+      ]
+    },
+    {
+      "what": "typed for it",
+      "user": {
+        "do": "change",
+        "id": "0.details\"b\".0",
+        "value": "Brazil"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0.details\"b\".0",
+          "seen": 3,
+          "value": "Brazil",
+          "n": 4
+        }
+      ],
+      "shows": {
+        "0.details\"b\".0": "Brazil"
+      }
+    },
+    {
+      "what": "held back when the plugin goes elsewhere by itself",
+      "user": {
+        "do": "change",
+        "id": "0.details\"b\".0",
+        "value": "Brazil 2"
+      },
+      "says": []
+    },
+    {
+      "what": "the plugin goes to another film before it has heard of anything",
+      "update": {
+        "version": 4,
+        "answers": 3,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0.details\"c\".0",
+            "label": "Title",
+            "value": "Film c"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"c\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"c\".0", "0.details\"c\".1"],
+              "open": true
+            }
+          }
+        ],
+        "removed": ["0.details\"b\".0", "0.details\"b\".1"]
+      },
+      "says": [],
+      "shows": {
+        "0.details\"c\".0": "Film c"
+      },
+      "notices": [
+        {
+          "n": 1,
+          "kind": "notStored",
+          "label": "Year",
+          "text": "19x",
+          "problem": {
+            "kind": "number"
+          }
+        },
+        {
+          "n": 2,
+          "kind": "notStored",
+          "label": "Title",
+          "text": "Brazil 2"
+        }
+      ]
+    }
+  ]
+}

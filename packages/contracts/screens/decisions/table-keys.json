@@ -339,6 +339,24 @@
         "selectsRows": true
       },
       "step": { "do": "fill" }
+    },
+    {
+      "what": "the first key of a letter with an accent edits, and goes on into the field",
+      "press": { "key": "Dead", "ctrl": false, "shift": false },
+      "shape": {
+        "columns": [{ "key": "a" }, { "key": "b", "editable": true }, { "key": "c", "editable": true }],
+        "cursor": { "at": 5, "column": 1 }
+      },
+      "step": { "do": "edit", "composes": true }
+    },
+    {
+      "what": "a key of an input method does nothing where nothing is edited",
+      "press": { "key": "Process", "ctrl": false, "shift": false },
+      "shape": {
+        "columns": [{ "key": "a" }, { "key": "b", "editable": true }, { "key": "c", "editable": true }],
+        "cursor": { "at": 5, "column": 0 }
+      },
+      "step": null
     }
   ]
 }

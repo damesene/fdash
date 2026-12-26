@@ -42,12 +42,13 @@ export const duplicates = screen(async ({ files, kv, runTask, showFile }) => {
   }
 
   const details = (group: Group) => ({
+    key: group.id,
     title: `${group.copies.length} copies, ${group.size}`,
     open: isOpen,
     onClose: () => {
       isOpen = false;
     },
-    parts: ui.step(group.id, [
+    parts: [
       ui.cards(
         "Which one stays?",
         group.copies.map((copy) => ({
@@ -59,7 +60,7 @@ export const duplicates = screen(async ({ files, kv, runTask, showFile }) => {
         })),
       ),
       ui.button("Show the first", () => group.copies[0] && showFile(group.copies[0].path)),
-    ]),
+    ],
   });
 
   return () => [

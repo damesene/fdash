@@ -12,6 +12,12 @@ export const IS_INPUT: ReadonlySet<ScreenMessage["type"]> = new Set([
   "open",
 ]);
 
+/** The text the user would lose when a message does not count. */
+export const typedIn = (message: ScreenUserMessage): string | undefined =>
+  (message.type === "change" || message.type === "edit") && typeof message.value === "string"
+    ? message.value
+    : undefined;
+
 /** What an element is called, as far as it has a label. */
 const labelOf = (element: ScreenElement | undefined) =>
   element !== undefined && "label" in element ? element.label : "";

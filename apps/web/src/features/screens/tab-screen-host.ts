@@ -3,6 +3,7 @@ import {
   type CoreClient,
   findTab,
   frameJob,
+  NOT_IN_PAGE,
   PANEL_FULL,
   pageData,
   type ScreenHost,
@@ -16,6 +17,8 @@ import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 /** What screens ask of the shell around them. */
 export interface ScreenShell {
   readonly locale: string;
+  /** Whether the user is in the screen of this tab: only then may it take them elsewhere (ADR-0045). */
+  readonly isAttended: (tabId: string) => boolean;
   readonly startTask: StartPageTask;
   readonly openPluginSettings: () => void;
   /** Whether it is shown: the panel it belongs to may be full. */
@@ -67,15 +70,18 @@ export function tabScreenHost(options: {
       return found.error.kind === "api" && found.error.code === "NOT_FOUND" ? "gone" : "unknown";
     },
     openSettings: () => {
+      if (!shell().isAttended(tabId)) return NOT_IN_PAGE;
       shell().openPluginSettings();
       return null;
     },
     showFile: (path, isOpened) => {
+      if (!shell().isAttended(tabId)) return NOT_IN_PAGE;
       if (!isOpened) return shell().showFile(tabId, path) ? null : PANEL_FULL;
       shell().viewFile(tabId, path);
       return null;
     },
     chooseFiles: async (title) => {
+      if (!shell().isAttended(tabId)) return NOT_IN_PAGE;
       const path = await shell().pickFolder(title);
       return path === null ? [] : [folderFile(path)];
     },

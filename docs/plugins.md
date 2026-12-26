@@ -944,7 +944,7 @@ changes the variables. There is nothing to subscribe to and nothing to update.
 | `textField`, `numberField`, `checkbox`, `select`          | Fields. `multiline`, `suggestions`, `mixed` for several values, `onSubmit` for Enter                                                            |
 | `snippets`                                                | Texts that go into a field at its cursor, such as `{artist}` of a template                                                                      |
 | `filter`                                                  | Up to seven choices that all show, each with a count                                                                                            |
-| `table`                                                   | Rows and columns, up to a million rows                                                                                                          |
+| `table`                                                   | Rows and columns; measured with 100,000 rows, more may be slow                                                                                  |
 | `cards`                                                   | Things to choose from with a picture and more to say; the keys 1 to 9 choose                                                                    |
 | `progress`                                                | A task, with Cancel                                                                                                                             |
 | `toolbar`, `footer`, `section`, `split`, `step`, `dialog` | How parts belong together                                                                                                                       |
@@ -984,8 +984,13 @@ ui.table("Contacts", contacts, {
   `menu` has the buttons for the selected rows. `selected` answers `undefined` for a row that cannot be selected.
 - **Groups**: `{ groups: [{ key, title, info, rows, collapsed, onCollapse, actions }] }` in place of the rows. A heading selects its whole group. Sorting stays
   within a group.
-- **Details of a row**: put the table into `ui.split([table], current && { title, parts, open, onClose })` and set `current` in `onCursor`. Set `open` only in
+- **Details of a row**: put the table into `ui.split([table], current && { key: current.id, title, parts, open, onClose })` and set `current` in `onCursor`. Set `open` only in
   `onOpen`, and back to `false` in `onClose`: with little room the details cover the list, and moving the cursor should not do that.
+- **`key` says which record the details are of**: the key of the row, or the keys of all rows they are of (`chosen.map(({ id }) => id)`, in any order). What
+  was typed for one record then never goes into another one; when it comes too late for its own, fdash says so with the text. Fields of a record in a
+  dialog or in the screen itself need the same: put them into `ui.step(record.id, parts)` when the record can change under the user.
+- What a table costs was measured with 100,000 rows sorted by a column: about 430 ms for the first sort, then 20 to 45 ms for a step of the user. Rows that
+  come from a new array each time are compared again, so keep them in a variable.
 - When the user answers a row and it no longer fits the filter, leave it there until they choose the filter again. A row that jumps away under
   the cursor makes them lose their place.
 
@@ -999,7 +1004,14 @@ A screen changes no files. It starts a [task](#tasks), which may propose a plan,
 - `cancelTask(jobId)` cancels a task of your plugin. The job of a plan belongs to the user and is refused with `NOT_FOUND`.
 - `onPlan((planId, state) => ...)` says what became of the preview: `shown`, `waiting`, `closed` or `started`. `onJob` hears of all jobs of the plugin.
 - `files` are the marked ones, as for a page. `chooseFiles()` lets the user choose a folder, `showFile(path)` puts the cursor on a file in the other panel, and
-  `onFilesDropped` hears of files dragged onto the screen.
+  `onFilesDropped` hears of files dragged onto the screen. `chooseFiles`, `showFile` and `openSettings` take the user elsewhere, so they are refused with an
+  error while the user is not in the screen.
+
+### Dialogs
+
+`ui.dialog` stands in front of the screen. fdash writes the name of the plugin below it and closes it itself as soon as the user wants that; take it out of
+the view in `onClose`, or it comes back with the next button they press. One that appears without a press of the user does not get the focus on its main
+button.
 
 ### What survives
 

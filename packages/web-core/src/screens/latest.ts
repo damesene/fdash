@@ -28,6 +28,11 @@ export class Latest<Value> {
     return this.#flights.has(key);
   }
 
+  /** Whether something is held back, which the plugin has not heard of. */
+  isHeld(key: string): boolean {
+    return this.#flights.get(key)?.held !== undefined;
+  }
+
   /** The plugin knows of all messages up to `answers`: the held values that go now. */
   answered(answers: number): readonly (readonly [string, Value])[] {
     return this.#take(({ n }) => n <= answers);

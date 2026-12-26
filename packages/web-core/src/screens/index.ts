@@ -10,15 +10,18 @@ export {
   isPressable,
   numberedCards,
 } from "./arrangement.ts";
+export { BlockKeys } from "./block-keys.ts";
+export type { CellEditor } from "./cell-edit.ts";
 export { childrenOf, elementOf, type ScreenDescription } from "./description.ts";
 export {
   cellKey,
   type Draft,
   type DraftProblem,
   type DraftValue,
-  numberProblem,
   type ScreenCellPlace,
+  textProblem,
 } from "./drafts.ts";
+export type { ScreenNews, ScreenNotice } from "./notices.ts";
 export { OpenScreens, type ScreenPreview, type ScreenTab } from "./open-screens.ts";
 export { detailsBorder, fitting, isNarrowTable, standBeside } from "./room.ts";
 export {
@@ -30,11 +33,9 @@ export {
 export type { ScreenHost } from "./screen-host.ts";
 export { ScreenSession, type ScreenView, type UserAction } from "./screen-session.ts";
 export { buttonOfShortcut, type ScreenShortcut, shortcutOf } from "./shortcuts.ts";
+export { type KeyTaken, type TableAround, TableHands } from "./table-hands.ts";
 export {
   afterEdit,
-  canEdit,
-  hasCellCursor,
-  type TablePlace,
   type TablePress,
   type TableShape,
   type TableStep,

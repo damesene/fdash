@@ -41,6 +41,20 @@ test("cells are edited with keys, and one step is taken back", async ({ page }) 
   await expect(library.cell(TRACKS, "Track 0")).toBeVisible();
 });
 
+test("what was typed belongs to its row, however fast one goes on", async ({ page }) => {
+  const app = new FdashApp(page);
+  const library = new DescribedScreen(page, "Library");
+  await app.open();
+  await library.openFromList(app);
+  await library.cell(TRACKS, "Track 0").click();
+  await library.typeInDetails("Track 0", "Artist", "Typed for the first");
+  await library.press(TRACKS, "ArrowDown", "ArrowDown", "ArrowUp");
+  await expect(library.details("Track 1")).toBeVisible();
+  await library.expectText("1 changed, 0 ticked");
+  await expect(library.row(TRACKS, "Track 0")).toContainText("Typed for the first");
+  await library.expectInDetails("Track 1", "Artist", "Artist 0");
+});
+
 test("a refused value stays in its cell with the reason", async ({ page }) => {
   const app = new FdashApp(page);
   const library = new DescribedScreen(page, "Library");
@@ -51,6 +65,9 @@ test("a refused value stays in its cell with the reason", async ({ page }) => {
   await library.editor(TRACKS, "Title").fill("bad");
   await library.editor(TRACKS, "Title").press("Enter");
   await library.expectProblem(TRACKS, "Not this one.");
+  // The cursor went down; back on the cell the reason stands below the table.
+  await library.press(TRACKS, "ArrowUp");
+  await library.expectText("Title: Not this one.");
   await library.expectText("0 changed, 0 ticked");
 });
 
@@ -85,6 +102,7 @@ test("a screen comes back at its step after the page was loaded again", async ({
   await importer.field("Address").fill("somewhere");
   await importer.button("Next").click();
   await importer.expectText("3 albums were found.");
+  await importer.expectSaved('"step":"check"');
   await page.reload();
   await importer.expectText("3 albums were found.");
   await importer.button("Back").click();

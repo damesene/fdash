@@ -11,10 +11,16 @@ import {
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CoreClientProvider } from "../../../apps/web/src/features/core-client-context.tsx";
 import { ScreensProvider } from "../../../apps/web/src/features/screens/screens-context.ts";
+import { ScreenBoundary } from "../../../apps/web/src/ui/screens/screen-boundary.tsx";
 import { ScreenDrawing } from "../../../apps/web/src/ui/screens/screen-drawing.tsx";
 import { PreviewCore } from "./preview-core.ts";
 
-const SCREEN = { id: "preview", pluginId: "preview", pluginVersion: "0" } as ScreenOption;
+const SCREEN = {
+  id: "preview",
+  pluginId: "preview",
+  pluginName: "Preview",
+  pluginVersion: "0",
+} as ScreenOption;
 
 const moved = new Map<string, number | undefined>();
 /** As long as the page lives, also when the author saves the file. */
@@ -66,7 +72,9 @@ export function PreviewScreen(props: {
           ) : view === undefined || width === undefined ? (
             <p className="p-4 text-muted-fg">Opening…</p>
           ) : (
-            <ScreenDrawing tabId="preview" screen={SCREEN} client={screen} view={view} width={width} />
+            <ScreenBoundary client={screen}>
+              <ScreenDrawing tabId="preview" screen={SCREEN} client={screen} view={view} width={width} />
+            </ScreenBoundary>
           )}
         </div>
       </ScreensProvider>
