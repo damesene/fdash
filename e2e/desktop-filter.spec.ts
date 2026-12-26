@@ -279,3 +279,25 @@ test("the scrollbar stands for the rows the filter leaves, and for all of them a
   await filter.expectClosed();
   await scrollbar.expectReal(3001);
 });
+
+test("filtering a list that was scrolled away from its cursor shows the cursor, and so does the end of it", async ({
+  page,
+}) => {
+  writeManyFiles("many", 3000);
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/many");
+  await app.left.expectFolder("many");
+  const filter = new FilterBar(page, app.left.region);
+  const scrollbar = new ListScrollbar(app.left.list);
+  await scrollbar.dragTo(0.5);
+  await scrollbar.expectReal(3001);
+  await app.left.list.focus();
+  await filter.typeInList("file-1");
+  await expect(await app.left.cursorRow()).toBeInViewport();
+  await scrollbar.dragTo(0.5);
+  await expect(await app.left.cursorRow()).not.toBeInViewport();
+  await app.press("Escape");
+  await filter.expectClosed();
+  await expect(await app.left.cursorRow()).toBeInViewport();
+});

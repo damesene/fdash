@@ -17,6 +17,7 @@ test("other touch sizes keep the row at the top and the thumb where it belongs",
   await scrollbar.dragTo(0.5);
   await scrollbar.expectReal(ROWS);
   const row = await scrollbar.topRow();
+  expect(row).toBeGreaterThan(1000);
   for (const density of ["Comfortable", "Compact"] as const) {
     await app.openSettings();
     await app.settings.chooseDensity(density);

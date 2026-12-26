@@ -24,10 +24,21 @@ export interface ListPlaceOptions {
   readonly places: ListPlaces;
 }
 
+/** What the list was when its place was last looked after. */
+interface Drawn {
+  readonly id: string | undefined;
+  readonly content: string;
+  readonly loaded: boolean;
+  readonly cursorIndex: number;
+  readonly height: number;
+  readonly rowHeight: number;
+}
+
 /**
  * Keeps the cursor row in view, and with `place` brings a list that is shown again back to where it
  * was, also when it was drawn by another component meanwhile. A cursor that has not moved since stays
- * where it is, even out of view; one that has comes into view.
+ * where it is, even out of view; one that has comes into view. So a list that only gets another height (a
+ * bar appears, the window or the rows change their size) follows its cursor only when that was in view.
  */
 export function useListPlace(options: {
   readonly scroll: RowScroll;
@@ -43,7 +54,7 @@ export function useListPlace(options: {
   const content = place?.content ?? "";
   /** The place to return to once the rows are there. */
   const awaited = useRef<ListPlace | undefined>(undefined);
-  const drawnRowHeight = useRef(rowHeight);
+  const drawn = useRef<Drawn | undefined>(undefined);
 
   useLayoutEffect(() => {
     if (id === undefined || places === undefined) return;
@@ -51,19 +62,20 @@ export function useListPlace(options: {
     if (awaited.current === undefined) scroll.moveTo(0);
   }, [id, places, scroll]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `id` is another list, whose cursor may have the same index.
   useLayoutEffect(() => {
-    const heightBefore = drawnRowHeight.current;
-    drawnRowHeight.current = rowHeight;
     if (height === 0) return;
     const saved = awaited.current?.content === content ? awaited.current : undefined;
     if (saved !== undefined && !loaded) return;
     awaited.current = undefined;
+    const before = drawn.current;
+    drawn.current = { id, content, loaded, cursorIndex, height, rowHeight };
     let offset = saved === undefined ? scroll.offset() : saved.row * rowHeight;
-    // Rows of another height: a cursor that was out of view before stays there.
-    const firstRow = Math.floor(offset / rowHeight);
-    const wasInView = cursorIndex >= firstRow && cursorIndex < offset / rowHeight + height / heightBefore;
-    const isLeft = saved?.cursorIndex === cursorIndex || (heightBefore !== rowHeight && !wasInView);
+    const isLeft =
+      saved === undefined
+        ? before !== undefined &&
+          isSame(before, { id, content, loaded, cursorIndex }) &&
+          !wasInView(before, offset / rowHeight)
+        : saved.cursorIndex === cursorIndex;
     if (cursorIndex >= 0 && !isLeft) {
       const top = cursorIndex * rowHeight;
       offset = Math.min(offset, top);
@@ -77,4 +89,19 @@ export function useListPlace(options: {
     if (id === undefined) return;
     places?.set(id, awaited.current ?? { content, row: scroll.offset() / rowHeight, cursorIndex });
   });
+}
+
+/** The same list with the same cursor: only sizes changed. */
+function isSame(before: Drawn, now: Pick<Drawn, "id" | "content" | "loaded" | "cursorIndex">): boolean {
+  return (
+    before.id === now.id &&
+    before.content === now.content &&
+    before.loaded === now.loaded &&
+    before.cursorIndex === now.cursorIndex
+  );
+}
+
+/** Whether the cursor's row, or a part of it, was in view with `row` at the top. */
+function wasInView({ cursorIndex, height, rowHeight }: Drawn, row: number): boolean {
+  return cursorIndex >= Math.floor(row) && cursorIndex < row + height / rowHeight;
 }

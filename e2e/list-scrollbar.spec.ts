@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT, writeManyFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ListScrollbar } from "./pages/list-scrollbar.ts";
+import { setThumbnails } from "./pages/thumbnails-rows.ts";
 import { WindowFocus } from "./pages/window-focus.ts";
 
 /**
@@ -32,6 +33,33 @@ test("the thumb is where the rows are, at the start, in the middle and at the en
   await scrollbar.dragTo(1);
   await scrollbar.expectAtEnd(ROWS);
   await scrollbar.expectReal(ROWS);
+});
+
+test("a list whose cursor is out of view keeps its place when its height, the theme or the thumbnails change", async ({
+  page,
+}) => {
+  const scrollbar = await openLarge(page);
+  const app = new FdashApp(page);
+  await scrollbar.dragTo(0.5);
+  await scrollbar.expectReal(ROWS);
+  const row = await scrollbar.topRow();
+  expect(row).toBeGreaterThan(1000);
+  const expectPlace = async () => {
+    await scrollbar.expectReal(ROWS);
+    expect(await scrollbar.topRow()).toBe(row);
+  };
+  const size = page.viewportSize() ?? { width: 0, height: 0 };
+  for (const height of [size.height - 150, size.height]) {
+    const before = await scrollbar.viewHeight();
+    await page.setViewportSize({ ...size, height });
+    await scrollbar.expectOtherViewHeight(before);
+    await expectPlace();
+  }
+  await app.openSettings();
+  await app.settings.chooseTheme("Dark");
+  await setThumbnails(app.settings, false);
+  await app.settings.save();
+  await expectPlace();
 });
 
 test("the thumb follows a folder that was loaded again with other files", async ({ page }) => {

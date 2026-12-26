@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listMetrics } from "./density.ts";
 import { FileList } from "./file-list.tsx";
@@ -10,14 +10,34 @@ import { UiRoot } from "./ui-root.tsx";
 const { rowHeight, twoLineRowHeight } = listMetrics("fine", "compact");
 const VISIBLE = 10;
 
-// There is no layout here: every element is as high as ten rows.
+// There is no layout here: every element is as high as ten rows, or as `resizeTo` says.
+let viewHeight = 0;
+let reportSizes: () => void = () => undefined;
 beforeEach(() => {
-  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(VISIBLE * rowHeight);
+  viewHeight = VISIBLE * rowHeight;
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => viewHeight);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(report: () => void) {
+        reportSizes = report;
+      }
+      observe = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
+
+/** The browser says that the list has another height. */
+function resizeTo(rows: number, height = rowHeight): void {
+  viewHeight = rows * height;
+  act(() => reportSizes());
+}
 
 const nothing = () => undefined;
 
@@ -150,6 +170,30 @@ describe("the place of a list", () => {
     expect(it.top(twoLineRowHeight)).toBe(40);
     it.show({ id: "a" });
     expect(it.top()).toBe(40);
+  });
+
+  it("stays when the list itself gets another height, also right after its rows did", () => {
+    const it = app();
+    it.show({ id: "a" });
+    it.userScrollsTo(40);
+    resizeTo(VISIBLE - 2);
+    expect(it.top()).toBe(40);
+    resizeTo(VISIBLE);
+    expect(it.top()).toBe(40);
+    // Larger touch sizes: the bars around the list grow as well.
+    it.show({ id: "a", twoLine: true });
+    resizeTo(VISIBLE - 1, twoLineRowHeight);
+    expect(it.top(twoLineRowHeight)).toBe(40);
+  });
+
+  it("keeps a cursor in view that a lower list would hide, and follows one that moves", () => {
+    const it = app();
+    it.show({ id: "a", cursor: 40 + VISIBLE - 1 });
+    it.userScrollsTo(40);
+    resizeTo(VISIBLE - 2);
+    expect(it.top()).toBe(42);
+    it.show({ id: "a", cursor: 3 });
+    expect(it.top()).toBe(3);
   });
 
   it("keeps a cursor in view that would leave it with higher rows", () => {

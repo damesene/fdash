@@ -66,9 +66,24 @@ export class ListScrollbar {
 
   /** Drags the thumb to a part of its way: 0 is the start, 1 the end. */
   async dragTo(part: number): Promise<void> {
+    // Before the rows are there the list has no way to go, and would stay at its start without a word.
+    await expect
+      .poll(() => this.#list.evaluate((element: Box) => element.scrollHeight > element.clientHeight))
+      .toBe(true);
     await this.#list.evaluate((element: Box, to) => {
       element.scrollTop = to * (element.scrollHeight - element.clientHeight);
     }, part);
+  }
+
+  /** How much of the list is in view, in pixels. */
+  async viewHeight(): Promise<number> {
+    return this.#list.evaluate((element: Box) => element.clientHeight);
+  }
+
+  /** The list has another height than `before`, and was drawn with it. */
+  async expectOtherViewHeight(before: number): Promise<void> {
+    await expect.poll(() => this.viewHeight()).not.toBe(before);
+    await this.#list.evaluate(nextFrames);
   }
 
   /** The number of the row at the top of the view, from 0. */
@@ -86,4 +101,12 @@ export class ListScrollbar {
       })
       .toBe(count);
   }
+}
+
+/** What a page draws after a change of size: the change is reported in one frame, and the answer to it is in the next. */
+function nextFrames(): Promise<void> {
+  const { requestAnimationFrame: next } = globalThis as unknown as {
+    requestAnimationFrame: (then: () => void) => void;
+  };
+  return new Promise((resolve) => next(() => next(resolve)));
 }
