@@ -1,6 +1,6 @@
 # ADR-0038: Tab kinds, a frame layer and detachable windows
 
-- **Status:** Accepted (the owner's go of 2026-12-24), with the amendment of 2026-12-25
+- **Status:** Accepted (the owner's go of 2026-12-24), with the amendment of 2026-12-25; the amendment of 2026-12-26 is `Proposed`
 - **Date:** 2026-12-22
 
 ## Context
@@ -228,3 +228,38 @@ amendment holds.
     both (`openBeside`).
 13. **A viewer has one form in the app's window: its panel** (owner decision 2026-12-25). There is no form over the whole
     window; a window of its own is for more room. Its header has no X, as its tab has one.
+
+## Amendment 2026-12-26 (Proposed): the tab of a plugin in a window of its own
+
+The owner decided (2026-12-26) that a plugin stays in one panel and that whoever wants more room opens it in a window.
+Closing that window closes the tab; "Attach back" is the way back. This holds for both forms of a plugin's tab: a described
+screen (ADR-0050) and a page in a frame.
+
+1. **A running screen moves, it is not opened again.** The core knows a session by its id and its user, not by its window. So
+   the window that has the tab lets the plugin answer everything, stops, and hands over the id of the session, the number
+   of its last message, and what only the user interface knows: texts that were refused or are no numbers, cursors, scroll
+   places, folded sections, notices. The other window goes on with the same session and asks for the whole drawing
+   (`repeat`). Neither the HTTP API nor the plugin API changes, and a plugin notices nothing.
+2. **Only a settled screen moves.** A plugin that has not answered within 10 s, or a lost connection, keeps the tab where it
+   is, and the user is told. So no text is ever in two places or on its way between them.
+3. **A frame's page** is loaded again with its saved state, as a viewer is. One that saved none gets its files again.
+4. **A job belongs to the window that started it.** The tasks a tab started, and the jobs of their plans, move with it. Their
+   questions, previews, progress, reports and errors show in that window alone. The app's window lists the jobs as before,
+   can answer when asked to, and takes over when the window is gone.
+5. **The window gets those parts of the shell that answer a plugin**, the same components with the same rules (ADR-0045):
+   its dialogs, the questions of its jobs, the jobs bar with cards and list, the folder picker, the line for messages. No
+   panels, tabs, menus or settings. A plugin that asks for those (`openPath`, a command that opens a page, `showFile`,
+   `openSettings`) is refused with `UNSUPPORTED`, and the user is told to attach the tab back. Viewers get the same window.
+6. **Everything else is as for viewers.** The app's window owns the tab. When it is closed or loaded again, its windows close
+   and the tabs are back, opened with their saved state. Jobs go on whatever window closes.
+
+Rejected:
+
+- **Opening the screen again with what it saved:** loses the step of a screen that saves none, refused texts and cursors.
+- **The app's window keeps the session and the other one mirrors it:** every key would go through a window that may be hidden
+  and throttled, and closing it would take the work along.
+- **Moving texts that are still on their way:** two windows would have to agree on what the plugin has heard.
+- **Previews and questions in the app's window:** it may be hidden or on another monitor, and ADR-0045 lets a preview open
+  only where the user is.
+- **Jobs by their plugin instead of by who started them:** two tabs of one plugin in two windows would both ask.
+- **The whole shell, or a third layout, in the window:** a second place for every rule of the shell.
