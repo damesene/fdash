@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
 import {
   type ConflictPolicyDto,
   type JobDto,
@@ -15,7 +17,33 @@ import { change, submit } from "./requests.ts";
 export type TestOperation =
   | { readonly type: "copy" | "move"; readonly from: VfsPathDto; readonly to: VfsPathDto }
   | { readonly type: "delete" | "mkdir"; readonly path: VfsPathDto }
-  | { readonly type: "writeFile"; readonly path: VfsPathDto; readonly text: string };
+  | { readonly type: "writeFile"; readonly path: VfsPathDto; readonly text: string }
+  | EditOperation;
+
+/** The first `length` bytes of a file replaced by `text`. */
+export interface EditOperation {
+  readonly type: "editFile";
+  readonly path: VfsPathDto;
+  readonly expected: {
+    readonly size: number;
+    readonly mtimeMs: number;
+    readonly parts: readonly { readonly offset: number; readonly length: number; readonly sha256: string }[];
+  };
+  readonly text: string;
+}
+
+/** The edit that replaces the first `length` bytes of a file of the disk, as it is now, by `text`. */
+export async function editOf(
+  file: string,
+  path: VfsPathDto,
+  length: number,
+  text: string,
+): Promise<EditOperation> {
+  const [content, { size, mtimeMs }] = [await readFile(file), await stat(file)];
+  const sha256 = createHash("sha256").update(content.subarray(0, length)).digest("hex");
+  const expected = { size, mtimeMs: Math.floor(mtimeMs), parts: [{ offset: 0, length, sha256 }] };
+  return { type: "editFile", path, expected, text };
+}
 
 /** A path in its wire form: the root, then the names (`at("media", "in", "a.txt")`). */
 export const at = (rootId: string, ...segments: string[]): VfsPathDto => ({ rootId, segments });
@@ -35,6 +63,17 @@ function operationOfPlugin(operation: TestOperation) {
     case "delete":
     case "mkdir":
       return { tag: operation.type, val: { path: ofPlugin(operation.path) } };
+    case "editFile": {
+      const { expected, text } = operation;
+      const [{ length }] = expected.parts as [{ length: number }];
+      const pieces = [
+        { tag: "new", val: { tag: "text", val: text } },
+        { tag: "old", val: { offset: length, length: expected.size - length } },
+      ];
+      const changes = [{ label: "Beginning", after: text }];
+      const val = { path: ofPlugin(operation.path), expected, pieces, changes, keepTime: false };
+      return { tag: "editFile", val };
+    }
     case "writeFile":
       return {
         tag: "writeFile",
