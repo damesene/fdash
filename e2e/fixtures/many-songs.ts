@@ -49,7 +49,7 @@ export const ODD_TUNES = {
   silent: nameOf(450),
 } as const;
 
-/** Writes the tunes into `work/tunes`. */
+/** Writes the tunes into `work/tunes`, and `work/tune-start/start.tune`, whose menu has the command. */
 export function writeManyTunes(): void {
   const root = join(WORK_ROOT, FOLDER);
   for (const { names } of TUNES) {
@@ -59,8 +59,10 @@ export function writeManyTunes(): void {
     writeFileSync(file, HEAD + MUSIC);
     utimesSync(file, CHANGED, CHANGED);
   }
-  writeFileSync(join(root, "start.tune"), HEAD + MUSIC);
-  linkSync(join(root, ODD_TUNES.linked), join(root, "second name.tune"));
+  const start = join(WORK_ROOT, "tune-start");
+  mkdirSync(start);
+  writeFileSync(join(start, "start.tune"), HEAD + MUSIC);
+  linkSync(join(root, ODD_TUNES.linked), join(start, "second name.tune"));
 }
 
 function changesOf({ at, names, album }: Tune): readonly object[] {

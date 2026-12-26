@@ -187,17 +187,11 @@ function rowsOf({ files, label }: Part): readonly PlanRow[] {
 
 /** Whether a row belongs to what the filter asks for. */
 export function isPlanRowIn(plan: PlanDto, row: PlanRow, filter: PlanFilterId): boolean {
-  switch (filter) {
-    case "differs":
-      return row.differing.length > 0;
-    case "links":
-    case "takesFrom":
-    case "keepsTime":
-    case "silent":
-      return row.notices.includes(filter) || row.group?.notices.includes(filter) === true;
-    default:
-      return kindOf(plan.operations[row.index]) === filter;
-  }
+  if (filter === "differs") return row.differing.length > 0;
+  return (
+    [...row.notices, ...(row.group?.notices ?? [])].some((notice) => notice === filter) ||
+    kindOf(plan.operations[row.index]) === filter
+  );
 }
 
 const kindOf = (operation: OperationDto | undefined) =>

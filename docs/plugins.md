@@ -533,13 +533,13 @@ operation can be deselected) and runs it as a job.
 of a song. Your plugin still writes nothing: it says what the whole new file is, as pieces, and fdash makes it, compares it and puts it in
 the place of the old one.
 
-| Field      | Content                                                                                                     |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `path`     | the file; no link, and no file in an archive                                                                |
-| `expected` | `size`, `mtimeMs`, and `parts` (`offset`, `length`, `sha256`) of what you read                              |
-| `pieces`   | the new file in order: `old` (a range that stays), `new` (bytes), `zeros`, `file` (a range of another file) |
-| `changes`  | `{ label, before?, after? }` for the preview, in words for the user                                         |
-| `keepTime` | keep the modification time; a backup that compares size and time then misses the change, so say `false`     |
+| Field      | Content                                                                                                                                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`     | the file; no link, and no file in an archive                                                                                                                                                                     |
+| `expected` | `size`, `mtimeMs`, and `parts` (`offset`, `length`, `sha256`) of what you read                                                                                                                                   |
+| `pieces`   | the new file in order: `old` (a range that stays), `new` (bytes), `zeros`, `file` (a range of another file)                                                                                                      |
+| `changes`  | `{ label, before?, after? }` for the preview, in words for the user; give the same thing the same `label` in every file: what most files of a folder share is said once, and a file with another value is marked |
+| `keepTime` | keep the modification time; a backup that compares size and time then misses the change, so say `false`                                                                                                          |
 
 - `old` pieces go forward and never overlap. **Every byte that you drop must lie in one of `parts`**, so nothing goes that you did not read.
 - A plan carries at most 1 MiB of new bytes per file and 32 MiB in all. A larger picture comes as a `file` piece.

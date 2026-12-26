@@ -65,8 +65,8 @@ const tune = (name: string) => `Change /work/tunes/${name}`;
 async function openManyTunes(app: FdashApp): Promise<void> {
   writeManyTunes();
   await app.open();
-  await app.left.goTo("/work/tunes");
-  await app.left.expectFolder("tunes");
+  await app.left.goTo("/work/tune-start");
+  await app.left.expectFolder("tune-start");
   await app.left.click("start.tune");
   await app.left.list.press("Shift+F10");
   await app.menus.choose(FILE_MENU, MANY);

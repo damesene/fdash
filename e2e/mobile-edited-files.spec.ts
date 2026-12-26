@@ -44,8 +44,8 @@ test("the odd ones of 1,000 edited files are found on a phone", async ({ page })
   writeManyTunes();
   const app = new FdashApp(page);
   await app.openSingle();
-  await app.single.goTo("/work/tunes");
-  await app.single.expectFolder("tunes");
+  await app.single.goTo("/work/tune-start");
+  await app.single.expectFolder("tune-start");
   await app.single.longPressRow("start.tune");
   await app.single.action(MORE);
   await app.menus.choose(MORE, plan);

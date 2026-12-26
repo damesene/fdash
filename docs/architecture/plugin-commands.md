@@ -57,7 +57,8 @@ Part of the [architecture overview](../architecture.md).
   and icons, `fromPlugin`) and listed in the file menu and in More (`MenuState.pluginCommandIds`)
   while their `when` clause holds; `usePlugins` runs them and shows the plan preview (Run or
   Cancel; `usePlanPreview` keeps it open until the core took the plan, with the reason when it refuses; a lost answer closes it, as the job may exist; its
-  operations are a ui-kit `LongList`) and a task's report (`job.showReport`, a `DataTable` with Copy).
+  operations are a ui-kit `LongList` whose rows and filters are web-core `planRows` and `planFilters`: an edited file takes
+  one line, a folder says once what most of its files have in common, and counts lead to what needs a look) and a task's report (`job.showReport`, a `DataTable` with Copy).
 - **When clauses** (ADR-0025). The language (parser with positioned errors, total evaluator, the
   key names `WHEN_CONTEXT_KEYS`) is in `contracts/src/when/`, used by the discovery (a clause that
   does not parse fails the plugin; unknown keys are logged once per plugin) and by web-core, which

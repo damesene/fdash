@@ -19,7 +19,7 @@ it("CheckRow names its checkbox in full, describes it in short and opens its det
       details={{ label: "Details of a.mp3", open, onToggle, content: "All of it" }}
     />
   );
-  const { rerender } = render(row(false));
+  const { rerender, container } = render(row(false));
   const box = screen.getByRole("checkbox", { name: "Change /media/a.mp3" });
   const { ownerDocument } = box;
   const facts = (box.getAttribute("aria-describedby") ?? "").split(" ");
@@ -27,15 +27,16 @@ it("CheckRow names its checkbox in full, describes it in short and opens its det
     "Year: 1991",
     "Hard links",
   ]);
-  fireEvent.click(screen.getByText("a.mp3"));
+  expect(container.textContent).toBe("a.mp3Year: 1991Hard links");
+  fireEvent.click(box);
   expect(onCheckedChange.mock.calls).toEqual([[false]]);
   const arrow = screen.getByRole("button", { name: "Details of a.mp3" });
-  expect([arrow.getAttribute("aria-expanded"), screen.queryByText("All of it")]).toEqual(["false", null]);
+  expect(arrow.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(arrow);
   expect(onToggle).toHaveBeenCalledOnce();
   rerender(row(true));
   expect(arrow.getAttribute("aria-expanded")).toBe("true");
-  expect(screen.getByText("All of it")).toBeDefined();
+  expect(container.textContent).toBe("a.mp3Year: 1991Hard linksAll of it");
 });
 
 it("FilterChips says which one is in force and reports the chosen one", () => {

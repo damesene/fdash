@@ -42,7 +42,8 @@ export function CheckRow({ label, text, checked, onCheckedChange, disabled, ...r
   ].filter((part) => part !== undefined);
   return (
     <div className="rounded-sm hover:bg-hover-bg">
-      <div className="flex min-w-0 items-center gap-2">
+      {/* The finger-sized target of the arrow stays inside the row. */}
+      <div className="flex min-w-0 items-center gap-2 coarse:pr-1.5">
         <label className="flex min-h-control min-w-0 flex-1 items-center gap-2 coarse:min-h-hit">
           <input
             type="checkbox"

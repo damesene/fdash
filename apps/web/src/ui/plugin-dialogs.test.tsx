@@ -113,19 +113,20 @@ describe("plan preview", () => {
     expect(within(dialog).getByRole("heading", { name: "/media" })).toBeDefined();
     expect(said(plain)).toContain("Title: Old → New · Year: (none) → 1999, in 2 files");
     expect(said(linked)).toBe("Hard linksBytes of another fileTime kept");
-    const details = (name: string) => {
+    const details = (name: string, at: number) => {
+      const text = () => within(dialog).getAllByRole("listitem")[at]?.textContent ?? "";
       const item = within(dialog).getByRole("button", { name: `Details of ${name}` });
       expect(item.getAttribute("aria-expanded")).toBe("false");
-      const before = item.closest("[role=listitem]")?.textContent ?? "";
+      const before = text();
       fireEvent.click(item);
       expect(item.getAttribute("aria-expanded")).toBe("true");
-      return item.closest("[role=listitem]")?.textContent?.slice(before.length);
+      return text().slice(before.length);
     };
-    expect(details("a.mp3")).toBe(
+    expect(details("a.mp3", 0)).toBe(
       "The plugin says it changes:Title: Old → NewYear: (none) → 1999" +
         "Size: 100 B → 110 B. 110 B to write, 20 B of it from the plugin.",
     );
-    const linkedDetails = details("b.mp3");
+    const linkedDetails = details("b.mp3", 1);
     expect(linkedDetails).toContain("Also takes bytes from /backup/cover.jpg");
     expect(linkedDetails).toContain("This file has 2 names (hard links).");
     expect(linkedDetails).toContain("The modification time stays");

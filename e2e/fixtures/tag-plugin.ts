@@ -110,7 +110,7 @@ export default {
         activate() {},
         deactivate() {},
       },
-      commands: { invoke: (id) => ({ tag: "submitPlan", val: plans[id] }) },
+      commands: { invoke: (_call, { commandId }) => ({ tag: "submitPlan", val: plans[commandId] }) },
     };
   },
 };

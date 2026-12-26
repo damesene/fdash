@@ -98,7 +98,7 @@ export class PluginDialogs {
   /** What a folder's files have in common, said above them; `folder` is the text of its heading. */
   async expectInCommon(title: string, folder: string, texts: readonly string[]): Promise<void> {
     const heading = this.#page.getByRole("heading", { name: folder, exact: true });
-    const row = this.plan(title).getByRole("listitem").filter({ has: heading }).first();
+    const row = this.plan(title).getByRole("listitem").filter({ has: heading });
     for (const text of texts) await expect(row).toContainText(text);
   }
 
