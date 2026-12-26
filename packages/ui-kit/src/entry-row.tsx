@@ -53,7 +53,7 @@ export function EntryRow({ label, open, state, detail, tag, description, ...row 
     </span>
   );
   const texts = (
-    <div className="relative -ml-1.5 flex h-full min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-sm px-1.5 leading-normal has-[button:hover]:bg-hover-bg">
+    <div className="relative -ml-1.5 flex h-full min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-sm px-1.5 leading-normal fine:has-[button:hover]:bg-hover-bg">
       <span className={cn("flex min-w-0 items-center gap-1.5", row.dimmed === true && "text-muted-fg")}>
         {open === undefined ? (
           name
