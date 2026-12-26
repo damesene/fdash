@@ -44,18 +44,13 @@ export function useListPlace(options: {
   const content = place?.content ?? "";
   /** The place to return to once the rows are there. */
   const awaited = useRef<ListPlace | undefined>(undefined);
-  /** The place as last drawn: when the list goes away, its element may have changed already. */
-  const last = useRef<ListPlace | undefined>(undefined);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `viewport` is a ref; only another list counts.
   useLayoutEffect(() => {
-    if (id === undefined || places === undefined) return undefined;
+    if (id === undefined || places === undefined) return;
     awaited.current = places.get(id);
     const element = viewport.current;
     if (element !== null && awaited.current === undefined) element.scrollTop = 0;
-    return () => {
-      if (last.current !== undefined) places.set(id, last.current);
-    };
   }, [id, places]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `viewport` is a ref; `id` is another list, whose cursor may have the same index.
@@ -74,9 +69,10 @@ export function useListPlace(options: {
     onScrolled(element.scrollTop);
   }, [id, content, loaded, cursorIndex, height, rowHeight, onScrolled]);
 
+  // Every time it is drawn: when the list goes away, its element may have changed already.
   useLayoutEffect(() => {
     const element = viewport.current;
-    if (element === null) return;
-    last.current = awaited.current ?? { content, row: element.scrollTop / rowHeight, cursorIndex };
+    if (element === null || id === undefined) return;
+    places?.set(id, awaited.current ?? { content, row: element.scrollTop / rowHeight, cursorIndex });
   });
 }

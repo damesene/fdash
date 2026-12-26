@@ -1,6 +1,7 @@
 import type { AppToDetached, DetachedTab, DetachedToApp } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { DetachedTabWindow, OWNER_LIMIT_MS, TAB_LIMIT_MS } from "./detached-tab-window.ts";
+import { NO_LUGGAGE } from "./tab-carrier.ts";
 
 const TAB: DetachedTab = { kind: "viewer", dataVersion: 2, data: "here" };
 
@@ -45,8 +46,8 @@ describe("DetachedTabWindow", () => {
   it("asks for its tab and shows it once", () => {
     const { posted, seen, say, pass } = open();
     expect(posted).toEqual(["ready"]);
-    say({ type: "tab", windowId: "w1", tab: TAB });
-    say({ type: "tab", windowId: "w1", tab: TAB });
+    say({ type: "tab", windowId: "w1", tab: TAB, luggage: NO_LUGGAGE });
+    say({ type: "tab", windowId: "w1", tab: TAB, luggage: NO_LUGGAGE });
     expect([seen, pass()]).toEqual([["here"], undefined]);
   });
 
@@ -55,19 +56,25 @@ describe("DetachedTabWindow", () => {
     expect([pass(), pass(), seen]).toEqual([OWNER_LIMIT_MS, TAB_LIMIT_MS, ["empty", "closed"]]);
   });
 
+  it("waits longer for a tab whose plugin still answers", () => {
+    const { seen, say, pass } = open();
+    say({ type: "soon", windowId: "w1" });
+    expect([pass(), seen]).toEqual([TAB_LIMIT_MS, ["empty"]]);
+  });
+
   it("still takes a tab that comes late", () => {
     const { seen, say, pass } = open();
     pass();
-    say({ type: "tab", windowId: "w1", tab: TAB });
+    say({ type: "tab", windowId: "w1", tab: TAB, luggage: NO_LUGGAGE });
     expect([pass(), seen]).toEqual([undefined, ["empty", "here"]]);
   });
 
   it("closes at the word of a new app's window only when its own is gone", () => {
     const { posted, seen, say, pass } = open();
-    say({ type: "tab", windowId: "w1", tab: TAB });
+    say({ type: "tab", windowId: "w1", tab: TAB, luggage: NO_LUGGAGE });
     say({ type: "close", windowId: "w1" });
     expect(posted).toEqual(["ready", "ready"]);
-    say({ type: "tab", windowId: "w1", tab: TAB });
+    say({ type: "tab", windowId: "w1", tab: TAB, luggage: NO_LUGGAGE });
     expect([pass(), seen]).toEqual([undefined, ["here"]]);
     say({ type: "close", windowId: "w1" });
     expect([pass(), seen]).toEqual([OWNER_LIMIT_MS, ["here", "closed"]]);
@@ -75,11 +82,11 @@ describe("DetachedTabWindow", () => {
 
   it("says why the tab did not go back", () => {
     const { window, seen, say, pass } = open();
-    say({ type: "tab", windowId: "w1", tab: TAB });
-    window.attach(TAB);
+    say({ type: "tab", windowId: "w1", tab: TAB, luggage: NO_LUGGAGE });
+    window.attach(TAB, NO_LUGGAGE);
     say({ type: "full", windowId: "w1" });
     expect(pass()).toBeUndefined();
-    window.attach(TAB);
+    window.attach(TAB, NO_LUGGAGE);
     pass();
     expect(seen).toEqual(["here", "full", "alone"]);
   });

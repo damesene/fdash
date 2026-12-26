@@ -132,6 +132,7 @@ export type {
   RecordStrings,
 } from "./record-types.ts";
 export { type RowThumbnailImage, thumbnailLeading } from "./row-thumbnail.tsx";
+export { useScrollPlace } from "./scroll-place.ts";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { SegmentedChoice, type SegmentedChoiceProps, type SegmentedOption } from "./segmented-choice.tsx";
 export { SettingNote, type SettingNoteText } from "./setting-note.tsx";

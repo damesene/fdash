@@ -1,5 +1,6 @@
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
+import { NO_LUGGAGE } from "../../windows/tab-carrier.ts";
 import { tabForWindow, workspaceTabsOwner } from "../../windows/workspace-tabs-owner.ts";
 import { mountsInUse } from "../../workspace/mounts.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
@@ -154,6 +155,7 @@ describe("tabs in windows of their own", () => {
   it("take what their window shows and keep the tab they were opened from", () => {
     const other = { rootId: "media", segments: ["b.txt"] };
     let state = detached;
+    const received: string[] = [];
     const owner = workspaceTabsOwner({
       context: () => ({
         workspace: state,
@@ -164,6 +166,8 @@ describe("tabs in windows of their own", () => {
         tabDefaults: defaults,
       }),
       stayed: () => undefined,
+      carrier: { receive: (tabId) => void received.push(tabId) },
+      jobsElsewhere: () => undefined,
     });
     const shown = withViewer({ viewerId: "text.text", path: other, opener: null, state: { line: 3 } });
     owner.changed("w", tabForWindow(shown));
@@ -176,7 +180,8 @@ describe("tabs in windows of their own", () => {
       opener: "l1",
       state: { line: 3 },
     });
-    expect(owner.attach("w", tabForWindow(shown))).toBe(true);
+    expect(owner.attach("w", tabForWindow(shown), NO_LUGGAGE)).toBe(true);
+    expect(received).toEqual([entry?.tab.id]);
     expect(ids(state)).toEqual(ids(start));
   });
 

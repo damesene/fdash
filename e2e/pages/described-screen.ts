@@ -150,6 +150,20 @@ export class DescribedScreen {
     await expect(this.table(table).getByRole("img", { name: reason })).toBeVisible();
   }
 
+  /** Its plugin is gone, and the tab says so in place of the screen. */
+  async expectMissing(): Promise<void> {
+    const region = this.#page.getByRole("region", { name: this.#name, exact: true });
+    await expect(region).toContainText("This page cannot be shown");
+    await expect(this.root).toBeHidden();
+  }
+
+  /** The plugin refused what a field holds, and the reason stands at it. */
+  async expectRefused(name: string, value: string, reason: string): Promise<void> {
+    const field = this.root.getByRole("textbox", { name, exact: true });
+    await expect(field).toHaveValue(value);
+    await expect(field).toHaveAccessibleDescription(reason);
+  }
+
   async typeInDetails(title: string, field: string, value: string): Promise<void> {
     await this.details(title).getByLabel(field, { exact: true }).fill(value);
   }

@@ -9,7 +9,8 @@ import {
   placeOfEdit,
   textInCell,
 } from "./cell-edit.ts";
-import type { ScreenSession, ScreenView, UserAction } from "./screen-session.ts";
+import type { ScreenSession } from "./screen-session.ts";
+import type { ScreenView } from "./screen-view.ts";
 import {
   afterEdit,
   canEdit,
@@ -22,6 +23,7 @@ import {
 } from "./table-keys.ts";
 import type { TableRoom } from "./table-room.ts";
 import { linesPasted, pastedCells, rowClick } from "./table-selection.ts";
+import type { UserAction } from "./user-action.ts";
 
 /** What the hands work on, as it is now. */
 export interface TableAround {

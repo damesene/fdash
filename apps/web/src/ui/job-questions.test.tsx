@@ -87,6 +87,7 @@ function Harness({
       />
       <JobQuestions
         jobs={jobs}
+        elsewhere={new Set()}
         loaded
         roots={[]}
         formats={createFormatters(DEFAULT_SETTINGS)}

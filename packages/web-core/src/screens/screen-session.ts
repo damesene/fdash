@@ -1,4 +1,5 @@
-import type { ScreenCall, ScreenMessage, ScreenUpdate, ScreenUserMessage } from "@fdash-app/contracts";
+import type { CarriedScreen, ScreenCall, ScreenMessage, ScreenUpdate } from "@fdash-app/contracts";
+import { carriedText, type Left } from "./carried.ts";
 import {
   elementOf,
   follows,
@@ -9,12 +10,13 @@ import {
   withUpdate,
 } from "./description.ts";
 import { type ClosedDialogs, stillClosed, unaskedDialogs, withoutClosed } from "./dialogs.ts";
-import type { Draft, DraftValue, ScreenCellPlace } from "./drafts.ts";
+import type { DraftValue, ScreenCellPlace } from "./drafts.ts";
 import { EnteredField } from "./entered-field.ts";
 import { detailsPlaces } from "./field-places.ts";
-import { type ScreenNews, type ScreenNotice, withNews } from "./notices.ts";
+import { type ScreenNews, withNews } from "./notices.ts";
 import type { Unnumbered } from "./outbox.ts";
 import { Pastes, pastedText } from "./pastes.ts";
+import { NOTHING_SHOWN, type ScreenView } from "./screen-view.ts";
 import { SessionBefore } from "./session-before.ts";
 import {
   type Ahead,
@@ -25,37 +27,16 @@ import {
   textOf,
 } from "./steps-ahead.ts";
 import { structureProblem } from "./structure.ts";
-import type { TableView } from "./table-view.ts";
 import { TablesTold } from "./tables-told.ts";
 import type { TypedAt } from "./typed-ahead.ts";
 import { TypedTexts } from "./typed-texts.ts";
 import { type GoneTo, isRowGoneTo, type Unstored } from "./unstored.ts";
-
-/** What a user interface draws. A new object for every change, so a drawing may compare. */
-export interface ScreenView {
-  readonly screen: ScreenDescription;
-  /** By the id of a field, or by `cellKey`: what stands there instead of the plugin's value. */
-  readonly drafts: ReadonlyMap<string, Draft>;
-  readonly tables: ReadonlyMap<string, TableView>;
-  /** Sections the user folded or opened. */
-  readonly folded: ReadonlyMap<string, boolean>;
-  /** What fdash itself has to tell, above the screen. */
-  readonly notices: readonly ScreenNotice[];
-  /** Dialogs that came by themselves: they must not take a key that was meant for something else. */
-  readonly unasked: ReadonlySet<string>;
-}
+import type { UserAction } from "./user-action.ts";
 
 /** What an update asks of fdash, or why the screen it describes cannot be drawn. */
 export type UpdateResult =
   | { readonly ok: true; readonly calls: readonly ScreenCall[] }
   | { readonly ok: false; readonly problem: string };
-
-type Without<M, K extends PropertyKey> = M extends unknown ? Omit<M, K> : never;
-/** What the user did, without the numbers that the session adds. */
-export type UserAction = Exclude<
-  Without<ScreenUserMessage, "n" | "seen">,
-  { readonly type: "change" | "edit" | "cursor" }
->;
 
 /**
  * The state of one opened screen on the side of the user interface, without any drawing (ADR-0050): takes the updates
@@ -67,21 +48,14 @@ export type UserAction = Exclude<
 export class ScreenSession {
   readonly #say: (message: Unnumbered) => number;
   readonly #onChange: () => void;
-  #view: ScreenView = {
-    screen: NOTHING_DESCRIBED,
-    drafts: new Map(),
-    tables: new Map(),
-    folded: new Map(),
-    notices: [],
-    unasked: new Set(),
-  };
+  #view: ScreenView;
   /** As the plugin described it, with the dialogs the user closed. */
   #described: ScreenDescription = NOTHING_DESCRIBED;
-  #closed: ClosedDialogs = new Map();
+  #closed: ClosedDialogs;
   /** The last message, the last one the plugin has answered, the last press, and the last step that may lead to another record. */
-  #said = 0;
+  #said: number;
   #answers = 0;
-  #pressed = 0;
+  #pressed: number;
   #steppedAt = 0;
   #notices = 0;
   readonly #texts: TypedTexts;
@@ -92,15 +66,20 @@ export class ScreenSession {
   readonly #pastes = new Pastes();
   #isRepeating = false;
 
-  /** `say` sends a message and answers its number. */
-  constructor(say: (message: Unnumbered) => number, onChange: () => void) {
+  /** `say` sends a message and answers its number. `carried`: the session as the window left it that had it before. */
+  constructor(say: (message: Unnumbered) => number, onChange: () => void, carried?: CarriedScreen) {
+    const { said = 0, pressed = 0, closed = [], folded = [], tables } = carried ?? {};
+    this.#said = said;
+    this.#pressed = pressed;
+    this.#closed = new Map(closed.map(({ id, n }) => [id, n]));
+    this.#view = { ...NOTHING_SHOWN, folded: new Map(folded.map(({ id, isFolded }) => [id, isFolded])) };
     this.#say = (message) => {
       this.#said = say(message);
       return this.#said;
     };
     this.#onChange = onChange;
     this.#texts = new TypedTexts(this.#say, (news) => this.#note(news));
-    this.#tables = new TablesTold({ step: (message) => this.#sayStep(message), rows: this.#say });
+    this.#tables = new TablesTold({ step: (message) => this.#sayStep(message), rows: this.#say }, tables);
     this.#before = new SessionBefore(this.#texts, {
       note: (news) => this.#note(news),
       drop: (n) => this.#drop(n),
@@ -148,7 +127,7 @@ export class ScreenSession {
       ...this.#view,
       screen: withoutClosed(screen, this.#closed),
       tables: this.#tables.views,
-      folded: kept(this.#view.folded, screen, before),
+      folded: before.version === 0 ? this.#view.folded : kept(this.#view.folded, screen, before),
       unasked: unaskedDialogs(this.#view.unasked, before, screen, isAnswer),
     };
     this.#texts.answered(answers, before, this.#view.screen);
@@ -167,7 +146,7 @@ export class ScreenSession {
   }
 
   /** Takes over what was typed in the session before this one, whose plugin did not answer it. Comes before the first update. */
-  goOnFrom(before: ScreenSession): void {
+  goOnFrom(before: Left): void {
     const { notices } = before.view;
     this.#notices = notices.at(-1)?.n ?? 0;
     this.#view = { ...this.#view, notices };
@@ -178,6 +157,21 @@ export class ScreenSession {
   unstored(): readonly Unstored[] {
     const { screen } = this.#view;
     return [...this.#texts.unstored(screen), ...this.#ahead.unstored(), ...this.#pastes.unstored(screen)];
+  }
+
+  /** For the window that goes on with this session, which is settled. `said`: the number of the last message. */
+  carried(session: string, said: number): CarriedScreen {
+    const { folded, notices } = this.#view;
+    return {
+      session,
+      said,
+      pressed: this.#pressed,
+      closed: [...this.#closed].map(([id, n]) => ({ id, n })),
+      folded: [...folded].map(([id, isFolded]) => ({ id, isFolded })),
+      tables: this.#tables.carried(),
+      texts: this.unstored().map(carriedText),
+      notices: [...notices],
+    };
   }
 
   /** Says what is kept back, as no answer can be waited for any more. */

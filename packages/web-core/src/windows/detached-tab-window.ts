@@ -1,4 +1,4 @@
-import type { AppToDetached, DetachedTab } from "@fdash-app/contracts";
+import type { AppToDetached, CarriedJob, DetachedTab, TabLuggage } from "@fdash-app/contracts";
 import type { WindowOwnerLink } from "../ports/window-host.ts";
 
 /** How long an app's window that is there may take to answer. */
@@ -18,7 +18,7 @@ export type DetachedNotice =
 export interface DetachedTabWindowDeps {
   readonly link: WindowOwnerLink;
   /** The tab to show; once per load of the window. */
-  readonly show: (tab: DetachedTab) => void;
+  readonly show: (tab: DetachedTab, luggage: TabLuggage) => void;
   readonly notice: (notice: DetachedNotice) => void;
   /** Runs `action` after `delayMs`; the returned function cancels it. */
   readonly later: (action: () => void, delayMs: number) => () => void;
@@ -37,10 +37,7 @@ export class DetachedTabWindow {
     const { link, later } = deps;
     this.#stop = link.onMessage((message) => this.#receive(message));
     // Without an answer there is no tab for it: a window the browser restored, or an address kept by hand.
-    this.#cancelWait = later(() => {
-      deps.notice("empty");
-      this.#cancelWait = later(() => link.close(), TAB_LIMIT_MS);
-    }, OWNER_LIMIT_MS);
+    this.#cancelWait = later(() => this.#isEmpty(), OWNER_LIMIT_MS);
     link.post({ type: "ready", windowId: link.windowId });
   }
 
@@ -55,11 +52,17 @@ export class DetachedTabWindow {
     link.post({ type: "changed", windowId: link.windowId, tab });
   }
 
+  /** The jobs that belong to this window, all of them. */
+  jobs(jobs: readonly CarriedJob[]): void {
+    const { link } = this.#deps;
+    link.post({ type: "jobs", windowId: link.windowId, jobs: [...jobs] });
+  }
+
   /** Asks the app's window to take the tab; it then closes this one. */
-  attach(tab: DetachedTab): void {
+  attach(tab: DetachedTab, luggage: TabLuggage): void {
     const { link, notice } = this.#deps;
     this.#wait(() => notice("alone"));
-    link.post({ type: "attach", windowId: link.windowId, tab });
+    link.post({ type: "attach", windowId: link.windowId, tab, luggage });
   }
 
   /** Closes the window, and its tab with it. */
@@ -74,13 +77,18 @@ export class DetachedTabWindow {
   }
 
   #receive(message: AppToDetached): void {
-    const { link, show, notice } = this.#deps;
+    const { link, show, notice, later } = this.#deps;
     switch (message.type) {
+      case "soon":
+        if (this.#shown) return;
+        this.#cancelWait();
+        this.#cancelWait = later(() => this.#isEmpty(), TAB_LIMIT_MS);
+        return;
       case "tab":
         this.#cancelWait();
         if (this.#shown) return;
         this.#shown = true;
-        show(message.tab);
+        show(message.tab, message.luggage);
         return;
       case "full":
         this.#cancelWait();
@@ -92,6 +100,12 @@ export class DetachedTabWindow {
         link.post({ type: "ready", windowId: link.windowId });
         return;
     }
+  }
+
+  #isEmpty(): void {
+    const { link, notice, later } = this.#deps;
+    notice("empty");
+    this.#cancelWait = later(() => link.close(), TAB_LIMIT_MS);
   }
 
   #wait(giveUp: () => void): void {

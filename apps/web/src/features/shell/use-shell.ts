@@ -3,13 +3,16 @@ import {
   backEndsSelection,
   clipboardDrafts,
   INITIAL_QUESTION_STATE,
+  jobsAskedHere,
   mouseSettings,
   nameCollator,
   type QuestionState,
   questionToAsk,
   shownTabId,
+  type TabCarrier,
+  TabJobs,
 } from "@fdash-app/web-core";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useModuleShell, useModules } from "../../modules/index.ts";
 import { shownSelectionSummary } from "../../ui/app-shell-parts.ts";
@@ -81,11 +84,14 @@ export function useShell(inputs: ShellInputs) {
   const dialogs = useShellDialogActions(notices.setNotice, platform);
   const homeFolder = settings.homeFolder ?? null;
   const post = notices.setNotice;
-  const detached = useDetachedWindows({ t, windows, store, platform, tabDefaults, homeFolder, post });
+  const [tabJobs] = useState(() => new TabJobs());
+  const carrier = useRef<TabCarrier | null>(null);
+  const windowsDeps = { t, windows, store, platform, tabDefaults, homeFolder, post, carrier };
+  const { jobsElsewhere, ...detached } = useDetachedWindows(windowsDeps);
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
     shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info, modules }) ||
-    questionToAsk(jobs, questions) !== undefined;
+    questionToAsk(jobsAskedHere(jobs, jobsElsewhere, questions), questions) !== undefined;
   const { files, inlineEditor } = useFiles(platform, notices.fileEvents, otherDialogOpen, store, views);
   const shell = useShellContext({
     t,
@@ -119,6 +125,7 @@ export function useShell(inputs: ShellInputs) {
       openSortMenu: () => menus.setMenu({ kind: "sort" }),
       ...detached,
     },
+    onJobStarted: useCallback((jobId, taskId) => tabJobs.jobStarted(jobId, taskId), [tabJobs]),
     beforeRun: signals.clearMessages,
     input: shape.input,
   });
@@ -189,6 +196,9 @@ export function useShell(inputs: ShellInputs) {
     menus,
     questions,
     setQuestions,
+    jobsElsewhere,
+    tabJobs,
+    carrier,
     hasDraft,
     formatters,
     actionBar,

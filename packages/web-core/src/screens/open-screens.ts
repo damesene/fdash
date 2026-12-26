@@ -1,6 +1,7 @@
-import type { JobDto, ScreenMessage } from "@fdash-app/contracts";
+import type { CarriedScreen, JobDto, ScreenMessage } from "@fdash-app/contracts";
 import { frameJobs } from "../plugins/frame-jobs.ts";
 import type { ScreenOption } from "../plugins/viewers.ts";
+import type { HandedOver } from "./leaving.ts";
 import type { ScreenClient } from "./screen-client.ts";
 
 /** A tab that shows a described screen. */
@@ -27,6 +28,8 @@ export class OpenScreens {
   #clients: ReadonlyMap<string, { readonly screen: ScreenOption; readonly client: ScreenClient }> = new Map();
   /** Those of closed tabs, as long as something typed in them waits for its answer. */
   #closing: readonly ScreenClient[] = [];
+  /** Screens that came from another window and are not drawn here yet, by their tabs. */
+  readonly #received = new Map<string, CarriedScreen>();
   #jobs: readonly JobDto[] = [];
   #preview: ScreenPreview | null = null;
 
@@ -56,7 +59,8 @@ export class OpenScreens {
       const client = this.#open(tab);
       kept.set(tab.tabId, { screen: tab.screen, client });
       client.jobsChanged(frameJobs(this.#jobs, tab.screen.pluginId));
-      client.start();
+      client.start(this.#received.get(tab.tabId));
+      this.#received.delete(tab.tabId);
     }
     const isSame =
       kept.size === this.#clients.size &&
@@ -64,6 +68,29 @@ export class OpenScreens {
     if (isSame) return;
     this.#clients = kept;
     for (const listener of this.#listeners) listener();
+  }
+
+  /** Stops the screen of a tab for another window ({@link ScreenClient.handOver}). */
+  async handOver(tabId: string, leaveFields: () => void): Promise<HandedOver | undefined> {
+    const client = this.clientOf(tabId);
+    return client === undefined ? {} : client.handOver(leaveFields);
+  }
+
+  /** The other window did not take it. */
+  stay(tabId: string): void {
+    this.clientOf(tabId)?.stay();
+  }
+
+  /** The other window has it. */
+  release(tabId: string): void {
+    this.clientOf(tabId)?.release();
+    const others = [...this.#clients].filter(([id]) => id !== tabId);
+    this.#clients = new Map(others);
+  }
+
+  /** A tab that comes from another window goes on with its screen once it is shown. */
+  receive(tabId: string, screen: CarriedScreen): void {
+    this.#received.set(tabId, screen);
   }
 
   /** The list of jobs came again. */

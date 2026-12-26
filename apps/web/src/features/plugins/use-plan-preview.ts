@@ -34,7 +34,11 @@ function refusalText(t: TFunction, error: CoreClientError): string {
  * changed since: submitting the plan again answers that job (ADR-0017). So the preview closes and the user is
  * told to look at the jobs. A preview that is open is never replaced: what is under the pointer stays.
  */
-export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
+export function usePlanPreview(
+  t: TFunction,
+  setNotice: PostMessage,
+  onJobStarted: (jobId: string, taskId?: string) => void,
+) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<ShownPlan | null>(null);
@@ -86,12 +90,13 @@ export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
           return setNotice(t("plugins.planUnknown", { title: plan.title, reason }), "error");
         }
         answered();
+        onJobStarted(result.value.id, pageTaskId);
         rememberStarted(queryClient, result.value, () =>
           setNotice(t("plugins.planSubmitted", { title: plan.title })),
         );
       });
     },
-    [client, preview, put, queryClient, setNotice, t],
+    [client, onJobStarted, preview, put, queryClient, setNotice, t],
   );
 
   return {

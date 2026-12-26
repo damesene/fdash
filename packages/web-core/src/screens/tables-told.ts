@@ -1,3 +1,4 @@
+import type { CarriedTable } from "@fdash-app/contracts";
 import { elementOf, type RowWindow, type ScreenDescription } from "./description.ts";
 import { Latest } from "./latest.ts";
 import type { Unnumbered } from "./outbox.ts";
@@ -17,21 +18,39 @@ export interface TablesSay {
 /** What the plugin knows of the tables of a screen: where their cursors stand, and which rows are in view. */
 export class TablesTold {
   readonly #say: TablesSay;
-  #views: ReadonlyMap<string, TableView> = new Map();
+  #views: ReadonlyMap<string, TableView>;
   readonly #cursors = new Latest<string>();
   /** Tables whose cursor stands on a row that the plugin does not know of: the row was not known yet, or came under it by itself. */
   readonly #ahead = new Set<string>();
   /** How many moves of a cursor wait for their turn. */
   readonly #untold = new Map<string, number>();
   readonly #windows = new Latest<Window>();
-  readonly #asked = new Map<string, RowWindow>();
+  readonly #asked: Map<string, RowWindow>;
 
-  constructor(say: TablesSay) {
+  /** `carried`: the tables as the window left them that had this session before. */
+  constructor(say: TablesSay, carried: readonly CarriedTable[] = []) {
     this.#say = say;
+    this.#views = new Map(carried.map(({ id, at, row, isTall }) => [id, { cursor: { at, row }, isTall }]));
+    this.#asked = new Map(carried.flatMap(({ id, asked }) => (asked === undefined ? [] : [[id, asked]])));
   }
 
   get views(): ReadonlyMap<string, TableView> {
     return this.#views;
+  }
+
+  /** For the window that goes on with this session. */
+  carried(): CarriedTable[] {
+    return [...this.#views].map(([id, { cursor, isTall }]) => {
+      const { at, row } = cursor;
+      const asked = this.#asked.get(id);
+      return {
+        id,
+        at,
+        isTall,
+        ...(row === undefined ? {} : { row }),
+        ...(asked === undefined ? {} : { asked }),
+      };
+    });
   }
 
   /** The rows that were asked for last, by their table. */
@@ -55,10 +74,12 @@ export class TablesTold {
       const table = elementOf(screen, id, "table");
       if (table === undefined) continue;
       const isAhead = this.#untold.has(id) || this.#ahead.has(id) || this.#cursors.isAhead(id, answers);
-      const old = elementOf(before, id, "table");
+      const known = this.#views.get(id);
+      // Before the first drawing only the window before this one can have known it: it is still the same table.
+      const old = before.version === 0 && known !== undefined ? table : elementOf(before, id, "table");
       // A table that comes back begins at its top, for the plugin too.
       if (old === undefined) this.#forget(id);
-      const view = old === undefined ? NEW_TABLE : (this.#views.get(id) ?? NEW_TABLE);
+      const view = old === undefined ? NEW_TABLE : (known ?? NEW_TABLE);
       const next = tableAfter(view, table, old, rows, !isAhead);
       views.set(id, next);
       if (table.rowCount === 0) this.#ahead.delete(id);

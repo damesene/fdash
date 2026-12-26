@@ -27,6 +27,7 @@ import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { downloadFile, mountFile } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
+import type { PluginOutcomeDeps } from "../plugins/use-plugin-outcomes.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import { useRestartActions, useRestartState } from "../system/use-restart.ts";
 import { useViewers } from "../viewers/use-viewers.ts";
@@ -65,6 +66,7 @@ export interface ShellContextDeps extends Omit<JobContextDeps, "plugins"> {
   readonly beforeRun: () => void;
   /** The input `decideInput` decided: commands read it, plugin commands are told it (`pointer`). */
   readonly input: InputMode;
+  readonly onJobStarted: PluginOutcomeDeps["onJobStarted"];
 }
 
 /**
@@ -130,6 +132,7 @@ export function useShellContext(deps: ShellContextDeps) {
     setNotice: deps.status.post,
     openFolder: openFolderHere,
     pointer: deps.input,
+    onJobStarted: deps.onJobStarted,
   });
   const viewers = useViewers({
     t,

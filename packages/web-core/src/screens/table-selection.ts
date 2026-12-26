@@ -1,6 +1,6 @@
 import { SCREEN_LIMITS, type ScreenColumn, type ScreenRow } from "@fdash-app/contracts";
 import type { InputMode } from "../layout/layout-policy.ts";
-import type { UserAction } from "./screen-session.ts";
+import type { UserAction } from "./user-action.ts";
 
 /** What a click on a row does besides moving the cursor there. `only`: the row, or the group of a heading, and nothing else. */
 export type RowClick = "nothing" | "only" | "toggle" | "range";

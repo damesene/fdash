@@ -104,5 +104,5 @@ renderer (apps/web build, sandboxed, context isolation)
   app's own `CoreProcess` and the real executable under plain Node, and an end-to-end test driving Electron
   (`e2e/electron`, `pnpm test:e2e:desktop`, docs/testing.md "Desktop app"). Measurements:
   `tooling/startup/measure-desktop.mjs`, results in docs/progress/m6-performance.md "Desktop".
-- **Viewers in windows of their own** (ADR-0038) work as in a browser: [detached windows](detached-windows.md).
+- **Viewers and plugins in windows of their own** (ADR-0038) work as in a browser: [detached windows](detached-windows.md).
 - **Not yet.** Auto-update, signing with a developer identity and the other Electron fuses (M6-28).

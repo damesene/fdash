@@ -37,6 +37,7 @@ export {
   INITIAL_QUESTION_STATE,
   jobEndings,
   jobStatuses,
+  jobsAskedHere,
   type QuestionState,
   questionToAsk,
 } from "./job-questions.ts";
@@ -45,4 +46,5 @@ export { jobsBarAllItem, jobsBarItems } from "./jobs-bar.ts";
 export { type JobsPanelList, jobsPanelList } from "./jobs-panel-list.ts";
 export { listedJobs, type PageTaskStep, pageTaskStep } from "./page-tasks.ts";
 export { DISCARD_JOB_COMMAND, START_JOB_COMMAND, WAITING_JOB_COMMAND_IDS } from "./start-job.ts";
+export { TabJobs } from "./tab-jobs.ts";
 export { isWaitingJob, type WaitingJob, waitingJobs } from "./waiting-jobs.ts";

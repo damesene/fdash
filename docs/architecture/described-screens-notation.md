@@ -1078,7 +1078,9 @@ Nobody refuses a letter because the network or the plugin is slow.
    next session, once; if that field is not there, it is told.
 5. **Lost is only what has no place any more**: the plugin took the record or the field away, the row that the user went to is gone, or the core did not take the
    message. Then fdash says so with the text (`view.notices`, or a message of fdash when the tab is closed), and it stays there until it is put away.
-6. **Closing gives it away first.** A tab that closes ends its session only after the plugin has answered what was typed, or after ten seconds. A page that goes away
+6. **Another window gets it whole.** A tab moves to another window only when the plugin has answered everything, so no text is on its way. Those that the plugin
+   refused go along with their addresses, and the other window owns them. When the plugin does not answer within ten seconds, the tab stays.
+7. **Closing gives it away first.** A tab that closes ends its session only after the plugin has answered what was typed, or after ten seconds. A page that goes away
    sends what is left at once, and asks the user before it goes while a text still waits for its record or the core cannot be reached.
 
 **Known, and left so:** somebody who types on while a button such as "Done" or "Next" leads to another record is told what came before that record

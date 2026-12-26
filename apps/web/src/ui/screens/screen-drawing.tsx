@@ -13,6 +13,7 @@ import { type Drawing, DrawingProvider, type Press } from "./drawing.ts";
 import { ConfirmPress } from "./screen-buttons.tsx";
 import { ScreenNotices } from "./screen-notices.tsx";
 import { Blocks, ScreenDialog, ScreenFooter } from "./screen-parts.tsx";
+import { ScrolledParts } from "./scrolled-parts.tsx";
 import { SnippetFields } from "./snippet-fields.ts";
 
 const isTyping = (target: EventTarget) =>
@@ -79,10 +80,10 @@ export function ScreenDrawing(props: {
     <DrawingProvider value={drawing}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: it only hears what the parts inside leave over. */}
       <div className="contents" onKeyDown={onKeyDown}>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-3">
+        <ScrolledParts tabId={tabId} name="/main" blocks={blocks}>
           <ScreenNotices />
           <Blocks blocks={blocks} />
-        </div>
+        </ScrolledParts>
         {bar === undefined ? null : <ScreenFooter element={bar} />}
         {front === undefined ? null : <ScreenDialog key={front.id} element={front} />}
         {asked === null ? null : (
