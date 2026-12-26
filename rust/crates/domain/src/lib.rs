@@ -103,8 +103,8 @@ pub use rendition_size_policy::{
 pub use root::{Root, RootCapabilities};
 pub use semver::{SemanticVersion, VersionRange, satisfies_range};
 pub use step_intent::{
-    FolderAtSource, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep, StepIntent,
-    ended_outcome, is_same_item, looks_copied,
+    EditMarks, FolderAtSource, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep,
+    StepIntent, ended_outcome, is_same_item, looks_copied,
 };
 pub use upload_job::{
     MAX_UPLOAD_ITEMS, UploadConflictPolicy, UploadFileSpec, UploadInterruption, UploadRun,

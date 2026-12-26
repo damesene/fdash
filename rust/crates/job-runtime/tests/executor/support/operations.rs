@@ -83,6 +83,35 @@ pub(crate) fn edit_of(
     )
 }
 
+pub(crate) const TAGGED: &str = "TAG:a\0\0\0\0\0\0\0\0\0\0music";
+pub(crate) const MOVED: &str = "AB\0\0CD";
+
+/// Two edits that keep the time: of [`TAGGED`], whose tag grows into its padding, and of [`MOVED`], which only
+/// moves bytes and zeros. The size stays, and each new file still has the checked part of the old one.
+pub(crate) fn padded_edits(tagged: &str, moved: &str, mtime_ms: i64) -> [FileEdit; 2] {
+    let old = |offset, length| EditPiece::Old { offset, length };
+    let edit = |path, text: &str, (offset, dropped): (u64, &str), pieces, new: &str| {
+        let expected = ExpectedFile {
+            size: text.len() as u64,
+            mtime_ms,
+            parts: vec![part_of(offset, dropped)],
+        };
+        let content = FileContent::new(new.as_bytes());
+        FileEdit::new(test_path(path), expected, pieces, content, Vec::new(), true)
+    };
+    let longer = vec![
+        old(0, 4),
+        EditPiece::New { length: 3 },
+        old(4, 8),
+        old(15, 5),
+    ];
+    let zero_first = vec![EditPiece::Zeros { length: 1 }, old(0, 3), old(4, 2)];
+    [
+        edit(tagged, TAGGED, (12, "\0\0\0"), longer, "new"),
+        edit(moved, MOVED, (3, "\0"), zero_first, ""),
+    ]
+}
+
 pub(crate) fn part_of(offset: u64, bytes: &str) -> FilePart {
     FilePart {
         offset,

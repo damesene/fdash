@@ -22,7 +22,7 @@ pub(super) struct StepReports {
     outbox: Arc<Outbox>,
     /// Held while they are sent, so that the batches leave in the order of the steps.
     ended: Mutex<Vec<WorkerStep>>,
-    recorded: Replies<()>,
+    recorded: Replies<bool>,
 }
 
 impl StepReports {
@@ -58,12 +58,12 @@ impl StepReports {
         }
     }
 
-    /// Returns when the supervisor stored the steps, or once the job is cancelled, unless they are needed
+    /// Returns whether the supervisor stored the steps, false once the job is cancelled, unless they are needed
     /// all the same (`when_cancelled`). Ended steps go first:
     /// the new ones may undo what a resumed job would look for (a name used again).
-    pub(super) fn intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) {
+    pub(super) fn intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) -> bool {
         if steps.is_empty() {
-            return;
+            return true;
         }
         let send = |batch| {
             let mut ended = self.lock();
@@ -73,14 +73,15 @@ impl StepReports {
             self.outbox
                 .send(&WorkerToSupervisor::StepsIntended(message));
         };
-        let _recorded = match when_cancelled {
+        let recorded = match when_cancelled {
             WhenCancelled::GiveUp => self.recorded.ask(send),
             WhenCancelled::WaitOn => self.recorded.ask_despite_cancel(send),
         };
+        recorded.unwrap_or(false)
     }
 
-    pub(super) fn recorded(&self, batch: u64) {
-        self.recorded.answered(batch, ());
+    pub(super) fn recorded(&self, batch: u64, stored: bool) {
+        self.recorded.answered(batch, stored);
     }
 
     /// The job is cancelled: only what it records on its way out is still waited for.

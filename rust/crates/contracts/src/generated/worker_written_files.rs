@@ -4,6 +4,11 @@
 use crate::schema::{Bound, Field, Literal, NumberCheck, OtherFields, Pattern, Schema, TaggedOption, TextCheck};
 use super::common;
 
+/// `Sha256Schema`.
+pub type Sha256 = String;
+
+pub static SHA256_SCHEMA: Schema = Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] };
+
 /// `WorkerFileEditSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerFileEdit {
@@ -50,7 +55,7 @@ pub static WORKER_FILE_EDIT_EXPECTED_SCHEMA: Schema = Schema::Object { others: O
 pub struct WorkerFileEditExpectedPartsItem {
     pub offset: u64,
     pub length: u64,
-    pub sha256: String,
+    pub sha256: Sha256,
 }
 
 wire_object!(WorkerFileEditExpectedPartsItem = WORKER_FILE_EDIT_EXPECTED_PARTS_ITEM_SCHEMA, [], {
@@ -62,7 +67,7 @@ wire_object!(WorkerFileEditExpectedPartsItem = WORKER_FILE_EDIT_EXPECTED_PARTS_I
 pub static WORKER_FILE_EDIT_EXPECTED_PARTS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "offset", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "length", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
-    Field { name: "sha256", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "sha256", required: true, schema: &SHA256_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -148,7 +153,7 @@ pub static WORKER_FILE_EDIT_PIECES_ITEM_FILE_SCHEMA: Schema = Schema::Object { o
 pub struct WorkerFileEditPiecesItemFilePart {
     pub offset: u64,
     pub length: u64,
-    pub sha256: String,
+    pub sha256: Sha256,
 }
 
 wire_object!(WorkerFileEditPiecesItemFilePart = WORKER_FILE_EDIT_PIECES_ITEM_FILE_PART_SCHEMA, [], {
@@ -160,7 +165,7 @@ wire_object!(WorkerFileEditPiecesItemFilePart = WORKER_FILE_EDIT_PIECES_ITEM_FIL
 pub static WORKER_FILE_EDIT_PIECES_ITEM_FILE_PART_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "offset", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "length", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
-    Field { name: "sha256", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "sha256", required: true, schema: &SHA256_SCHEMA },
 ] };
 
 /// `WriteFileStreamSchema`.

@@ -11,7 +11,7 @@ use fdash_application::ports::{
 };
 use fdash_domain::{DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStep};
 use fdash_json::WireText;
-use rusqlite::{OptionalExtension as _, params};
+use rusqlite::{OptionalExtension as _, Transaction, params};
 
 use super::copied_steps::copy_steps_part;
 use super::database::{SqliteDatabase, SqliteError};
@@ -163,10 +163,15 @@ impl JobRepository for SqliteJobRepository {
         steps: &[IntendedStep],
     ) -> Result<(), DomainError> {
         let (job_id, steps) = (job_id.clone(), steps.to_vec());
-        let save = self
-            .database
-            .transaction(move |transaction| save_intents(transaction, &job_id, &steps));
-        save.await.map_err(unusable)
+        // Without its record, the new file of an edit may look like the old one, also after a power cut.
+        let must_last = steps.iter().any(|step| step.intent.edit.is_some());
+        let save = move |transaction: &Transaction<'_>| save_intents(transaction, &job_id, &steps);
+        if must_last {
+            self.database.lasting_transaction(save).await
+        } else {
+            self.database.transaction(save).await
+        }
+        .map_err(unusable)
     }
 
     /// Keyset paging over the `job_steps_recorded` index (F-07): `ref > after ORDER BY ref`, one row

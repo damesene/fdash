@@ -18,7 +18,7 @@ import {
 import { JobProgressSchema, JobQuestionSchema, JobResultSchema } from "../jobs.ts";
 import { PlanSchema } from "../plans.ts";
 import { CompiledPluginSchema } from "../plugins/runtime-envelope.ts";
-import { WorkerFileEditSchema, WriteFileStreamSchema } from "./worker-written-files.ts";
+import { Sha256Schema, WorkerFileEditSchema, WriteFileStreamSchema } from "./worker-written-files.ts";
 
 /**
  * Messages between the server (supervisor side) and a job worker process over their link.
@@ -67,20 +67,25 @@ function versionText(version: unknown): string {
  */
 export const RECORDED_STEPS_PAGE_SIZE = 1000;
 
+/** What an item looked like at one moment (domain `ItemMark`). */
+const ItemMarkSchema = z.object({
+  kind: z.enum(["file", "directory", "symlink", "other"]),
+  size: z.number().nonnegative().optional(),
+  mtimeMs: z.number(),
+  identity: z.string().optional(),
+  born: z.string().optional(),
+  bornUncertain: z.literal(true).optional(),
+});
+
 /** What a step was about to do, recorded before it began (domain `StepIntent`). */
 const StepIntentSchema = z.object({
-  source: z.object({
-    kind: z.enum(["file", "directory", "symlink", "other"]),
-    size: z.number().nonnegative().optional(),
-    mtimeMs: z.number(),
-    identity: z.string().optional(),
-    born: z.string().optional(),
-    bornUncertain: z.literal(true).optional(),
-  }),
+  source: ItemMarkSchema,
   lookalike: z.literal(true).optional(),
   emptied: z.literal(true).optional(),
   copied: z.literal(true).optional(),
   weak: z.literal(true).optional(),
+  /** Only of an edit (ADR-0049): the checksum of the whole new file, and the old one. */
+  edit: z.object({ result: Sha256Schema, old: ItemMarkSchema }).optional(),
 });
 
 /** What earlier attempts recorded about a step (domain `RecordedStep`). */
@@ -317,8 +322,15 @@ export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
     steps: z.array(WorkerRecordedStepSchema).max(RECORDED_STEPS_PAGE_SIZE),
     more: z.boolean(),
   }),
-  /** The steps of `stepsIntended { batch }` are stored: the worker may begin them. */
-  z.object({ type: z.literal("intentsRecorded"), batch: z.int().nonnegative() }),
+  /**
+   * The steps of `stepsIntended { batch }` are stored: the worker may begin them. `failed`: they could not be
+   * stored, and a step that a resumed job could not recognise without its record must not begin.
+   */
+  z.object({
+    type: z.literal("intentsRecorded"),
+    batch: z.int().nonnegative(),
+    failed: z.literal(true).optional(),
+  }),
   z.object({
     type: z.literal("answer"),
     questionId: z.string().min(1),

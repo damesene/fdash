@@ -238,9 +238,10 @@ impl ExecutionState<'_> {
         let old = replaced.and_then(|existing| self.open_replaced(existing));
         let renamed = if let Some(old) = old {
             let time = NewTime::At(file.mtime_ms);
-            self.replace_file(old, target, partial, time, |state, file| {
+            let made = self.make_new_version(old, partial, time, |state, file| {
                 write_all(state, file, content.as_bytes())
-            })
+            });
+            made.and_then(|new| self.put_new_version(new, target))
         } else {
             let written = make_temporary(&*provider, partial, || {
                 let mut data = BytesReader::new(content.to_vec());

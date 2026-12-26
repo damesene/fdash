@@ -16,7 +16,7 @@ use super::stop::{KILLED_GRACE, RESTART_GRACE};
 pub(super) enum Command {
     Cancel { reason: String },
     Answer(JobAnswer),
-    IntentsRecorded { batch: u64 },
+    IntentsRecorded { batch: u64, stored: bool },
     Stop,
     Kill,
 }
@@ -86,8 +86,8 @@ impl WorkerHandle for Handle {
         self.send(Command::Answer(answer));
     }
 
-    fn intents_recorded(&self, batch: u64) {
-        self.send(Command::IntentsRecorded { batch });
+    fn intents_recorded(&self, batch: u64, stored: bool) {
+        self.send(Command::IntentsRecorded { batch, stored });
     }
 
     async fn stop(&self) -> bool {

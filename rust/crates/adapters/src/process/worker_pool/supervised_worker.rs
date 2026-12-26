@@ -143,8 +143,11 @@ impl SupervisedWorker {
             Command::Stop => self.stop.restart(&**process),
             Command::Kill => process.kill(KillSignal::Kill),
             Command::Answer(answer) => send(&**process, &answer_message(answer)),
-            Command::IntentsRecorded { batch } => {
-                let recorded = SupervisorToWorkerIntentsRecorded { batch };
+            Command::IntentsRecorded { batch, stored } => {
+                let recorded = SupervisorToWorkerIntentsRecorded {
+                    batch,
+                    failed: !stored,
+                };
                 send(&**process, &SupervisorToWorker::IntentsRecorded(recorded));
             }
         }

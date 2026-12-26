@@ -205,15 +205,18 @@ pub static SUPERVISOR_TO_WORKER_RECORDED_STEPS_SCHEMA: Schema = Schema::Object {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SupervisorToWorkerIntentsRecorded {
     pub batch: u64,
+    pub failed: bool,
 }
 
 wire_object!(SupervisorToWorkerIntentsRecorded = SUPERVISOR_TO_WORKER_INTENTS_RECORDED_SCHEMA, ["type" = Literal::Text("intentsRecorded")], {
     required batch "batch",
+    flag failed "failed" (Literal::Bool(true)),
 });
 
 pub static SUPERVISOR_TO_WORKER_INTENTS_RECORDED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("intentsRecorded")]) },
     Field { name: "batch", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "failed", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -322,6 +325,7 @@ pub struct WorkerIntendedStepIntent {
     pub emptied: bool,
     pub copied: bool,
     pub weak: bool,
+    pub edit: Option<WorkerIntendedStepIntentEdit>,
 }
 
 wire_object!(WorkerIntendedStepIntent = WORKER_INTENDED_STEP_INTENT_SCHEMA, [], {
@@ -330,6 +334,7 @@ wire_object!(WorkerIntendedStepIntent = WORKER_INTENDED_STEP_INTENT_SCHEMA, [], 
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
     flag weak "weak" (Literal::Bool(true)),
+    optional edit "edit",
 });
 
 pub static WORKER_INTENDED_STEP_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -338,6 +343,7 @@ pub static WORKER_INTENDED_STEP_INTENT_SCHEMA: Schema = Schema::Object { others:
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "weak", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+    Field { name: "edit", required: false, schema: &WORKER_INTENDED_STEP_INTENT_EDIT_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -377,6 +383,60 @@ WorkerIntendedStepIntentSourceKind = WORKER_INTENDED_STEP_INTENT_SOURCE_KIND_SCH
 });
 
 pub static WORKER_INTENDED_STEP_INTENT_SOURCE_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerIntendedStepIntentEdit {
+    pub result: worker_written_files::Sha256,
+    pub old: WorkerIntendedStepIntentEditOld,
+}
+
+wire_object!(WorkerIntendedStepIntentEdit = WORKER_INTENDED_STEP_INTENT_EDIT_SCHEMA, [], {
+    required result "result",
+    required old "old",
+});
+
+pub static WORKER_INTENDED_STEP_INTENT_EDIT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "result", required: true, schema: &worker_written_files::SHA256_SCHEMA },
+    Field { name: "old", required: true, schema: &WORKER_INTENDED_STEP_INTENT_EDIT_OLD_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerIntendedStepIntentEditOld {
+    pub kind: WorkerIntendedStepIntentEditOldKind,
+    pub size: Option<f64>,
+    pub mtime_ms: f64,
+    pub identity: Option<WireText>,
+    pub born: Option<WireText>,
+    pub born_uncertain: bool,
+}
+
+wire_object!(WorkerIntendedStepIntentEditOld = WORKER_INTENDED_STEP_INTENT_EDIT_OLD_SCHEMA, [], {
+    required kind "kind",
+    optional size "size",
+    required mtime_ms "mtimeMs",
+    optional identity "identity",
+    optional born "born",
+    flag born_uncertain "bornUncertain" (Literal::Bool(true)),
+});
+
+pub static WORKER_INTENDED_STEP_INTENT_EDIT_OLD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &WORKER_INTENDED_STEP_INTENT_EDIT_OLD_KIND_SCHEMA },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: false, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mtimeMs", required: true, schema: &Schema::Number { whole: false, checks: &[] } },
+    Field { name: "identity", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "born", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "bornUncertain", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+] };
+
+wire_values!(
+WorkerIntendedStepIntentEditOldKind = WORKER_INTENDED_STEP_INTENT_EDIT_OLD_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static WORKER_INTENDED_STEP_INTENT_EDIT_OLD_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 /// `WorkerJobSchema`.
 #[derive(Debug, Clone, PartialEq)]
@@ -804,6 +864,7 @@ pub struct WorkerRecordedStepDoneIntent {
     pub emptied: bool,
     pub copied: bool,
     pub weak: bool,
+    pub edit: Option<WorkerRecordedStepDoneIntentEdit>,
 }
 
 wire_object!(WorkerRecordedStepDoneIntent = WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA, [], {
@@ -812,6 +873,7 @@ wire_object!(WorkerRecordedStepDoneIntent = WORKER_RECORDED_STEP_DONE_INTENT_SCH
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
     flag weak "weak" (Literal::Bool(true)),
+    optional edit "edit",
 });
 
 pub static WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -820,6 +882,7 @@ pub static WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA: Schema = Schema::Object { ot
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "weak", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+    Field { name: "edit", required: false, schema: &WORKER_RECORDED_STEP_DONE_INTENT_EDIT_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -859,6 +922,60 @@ WorkerRecordedStepDoneIntentSourceKind = WORKER_RECORDED_STEP_DONE_INTENT_SOURCE
 });
 
 pub static WORKER_RECORDED_STEP_DONE_INTENT_SOURCE_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerRecordedStepDoneIntentEdit {
+    pub result: worker_written_files::Sha256,
+    pub old: WorkerRecordedStepDoneIntentEditOld,
+}
+
+wire_object!(WorkerRecordedStepDoneIntentEdit = WORKER_RECORDED_STEP_DONE_INTENT_EDIT_SCHEMA, [], {
+    required result "result",
+    required old "old",
+});
+
+pub static WORKER_RECORDED_STEP_DONE_INTENT_EDIT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "result", required: true, schema: &worker_written_files::SHA256_SCHEMA },
+    Field { name: "old", required: true, schema: &WORKER_RECORDED_STEP_DONE_INTENT_EDIT_OLD_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerRecordedStepDoneIntentEditOld {
+    pub kind: WorkerRecordedStepDoneIntentEditOldKind,
+    pub size: Option<f64>,
+    pub mtime_ms: f64,
+    pub identity: Option<WireText>,
+    pub born: Option<WireText>,
+    pub born_uncertain: bool,
+}
+
+wire_object!(WorkerRecordedStepDoneIntentEditOld = WORKER_RECORDED_STEP_DONE_INTENT_EDIT_OLD_SCHEMA, [], {
+    required kind "kind",
+    optional size "size",
+    required mtime_ms "mtimeMs",
+    optional identity "identity",
+    optional born "born",
+    flag born_uncertain "bornUncertain" (Literal::Bool(true)),
+});
+
+pub static WORKER_RECORDED_STEP_DONE_INTENT_EDIT_OLD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &WORKER_RECORDED_STEP_DONE_INTENT_EDIT_OLD_KIND_SCHEMA },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: false, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mtimeMs", required: true, schema: &Schema::Number { whole: false, checks: &[] } },
+    Field { name: "identity", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "born", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "bornUncertain", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+] };
+
+wire_values!(
+WorkerRecordedStepDoneIntentEditOldKind = WORKER_RECORDED_STEP_DONE_INTENT_EDIT_OLD_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static WORKER_RECORDED_STEP_DONE_INTENT_EDIT_OLD_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerRecordedStepSkipped {
@@ -901,6 +1018,7 @@ pub struct WorkerRecordedStepStartedIntent {
     pub emptied: bool,
     pub copied: bool,
     pub weak: bool,
+    pub edit: Option<WorkerRecordedStepStartedIntentEdit>,
 }
 
 wire_object!(WorkerRecordedStepStartedIntent = WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA, [], {
@@ -909,6 +1027,7 @@ wire_object!(WorkerRecordedStepStartedIntent = WORKER_RECORDED_STEP_STARTED_INTE
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
     flag weak "weak" (Literal::Bool(true)),
+    optional edit "edit",
 });
 
 pub static WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -917,6 +1036,7 @@ pub static WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA: Schema = Schema::Object {
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "weak", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+    Field { name: "edit", required: false, schema: &WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -956,6 +1076,60 @@ WorkerRecordedStepStartedIntentSourceKind = WORKER_RECORDED_STEP_STARTED_INTENT_
 });
 
 pub static WORKER_RECORDED_STEP_STARTED_INTENT_SOURCE_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerRecordedStepStartedIntentEdit {
+    pub result: worker_written_files::Sha256,
+    pub old: WorkerRecordedStepStartedIntentEditOld,
+}
+
+wire_object!(WorkerRecordedStepStartedIntentEdit = WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_SCHEMA, [], {
+    required result "result",
+    required old "old",
+});
+
+pub static WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "result", required: true, schema: &worker_written_files::SHA256_SCHEMA },
+    Field { name: "old", required: true, schema: &WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_OLD_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerRecordedStepStartedIntentEditOld {
+    pub kind: WorkerRecordedStepStartedIntentEditOldKind,
+    pub size: Option<f64>,
+    pub mtime_ms: f64,
+    pub identity: Option<WireText>,
+    pub born: Option<WireText>,
+    pub born_uncertain: bool,
+}
+
+wire_object!(WorkerRecordedStepStartedIntentEditOld = WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_OLD_SCHEMA, [], {
+    required kind "kind",
+    optional size "size",
+    required mtime_ms "mtimeMs",
+    optional identity "identity",
+    optional born "born",
+    flag born_uncertain "bornUncertain" (Literal::Bool(true)),
+});
+
+pub static WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_OLD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_OLD_KIND_SCHEMA },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: false, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mtimeMs", required: true, schema: &Schema::Number { whole: false, checks: &[] } },
+    Field { name: "identity", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "born", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "bornUncertain", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+] };
+
+wire_values!(
+WorkerRecordedStepStartedIntentEditOldKind = WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_OLD_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static WORKER_RECORDED_STEP_STARTED_INTENT_EDIT_OLD_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 /// `WorkerRootProviderSchema`.
 #[derive(Debug, Clone, PartialEq)]

@@ -12,7 +12,7 @@ export const WriteFileStreamSchema = z.object({
   stream: z.int().nonnegative(),
 });
 
-const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** Bytes of a file by their digest (domain `FilePart`). */
 const WorkerFilePartSchema = z.object({

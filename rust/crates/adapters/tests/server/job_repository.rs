@@ -9,9 +9,9 @@ use fdash_application::ports::{
     RecordedStepPageRequest,
 };
 use fdash_domain::{
-    ClipboardMode, DomainError, DomainErrorCode, Entry, EntryKind, IntendedStep, ItemMark, Job,
-    JobDraft, JobPhase, JobProgress, JobResult, JobStatus, JobStep, JobStepStatus, Proof,
-    RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, TransferDraft, UserId,
+    ClipboardMode, DomainError, DomainErrorCode, EditMarks, Entry, EntryKind, IntendedStep,
+    ItemMark, Job, JobDraft, JobPhase, JobProgress, JobResult, JobStatus, JobStep, JobStepStatus,
+    Proof, RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, TransferDraft, UserId,
 };
 
 use crate::folder::code;
@@ -59,6 +59,7 @@ fn intended(index: usize) -> IntendedStep {
             emptied: false,
             copied: false,
             proof: Proof::Strong,
+            edit: None,
         },
     }
 }
@@ -474,6 +475,10 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
                 emptied: false,
                 copied: true,
                 proof: Proof::Weak,
+                edit: Some(EditMarks {
+                    result: [0xab; 32],
+                    old: source.clone(),
+                }),
             },
         };
         let recorded = async || {

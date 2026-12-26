@@ -18,22 +18,25 @@ static TIME: Schema = Schema::Number {
 
 static YES: Schema = Schema::Values(&[Literal::Bool(true)]);
 
+static MARK: Schema = object(&[
+    required("kind", EntryKind::SCHEMA),
+    optional("size", &SIZE),
+    required("mtimeMs", &TIME),
+    optional("identity", &TEXT),
+    optional("born", &TEXT),
+    optional("bornUncertain", &YES),
+]);
+
 static INTENT: Schema = object(&[
-    required(
-        "source",
-        &object(&[
-            required("kind", EntryKind::SCHEMA),
-            optional("size", &SIZE),
-            required("mtimeMs", &TIME),
-            optional("identity", &TEXT),
-            optional("born", &TEXT),
-            optional("bornUncertain", &YES),
-        ]),
-    ),
+    required("source", &MARK),
     optional("lookalike", &YES),
     optional("emptied", &YES),
     optional("copied", &YES),
     optional("weak", &YES),
+    optional(
+        "edit",
+        &object(&[required("result", &TEXT), required("old", &MARK)]),
+    ),
 ]);
 
 static FORMAT: VersionedFormat = VersionedFormat {

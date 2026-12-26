@@ -173,6 +173,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("SaveUserDataRequestSchema", &SAVE_USER_DATA_REQUEST_SCHEMA, rewrite::<SaveUserDataRequest>),
     ("SetPluginDataRequestSchema", &SET_PLUGIN_DATA_REQUEST_SCHEMA, rewrite::<SetPluginDataRequest>),
     ("SettingsSetQuery", &SETTINGS_SET_QUERY, rewrite::<SettingsSetQuery>),
+    ("Sha256Schema", &SHA256_SCHEMA, rewrite::<Sha256>),
     ("StagedPluginParams", &STAGED_PLUGIN_PARAMS, rewrite::<StagedPluginParams>),
     ("StagedPluginSchema", &STAGED_PLUGIN_SCHEMA, rewrite::<StagedPluginDto>),
     ("StartDraftRequestSchema", &START_DRAFT_REQUEST_SCHEMA, rewrite::<StartDraftRequest>),

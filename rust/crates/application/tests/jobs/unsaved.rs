@@ -86,12 +86,13 @@ fn stores_the_steps_a_worker_is_about_to_begin_before_it_may() {
             emptied: false,
             copied: false,
             proof: Proof::Strong,
+            edit: None,
         },
     };
     let steps = vec![step.clone()];
     test.emit(&copying, WorkerEvent::StepsIntended { batch: 7, steps });
     assert_eq!(test.store.intents_of(&copying.id), [step]);
-    assert_eq!(test.worker(&copying).recorded_batches.all(), [7]);
+    assert_eq!(test.worker(&copying).recorded_batches.all(), [(7, false)]);
 }
 
 #[test]

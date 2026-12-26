@@ -134,10 +134,23 @@ impl<'a> ExecutionState<'a> {
     /// Records steps before they begin (brief 7.4). `CANCELLED` when the job was cancelled meanwhile:
     /// then they may not begin.
     pub(super) fn intend(&self, steps: &[IntendedStep]) -> Result<(), DomainError> {
-        self.input
-            .reporter
-            .steps_intended(steps, WhenCancelled::GiveUp);
+        // Without the record a resumed job finds the files as they are and judges by those.
+        let reporter = self.input.reporter;
+        let _is_recorded = reporter.steps_intended(steps, WhenCancelled::GiveUp);
         self.check_cancelled()
+    }
+
+    /// Records a step that must not begin without its record: a resumed job could do it a second time.
+    pub(super) fn intend_for_certain(&self, step: IntendedStep) -> Result<(), DomainError> {
+        let reporter = self.input.reporter;
+        let is_recorded = reporter.steps_intended(&[step], WhenCancelled::GiveUp);
+        self.check_cancelled()?;
+        if is_recorded {
+            return Ok(());
+        }
+        let message = "What the job is about to do could not be stored, so it did not do it";
+        let error = DomainError::new(DomainErrorCode::IoError, message);
+        Err(error.with_details([("reason", "notRecorded".into())]))
     }
 
     /// Asks the user, after the steps decided before ran: the answer may take long.

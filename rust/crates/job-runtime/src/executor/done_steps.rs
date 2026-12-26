@@ -315,6 +315,7 @@ impl<'s, 'a> DoneSteps<'s, 'a> {
                 emptied: false,
                 copied: false,
                 proof: Proof::Strong,
+                edit: None,
             };
             written.has_landed(Some(output), None)
         })

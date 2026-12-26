@@ -3,9 +3,11 @@
 
 use fdash_contracts as dto;
 use fdash_domain::{
-    DomainError, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep, StepIntent, StepRef,
+    DomainError, EditMarks, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep,
+    StepIntent, StepRef,
 };
 
+use super::file_edit_dto::{sha256_from_text, sha256_text};
 use super::numbers::{count_from_dto, count_to_dto, size_to_dto, whole, whole_size};
 use super::path_dto::{from_path_dto, plain_text, to_path_dto};
 
@@ -83,61 +85,93 @@ pub fn recorded_intent_from_dto(
     recorded::from_dto(intent)
 }
 
-/// The codec of one of the three equal intent types that the generator made.
-macro_rules! intent_codec {
-    ($module:ident: $intent:ident, $source:ident, $kind:ident) => {
+/// The codec of one of the equal mark types that the generator made.
+macro_rules! mark_codec {
+    ($module:ident: $mark:ident, $kind:ident) => {
         mod $module {
             use fdash_domain as domain;
 
-            use super::super::values::same_values;
-            use super::{
-                DomainError, ItemMark, Proof, StepIntent, dto, plain_text, size_to_dto, whole, whole_size,
+            use super::super::super::values::same_values;
+            use super::super::{
+                DomainError, ItemMark, dto, plain_text, size_to_dto, whole, whole_size,
             };
 
             same_values!(kind_to_dto, kind_from_dto: EntryKind = $kind { File, Directory, Symlink, Other });
 
-            pub(super) fn to_dto(intent: &StepIntent) -> dto::$intent {
-                let source = &intent.source;
-                dto::$intent {
-                    source: dto::$source {
-                        kind: kind_to_dto(source.kind),
-                        size: source.size.map(size_to_dto),
-                        mtime_ms: fdash_json::from_integer(source.mtime_ms),
-                        identity: source.identity.as_deref().map(Into::into),
-                        born: source.born.as_deref().map(Into::into),
-                        born_uncertain: source.born_uncertain,
-                    },
-                    lookalike: intent.lookalike,
-                    emptied: intent.emptied,
-                    copied: intent.copied,
-                    weak: intent.proof.is_weak(),
+            pub(super) fn to_dto(mark: &ItemMark) -> dto::$mark {
+                dto::$mark {
+                    kind: kind_to_dto(mark.kind),
+                    size: mark.size.map(size_to_dto),
+                    mtime_ms: fdash_json::from_integer(mark.mtime_ms),
+                    identity: mark.identity.as_deref().map(Into::into),
+                    born: mark.born.as_deref().map(Into::into),
+                    born_uncertain: mark.born_uncertain,
                 }
             }
 
-            pub(super) fn from_dto(intent: &dto::$intent) -> Result<StepIntent, DomainError> {
-                let source = &intent.source;
-                Ok(StepIntent {
-                    source: ItemMark {
-                        kind: kind_from_dto(source.kind),
-                        size: source.size.map(whole_size),
-                        mtime_ms: whole(source.mtime_ms),
-                        identity: source.identity.as_ref().map(plain_text).transpose()?,
-                        born: source.born.as_ref().map(plain_text).transpose()?,
-                        born_uncertain: source.born_uncertain,
-                    },
-                    lookalike: intent.lookalike,
-                    emptied: intent.emptied,
-                    copied: intent.copied,
-                    proof: Proof::weak_if(intent.weak),
+            pub(super) fn from_dto(mark: &dto::$mark) -> Result<ItemMark, DomainError> {
+                Ok(ItemMark {
+                    kind: kind_from_dto(mark.kind),
+                    size: mark.size.map(whole_size),
+                    mtime_ms: whole(mark.mtime_ms),
+                    identity: mark.identity.as_ref().map(plain_text).transpose()?,
+                    born: mark.born.as_ref().map(plain_text).transpose()?,
+                    born_uncertain: mark.born_uncertain,
                 })
             }
         }
     };
 }
 
-intent_codec!(intended: WorkerIntendedStepIntent, WorkerIntendedStepIntentSource, WorkerIntendedStepIntentSourceKind);
-intent_codec!(done: WorkerRecordedStepDoneIntent, WorkerRecordedStepDoneIntentSource, WorkerRecordedStepDoneIntentSourceKind);
-intent_codec!(recorded: WorkerRecordedStepStartedIntent, WorkerRecordedStepStartedIntentSource, WorkerRecordedStepStartedIntentSourceKind);
+/// The codec of one of the three equal intent types that the generator made.
+macro_rules! intent_codec {
+    ($module:ident: $intent:ident, $edit:ident, $source:ident, $source_kind:ident, $old:ident, $old_kind:ident) => {
+        mod $module {
+            use super::{
+                DomainError, EditMarks, Proof, StepIntent, dto, sha256_from_text, sha256_text,
+            };
+
+            mark_codec!(source: $source, $source_kind);
+            mark_codec!(old: $old, $old_kind);
+
+            pub(super) fn to_dto(intent: &StepIntent) -> dto::$intent {
+                dto::$intent {
+                    source: source::to_dto(&intent.source),
+                    lookalike: intent.lookalike,
+                    emptied: intent.emptied,
+                    copied: intent.copied,
+                    weak: intent.proof.is_weak(),
+                    edit: intent.edit.as_ref().map(|edit| dto::$edit {
+                        result: sha256_text(&edit.result).into(),
+                        old: old::to_dto(&edit.old),
+                    }),
+                }
+            }
+
+            fn edit_from_dto(edit: &dto::$edit) -> Result<EditMarks, DomainError> {
+                Ok(EditMarks {
+                    result: sha256_from_text(&edit.result)?,
+                    old: old::from_dto(&edit.old)?,
+                })
+            }
+
+            pub(super) fn from_dto(intent: &dto::$intent) -> Result<StepIntent, DomainError> {
+                Ok(StepIntent {
+                    source: source::from_dto(&intent.source)?,
+                    lookalike: intent.lookalike,
+                    emptied: intent.emptied,
+                    copied: intent.copied,
+                    proof: Proof::weak_if(intent.weak),
+                    edit: intent.edit.as_ref().map(edit_from_dto).transpose()?,
+                })
+            }
+        }
+    };
+}
+
+intent_codec!(intended: WorkerIntendedStepIntent, WorkerIntendedStepIntentEdit, WorkerIntendedStepIntentSource, WorkerIntendedStepIntentSourceKind, WorkerIntendedStepIntentEditOld, WorkerIntendedStepIntentEditOldKind);
+intent_codec!(done: WorkerRecordedStepDoneIntent, WorkerRecordedStepDoneIntentEdit, WorkerRecordedStepDoneIntentSource, WorkerRecordedStepDoneIntentSourceKind, WorkerRecordedStepDoneIntentEditOld, WorkerRecordedStepDoneIntentEditOldKind);
+intent_codec!(recorded: WorkerRecordedStepStartedIntent, WorkerRecordedStepStartedIntentEdit, WorkerRecordedStepStartedIntentSource, WorkerRecordedStepStartedIntentSourceKind, WorkerRecordedStepStartedIntentEditOld, WorkerRecordedStepStartedIntentEditOldKind);
 
 #[cfg(test)]
 mod tests {
@@ -148,7 +182,7 @@ mod tests {
         intended_step_from_dto, intended_step_to_dto, recorded_step_from_dto, recorded_step_to_dto,
     };
 
-    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"copied":true,"weak":true}"#;
+    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"copied":true,"weak":true,"edit":{"result":"b4e3d013870b53f85b4dc97f8c597729040e8b4ed7cc0f1ad35d62960570839a","old":{"kind":"file","size":4,"mtimeMs":5,"identity":"local:1:3"}}}"#;
     const PATH: &str = r#"{"rootId":"media","segments":["a"]}"#;
 
     #[test]

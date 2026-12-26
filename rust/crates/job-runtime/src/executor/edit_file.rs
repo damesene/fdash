@@ -7,7 +7,7 @@ use fdash_domain::{
 use fdash_json::Json;
 
 use super::earlier_attempts::Begun;
-use super::edit_content::{is_expected, is_result, write_pieces};
+use super::edit_content::{is_expected, is_whole, write_pieces};
 use super::execution_state::{ExecutionState, SkipReason, StartedStep, StepPaths};
 use super::item_steps::invalid_target;
 use super::simple_operations::new_file;
@@ -20,6 +20,14 @@ enum Edited {
     Before,
     /// It stays as it is, and the user was told.
     LeftAlone,
+}
+
+/// What an earlier attempt did to the file.
+#[derive(Debug)]
+enum EarlierAttempt {
+    ChangedNothing,
+    Finished,
+    Unknown,
 }
 
 impl ExecutionState<'_> {
@@ -65,18 +73,24 @@ impl ExecutionState<'_> {
     ) -> Result<Edited, DomainError> {
         let path = &edit.path;
         let file = self.provider(path)?.open_to_replace(path)?;
-        let original = file.original();
-        if !is_expected(self, &*file, &edit.expected)? {
-            let begun = self.begun_before(step_ref);
-            if let Some(Begun { intent, .. }) = begun
-                && is_result(self, &*file, edit, intent)?
-            {
-                return Ok(Edited::Before);
+        let was = match self.begun_before(step_ref) {
+            Some(begun) => self.state_after(&*file, edit, begun)?,
+            None => EarlierAttempt::ChangedNothing,
+        };
+        match was {
+            EarlierAttempt::Finished => return Ok(Edited::Before),
+            EarlierAttempt::Unknown => {
+                let reason = "the job was interrupted, and it cannot be told whether it changed it";
+                self.leave_file(reason, path);
+                return Ok(Edited::LeftAlone);
             }
+            EarlierAttempt::ChangedNothing => {}
+        }
+        if !is_expected(self, &*file, &edit.expected)? {
             self.leave_file("it is not the file the plan was made for any more", path);
             return Ok(Edited::LeftAlone);
         }
-        if let Some(reason) = refusal(edit, original) {
+        if let Some(reason) = refusal(edit, file.original()) {
             self.leave_file(reason, path);
             return Ok(Edited::LeftAlone);
         }
@@ -86,6 +100,31 @@ impl ExecutionState<'_> {
         }
         self.write_edit(started, step_ref, edit, file)?;
         Ok(Edited::Now)
+    }
+
+    /// What an earlier attempt that recorded the step did to the file. The checksum of the whole new file
+    /// was recorded before that took the name, so it tells for certain whether it did; size, time and the
+    /// checked parts do not, because the new file may have those of the old one. Anything else is the old
+    /// file only if nothing says that it is another one: a program may have changed the new file since.
+    fn state_after(
+        &self,
+        file: &dyn FileReplacement,
+        edit: &FileEdit,
+        begun: Begun<'_>,
+    ) -> Result<EarlierAttempt, DomainError> {
+        // A record that cannot be read any more says nothing.
+        let Some(marks) = &begun.intent.edit else {
+            return Ok(EarlierAttempt::Unknown);
+        };
+        if is_whole(self, file, edit.new_size(), marks.result)? {
+            return Ok(EarlierAttempt::Finished);
+        }
+        let now = self.stat(&edit.path)?;
+        Ok(if marks.old.may_be_other_item(&now) {
+            EarlierAttempt::Unknown
+        } else {
+            EarlierAttempt::ChangedNothing
+        })
     }
 
     fn write_edit(
@@ -102,21 +141,22 @@ impl ExecutionState<'_> {
         } else {
             (NewTime::At(now), now)
         };
-        // Recorded as it will be, so that a resumed job recognises it.
+        let old = self.stat(path)?;
+        let partial = started.partial.as_ref();
+        let partial = partial.ok_or_else(|| invalid_target(path))?;
+        let new = self.make_new_version(file, partial, time, |state, file| {
+            write_pieces(state, file, edit)
+        })?;
+        // Only now is it known what the new file is, and until now nothing happened to the old one.
         let result = new_file(path, Some(edit.new_size()), mtime_ms);
-        let existing = self.stat(path)?;
-        self.intend(&[IntendedStep {
+        self.intend_for_certain(IntendedStep {
             operation_index: started.operation_index,
             step_ref: step_ref.clone(),
             source: path.clone(),
             target: path.clone(),
-            intent: StepIntent::new(&result, Some(&existing), now),
-        }])?;
-        let partial = started.partial.as_ref();
-        let partial = partial.ok_or_else(|| invalid_target(path))?;
-        self.replace_file(file, path, partial, time, |state, file| {
-            write_pieces(state, file, edit)
-        })
+            intent: StepIntent::of_edit(&result, &old, new.sha256, now),
+        })?;
+        self.put_new_version(new, path)
     }
 
     fn leave_file(&mut self, reason: &str, path: &VfsPath) {

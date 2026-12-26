@@ -2,12 +2,12 @@
 
 use fdash_application::ports::{ByteRange, ByteReader, FileReplacement, ReadOptions};
 use fdash_domain::{
-    DomainError, DomainErrorCode, EditPiece, ExpectedFile, FileEdit, FilePart, StepIntent, VfsPath,
+    DomainError, DomainErrorCode, EditPiece, ExpectedFile, FileEdit, FilePart, Sha256Sum, VfsPath,
 };
 use sha2::{Digest as _, Sha256};
 
 use super::execution_state::ExecutionState;
-use super::simple_operations::new_file;
+use super::replace_file::NewContent;
 
 const CHUNK: usize = 1024 * 1024;
 
@@ -29,57 +29,28 @@ pub(super) fn is_expected(
     Ok(true)
 }
 
-/// Whether the opened file is what the edit makes: an earlier attempt was killed after it replaced the file.
-/// The bytes it took over from the old one cannot be compared any more, all others are.
-pub(super) fn is_result(
+/// Whether the opened file has all the bytes that `sha256` was taken of and no others.
+pub(super) fn is_whole(
     state: &ExecutionState<'_>,
     file: &dyn FileReplacement,
-    edit: &FileEdit,
-    intent: &StepIntent,
+    size: u64,
+    sha256: Sha256Sum,
 ) -> Result<bool, DomainError> {
-    let now = file.original();
-    let found = new_file(&edit.path, Some(now.size), now.mtime_ms);
-    if now.size != edit.new_size() || !intent.source.looks_like(&found) {
+    if file.original().size != size {
         return Ok(false);
     }
-    let mut content = edit.content.as_bytes();
-    let mut position = 0;
-    for piece in &edit.pieces {
-        let length = piece.length();
-        let is_there = match piece {
-            EditPiece::Old { .. } => true,
-            EditPiece::New { .. } => {
-                let (bytes, rest) = split(content, length);
-                content = rest;
-                let sha256 = Sha256::digest(bytes).into();
-                let part = FilePart {
-                    offset: position,
-                    length,
-                    sha256,
-                };
-                has_part(state, file, position, &part)?
-            }
-            EditPiece::Zeros { .. } => {
-                let mut is_zero = true;
-                read_original(state, file, position, length, |bytes| {
-                    is_zero &= bytes.iter().all(|byte| *byte == 0);
-                    Ok(())
-                })? && is_zero
-            }
-            EditPiece::File { part, .. } => has_part(state, file, position, part)?,
-        };
-        if !is_there {
-            return Ok(false);
-        }
-        position = position.saturating_add(length);
-    }
-    Ok(true)
+    let whole = FilePart {
+        offset: 0,
+        length: size,
+        sha256,
+    };
+    has_part(state, file, 0, &whole)
 }
 
 /// Writes the whole new content, piece by piece.
 pub(super) fn write_pieces(
     state: &mut ExecutionState<'_>,
-    file: &mut dyn FileReplacement,
+    file: &mut NewContent,
     edit: &FileEdit,
 ) -> Result<(), DomainError> {
     let mut content = edit.content.as_bytes();
@@ -120,7 +91,7 @@ pub(super) fn changed(path: &VfsPath) -> DomainError {
 /// Writes bytes that are in memory, in chunks, so that a cancelled job ends soon.
 pub(super) fn write_all(
     state: &mut ExecutionState<'_>,
-    file: &mut dyn FileReplacement,
+    file: &mut NewContent,
     bytes: &[u8],
 ) -> Result<(), DomainError> {
     let mut chunks = bytes.chunks(CHUNK);
@@ -129,7 +100,7 @@ pub(super) fn write_all(
 
 fn add(
     state: &mut ExecutionState<'_>,
-    file: &mut dyn FileReplacement,
+    file: &mut NewContent,
     bytes: &[u8],
 ) -> Result<(), DomainError> {
     state.check_cancelled()?;
@@ -140,7 +111,7 @@ fn add(
 
 fn copy_old(
     state: &mut ExecutionState<'_>,
-    file: &mut dyn FileReplacement,
+    file: &mut NewContent,
     offset: u64,
     length: u64,
     path: &VfsPath,
@@ -165,7 +136,7 @@ fn copy_old(
 /// before the file is replaced.
 fn copy_other(
     state: &mut ExecutionState<'_>,
-    file: &mut dyn FileReplacement,
+    file: &mut NewContent,
     path: &VfsPath,
     part: &FilePart,
 ) -> Result<(), DomainError> {
