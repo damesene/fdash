@@ -7,13 +7,12 @@ import {
   ScreenUpdateSchema,
   type WsServerMessage,
 } from "@fdash-app/contracts";
-import type { CoreClient, CoreSignal } from "../ports/core-client.ts";
+import type { CoreSignal } from "../ports/core-client.ts";
 import { type Left, leftOf } from "./carried.ts";
 import { errorBody, notStored } from "./last-words.ts";
 import { type HandedOver, Leaving } from "./leaving.ts";
 import { isOpeningSettled, newOpening, type Opening, stopOpening, takeCalls } from "./opening.ts";
-import type { Schedule } from "./outbox.ts";
-import type { ScreenHost } from "./screen-host.ts";
+import type { ScreenClientDeps } from "./screen-client-deps.ts";
 import type { ScreenSnapshot } from "./screen-phase.ts";
 import { ScreenSession } from "./screen-session.ts";
 
@@ -24,18 +23,6 @@ const AGAIN_MS = 500;
 const CLOSING_MS = 10_000;
 /** One that lasted so long counts as well opened: what ends it later is a new failure. */
 const LASTED_MS = 30_000;
-
-export interface ScreenClientDeps {
-  readonly client: Pick<
-    CoreClient,
-    "openPluginScreen" | "sendScreenMessages" | "closePluginScreen" | "subscribe"
-  >;
-  readonly pluginId: string;
-  readonly screenId: string;
-  readonly host: ScreenHost;
-  readonly schedule: Schedule;
-  readonly newId: () => string;
-}
 
 type Screened = Extract<WsServerMessage, { type: "screen.changed" }>["payload"];
 
@@ -54,6 +41,8 @@ export class ScreenClient {
   #left: Left | undefined;
   readonly #leaving: Leaving;
   #isClosed = false;
+  /** Its plugin went, not its tab. */
+  #isGone = false;
   /** The last notice that the user could read before the tab was closed. */
   #noticesSeen = 0;
   #unsubscribe: () => void = () => undefined;
@@ -106,8 +95,9 @@ export class ScreenClient {
     this.#now?.outbox.sendLast();
   }
 
-  /** `carried`: goes on with the session that another window handed over. */
-  start(carried?: CarriedScreen): void {
+  /** `carried`: goes on with the session that another window handed over; `left`: with what `endForNext` answered. */
+  start(carried?: CarriedScreen, left?: Left): void {
+    this.#left = left;
     this.#unsubscribe = this.#deps.client.subscribe((signal) => this.#hear(signal));
     if (carried === undefined) void this.#open();
     else this.#goOnWith(carried);
@@ -138,10 +128,20 @@ export class ScreenClient {
     this.#unsubscribe();
   }
 
-  /** Ends the session once the plugin has answered what the user did in it, or will not. */
-  close(): void {
+  /** Another version of the plugin is there: ends the session and answers what the next one has to go on with. */
+  endForNext(): Left | undefined {
+    const carried = this.#leaving.take();
+    if (carried !== undefined) this.#closeInCore(carried.session);
+    this.#leaving.giveUp();
+    this.release();
+    return carried === undefined ? this.#left : leftOf(carried);
+  }
+
+  /** Ends the session once the plugin has answered what the user did in it, or will not. `isGone`: the tab stays without it. */
+  close(isGone = false): void {
     if (this.#isClosed) return;
     this.#isClosed = true;
+    this.#isGone = isGone;
     this.#leaving.giveUp();
     const carried = this.#leaving.take();
     if (carried !== undefined) this.#closeInCore(carried.session);
@@ -222,7 +222,7 @@ export class ScreenClient {
     this.#unsubscribe();
     const unseen = this.#now?.session.view.notices.filter(({ n }) => n > this.#noticesSeen) ?? [];
     this.#leave();
-    for (const news of [...unseen, ...notStored(this.#left)]) this.#deps.host.tell(news);
+    for (const news of [...unseen, ...notStored(this.#left, this.#isGone)]) this.#deps.host.tell(news);
     this.#left = undefined;
   }
 
