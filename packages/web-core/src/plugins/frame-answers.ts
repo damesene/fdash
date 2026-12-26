@@ -59,7 +59,7 @@ export class FrameAnswers {
     this.#rendition =
       file === undefined || renditionFrame === undefined
         ? undefined
-        : new Prefetched(file.path, fittedRendition(calls, file.path, renditionFrame));
+        : new Prefetched(file.path, fittedRendition(calls, file.path, renditionFrame, start.device));
     this.#settings = deps.usesSettings === true ? calls.settings() : undefined;
   }
 

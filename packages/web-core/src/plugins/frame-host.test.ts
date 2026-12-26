@@ -35,6 +35,7 @@ function setup(
   rendition: unknown = RENDITION,
   usesSettings = false,
   runsTasks = false,
+  device: "phone" | "computer" = "computer",
 ) {
   const posted: HostToFrame[] = [];
   const keys: string[] = [];
@@ -89,6 +90,7 @@ function setup(
       locale: "en",
       appKeys: ["Escape", "F3"],
       ...HERE,
+      device,
       file: { path: PATH, displayName: "a.txt", size: 5 },
     },
     readsFiles,
@@ -239,16 +241,20 @@ describe("FrameHost", () => {
     // The first ask has the core make the placeholder and size when no thumbnail brought them.
     expect(desktop.facts).toEqual([true, false]);
     expect(desktop.posted[0]).toMatchObject({ type: "init", rendition: { ...RENDITION, edge: 1024 } });
-    // A phone-sized frame asks 1024 at most, landscape or portrait, whatever its pixel ratio.
+    // On a phone it asks 1024 at most, landscape or portrait, whatever its pixel ratio.
     const phone = { width: 412, height: 839, devicePixelRatio: 2.625 };
     for (const pixelSize of [
       { width: 4000, height: 3000 },
       { width: 3000, height: 4000 },
     ]) {
-      const page = setup(true, "viewer", phone, { ...RENDITION, pixelSize });
+      const page = setup(true, "viewer", phone, { ...RENDITION, pixelSize }, false, false, "phone");
       await page.settle();
       expect(page.edges).toEqual([1024]);
     }
+    // A panel of the same size on a computer gets what it draws.
+    const panel = setup(true, "viewer", phone, { ...RENDITION, pixelSize: { width: 3000, height: 4000 } });
+    await panel.settle();
+    expect(panel.edges[0]).toBe(1678);
   });
 
   it("asks for no rendition unless the plugin uses frame.renditions, and none without file access", async () => {

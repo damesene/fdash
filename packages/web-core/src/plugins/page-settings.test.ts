@@ -21,7 +21,11 @@ describe("the settings a page of a plugin gets", () => {
 
   it("have what was saved in place of the defaults", () => {
     const values = { zoom: false, name: "x" };
-    expect(pageSettings({ schema, values, sets }, "computer")).toEqual({ size: 2048, zoom: false, name: "x" });
+    expect(pageSettings({ schema, values, sets }, "computer")).toEqual({
+      size: 2048,
+      zoom: false,
+      name: "x",
+    });
   });
 
   it("have on a phone what differs there", () => {

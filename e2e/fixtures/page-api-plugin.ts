@@ -12,7 +12,7 @@ const MANIFEST = {
     requires: ["frame.v2", "frame.tab"],
     uses: [
       ...["frame.viewer.showing", "frame.renditions", "frame.settings", "frame.state", "frame.drop"],
-      ...["frame.tasks", "frame.kv"],
+      ...["frame.settings.set", "frame.tasks", "frame.kv"],
     ],
   },
   permissions: { fs: "read", network: [] },

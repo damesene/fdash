@@ -215,9 +215,9 @@ export class ImageViewer {
     this.#page.saveState(this.#zoom.kind === "scale" ? { zoom: this.#zoom.scale } : null);
   }
 
-  /** The size settings changed: the shown picture gets sharper if they ask for more, and the next ones follow them. */
+  /** The size setting or the device changed: the shown picture gets sharper if they ask for more, and the next ones follow them. */
   setSizes(settings: SizeSettings): void {
-    if (settings.small === this.#settings.small && settings.large === this.#settings.large) return;
+    if (settings.level === this.#settings.level && settings.isPhone === this.#settings.isPhone) return;
     this.#settings = settings;
     this.layout();
   }

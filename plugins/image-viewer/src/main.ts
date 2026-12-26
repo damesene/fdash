@@ -113,10 +113,10 @@ async function start(): Promise<void> {
   const { stage } = elements;
   const opened = await openViewer(window, { region: stage, chrome, noFile: "No image to show." });
   if (opened === undefined) return;
-  const settings = sizeSettings(await opened.page.settings());
+  const settings = sizeSettings(await opened.page.settings(), opened.page.device);
   const viewer = new ImageViewer(opened.page, opened.file, { elements, chrome }, store, settings);
-  opened.page.onContext(({ settings: now }) => {
-    if (now !== undefined) viewer.setSizes(sizeSettings(now));
+  opened.page.onContext(({ settings: now, device }) => {
+    if (now !== undefined) viewer.setSizes(sizeSettings(now, device));
   });
   bindKeys(viewer);
   bindButtons(viewer);

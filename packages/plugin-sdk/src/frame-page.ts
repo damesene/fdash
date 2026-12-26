@@ -92,7 +92,11 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "context.changed": {
           appKeys = new Set(message.appKeys);
           const { locale, settings } = message;
-          const context = { locale, ...situationOf(message), ...(settings === undefined ? {} : { settings }) };
+          const context = {
+            locale,
+            ...situationOf(message),
+            ...(settings === undefined ? {} : { settings }),
+          };
           for (const listener of contextListeners) listener(context);
           return;
         }

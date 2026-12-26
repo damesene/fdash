@@ -11,6 +11,8 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - Panels, controls, touch sizes, mouse, right button, new tabs by swiping, drop on touch and thumbnails are now settings of yours on the server, no longer of one browser. fdash takes over what you chose in a browser the first time you open it there; where two browsers differ, the first one wins.
 - A phone can have values of its own: what you change on a phone holds on phones only, what you change elsewhere holds everywhere the phone has no value of its own.
+- The image viewer has one setting "Image size" instead of one for small and one for large screens. If you changed either of them, choose the size again; the old values are not taken over. "Auto" limits the size on a phone only, no longer in a small panel on a computer.
+- A plugin's settings changed in one window or on one device now reach its open pages everywhere at once.
 
 ## 0.10.0 - 2026-12-25
 

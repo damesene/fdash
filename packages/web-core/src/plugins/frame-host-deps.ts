@@ -55,7 +55,7 @@ export interface FrameHostDeps {
   /**
    * The frame's CSS size and the device pixel ratio, given when the plugin uses
    * `frame.renditions`: a viewer's host asks for the shown file's rendition fitted to it while the
-   * frame loads (`defaultFittedEdge`, the shared rule).
+   * frame loads (`fittedRendition`).
    */
   readonly renditionFrame?: {
     readonly width: number;
