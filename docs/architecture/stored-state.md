@@ -3,7 +3,7 @@
 Part of the [architecture overview](../architecture.md).
 
 Every stored JSON format has a `schemaVersion` and migrations (`VersionedFormat`, ADR-0018);
-`fdash.yaml` has `version: 1`. User settings carry a revision, and a stale change fails with
+`fdash.toml` has `version = 1`. User settings carry a revision, and a stale change fails with
 `CONFLICT` (ADR-0019). Per user, they live in `/config/users/<userId>/settings.json`; an invalid
 file stops startup. That file has only what was chosen: `values` for every device and in `sets.phone` what differs on a phone (ADR-0053),
 each field on its own and a module's as `<module>.<name>`; defaults come from the contracts (`USER_SETTINGS_DEFAULTS`) with the answer, and a

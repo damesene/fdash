@@ -48,7 +48,7 @@ export interface BuiltTemplate {
  * packs it. Other packages come from pnpm's store, or from the registry when the store has none.
  */
 export async function buildTemplate(folder: string): Promise<BuiltTemplate> {
-  // With "/" on every system: the paths go into JSON and YAML.
+  // With "/" on every system: the paths go into JSON and pnpm's YAML.
   const packs = join(folder, "packs").replaceAll("\\", "/");
   const tarballs: Record<string, string> = {};
   for (const name of ["contracts", "plugin-sdk"]) {

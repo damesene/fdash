@@ -67,8 +67,8 @@ that is not in this list is a bug.
     wait. Node tells it only when an ordinary call runs out of time. No plugin has to react.
 13. **Reading the configuration and stored files.** The texts of errors differ where Node passes on the
     words of its libraries: the position in broken JSON, the reason of a file that cannot be read (Rust
-    names the kind of error). `fdash.yaml` goes through a YAML parser that is stricter about indentation
-    than Node's. A whole number of the configuration above 4,294,967,295 counts as that number.
+    names the kind of error). The configuration was YAML in Node and is `fdash.toml` since 2026-12-26 (ADR-0018
+    amendment). A whole number of the configuration above 4,294,967,295 counts as that number.
 14. **A failure of the database or of the rendition cache's index is a value** (`IO_ERROR`) where Node throws. The
     database has a thread of its own, so a slow query does not hold up requests.
 15. **A begun call into plugin code and a begun render run to their end** in tasks of their own, although the request

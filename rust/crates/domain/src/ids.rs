@@ -1,7 +1,7 @@
 //! The ids of the domain (jobs, plans, roots, plugins, ...), a type for each, and which texts are valid.
 
 text_id! {
-    /// Identifier of a configured root (`fdash.yaml`), for example `media`. A path inside a mounted
+    /// Identifier of a configured root (`fdash.toml`), for example `media`. A path inside a mounted
     /// archive still names the configured root holding the archive (ADR-0004); the tree itself is
     /// identified by [`VfsPath::root_key`](crate::VfsPath::root_key).
     RootId,

@@ -42,7 +42,7 @@ fn unknown_arguments_are_refused() {
 #[track_caller]
 fn assert_does_not_start(folder: &Path, reason: &str) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_fdash-server"));
-    command.env("FDASH_CONFIG", folder.join("fdash.yaml"));
+    command.env("FDASH_CONFIG", folder.join("fdash.toml"));
     command.env("FDASH_APP_DIR", folder);
     let output = command.output().expect("it starts");
     let errors = String::from_utf8_lossy(&output.stderr);
@@ -53,8 +53,20 @@ fn assert_does_not_start(folder: &Path, reason: &str) {
 #[test]
 fn a_mistake_in_the_configuration_stops_the_start() {
     let folder = tempfile::tempdir().expect("a folder");
-    fs::write(folder.path().join("fdash.yaml"), "server:\n  port: many\n").expect("a file");
+    fs::write(
+        folder.path().join("fdash.toml"),
+        "[server]\nport = 'many'\n",
+    )
+    .expect("a file");
     assert_does_not_start(folder.path(), "server.port");
+}
+
+/// Without roots it stops, and says where those of an older version are.
+#[test]
+fn an_old_configuration_is_named_when_there_are_no_roots() {
+    let folder = tempfile::tempdir().expect("a folder");
+    fs::write(folder.path().join("fdash.yaml"), "roots: []\n").expect("a file");
+    assert_does_not_start(folder.path(), "fdash.yaml is not read any more");
 }
 
 /// It is never silently replaced (brief 10.2).
@@ -63,8 +75,8 @@ fn a_broken_state_file_stops_the_start() {
     let folder = tempfile::tempdir().expect("a folder");
     let media = folder.path().join("media").display().to_string();
     fs::create_dir(&media).expect("a folder");
-    let roots = format!("roots:\n  - id: media\n    path: '{media}'\n");
-    fs::write(folder.path().join("fdash.yaml"), roots).expect("a file");
+    let roots = format!("[[roots]]\nid = 'media'\npath = '{media}'\n");
+    fs::write(folder.path().join("fdash.toml"), roots).expect("a file");
     let user = folder.path().join("users").join("owner");
     fs::create_dir_all(&user).expect("a folder");
     fs::write(user.join("settings.json"), "{ broken").expect("a file");

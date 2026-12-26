@@ -51,8 +51,8 @@ export interface CoreSetup {
   readonly plugins?: boolean;
   /** The hosts that the plugin `tasks` of the suite may reach. */
   readonly network?: readonly string[];
-  /** Settings of `fdash.yaml`. */
-  readonly settings?: Readonly<Record<string, unknown>>;
+  /** Settings of `fdash.toml`. */
+  readonly settings?: ConfigSettings;
   /** Runs it from an application folder as it ships, not from the repository, which plugins may then not read. */
   readonly shipped?: boolean;
   /** Runs before the first start, on a copy of the plugins of the suite. */
@@ -62,6 +62,9 @@ export interface CoreSetup {
   /** Whether a case makes the disk of the workers bad or holds them (`--faults`). */
   readonly workerDisk?: boolean;
 }
+
+/** Sections of the configuration with their keys. */
+type ConfigSettings = Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
 
 /** Where a core will find its things. */
 export interface CoreFolders {
@@ -137,7 +140,7 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     ...(worker === undefined ? {} : { FDASH_WORKER_ENTRY: worker.entry }),
     ...(setup.web === undefined ? {} : { FDASH_WEB_DIR: webFolder }),
     ...(setup.plugins === true ? { FDASH_BUILTIN_PLUGINS_DIR: pluginsFolder } : {}),
-    ...(setup.settings === undefined ? {} : { FDASH_CONFIG: join(settingsFolder, "fdash.yaml") }),
+    ...(setup.settings === undefined ? {} : { FDASH_CONFIG: join(settingsFolder, "fdash.toml") }),
     ...setup.env,
   };
   let log = "";
@@ -162,9 +165,8 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   let instance: CoreInstance;
   try {
     await writeFiles(webFolder, setup.web ?? {});
-    // JSON is YAML too.
     if (setup.settings !== undefined)
-      await writeFiles(settingsFolder, { "fdash.yaml": JSON.stringify(setup.settings) });
+      await writeFiles(settingsFolder, { "fdash.toml": tomlOf(setup.settings) });
     if (ownPlugins) await copyPlugins(pluginsFolder, setup.network ?? []);
     if (setup.shipped === true) await stageApp(app);
     await setup.prepare?.({ app, media: rootFolder("media"), plugins: pluginsFolder, config });
@@ -224,6 +226,15 @@ async function copyPlugins(folder: string, network: readonly string[]): Promise<
   const manifest = JSON.parse(await readFile(file, "utf8")) as { permissions: object };
   const permissions = { ...manifest.permissions, network };
   await writeFile(file, JSON.stringify({ ...manifest, permissions }));
+}
+
+/** A text, whole number or boolean of JSON is one of TOML too. */
+function tomlOf(settings: ConfigSettings): string {
+  const sections = Object.entries(settings).map(([name, values]) => {
+    const lines = Object.entries(values).map(([key, value]) => `${key} = ${JSON.stringify(value)}\n`);
+    return `[${name}]\n${lines.join("")}`;
+  });
+  return sections.join("\n");
 }
 
 async function writeFiles(folder: string, files: Readonly<Record<string, string>>): Promise<void> {

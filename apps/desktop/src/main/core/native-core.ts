@@ -10,7 +10,7 @@ import { spawnRetryingBusy } from "./spawn-retry.ts";
 export interface NativeCoreOptions {
   /** `fdash-server`. */
   readonly executable: string;
-  /** The home folder, the root of a first `fdash.yaml`. */
+  /** The home folder, the root of a first `fdash.toml`. */
   readonly homeDir: string;
   /** What runs plugins in JavaScript. */
   readonly node: PluginNode;

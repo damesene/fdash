@@ -66,7 +66,7 @@ The host and the sandboxes run under the Node permission model: read access to t
 folder, no writes, no network, no child processes. "No network" holds whatever the manifest's
 `permissions.network` lists: a task reaches those hosts only through `t.http`, whose requests its
 job worker makes. Each process also runs under a heap limit (`plugins.maxHeapMegabytes` in
-`fdash.yaml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
+`fdash.toml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
 failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit; fdash
 limits it for a WebAssembly plugin with `plugins.maxWasmMegabytes` (default 512 MiB).
 A plugin host whose resident memory (heap, WebAssembly memory and buffers together) is above

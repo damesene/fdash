@@ -19,7 +19,7 @@ const log = (message: string) => process.stdout.write(`[dev] ${message}\n`);
 
 if (cargoVersion() === undefined) process.exit(1);
 
-const config = process.env.FDASH_CONFIG ?? join(repo, "config/fdash.yaml");
+const config = process.env.FDASH_CONFIG ?? join(repo, "config/fdash.toml");
 if (process.env.FDASH_ROOTS === undefined && !existsSync(config))
   log(`No folders to show yet: list them in ${config}, or set FDASH_ROOTS="files=/some/folder:rw"`);
 

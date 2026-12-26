@@ -51,7 +51,7 @@ impl Server {
         let port = probe.local_addr().expect("an address").port();
         drop(probe);
         let process = Command::new(env!("CARGO_BIN_EXE_fdash-server"))
-            .env("FDASH_CONFIG", state.path().join("fdash.yaml"))
+            .env("FDASH_CONFIG", state.path().join("fdash.toml"))
             .env("FDASH_APP_DIR", state.path())
             .env("FDASH_ROOTS", format!("media={}:ro", root.display()))
             .env("FDASH_HOST", "127.0.0.1")

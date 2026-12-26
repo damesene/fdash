@@ -119,7 +119,7 @@ a path; the path bar shows it), `/media` a root, `/media/Deep/level 1` a folder,
 `media:/Deep/level 1`, `media:/a.zip//acme-zip.zip:/dir`).
 
 - Unambiguous: root ids match `^[a-z0-9][a-z0-9_-]{0,31}$` (`parseRootId`, the same pattern in the
-  `fdash.yaml` schema), so they never contain `/`, `%` or `:` and need no escaping. A root has no
+  `fdash.toml` schema), so they never contain `/`, `%` or `:` and need no escaping. A root has no
   trailing `/` (`/media/` is refused), so each path still has exactly one text.
 - Unchanged: the escaping of names (`encodeSegment`, `decodeSegment`), the mount syntax
   `<source>//<providerId>:/<path>` (only the prefix of the innermost source changed), the

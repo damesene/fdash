@@ -1,6 +1,6 @@
-//! The values of `fdash.yaml` that the core needs, with their defaults.
+//! The values of `fdash.toml` that the core needs, with their defaults.
 
-/// Instance-wide values from `fdash.yaml` that the core needs. Read once at startup and never changed
+/// Instance-wide values from `fdash.toml` that the core needs. Read once at startup and never changed
 /// by the app. Transport settings (host, port, public URL) and OS paths of roots are not part of it:
 /// they belong to the composition root and the adapters.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

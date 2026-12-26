@@ -31,7 +31,7 @@ The calls of the operating system, with the same types for Linux and Windows and
 - `system/`: clock, UUID version 7 ids, `SingleUserIdentityProvider`, `AllowAllAccessPolicy`, `InProcessEventBus`, `JsonLogger`, `ProcessExitLifecycle` (restart is exit code 75).
 - `vfs/`: `LocalRootRegistry` with `LocalVfs`, a root that blocks (writable roots are probed for case, symlinks and modes at startup; moves between roots on one device are one rename). The server uses it through `PooledVfs` (at most 16 calls of a root at once, each on a thread), a job directly.
 - `process/`: `ChildProcessLauncher`, the link ([Processes](rust-processes.md)) and `ProcessWorkerPool`, one worker per job: heartbeat interval derived from the timeout, cancel escalation, partial files tracked per step and removed when a worker ends unfinished, recorded steps paged on request, an incompatible protocol reported as `UNSUPPORTED`. At startup orphans found by the `--fdash-job=<id>` marker are killed, partial files of interrupted jobs are removed by a `cleanup` worker in the background, and a resumed job waits for it and for its killed worker to be gone.
-- `plugins/`: discovery, packages, `ChildPluginHostPool`, plugin processes and sandboxes, runtime peer, icons, signed URLs. `http/`: `UreqHttpClient`, the requests of plugins. `renditions/`: `FsRenditionCache`. `config/`: `fdash.yaml` and the `FDASH_*` overrides.
+- `plugins/`: discovery, packages, `ChildPluginHostPool`, plugin processes and sandboxes, runtime peer, icons, signed URLs. `http/`: `UreqHttpClient`, the requests of plugins. `renditions/`: `FsRenditionCache`. `config/`: `fdash.toml` and the `FDASH_*` overrides.
 - `server/`: what only the server may use, so that one process writes the state (principle 5): per-user JSON files, `SqliteDatabase`, `SqliteJobRepository` with numbered schema migrations, `MemoryPlanStore`.
 
 ## `fdash-job-runtime`
@@ -80,7 +80,7 @@ A request whose headers have come is never cut, however long its body, its answe
 
 ## `contracts`
 
-zod schemas (all convertible to JSON Schema, tested): structured paths and their text form, versions (`versioning.ts`), common types and error codes, entries, plans, jobs, settings, restart state (`system.ts`), HTTP route table (`routes`) (per-route body limit for plan and draft routes), WebSocket messages (including `job.removed`, `userData.changed`), the per-user data store (`defineUserData`, `modules/<name>/` declarations in `USER_DATA_REGISTRY`), worker protocol, `fdash.yaml`; plugin manifest, handshake and capabilities, RPC, runtime interfaces, per-method iframe RPC (`FRAME_RPC`) and plugin DTOs as M5 drafts
+zod schemas (all convertible to JSON Schema, tested): structured paths and their text form, versions (`versioning.ts`), common types and error codes, entries, plans, jobs, settings, restart state (`system.ts`), HTTP route table (`routes`) (per-route body limit for plan and draft routes), WebSocket messages (including `job.removed`, `userData.changed`), the per-user data store (`defineUserData`, `modules/<name>/` declarations in `USER_DATA_REGISTRY`), worker protocol, `fdash.toml`; plugin manifest, handshake and capabilities, RPC, runtime interfaces, per-method iframe RPC (`FRAME_RPC`) and plugin DTOs as M5 drafts
 
 ## `plugin-sdk`
 

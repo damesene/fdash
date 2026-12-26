@@ -56,7 +56,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
-      FDASH_CONFIG: `${CONFIG_DIR}/fdash.yaml`,
+      FDASH_CONFIG: `${CONFIG_DIR}/fdash.toml`,
       FDASH_PORT: String(E2E_PORT),
       FDASH_ROOTS: `media=${SMOKE_ROOT},archive=${SMOKE_ROOT}:ro,work=${WORK_ROOT}:rw:windows`,
       FDASH_WEB_DIR: "apps/web/dist",

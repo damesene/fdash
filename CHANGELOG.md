@@ -7,6 +7,28 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+### Breaking changes
+
+- The configuration file is `fdash.toml` now. `fdash.yaml` is not read any more and nothing converts it: before you update, write its values into `/config/fdash.toml` by hand; the keys are the same. If you mount the file itself or set `FDASH_CONFIG`, change the name there too. fdash never touches the old file; as long as `fdash.toml` is missing, the log warns about it. Without roots fdash does not start, as before; `FDASH_ROOTS` and the other variables work as they did. Roots before:
+
+  ```yaml
+  roots:
+    - id: media
+      path: /data/media
+      writable: false
+  ```
+
+  and now, with one `[[roots]]` for each:
+
+  ```toml
+  [[roots]]
+  id = "media"
+  path = "/data/media"
+  writable = false
+  ```
+
+  Settings such as `jobs:` become a section `[jobs]` with `maxConcurrent = 4`, and a value `null` is left out. Write Windows paths in single quotes: `'D:\Media'`.
+
 ### Added
 
 - A plugin's tab can move to a window of its own and back, as a viewer can: "Move to a new window" in its header or in the menu of its tab. What you were doing goes along, and previews of plans, questions and the progress of its jobs show in that window. Closing the window closes the plugin; "Attach back" returns it to its panel.

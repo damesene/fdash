@@ -16,8 +16,8 @@ whose server is off.
 ## Decision
 
 - **Only the desktop core** adds roots, after the configured ones: on Windows a root for each drive letter, on Linux
-  one for the whole tree (`filesystem`, `/`), where every disk is mounted anyway. `desktop.drives: false` in
-  `fdash.yaml` switches them off. A server passes no drives, whatever its file says.
+  one for the whole tree (`filesystem`, `/`), where every disk is mounted anyway. `desktop.drives = false` in
+  `fdash.toml` switches them off. A server passes no drives, whatever its file says.
 - **The id is the letter**: `C:\Users` is `/c/Users`. The label is the letter. The name of the volume is a field of its own
   (`volumeName`, amendment 2026-12-25).
 - **Every letter is a known root, always**; only the list of roots tells which drives are there. So a stored path

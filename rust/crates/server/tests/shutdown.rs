@@ -59,7 +59,7 @@ impl Server {
         drop(free);
         let mut command = Command::new(env!("CARGO_BIN_EXE_fdash-server"));
         let process = command
-            .env("FDASH_CONFIG", folder.join("fdash.yaml"))
+            .env("FDASH_CONFIG", folder.join("fdash.toml"))
             .env("FDASH_APP_DIR", folder)
             .env("FDASH_HOST", address.ip().to_string())
             .env("FDASH_PORT", address.port().to_string())
@@ -131,8 +131,8 @@ fn count(folder: &Path) -> usize {
 fn configure(folder: &Path) {
     let root = folder.join("media");
     let root = root.display();
-    let roots = format!("roots:\n  - id: media\n    path: '{root}'\n    writable: true\n");
-    fs::write(folder.join("fdash.yaml"), roots).unwrap();
+    let roots = format!("[[roots]]\nid = 'media'\npath = '{root}'\nwritable = true\n");
+    fs::write(folder.join("fdash.toml"), roots).unwrap();
 }
 
 /// A configured folder whose root holds the file `large`.

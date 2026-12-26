@@ -11,7 +11,7 @@
 // Memory is split into the core with everything it started and the rest, which is Electron. It is the private
 // memory on Windows and PSS on Linux.
 //
-// Needs `pnpm build` for the page objects. The first run of each app only warms the machine up.
+// Both apps must read `fdash.toml` (newer than desktop-v0.3.0). Needs `pnpm build` for the page objects. The first run of each app only warms the machine up.
 // Usage: node tooling/startup/compare-desktop.mjs <folder for data> <runs> <name>=<executable> <name>=<executable>
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -65,9 +65,12 @@ function prepareData() {
   mkdirSync(target, { recursive: true });
   mkdirSync(join(dataDir, "core"), { recursive: true });
   const roots = ["big", "huge", "work"].map(
-    (name) => `  - { id: ${name}, path: ${JSON.stringify(join(base, name))} }`,
+    (name) => `  { id = "${name}", path = ${JSON.stringify(join(base, name))} },`,
   );
-  writeFileSync(join(dataDir, "core", "fdash.yaml"), ["version: 1", "roots:", ...roots, ""].join("\n"));
+  writeFileSync(
+    join(dataDir, "core", "fdash.toml"),
+    ["version = 1", "roots = [", ...roots, "]", ""].join("\n"),
+  );
   return dataDir;
 }
 

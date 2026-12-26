@@ -48,7 +48,7 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * The environment a started core receives. These are the deployment variables of fdash (README,
- * `fdash.yaml` overrides); another core implementation must honour the same ones to run unchanged
+ * `fdash.toml` overrides); another core implementation must honour the same ones to run unchanged
  * under this suite (docs/benchmarks.md "Running against another core").
  */
 function coreEnvironment(
@@ -58,7 +58,7 @@ function coreEnvironment(
 ): Record<string, string> {
   return {
     NODE_ENV: "production",
-    FDASH_CONFIG: join(configDir, "fdash.yaml"),
+    FDASH_CONFIG: join(configDir, "fdash.toml"),
     FDASH_ROOTS: roots.map((root) => `${root.id}=${root.dir}:rw`).join(","),
     FDASH_HOST: "127.0.0.1",
     FDASH_PORT: String(port),

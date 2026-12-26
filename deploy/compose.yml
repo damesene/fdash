@@ -54,7 +54,7 @@ services:
     init: true
     environment:
       FDASH_PUBLIC_URL: https://files.example.com
-      # Compact root list: id=path:rw or id=path:ro. Or configure roots in /config/fdash.yaml.
+      # Compact root list: id=path:rw or id=path:ro. Or configure roots in /config/fdash.toml.
       FDASH_ROOTS: media=/data/media:rw,backup=/data/backup:ro
       # The user and group fdash runs as and writes files as; match the owner of your data folders.
       PUID: "1000"

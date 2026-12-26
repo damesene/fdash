@@ -44,6 +44,7 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 34. 2026-12-25: a viewer opens in the inactive panel, Tab and Shift+Tab switch panels in it too, Alt+F10 goes to the buttons, and the volume name of a drive is a description of its own (decisions-log 2026-12-25, ADR-0038, ADR-0044 amendment): 5.1, 8.7, 11.4, 11.10.
 35. 2026-12-26: plugins may describe screens that fdash draws (ADR-0050), the text viewer shows files of any size and the core searches them (ADR-0051), a plan can edit an existing file (ADR-0049): 5.3, 7.5, 8.7, glossary.
 36. 2026-12-26: the tab of a plugin can move to a window of its own, as that of a viewer (ADR-0038 amendment 2026-12-26): 8.7.
+37. 2026-12-26: the instance configuration is `fdash.toml` instead of `fdash.yaml`, with the same keys and without a conversion (decisions-log 2026-12-26, ADR-0018 amendment): 5.1, 6.1, 9, 10.1, 10.3, 13, 14, 16.
 
 Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
@@ -223,7 +224,7 @@ Additional rules:
 
 ### 5.1 Roots and paths
 
-- **Root**: a named top-level location configured by the administrator, typically a mounted volume. The desktop app adds a root for each drive of the machine by itself (on Linux one for the whole tree) unless `desktop.drives: false`; a server never does (owner decision 2026-12-24, ADR-0044). `{ path: VfsPath, label, volumeName?, capabilities }`, where `path` is the root directory (a configured root or a mount), `volumeName` the name of a drive's volume, shown only as a description in lists of roots, and capabilities are `writable`, `caseSensitive`, `supportsSymlinks`, `supportsPosixPermissions`.
+- **Root**: a named top-level location configured by the administrator, typically a mounted volume. The desktop app adds a root for each drive of the machine by itself (on Linux one for the whole tree) unless `desktop.drives = false`; a server never does (owner decision 2026-12-24, ADR-0044). `{ path: VfsPath, label, volumeName?, capabilities }`, where `path` is the root directory (a configured root or a mount), `volumeName` the name of a drive's volume, shown only as a description in lists of roots, and capabilities are `writable`, `caseSensitive`, `supportsSymlinks`, `supportsPosixPermissions`.
 - **VfsPath** (structured, owner decision A1, ADR-0004): `{ rootId, mount?, segments[] }`.
   - `rootId` is always the id of a configured root or a drive, also for a path inside a mounted archive, so access rules per root (ADR-0016) cover archives too.
   - `mount` is present when the location is inside a file opened as a folder: `{ source: VfsPath, providerId }` (see mounted roots below).
@@ -359,7 +360,7 @@ interface PluginGateway { invokeCommand(...): Promise<Result<PluginAction, Domai
 interface PluginHostPool { onEvent(listener); activate(pluginId): Promise<Result<void, DomainError>>; call(request): Promise<Result<unknown, DomainError>>; release(pluginId): Promise<void>; stopAll(): Promise<void>; } // process mechanics only, thinks in plugins (ADR-0011)
 interface PluginPackageManager { stageInstall(pkg); stageRemove(id); cancelPending(id); listPending(); applyPending(); } // results say "afterRestart" or "now" (8.4)
 interface ApplicationLifecycle { restart(): Promise<void>; startId: string; } // Node: exit code 75; desktop shell: its own way
-interface InstanceConfig { /* read-only values from fdash.yaml */ }
+interface InstanceConfig { /* read-only values from fdash.toml */ }
 interface UserSettingsRepository { get(userId): Revisioned<UserSettings>; update(userId, patch, baseRevision): Result<Revisioned<UserSettings>, DomainError>; } // CONFLICT on a stale revision (D2, ADR-0019)
 interface UserDataStore { /* per-user data that feature modules declare (documents and collections, values opaque JSON, with revisions) */ } // ADR-0032; replaces TabSetRepository (tab sets are the collection of the tab sets module)
 interface PluginStateRepository { /* enabled, crash count, disabled reason, installed version */ }
@@ -761,7 +762,7 @@ Every contract schema converts losslessly to JSON Schema (`z.toJSONSchema`, inpu
 
 While a restart is scheduled, `queued` jobs are returned with `holdReason: "restart"` (the domain status stays `queued`), and submitting a job is accepted but the job waits.
 
-Plans are always built and stored on the server (core plans by the `/plans/*` endpoints, plugin plans by plugin tasks) and submitted by id. The client can only exclude operations, never edit or inject them, and the server validates the plan again at submission. Plans live only in memory with expiry and caps from `fdash.yaml` (section 10.4); an unknown or expired plan id returns `PLAN_EXPIRED`.
+Plans are always built and stored on the server (core plans by the `/plans/*` endpoints, plugin plans by plugin tasks) and submitted by id. The client can only exclude operations, never edit or inject them, and the server validates the plan again at submission. Plans live only in memory with expiry and caps from `fdash.toml` (section 10.4); an unknown or expired plan id returns `PLAN_EXPIRED`.
 
 Errors use one shape: `{ "error": { "code": "NOT_FOUND", "message": "...", "details": {} } }` with codes from `DomainError`.
 
@@ -780,9 +781,9 @@ State lives in four places, chosen by how the data behaves. Every store is behin
 
 **Until the v1 release** (owner decision, decisions-log 2026-12-21; the 0.9 release keeps it): stored shapes (user JSON files, the SQLite schema) may change without migrations and stored data may be discarded. The format's version is bumped; data in an older version is not migrated but moved aside (`*.old`, the SQLite file likewise) with a logged warning, and the store starts empty. At v1 all migrations collapse into one baseline version and the migration rules below apply again. (Applying this to `fdash.db` is still open, STATUS "Open questions".)
 
-### 10.1 Instance configuration: `/config/fdash.yaml` (read-only for the app)
+### 10.1 Instance configuration: `/config/fdash.toml` (read-only for the app)
 
-Settings that apply to the whole instance and belong to the administrator: roots, job concurrency and limits, retention, plan store limits, upload limits. Edited by hand; the app only reads it at startup (section 13). The file has `version: 1`; a file without `version` is read as version 1, older versions are migrated in memory before validation, and a newer version stops startup with a clear message (D1, ADR-0018). It is never edited from the UI, and nothing in it is duplicated in UI-editable settings.
+Settings that apply to the whole instance and belong to the administrator: roots, job concurrency and limits, retention, plan store limits, upload limits. Edited by hand; the app only reads it at startup (section 13). The file has `version = 1`; a file without `version` is read as version 1, older versions are migrated in memory before validation, and a newer version stops startup with a clear message (D1, ADR-0018). It is TOML (owner decision 2026-12-26); the former `fdash.yaml` is not read or converted, only a log warning names it. It is never edited from the UI, and nothing in it is duplicated in UI-editable settings.
 
 ### 10.2 JSON files in `/config` (small, rarely written)
 
@@ -819,7 +820,7 @@ For data that needs transactions, crash safety or volume.
 - SQLite through `rusqlite` with its bundled SQLite; hand-written SQL behind repositories in `fdash-adapters`, rows validated when read; migrations as numbered SQL applied at startup.
 - WAL mode, `busy_timeout` set, foreign keys on. Only the server process opens the database.
 - JSON columns (`plan_json`, `draft_json`, `task_json`, `progress_json`, `error_json`) are versioned formats like the JSON files (ADR-0018). An interrupted job whose stored plan or task cannot be decoded stays `interrupted` with `notResumable { reason }` instead of stopping startup.
-- Finished jobs are pruned after `jobs.retentionDays`; drafts expire after `jobs.draftExpiryHours` (both in `fdash.yaml`).
+- Finished jobs are pruned after `jobs.retentionDays`; drafts expire after `jobs.draftExpiryHours` (both in `fdash.toml`).
 - `/config` must be on a local disk; SQLite locking is unreliable on NFS or SMB.
 
 **Rendition cache** (ADR-0034): rendition bytes are stored under `/config/cache/renditions`, never in the user's folders, with a size limit (default 1 GiB, configurable) and least-recently-used eviction. The cache key holds the file's path, size and mtime, the plugin id and version, the size and the format, so a changed file or plugin gets new renditions without explicit invalidation.
@@ -1060,43 +1061,51 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 
 ## 13. Configuration and deployment
 
-- Instance configuration comes from `/config/fdash.yaml`, validated against the contracts at startup. A small set of environment variables can override individual keys (convenient in docker-compose). Invalid configuration stops the server with a clear message. Every tunable value in this brief that says "configurable" is a key in this file.
+- Instance configuration comes from `/config/fdash.toml`, validated against the contracts at startup. A small set of environment variables can override individual keys (convenient in docker-compose). Invalid configuration stops the server with a clear message. Every tunable value in this brief that says "configurable" is a key in this file.
 
 Example with all keys and their defaults:
 
-```yaml
-version: 1                  # format version of this file (D1); missing means 1
-server:
-  host: 127.0.0.1           # the Docker image sets 0.0.0.0
-  port: 8080
-  publicUrl: null            # used for the Origin check; falls back to the Host header
-  logLevel: info
-roots:                        # required, at least one
-  - id: media
-    path: /data/media
-    writable: true
-  - id: backup
-    path: /data/backup
-    writable: false
-jobs:
-  maxConcurrent: 4
-  maxConcurrentPerRoot: 2
-  fastLaneSlots: 2
-  retentionDays: 30
-  draftExpiryHours: 24
-  cancelGraceSeconds: 5
-  heartbeatTimeoutSeconds: 15
-  verifyCrossDeviceMoveWithChecksum: false
-plans:
-  ttlMinutes: 30
-  maxPerUser: 50
-  maxTotalMegabytes: 50
-  maxWriteFileKilobytes: 1024 # writeFile content limit (STATUS C-5, accepted under owner delegation 2026-12-20)
-uploads:
-  maxFileMegabytes: 4096
-plugins:
-  idleShutdownMinutes: 5
-  callTimeoutSeconds: 5
+```toml
+version = 1                  # format version of this file (D1); missing means 1
+
+[server]
+host = "127.0.0.1"           # the Docker image sets 0.0.0.0
+port = 8080
+# publicUrl is not set       # used for the Origin check; falls back to the Host header
+logLevel = "info"
+
+[[roots]]                    # required, at least one
+id = "media"
+path = "/data/media"
+writable = true
+
+[[roots]]
+id = "backup"
+path = "/data/backup"
+writable = false
+
+[jobs]
+maxConcurrent = 4
+maxConcurrentPerRoot = 2
+fastLaneSlots = 2
+retentionDays = 30
+draftExpiryHours = 24
+cancelGraceSeconds = 5
+heartbeatTimeoutSeconds = 15
+verifyCrossDeviceMoveWithChecksum = false
+
+[plans]
+ttlMinutes = 30
+maxPerUser = 50
+maxTotalMegabytes = 50
+maxWriteFileKilobytes = 1024 # writeFile content limit (STATUS C-5, accepted under owner delegation 2026-12-20)
+
+[uploads]
+maxFileMegabytes = 4096
+
+[plugins]
+idleShutdownMinutes = 5
+callTimeoutSeconds = 5
 ```
 
 The rendition cache (ADR-0034) adds a key for its size limit (default 1 GiB); its name is chosen when it is built.
@@ -1126,7 +1135,7 @@ Owner decisions of 2026-12-21: an Electron spike on Electron 46 (Node 26), its r
 
 The desktop application uses the same executable, the plugin system, `contracts`, `web-core`, `ui-kit` and most of `apps/web`.
 
-The desktop app shows the machine's drives without configuration (owner decision 2026-12-24, ADR-0044): on Windows a root for every drive letter, on Linux one for the whole tree. `desktop.drives: false` in `fdash.yaml` turns it off. A path on a drive that is not there answers `IO_ERROR` with the reason `rootMissing`.
+The desktop app shows the machine's drives without configuration (owner decision 2026-12-24, ADR-0044): on Windows a root for every drive letter, on Linux one for the whole tree. `desktop.drives = false` in `fdash.toml` turns it off. A path on a drive that is not there answers `IO_ERROR` with the reason `rootMissing`.
 
 Constraints that must hold from M0:
 
@@ -1227,7 +1236,7 @@ Work expected later, not now: code signing, auto-update, native menus.
 
 **M0: Foundation**
 Monorepo, tooling, `pnpm check`, dependency rules with a failing fixture, `AGENTS.md`, `CLAUDE.md`, initial ADRs, CI (GitHub Actions), empty apps that start, Dockerfile skeleton.
-Also in M0 (owner additions of 2026-12-19): structured `VfsPath` with escaped text form and invalid UTF-8 names (A1, A2); `AccessPolicy` with the deny-all test (A3); idempotency keys (B3); `MessageTransport` with binary streams and the throughput test (C1); lossless JSON Schema conversion test (C2); version headers and the WebSocket envelope contracts (C3, C4); listing envelope (C5); versioned stored formats and `fdash.yaml` `version` (D1); revisions (D2); plugin handshake, capabilities, caller identity and KV scopes (D3).
+Also in M0 (owner additions of 2026-12-19): structured `VfsPath` with escaped text form and invalid UTF-8 names (A1, A2); `AccessPolicy` with the deny-all test (A3); idempotency keys (B3); `MessageTransport` with binary streams and the throughput test (C1); lossless JSON Schema conversion test (C2); version headers and the WebSocket envelope contracts (C3, C4); listing envelope (C5); versioned stored formats and `fdash.toml` `version` (D1); revisions (D2); plugin handshake, capabilities, caller identity and KV scopes (D3).
 Accept when: `pnpm check` is green; the violation fixture makes CI fail; `docker build` succeeds; `GET /api/v1/health` returns OK.
 
 **M1: Domain and read path**

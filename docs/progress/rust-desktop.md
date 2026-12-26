@@ -62,9 +62,9 @@ windowsHide: true })`, an explicit environment, no shell. The link is stdin and 
 2026-12-24); the trials below still used Node's IPC channel and two more pipes.
 
 1. The first message on the link is `start`: state folder, app folder, version, the Node executable for
-   plugin hosts and the home folder for the first `fdash.yaml`. It is not on the command line, where other
+   plugin hosts and the home folder for the first `fdash.toml`. It is not on the command line, where other
    users could read the paths.
-2. The core writes `fdash.yaml` when there is none (as `desktop-config.ts` does), starts, and answers `ready`
+2. The core writes `fdash.toml` when there is none (as `desktop-config.ts` does), starts, and answers `ready`
    with its version or `failed` with the text for the error box. The limit stays 60 s.
 3. Its standard error goes into the app's log. The Rust core writes one JSON object
    per line in the form of today; the two lines the e2e test looks for stay the same.

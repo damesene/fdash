@@ -165,8 +165,8 @@ fn prepare(folder: &Path) {
     fs::write(media.join("a.txt"), "hello").expect("a file");
     let root = Json::from(media.display().to_string()).to_text();
     fs::create_dir_all(folder.join("state")).expect("a folder");
-    let config = format!("roots:\n  - id: media\n    path: {root}\n");
-    fs::write(folder.join("state").join("fdash.yaml"), config).expect("a file");
+    let config = format!("[[roots]]\nid = \"media\"\npath = {root}\n");
+    fs::write(folder.join("state").join("fdash.toml"), config).expect("a file");
     let web = folder.join("app").join("apps/web/dist");
     fs::create_dir_all(web.join("assets")).expect("a folder");
     fs::write(web.join("index.html"), "<p>page</p>").expect("a file");
@@ -232,9 +232,9 @@ async fn serves_the_json_routes_of_a_window_and_no_others() {
 async fn shows_the_drives_unless_the_configuration_switches_them_off() {
     let folder = tempfile::tempdir().expect("a folder");
     prepare(folder.path());
-    let file = folder.path().join("state").join("fdash.yaml");
+    let file = folder.path().join("state").join("fdash.toml");
     let config = fs::read_to_string(&file).expect("a configuration");
-    let without = format!("{config}desktop:\n  drives: false\n");
+    let without = format!("{config}[desktop]\ndrives = false\n");
     let drive = if cfg!(windows) {
         let path = folder.path().display().to_string();
         path.get(..1).expect("a letter").to_ascii_lowercase()
@@ -374,13 +374,18 @@ async fn serves_the_web_app_over_the_scheme() {
 #[tokio::test]
 async fn writes_a_first_configuration_is_ready_and_ends_when_asked() {
     let folder = tempfile::tempdir().expect("a folder");
+    // That of an older version is left as it is.
+    let old = folder.path().join("state").join("fdash.yaml");
+    fs::create_dir(folder.path().join("state")).expect("a folder");
+    fs::write(&old, "roots: []\n").expect("a file");
     let mut core = Core::spawn(&[]);
     core.send_start(folder.path());
     Core::assert_ready(core.message().await);
     let state = folder.path().join("state");
-    let config = fs::read_to_string(state.join("fdash.yaml")).expect("a configuration");
-    assert!(config.contains("- id: home"), "{config}");
+    let config = fs::read_to_string(state.join("fdash.toml")).expect("a configuration");
+    assert!(config.contains("id = \"home\""), "{config}");
     assert!(state.join("fdash.db").exists(), "the state is beside it");
+    assert_eq!(fs::read_to_string(&old).expect("the file"), "roots: []\n");
     core.send(r#"{"type":"shutdown"}"#);
     assert_eq!(core.exit_code().await, ExitStatus::Code(0));
 }
@@ -402,8 +407,8 @@ async fn ends_when_the_app_is_gone() {
 async fn says_why_it_cannot_start() {
     let folder = tempfile::tempdir().expect("a folder");
     fs::create_dir(folder.path().join("state")).expect("a folder");
-    let config = folder.path().join("state").join("fdash.yaml");
-    fs::write(&config, "server:\n  port: many\n").expect("a file");
+    let config = folder.path().join("state").join("fdash.toml");
+    fs::write(&config, "[server]\nport = 'many'\n").expect("a file");
     let mut core = Core::spawn(&[]);
     core.send_start(folder.path());
     let DesktopLinkCoreMessage::Failed(failed) = core.message().await else {
@@ -413,7 +418,7 @@ async fn says_why_it_cannot_start() {
     assert!(message.contains("server.port"), "{message}");
     assert_eq!(core.exit_code().await, ExitStatus::Code(1));
     let kept = fs::read_to_string(&config).expect("the file");
-    assert_eq!(kept, "server:\n  port: many\n");
+    assert_eq!(kept, "[server]\nport = 'many'\n");
 }
 
 /// The port of the file is taken, so a core that opened it could not start.
@@ -424,10 +429,10 @@ async fn opens_no_port() {
     let port = taken.local_addr().expect("its address").port();
     let root = Json::from(folder.path().display().to_string()).to_text();
     let config = format!(
-        "server:\n  host: 127.0.0.1\n  port: {port}\nroots:\n  - id: media\n    path: {root}\n"
+        "[server]\nhost = '127.0.0.1'\nport = {port}\n[[roots]]\nid = 'media'\npath = {root}\n"
     );
     fs::create_dir(folder.path().join("state")).expect("a folder");
-    fs::write(folder.path().join("state").join("fdash.yaml"), config).expect("a file");
+    fs::write(folder.path().join("state").join("fdash.toml"), config).expect("a file");
     let mut core = Core::spawn(&[]);
     core.send_start(folder.path());
     Core::assert_ready(core.message().await);

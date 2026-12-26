@@ -21,7 +21,7 @@ use super::pooled_vfs::PooledVfs;
 use super::probes::{default_capabilities, probe_capabilities};
 use super::system_drives::is_same_place;
 
-/// The roots of `fdash.yaml` on the local filesystem, for the server, and in the desktop app the drives of
+/// The roots of `fdash.toml` on the local filesystem, for the server, and in the desktop app the drives of
 /// the machine (ADR-0044). A drive that is not there stays known, so a path on it stays valid; only the
 /// list tells which are there.
 #[derive(Debug)]

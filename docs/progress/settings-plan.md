@@ -28,9 +28,9 @@ Measured on 0.10.0, headless, 1280x800, 1920x1080, 900x700 and 390x844, both the
 | Shelve Movies: TMDB key (secret)                                                               | server, plugin               | its server code                 | no setting: "Keys" of the plugin  |
 | Plugin on or off, installed, version, source                                                   | server, state of plugins     | core                            | no setting: page Plugins          |
 | Bookmarks, tab sets                                                                            | server, user data (ADR-0032) | web                             | content, stays where it is used   |
-| Roots, limits, ports, log level, `desktop.drives`                                              | `fdash.yaml`, environment    | core                            | not shown today, not part of this |
+| Roots, limits, ports, log level, `desktop.drives`                                              | `fdash.toml`, environment    | core                            | not shown today, not part of this |
 
-The other built-in plugins have no settings. The desktop app has none beside its `fdash.yaml`.
+The other built-in plugins have no settings. The desktop app has none beside its `fdash.toml`.
 
 ## 2. The window
 

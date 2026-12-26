@@ -6,7 +6,7 @@ import { z } from "zod";
  * to domain types.
  */
 
-/** Id of a configured root (`fdash.yaml`). */
+/** Id of a configured root (`fdash.toml`). */
 export const ROOT_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
 /** `pluginId.providerId`: a VFS provider contributed by a plugin. */

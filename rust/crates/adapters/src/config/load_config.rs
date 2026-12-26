@@ -1,4 +1,4 @@
-//! Loads `fdash.yaml` and the environment variables that override it, and checks them.
+//! Loads `fdash.toml` and the environment variables that override it, and checks them.
 
 use std::error::Error;
 use std::fmt;
@@ -9,7 +9,7 @@ use fdash_contracts::{CONFIG_VERSION, Contract, FdashConfig, RootConfig, Wire, p
 use fdash_json::{Json, JsonObject, from_integer, to_integer};
 
 use super::parse_compact_roots;
-use super::yaml::parse_yaml;
+use super::toml_text::{SINGLE_QUOTES, parse_toml};
 use crate::system::error_code;
 
 /// Why configuration could not be loaded. The text is meant for the operator, verbatim.
@@ -56,7 +56,7 @@ impl PathRules {
 }
 
 pub struct ConfigSource<'source> {
-    /// Path of `fdash.yaml`. A missing file is allowed when the environment provides the roots.
+    /// Path of `fdash.toml`. A missing file is allowed when the environment provides the roots.
     pub file: &'source Path,
     /// The value of an environment variable.
     pub env: &'source dyn Fn(&str) -> Option<String>,
@@ -70,16 +70,19 @@ impl fmt::Debug for ConfigSource<'_> {
     }
 }
 
-/// Loads `fdash.yaml`, applies the environment overrides of brief section 13 and validates the
+/// Loads `fdash.toml`, applies the environment overrides of brief section 13 and validates the
 /// result. An operator's mistake is an error whose message names the file and the problem. It blocks:
 /// it runs once, before the server serves anything.
 pub fn load_config(source: &ConfigSource<'_>) -> Result<FdashConfig, ConfigError> {
     let file = source.file.display();
-    let raw = with_environment(read_yaml(source.file)?, source.env)?;
+    let raw = with_environment(read_toml(source.file)?, source.env)?;
     let raw = migrate(raw, source.file)?;
     let invalid = |problems: &str| {
-        let message = format!("Invalid configuration ({file} and FDASH_* variables):\n{problems}");
-        ConfigError(message)
+        let unread = unread_yaml(source.file).map(|text| format!("\n{text}"));
+        let unread = unread.unwrap_or_default();
+        ConfigError(format!(
+            "Invalid configuration ({file} and FDASH_* variables):\n{problems}{unread}"
+        ))
     };
     let config: FdashConfig =
         parse_with(FdashConfig::SCHEMA, Json::Object(raw)).map_err(|issues| {
@@ -95,6 +98,16 @@ pub fn load_config(source: &ConfigSource<'_>) -> Result<FdashConfig, ConfigError
     if let Some(id) = duplicate_id(&config.roots) {
         return Err(ConfigError(format!(
             "Invalid configuration ({file}):\n  - roots: Duplicate root id '{id}'"
+        )));
+    }
+    let has_control = |root: &&RootConfig| {
+        source.path_rules == PathRules::Windows
+            && root.path.to_string_lossy().contains(char::is_control)
+    };
+    if let Some(root) = config.roots.iter().find(has_control) {
+        let id = &root.id;
+        return Err(invalid(&format!(
+            "  - roots: The path of root '{id}' has a control character: {SINGLE_QUOTES}"
         )));
     }
     // A relative root would depend on the folder the process was started from.
@@ -121,7 +134,7 @@ fn duplicate_id(roots: &[RootConfig]) -> Option<&str> {
     })
 }
 
-/// Brings older `fdash.yaml` formats to [`CONFIG_VERSION`]. A file without `version` predates
+/// Brings older `fdash.toml` formats to [`CONFIG_VERSION`]. A file without `version` predates
 /// versioning and has the same shape as version 1. A newer version than this build knows is an
 /// error (the operator downgraded), never guessed.
 fn migrate(raw: JsonObject, file: &Path) -> Result<JsonObject, ConfigError> {
@@ -141,14 +154,25 @@ fn with(object: JsonObject, name: &str, value: Json) -> JsonObject {
     object.into_iter().chain([(name.into(), value)]).collect()
 }
 
-fn read_yaml(path: &Path) -> Result<JsonObject, ConfigError> {
+/// What to tell an operator who still has the `fdash.yaml` of an older fdash beside a missing `file`. It is
+/// neither read nor changed.
+pub fn unread_yaml(file: &Path) -> Option<String> {
+    let old = file.with_file_name("fdash.yaml");
+    let is_left = !file.exists() && old.is_file();
+    is_left.then(|| {
+        let (old, file) = (old.display(), file.display());
+        format!("{old} is not read any more: write its values into {file}")
+    })
+}
+
+fn read_toml(path: &Path) -> Result<JsonObject, ConfigError> {
     let file = path.display();
     #[expect(
         clippy::disallowed_methods,
         reason = "the operator's file, read once before the server serves anything"
     )]
-    let text = match std::fs::read(path) {
-        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(JsonObject::default());
         }
@@ -157,15 +181,7 @@ fn read_yaml(path: &Path) -> Result<JsonObject, ConfigError> {
             return Err(ConfigError(format!("Cannot read {file}: {code}")));
         }
     };
-    let value = parse_yaml(&text)
-        .map_err(|problem| ConfigError(format!("{file} is not valid YAML: {problem}")))?;
-    match value {
-        Json::Null => Ok(JsonObject::default()),
-        Json::Object(object) => Ok(object),
-        _ => Err(ConfigError(format!(
-            "{file} must contain a mapping at the top level"
-        ))),
-    }
+    parse_toml(&bytes).map_err(|problem| ConfigError(format!("{file} {problem}")))
 }
 
 fn with_environment(

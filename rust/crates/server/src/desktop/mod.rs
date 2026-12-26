@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
+use fdash_adapters::config::unread_yaml;
 use fdash_adapters::process::connect_to_parent;
 use fdash_adapters::vfs::SystemDrives;
 use fdash_application::ports::{IncomingStream, LinkEvent, LinkEvents, MessageTransport};
@@ -132,6 +133,8 @@ async fn start_for(
     let home = text(start.home_dir.clone())?;
     let installation = installation(start)?;
     let config = &installation.config_file;
+    // Asked before the first configuration is there.
+    let unread = unread_yaml(config);
     ensure_config(config, &home)
         .map_err(|error| format!("{} cannot be written: {error}", config.display()))?;
     let web = WebApp::load_for_start(installation.web_dir.as_deref())?;
@@ -143,7 +146,11 @@ async fn start_for(
         exit,
         drives: Some(Arc::new(drives)),
     });
-    Ok((started.await?, web))
+    let started = started.await?;
+    if let Some(warning) = unread {
+        started.logger.warn(&warning, []);
+    }
+    Ok((started, web))
 }
 
 fn installation(start: DesktopLinkClientMessageStart) -> Result<Installation, String> {
@@ -152,7 +159,7 @@ fn installation(start: DesktopLinkClientMessageStart) -> Result<Installation, St
     let app_dir = folder(start.app_dir)?;
     let executable = env::current_exe().map_err(not_found)?;
     Ok(Installation {
-        config_file: folder(start.state_dir)?.join("fdash.yaml"),
+        config_file: folder(start.state_dir)?.join("fdash.toml"),
         builtin_plugins_dir: app_dir.join("plugins"),
         plugin_host_entry: app_dir.join("apps/plugin-host/dist/main.js"),
         web_dir: Some(app_dir.join("apps/web/dist")),

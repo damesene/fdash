@@ -47,11 +47,11 @@ rustix = { version = "1.1.7", features = ["event", "fs", "net", "pipe", "process
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 ryu-js = "1.0.4"
 semver = "1.0.28"
-serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 serde_json = { version = "1.0.157", features = ["preserve_order", "raw_value"] }
 sha2 = "0.11.3"
 thiserror = "2.0.24"
 tokio = { version = "1.55.0", default-features = false }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "std"] }
 unicode-normalization = "0.1.26"
 url = "2.5.9"
 ureq = { version = "3.6.0", default-features = false, features = ["brotli", "gzip", "rustls-no-provider", "rustls-webpki-roots"] }

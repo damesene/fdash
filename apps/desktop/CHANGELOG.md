@@ -7,6 +7,16 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 ## Unreleased
 
+### Breaking changes
+
+- The file with your folders is `core/fdash.toml` in the app's data folder now (on Windows `%APPDATA%\fdash\core`). The app writes a new one with your home folder at its next start and does not read the old `fdash.yaml` any more, but leaves it there: if you added folders or switched the drives off, write that into the new file and start the app again. A folder looked like `- id: media` with `path: 'D:\Media'` below; now it is
+
+  ```toml
+  [[roots]]
+  id = "media"
+  path = 'D:\Media'
+  ```
+
 ## 0.3.0 - 2026-12-26
 
 ### Added

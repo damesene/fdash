@@ -7,7 +7,7 @@ use std::{env, io, path};
 /// The variable that names the Node executable, also for a job worker.
 pub(crate) const NODE_VARIABLE: &str = "FDASH_NODE";
 
-/// The environment variables of the process, read once at startup. `fdash.yaml` can be overridden by
+/// The environment variables of the process, read once at startup. `fdash.toml` can be overridden by
 /// more of them, which its loader reads.
 #[derive(Debug, Clone)]
 pub struct Environment(Vec<(OsString, OsString)>);
@@ -15,7 +15,7 @@ pub struct Environment(Vec<(OsString, OsString)>);
 /// Where the parts of the installation are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Installation {
-    /// `FDASH_CONFIG`, else `/config/fdash.yaml`. The state is kept beside it.
+    /// `FDASH_CONFIG`, else `/config/fdash.toml`. The state is kept beside it.
     pub config_file: PathBuf,
     /// The application folder, with `apps/` and `plugins/`; plugin hosts may read it. `FDASH_APP_DIR`,
     /// else the folder of the executable.
@@ -137,7 +137,7 @@ impl Environment {
         Ok(Installation {
             config_file: match given("FDASH_CONFIG")? {
                 Some(file) => file,
-                None => path::absolute("/config/fdash.yaml")?,
+                None => path::absolute("/config/fdash.toml")?,
             },
             builtin_plugins_dir: or_in_app("FDASH_BUILTIN_PLUGINS_DIR", "plugins")?,
             plugin_host_entry: or_in_app(
@@ -181,7 +181,7 @@ mod tests {
         assert_eq!(installation.plugin_host_entry, host);
         assert_eq!(
             installation.config_file,
-            absolute("/config/fdash.yaml").unwrap()
+            absolute("/config/fdash.toml").unwrap()
         );
         assert_eq!(
             (installation.node, installation.web_dir),
@@ -196,7 +196,7 @@ mod tests {
         let variables = [
             ("FDASH_APP_DIR", "repo"),
             ("FDASH_PLUGIN_HOST_ENTRY", "host.js"),
-            ("FDASH_CONFIG", "state/fdash.yaml"),
+            ("FDASH_CONFIG", "state/fdash.toml"),
             ("FDASH_NODE", "bin/node"),
             ("FDASH_WORKER_ENTRY", "worker"),
             ("FDASH_WEB_DIR", "web"),
@@ -212,7 +212,7 @@ mod tests {
         assert_eq!(installation.plugin_host_entry, absolute("host.js").unwrap());
         assert_eq!(
             installation.config_file,
-            absolute("state/fdash.yaml").unwrap()
+            absolute("state/fdash.toml").unwrap()
         );
         assert_eq!(installation.node, absolute("bin/node").unwrap());
         assert_eq!(installation.worker, absolute("worker").unwrap());

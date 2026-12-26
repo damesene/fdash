@@ -74,7 +74,7 @@ list may only get shorter.
 
 | Package            | Role                                                                                                           |
 | ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`); the Rust source. |
+| `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.toml`); the Rust source. |
 | `plugin-sdk`       | Public semver API for plugin authors (`server`, `web`, `testing`).                                             |
 | `web-core`         | Frontend model and logic without React.                                                                        |
 | `ui-kit`           | Presentational React components, props in and events out.                                                      |

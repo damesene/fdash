@@ -4,6 +4,7 @@ use std::io;
 use std::net::IpAddr;
 use std::process::ExitCode;
 
+use fdash_adapters::config::unread_yaml;
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 
@@ -38,6 +39,9 @@ async fn serve_core(environment: &Environment) -> Result<u8, String> {
         drives: None,
     });
     let started = started.await?;
+    if let Some(warning) = unread_yaml(&installation.config_file) {
+        started.logger.warn(&warning, []);
+    }
     if let Err(reason) = open_transport(&started, &installation).await {
         drop(started.shutdown().await);
         return Err(reason);

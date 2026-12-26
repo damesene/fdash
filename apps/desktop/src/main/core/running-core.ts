@@ -5,7 +5,7 @@ import type { ElectronPortLike } from "../../shared/channel-port.ts";
 export interface CoreStart {
   /** The application folder (`apps/`, `plugins/`, `node_modules/`). */
   readonly appDir: string;
-  /** Where the core keeps `fdash.yaml`, the state files and the job database. */
+  /** Where the core keeps `fdash.toml`, the state files and the job database. */
   readonly stateDir: string;
   /** The core's build version (About, `/health`). */
   readonly version: string;

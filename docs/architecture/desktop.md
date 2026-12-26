@@ -81,14 +81,14 @@ renderer (apps/web build, sandboxed, context isolation)
 - **Data.** `userData` is `<appData>/fdash` (or `--fdash-data-dir=<folder>`); the core's state
   folder is `<userData>/core` (the server's state files and SQLite, apart from Chromium's own
   folders, whose `Cache` would clash with fdash's `cache` on case-insensitive file systems). Roots
-  come from `<userData>/core/fdash.yaml`, the server's configuration file: on first start the core
+  come from `<userData>/core/fdash.toml`, the server's configuration file: on first start the core
   writes one with the home folder as root `home`, which the user edits like the server's.
 - **Drives (ADR-0044).** After the configured roots come the drives of the machine: on Windows each letter (id `c`,
   label `C:`, the volume's name apart in `volumeName`, which only lists of roots show), on Linux `/` as `filesystem`. `LocalRootRegistry` knows every letter from the start,
   so a stored path stays valid without its drive; only `RootRegistry.list` asks `Drives.present`
   (`SystemDrives`: a thread for each drive, 1 s for all, no second wait for one that was late) which are there. The app lists the roots again when its window gets
   the focus back, so nothing polls. A configured root with the id or the path of a drive stands for it, and
-  `desktop.drives: false` switches them off. A folder configured as read-only can still be written through its drive: make
+  `desktop.drives = false` switches them off. A folder configured as read-only can still be written through its drive: make
   the drive read-only, or switch the drives off. A job keeps the serial numbers of the disks in its drives
   (`job_disks.rs`), and its worker refuses every call on another one (`LocalVfs::open_root`). Drives are never probed by writing. `no_error_dialogs` keeps Windows
   from asking for a disk when a drive is empty.

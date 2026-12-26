@@ -84,7 +84,7 @@ ENV FDASH_VERSION=$FDASH_VERSION \
     NODE_ENV=production \
     FDASH_HOST=0.0.0.0 \
     FDASH_PORT=8080 \
-    FDASH_CONFIG=/config/fdash.yaml \
+    FDASH_CONFIG=/config/fdash.toml \
     FDASH_WEB_DIR=/app/apps/web/dist
 WORKDIR /app
 COPY --chmod=0755 tooling/docker/entrypoint.sh /usr/local/bin/fdash-entrypoint

@@ -94,7 +94,7 @@ const server = spawn(start.command[0], start.command.slice(1), {
   env: {
     ...process.env,
     ...start.env,
-    FDASH_CONFIG: join(workDir, "config/fdash.yaml"),
+    FDASH_CONFIG: join(workDir, "config/fdash.toml"),
     FDASH_BUILTIN_PLUGINS_DIR: pluginsDir,
     FDASH_ROOTS: `media=${join(workDir, "media")}`,
     FDASH_HOST: "127.0.0.1",

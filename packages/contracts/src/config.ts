@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ROOT_ID_PATTERN } from "./common.ts";
 
 /**
- * Schema of `/config/fdash.yaml` with the brief's defaults. Unknown keys are rejected so that a typo
+ * Schema of `/config/fdash.toml` with the brief's defaults. Unknown keys are rejected so that a typo
  * stops startup instead of being ignored.
  */
 
@@ -24,7 +24,7 @@ export const RootConfigSchema = z.strictObject({
   windowsNames: z.boolean().optional(),
 });
 
-/** Version of the `fdash.yaml` format. Older files are migrated by the loader (D1). */
+/** Version of the `fdash.toml` format. Older files are migrated by the loader (D1). */
 export const CONFIG_VERSION = 1;
 
 const SERVER_DEFAULTS = { host: "127.0.0.1", port: 8080, publicUrl: null, logLevel: "info" } as const;

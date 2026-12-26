@@ -13,7 +13,7 @@ export const listingFile = (n: number): string => `file-${String(n).padStart(5, 
 
 /**
  * A fresh tree and data folder: `big` (10,000 empty files), `work/docs/readme.txt` and an empty
- * `work/target`; the app's state folder (`<data>/core`) holds an `fdash.yaml` naming both roots,
+ * `work/target`; the app's state folder (`<data>/core`) holds an `fdash.toml` naming both roots,
  * so the app does not write its default (the home folder).
  */
 export function prepareDesktopTree(): { readonly dataDir: string } {
@@ -27,12 +27,13 @@ export function prepareDesktopTree(): { readonly dataDir: string } {
   const dataDir = join(DESKTOP_ROOT, "data");
   mkdirSync(join(dataDir, "core"), { recursive: true });
   writeFileSync(
-    join(dataDir, "core", "fdash.yaml"),
+    join(dataDir, "core", "fdash.toml"),
     [
-      "version: 1",
-      "roots:",
-      `  - { id: big, path: ${JSON.stringify(big)} }`,
-      `  - { id: work, path: ${JSON.stringify(join(DESKTOP_ROOT, "work"))} }`,
+      "version = 1",
+      "roots = [",
+      `  { id = "big", path = ${JSON.stringify(big)} },`,
+      `  { id = "work", path = ${JSON.stringify(join(DESKTOP_ROOT, "work"))} },`,
+      "]",
       "",
     ].join("\n"),
   );

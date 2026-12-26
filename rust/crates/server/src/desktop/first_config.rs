@@ -1,4 +1,4 @@
-//! The desktop app's `fdash.yaml` on its first start.
+//! The desktop app's `fdash.toml` on its first start.
 
 use std::fs::{OpenOptions, create_dir_all};
 use std::io::{self, ErrorKind, Write as _};
@@ -25,37 +25,42 @@ pub(super) fn ensure_config(file: &Path, home: &str) -> io::Result<()> {
     }
 }
 
-/// The home folder is a JSON string, which is also a double-quoted scalar of YAML: backslashes, quotes and
-/// any other character of a Windows path survive (W9). The example is in the platform's own path form; on
+/// The home folder is a JSON string, which is also a basic string of TOML: backslashes, quotes and any other
+/// character of a Windows path survive (W9). The example is in the platform's own path form; on
 /// Windows it says how to write backslashes.
 fn config_text(home: &str, windows: bool) -> String {
-    let example = if windows { r"'D:\Media'" } else { "/mnt/media" };
+    let example = if windows {
+        r"'D:\Media'"
+    } else {
+        "'/mnt/media'"
+    };
     let drives = if windows {
         "every drive, C:\\ as the root c"
     } else {
         "the whole file system as the root filesystem"
     };
     let hint = if windows {
-        "# Write Windows paths in single quotes ('D:\\Media') or with forward slashes (D:/Media).\n"
+        "# Write Windows paths in single quotes ('D:\\Media') or with forward slashes ('D:/Media').\n"
     } else {
         ""
     };
     let home = Json::from(home).to_text();
     format!(
-        "# fdash desktop configuration: the same format as the server's fdash.yaml (see the README).\n\
+        "# fdash desktop configuration: the same format as the server's fdash.toml (see the README).\n\
          # Roots are the folders fdash shows. The first one is your home folder; add more like this:\n\
-         #   - id: media\n\
-         #     path: {example}\n\
-         #     writable: false\n\
+         #   [[roots]]\n\
+         #   id = \"media\"\n\
+         #   path = {example}\n\
+         #   writable = false\n\
          {hint}\
          # fdash also shows {drives}. A root with the same path takes its place, for\n\
-         # example to make it read-only. A folder with writable: false can still be changed through its\n\
+         # example to make it read-only. A folder with writable = false can still be changed through its\n\
          # drive, unless the drive is read-only too. To see only the roots listed here, add:\n\
-         #   desktop:\n\
-         #     drives: false\n\
+         #   [desktop]\n\
+         #   drives = false\n\
          # Changes take effect after a restart of the app.\n\
-         version: 1\n\
-         roots:\n  - id: home\n    path: {home}\n"
+         version = 1\n\n\
+         [[roots]]\nid = \"home\"\npath = {home}\n"
     )
 }
 
@@ -67,9 +72,7 @@ mod tests {
     use super::{config_text, ensure_config};
 
     fn home_path(text: &str) -> String {
-        let line = text
-            .lines()
-            .find_map(|line| line.strip_prefix("    path: "));
+        let line = text.lines().find_map(|line| line.strip_prefix("path = "));
         let home = fdash_json::Json::parse(line.unwrap()).unwrap();
         home.as_text().unwrap().to_string_lossy().into_owned()
     }
@@ -79,7 +82,7 @@ mod tests {
         let home = r#"C:\Users\Jürgen "J" O'Brien"#;
         let text = config_text(home, true);
         assert_eq!(home_path(&text), home);
-        assert!(text.contains(r"#     path: 'D:\Media'"), "{text}");
+        assert!(text.contains(r"#   path = 'D:\Media'"), "{text}");
         assert!(text.contains("single quotes"), "{text}");
         assert!(text.contains(r"every drive, C:\ as the root c."), "{text}");
     }
@@ -88,14 +91,14 @@ mod tests {
     fn shows_a_posix_example_elsewhere() {
         let text = config_text("/home/ann", false);
         assert_eq!(home_path(&text), "/home/ann");
-        assert!(text.contains("#     path: /mnt/media\n"), "{text}");
+        assert!(text.contains("#   path = '/mnt/media'\n"), "{text}");
         assert!(!text.contains("single quotes"), "{text}");
     }
 
     #[test]
     fn writes_the_file_once_and_never_replaces_it() {
         let folder = tempfile::tempdir().unwrap();
-        let file = folder.path().join("core").join("fdash.yaml");
+        let file = folder.path().join("core").join("fdash.toml");
         ensure_config(&file, "/home/ann").unwrap();
         let written = fs::read_to_string(&file).unwrap();
         assert_eq!(written, config_text("/home/ann", cfg!(windows)));

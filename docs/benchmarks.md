@@ -173,7 +173,7 @@ A core runs under this suite unchanged when it:
    request and response shapes, the CSRF header `x-fdash: 1` on mutating requests, `hello` and
    `welcome` on `WS /api/v1/events`, `job.updated` with the job's final status);
 2. reads the deployment variables the suite sets: `FDASH_ROOTS` (`a=<dir>:rw,b=<dir>:rw`),
-   `FDASH_CONFIG` (a `fdash.yaml` path in a fresh, empty folder per start; the file does not
+   `FDASH_CONFIG` (a `fdash.toml` path in a fresh, empty folder per start; the file does not
    exist), `FDASH_HOST`, `FDASH_PORT` and `FDASH_LOG_LEVEL`;
 3. exits with code 0 within 10 s of SIGTERM;
 4. offers the built-in checksum plugin's command `checksum.sha256` (otherwise that scenario is

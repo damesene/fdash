@@ -42,3 +42,17 @@ older build must either resume correctly or say clearly why it cannot.
 - Every change to a stored shape needs a migration and a test that decodes the previous version.
 - A downgrade is not supported: an older build refuses newer files with a clear message.
 - On-disk format documentation (backlog) lists each format with its versions.
+
+## Amendment 2026-12-26: the configuration is TOML
+
+Owner decision. The instance configuration is `fdash.toml`; `fdash.yaml` is not read any more and not converted. The keys,
+defaults and checks are the same, and so are the rules for `version`, which stays 1. When `fdash.toml` is missing and a
+`fdash.yaml` lies beside it, a warning in the log says that its values belong into `fdash.toml`; a start that fails then
+says so too. The old file is never changed.
+
+- Reason: TOML is made for configuration edited by hand, without YAML's indentation and implicit types, and its Rust crate
+  is the one cargo's own files are read with, while `serde_yaml` is deprecated.
+- TOML has no null, so a key without a value (`server.publicUrl`) is left out.
+- Dates and decimal numbers, which no key takes, are refused with their key and place.
+- A backslash in double quotes starts an escape in TOML, so an error there says to write a Windows path in single quotes. On
+  Windows a root path with a control character is refused with the same words, because `"\\nas\films"` is valid TOML.

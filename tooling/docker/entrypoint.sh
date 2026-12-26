@@ -24,7 +24,7 @@ if [ "$PUID" -eq 0 ] || [ "$PGID" -eq 0 ]; then
   exit 64
 fi
 
-config_dir="$(dirname "${FDASH_CONFIG:-/config/fdash.yaml}")"
+config_dir="$(dirname "${FDASH_CONFIG:-/config/fdash.toml}")"
 mkdir -p "$config_dir"
 # Only entries that do not belong to PUID:PGID yet (after a change of PUID, or files restored from a
 # backup), so a normal start changes nothing. A read-only mount is left as it is.

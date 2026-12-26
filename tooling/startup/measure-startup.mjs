@@ -96,7 +96,7 @@ async function measureOnce(run, web) {
       ...process.env,
       ...env,
       NODE_ENV: "production",
-      FDASH_CONFIG: join(configDir, "fdash.yaml"),
+      FDASH_CONFIG: join(configDir, "fdash.toml"),
       FDASH_ROOTS: `media=${mediaDir}:ro`,
       FDASH_HOST: "127.0.0.1",
       FDASH_PORT: String(port),

@@ -46,7 +46,7 @@ proxy: download it from the GitHub release `desktop-v0.3.0` (Linux AppImage and 
 Windows installer marked experimental; on macOS use the web app). The Linux files need glibc 2.34 or
 newer (Ubuntu 22.04, Debian 12). It keeps its data in the OS's application
 data folder (`fdash`) and starts with your home folder and every drive of the machine as roots; more roots go into
-`core/fdash.yaml` there, in the format described under [Configuration](#configuration). It runs
+`core/fdash.toml` there, in the format described under [Configuration](#configuration). It runs
 on an Electron beta (46) and has no auto-update yet.
 
 The builds are not signed with a certificate: on Windows, SmartScreen warns about an unknown publisher;
@@ -160,55 +160,68 @@ takes several minutes. Use the tag you built as `image:` in `compose.yml`.
 
 ## Configuration
 
-fdash reads `/config/fdash.yaml` at startup and validates it; an invalid file stops the server with a
+fdash reads `/config/fdash.toml` at startup and validates it; an invalid file stops the server with a
 message naming the problem. Without the file, the defaults apply and the roots must come from
 `FDASH_ROOTS`. Every key with its default:
 
-```yaml
-version: 1
-server:
-  host: 127.0.0.1 # the image sets 0.0.0.0 through FDASH_HOST
-  port: 8080
-  publicUrl: null # the address users open; used for the Origin check
-  logLevel: info
-roots: # at least one
-  - id: media # a-z, 0-9, _ and -, at most 32 characters; part of every path
-    path: /data/media
-    writable: true
-    label: Media # optional: the name shown for the root (default: its id)
-    windowsNames: false # optional: true for an SMB or NTFS volume the startup probe cannot detect
-  - id: backup
-    path: /data/backup
-    writable: false
-jobs:
-  maxConcurrent: 4
-  maxConcurrentPerRoot: 2
-  fastLaneSlots: 2
-  retentionDays: 30
-  draftExpiryHours: 24
-  cancelGraceSeconds: 5
-  heartbeatTimeoutSeconds: 15
-  verifyCrossDeviceMoveWithChecksum: false
-  synchronousFileCalls: true # end a job whose disk hangs in a file call; false to let it wait
-plans:
-  ttlMinutes: 30
-  maxPerUser: 50
-  maxTotalMegabytes: 50
-  maxWriteFileKilobytes: 1024 # at most 1024
-uploads:
-  maxFileMegabytes: 4096
-plugins:
-  idleShutdownMinutes: 5
-  callTimeoutSeconds: 5
-  maxHeapMegabytes: 256 # heap limit of each plugin process (host or job sandbox)
-  maxWasmMegabytes: 512 # memory of each WebAssembly plugin process
-  recycleAboveMegabytes: 600 # a plugin host above this resident memory restarts between calls
-renditions:
-  cacheMegabytes: 1024 # thumbnails kept in <config>/cache/renditions, oldest used go first
-  renderTimeoutSeconds: 15
-desktop: # only the desktop app reads this
-  drives: true # every drive of the machine is a root too, after the roots above
+```toml
+version = 1
+
+[server]
+host = "127.0.0.1" # the image sets 0.0.0.0 through FDASH_HOST
+port = 8080
+# publicUrl = "https://files.example.org" # the address users open; used for the Origin check; not set by default
+logLevel = "info"
+
+[[roots]] # one of these for each root, at least one
+id = "media" # a-z, 0-9, _ and -, at most 32 characters; part of every path
+path = "/data/media" # a Windows path in single quotes: 'D:\Media'
+writable = true
+label = "Media" # optional: the name shown for the root (default: its id)
+windowsNames = false # optional: true for an SMB or NTFS volume the startup probe cannot detect
+
+[[roots]]
+id = "backup"
+path = "/data/backup"
+writable = false
+
+[jobs]
+maxConcurrent = 4
+maxConcurrentPerRoot = 2
+fastLaneSlots = 2
+retentionDays = 30
+draftExpiryHours = 24
+cancelGraceSeconds = 5
+heartbeatTimeoutSeconds = 15
+verifyCrossDeviceMoveWithChecksum = false
+synchronousFileCalls = true # end a job whose disk hangs in a file call; false to let it wait
+
+[plans]
+ttlMinutes = 30
+maxPerUser = 50
+maxTotalMegabytes = 50
+maxWriteFileKilobytes = 1024 # at most 1024
+
+[uploads]
+maxFileMegabytes = 4096
+
+[plugins]
+idleShutdownMinutes = 5
+callTimeoutSeconds = 5
+maxHeapMegabytes = 256 # heap limit of each plugin process (host or job sandbox)
+maxWasmMegabytes = 512 # memory of each WebAssembly plugin process
+recycleAboveMegabytes = 600 # a plugin host above this resident memory restarts between calls
+
+[renditions]
+cacheMegabytes = 1024 # thumbnails kept in <config>/cache/renditions, oldest used go first
+renderTimeoutSeconds = 15
+
+[desktop] # only the desktop app reads this
+drives = true # every drive of the machine is a root too, after the roots above
 ```
+
+fdash 0.11 and older read `fdash.yaml`, which is not read any more: write its values into `fdash.toml` by hand, the
+keys are the same.
 
 Roots may overlap: one may be a folder of another, or two mounts may show the same folder. fdash
 compares the files themselves, not their paths, so it refuses to copy or move an item onto itself or
@@ -221,13 +234,13 @@ not rename across mounts; one mount with several roots below it makes such a mov
 pool itself as the root: a pool that puts new files on another disk than the one you also mount can
 split a folder between the disks when you move it through both.
 
-The desktop app reads the same file (`core/fdash.yaml` in its data folder, `%APPDATA%\fdash` on Windows). It
+The desktop app reads the same file (`core/fdash.toml` in its data folder, `%APPDATA%\fdash` on Windows). It
 also shows every drive: `C:\` as the root `c`, on Linux `/` as `filesystem`. To make a drive read-only or give it
-another name, list it as a root with the same path; `desktop.drives: false` leaves only your roots. A server never adds
+another name, list it as a root with the same path; `drives = false` under `[desktop]` leaves only your roots. A server never adds
 roots.
 
-A folder that you list with `writable: false` can still be changed through its drive: `D:\Media` is also `/d/Media`. To
-protect it, list the whole drive (`D:\`) with `writable: false`, or set `desktop.drives: false`.
+A folder that you list with `writable = false` can still be changed through its drive: `D:\Media` is also `/d/Media`. To
+protect it, list the whole drive (`D:\`) with `writable = false`, or set `drives = false`.
 
 Environment variables override single keys, which is convenient in Compose:
 
@@ -238,7 +251,7 @@ Environment variables override single keys, which is convenient in Compose:
 | `FDASH_PUBLIC_URL` | `server.publicUrl`                                                                                                    |
 | `FDASH_LOG_LEVEL`  | `server.logLevel` (`fatal`, `error`, `warn`, `info`, `debug`, `trace`)                                                |
 | `FDASH_ROOTS`      | `roots`, compact: `media=/data/media:rw,backup=/data/backup:ro` (default `rw`; `:rw:windows` declares `windowsNames`) |
-| `FDASH_CONFIG`     | Path of the configuration file (image: `/config/fdash.yaml`)                                                          |
+| `FDASH_CONFIG`     | Path of the configuration file (image: `/config/fdash.toml`)                                                          |
 | `PUID`, `PGID`     | User and group fdash runs as (image entrypoint, default `1000`)                                                       |
 
 ### Volumes
@@ -332,7 +345,7 @@ older image. From 1.0 on, every stored format is migrated at startup.
 
 ## Backups
 
-Everything fdash keeps is in `/config`: `fdash.yaml`, `users/` (settings, tab sets, bookmarks),
+Everything fdash keeps is in `/config`: `fdash.toml`, `users/` (settings, tab sets, bookmarks),
 `fdash.db` (jobs, plugin key-value data), `plugins/` and `plugin-data/`. Plugin settings marked
 secret are stored there in plain text (mode 0600), so protect the backup like a password store.
 

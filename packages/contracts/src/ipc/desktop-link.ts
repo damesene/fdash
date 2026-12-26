@@ -54,11 +54,11 @@ export const DesktopLinkClientMessageSchema = z.discriminatedUnion("type", [
   /** The first message: what the core needs to start. Not on the command line, which other users can read. */
   z.object({
     type: z.literal("start"),
-    /** Where the core keeps `fdash.yaml`, its state files and the job database. */
+    /** Where the core keeps `fdash.toml`, its state files and the job database. */
     stateDir: z.string().min(1),
     /** The application folder (`apps/`, `plugins/`). */
     appDir: z.string().min(1),
-    /** The home folder, the root of a first `fdash.yaml`. */
+    /** The home folder, the root of a first `fdash.toml`. */
     homeDir: z.string().min(1),
     /** The Node that runs plugin hosts. */
     node: z.string().min(1),

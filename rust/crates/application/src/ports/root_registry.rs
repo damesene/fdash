@@ -8,7 +8,7 @@ use fdash_domain::{DomainError, Root, RootId, VfsPath};
 
 use super::{RenameOptions, VfsProvider};
 
-/// The configured roots (`fdash.yaml`), which are fixed for the lifetime of the process, and in the desktop
+/// The configured roots (`fdash.toml`), which are fixed for the lifetime of the process, and in the desktop
 /// app the drives of the machine, which come and go (ADR-0044).
 #[async_trait]
 pub trait RootRegistry: fmt::Debug + Send + Sync {
