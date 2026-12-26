@@ -150,6 +150,68 @@ interface types {
     content: file-content,
   }
 
+  /// Some bytes of a file, by their SHA-256 digest as 64 lowercase hex digits.
+  record file-part {
+    offset: u64,
+    length: u64,
+    sha256: string,
+  }
+
+  /// The file an edit was made for. A file that is something else by now is left alone.
+  record expected-file {
+    size: u64,
+    /// As `files.stat` told it.
+    mtime-ms: time-ms,
+    /// Parts the plugin has read. Every byte that the edit drops must lie in one of them.
+    parts: list<file-part>,
+  }
+
+  /// Bytes of the edited file as it is.
+  record old-piece {
+    offset: u64,
+    length: u64,
+  }
+
+  /// Zero bytes, such as the padding between tags and music.
+  record zeros-piece {
+    length: u64,
+  }
+
+  /// Bytes of another file, such as a picture to embed.
+  record other-file-piece {
+    path: vfs-path,
+    part: file-part,
+  }
+
+  variant edit-piece {
+    old(old-piece),
+    /// Bytes that come with the plan; all of an edit together at most `jobs.maxWriteFileKilobytes` (1 MiB).
+    new(file-content),
+    zeros(zeros-piece),
+    file(other-file-piece),
+  }
+
+  /// One change in words, for people: "Title", what it was and what it will be.
+  record edit-change {
+    label: string,
+    /// Absent: there was nothing.
+    before: option<string>,
+    /// Absent: it is removed.
+    after: option<string>,
+  }
+
+  /// The new content of an existing file, told as what the whole file is afterwards (API 0.6.1, capability
+  /// `plan.edit-file`, ADR-0049). The core makes it safely; the old file stays until the new one is complete.
+  record edit-file-op {
+    path: vfs-path,
+    expected: expected-file,
+    /// The new file from its first byte to its last. Old pieces keep their order and never overlap.
+    pieces: list<edit-piece>,
+    changes: list<edit-change>,
+    /// Keep the modification time. A backup that compares size and time then misses the edit.
+    keep-time: bool,
+  }
+
   /// A step that runs this plugin's operation (manifest `contributes.operations`) in a job. The
   /// plugin writes only `declared-outputs`, through streams the core opens and finalises.
   record plugin-operation-op {
@@ -167,6 +229,8 @@ interface types {
     delete(delete-op),
     write-file(write-file-op),
     plugin-operation(plugin-operation-op),
+    /// API 0.6.1, capability `plan.edit-file`.
+    edit-file(edit-file-op),
   }
 
   /// A path below the folder chosen when a waiting job starts (`plan-template`); no segments: that

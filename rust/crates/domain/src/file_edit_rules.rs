@@ -26,7 +26,10 @@ pub(crate) fn problems_of(edit: &FileEdit, max_new_bytes: u64) -> Vec<String> {
 
 fn limits(edit: &FileEdit, max_new_bytes: u64, problems: &mut Vec<String>) {
     let new_bytes = edit.new_bytes();
-    if u64::try_from(new_bytes).map_or(true, |bytes| bytes > max_new_bytes) {
+    if u64::try_from(edit.content.len()).ok() != Some(new_bytes) {
+        problems.push("The pieces of an edit do not fit its new bytes".to_owned());
+    }
+    if new_bytes > max_new_bytes {
         problems.push(format!(
             "An edit brings {new_bytes} new bytes, more than the limit of {max_new_bytes}"
         ));

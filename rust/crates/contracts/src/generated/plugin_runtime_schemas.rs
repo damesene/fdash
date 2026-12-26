@@ -301,6 +301,126 @@ pub static DELETE_OP_SCHEMA: Schema = Schema::Object { others: OtherFields::Drop
     Field { name: "path", required: true, schema: &VFS_PATH_SCHEMA },
 ] };
 
+/// `EditChangeSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditChange {
+    pub label: WireText,
+    pub before: Option<WireText>,
+    pub after: Option<WireText>,
+}
+
+wire_object!(EditChange = EDIT_CHANGE_SCHEMA, [], {
+    required label "label",
+    optional before "before",
+    optional after "after",
+});
+
+pub static EDIT_CHANGE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "before", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "after", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+] };
+
+/// `EditFileOpSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditFileOp {
+    pub path: VfsPath,
+    pub expected: ExpectedFile,
+    pub pieces: Vec<EditPiece>,
+    pub changes: Vec<EditChange>,
+    pub keep_time: bool,
+}
+
+wire_object!(EditFileOp = EDIT_FILE_OP_SCHEMA, [], {
+    required path "path",
+    required expected "expected",
+    required pieces "pieces",
+    required changes "changes",
+    required keep_time "keepTime",
+});
+
+pub static EDIT_FILE_OP_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "path", required: true, schema: &VFS_PATH_SCHEMA },
+    Field { name: "expected", required: true, schema: &EXPECTED_FILE_SCHEMA },
+    Field { name: "pieces", required: true, schema: &Schema::List { item: &EDIT_PIECE_SCHEMA, checks: &[] } },
+    Field { name: "changes", required: true, schema: &Schema::List { item: &EDIT_CHANGE_SCHEMA, checks: &[] } },
+    Field { name: "keepTime", required: true, schema: &Schema::Bool },
+] };
+
+/// `EditPieceSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EditPiece {
+    Old(EditPieceOld),
+    New(EditPieceNew),
+    Zeros(EditPieceZeros),
+    File(EditPieceFile),
+}
+
+wire_tagged!(EditPiece = EDIT_PIECE_SCHEMA, "tag", [], [Old: [Literal::Text("old")], New: [Literal::Text("new")], Zeros: [Literal::Text("zeros")], File: [Literal::Text("file")]]);
+
+pub static EDIT_PIECE_SCHEMA: Schema = Schema::Tagged { tag: "tag", options: &[
+    TaggedOption { values: &[Literal::Text("old")], schema: &EDIT_PIECE_OLD_SCHEMA },
+    TaggedOption { values: &[Literal::Text("new")], schema: &EDIT_PIECE_NEW_SCHEMA },
+    TaggedOption { values: &[Literal::Text("zeros")], schema: &EDIT_PIECE_ZEROS_SCHEMA },
+    TaggedOption { values: &[Literal::Text("file")], schema: &EDIT_PIECE_FILE_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditPieceOld {
+    pub val: OldPiece,
+}
+
+wire_object!(EditPieceOld = EDIT_PIECE_OLD_SCHEMA, ["tag" = Literal::Text("old")], {
+    required val "val",
+});
+
+pub static EDIT_PIECE_OLD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("old")]) },
+    Field { name: "val", required: true, schema: &OLD_PIECE_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditPieceNew {
+    pub val: FileContent,
+}
+
+wire_object!(EditPieceNew = EDIT_PIECE_NEW_SCHEMA, ["tag" = Literal::Text("new")], {
+    required val "val",
+});
+
+pub static EDIT_PIECE_NEW_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("new")]) },
+    Field { name: "val", required: true, schema: &FILE_CONTENT_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditPieceZeros {
+    pub val: ZerosPiece,
+}
+
+wire_object!(EditPieceZeros = EDIT_PIECE_ZEROS_SCHEMA, ["tag" = Literal::Text("zeros")], {
+    required val "val",
+});
+
+pub static EDIT_PIECE_ZEROS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("zeros")]) },
+    Field { name: "val", required: true, schema: &ZEROS_PIECE_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditPieceFile {
+    pub val: OtherFilePiece,
+}
+
+wire_object!(EditPieceFile = EDIT_PIECE_FILE_SCHEMA, ["tag" = Literal::Text("file")], {
+    required val "val",
+});
+
+pub static EDIT_PIECE_FILE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("file")]) },
+    Field { name: "val", required: true, schema: &OTHER_FILE_PIECE_SCHEMA },
+] };
+
 wire_values!(
 /// `EntryKindSchema`.
 EntryKind = ENTRY_KIND_SCHEMA {
@@ -361,6 +481,26 @@ ErrorCode = ERROR_CODE_SCHEMA {
 
 pub static ERROR_CODE_SCHEMA: Schema = Schema::Values(&[Literal::Text("notFound"), Literal::Text("alreadyExists"), Literal::Text("notADirectory"), Literal::Text("permissionDenied"), Literal::Text("invalidInput"), Literal::Text("unsupported"), Literal::Text("cancelled"), Literal::Text("timeout"), Literal::Text("ioError"), Literal::Text("noSpace"), Literal::Text("busy"), Literal::Text("changed"), Literal::Text("pluginError")]);
 
+/// `ExpectedFileSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExpectedFile {
+    pub size: u64,
+    pub mtime_ms: TimeMs,
+    pub parts: Vec<FilePart>,
+}
+
+wire_object!(ExpectedFile = EXPECTED_FILE_SCHEMA, [], {
+    required size "size",
+    required mtime_ms "mtimeMs",
+    required parts "parts",
+});
+
+pub static EXPECTED_FILE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "size", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mtimeMs", required: true, schema: &TIME_MS_SCHEMA },
+    Field { name: "parts", required: true, schema: &Schema::List { item: &FILE_PART_SCHEMA, checks: &[] } },
+] };
+
 /// `FileContentSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FileContent {
@@ -401,6 +541,26 @@ wire_object!(FileContentBase64 = FILE_CONTENT_BASE64_SCHEMA, ["tag" = Literal::T
 pub static FILE_CONTENT_BASE64_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("base64")]) },
     Field { name: "val", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+] };
+
+/// `FilePartSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FilePart {
+    pub offset: u64,
+    pub length: u64,
+    pub sha256: WireText,
+}
+
+wire_object!(FilePart = FILE_PART_SCHEMA, [], {
+    required offset "offset",
+    required length "length",
+    required sha256 "sha256",
+});
+
+pub static FILE_PART_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "offset", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "length", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "sha256", required: true, schema: &Schema::Text { format: None, checks: &[] } },
 ] };
 
 /// `FormRequestSchema`.
@@ -643,6 +803,23 @@ pub static MOUNT_STEP_SCHEMA: Schema = Schema::Object { others: OtherFields::Dro
     Field { name: "providerId", required: true, schema: &Schema::Text { format: None, checks: &[] } },
 ] };
 
+/// `OldPieceSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OldPiece {
+    pub offset: u64,
+    pub length: u64,
+}
+
+wire_object!(OldPiece = OLD_PIECE_SCHEMA, [], {
+    required offset "offset",
+    required length "length",
+});
+
+pub static OLD_PIECE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "offset", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "length", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+] };
+
 /// `OperationRequestSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OperationRequest {
@@ -679,9 +856,10 @@ pub enum Operation {
     Delete(OperationDelete),
     WriteFile(OperationWriteFile),
     PluginOperation(OperationPluginOperation),
+    EditFile(OperationEditFile),
 }
 
-wire_tagged!(Operation = OPERATION_SCHEMA, "tag", [], [Mkdir: [Literal::Text("mkdir")], Copy: [Literal::Text("copy")], Move: [Literal::Text("move")], Rename: [Literal::Text("rename")], Delete: [Literal::Text("delete")], WriteFile: [Literal::Text("writeFile")], PluginOperation: [Literal::Text("pluginOperation")]]);
+wire_tagged!(Operation = OPERATION_SCHEMA, "tag", [], [Mkdir: [Literal::Text("mkdir")], Copy: [Literal::Text("copy")], Move: [Literal::Text("move")], Rename: [Literal::Text("rename")], Delete: [Literal::Text("delete")], WriteFile: [Literal::Text("writeFile")], PluginOperation: [Literal::Text("pluginOperation")], EditFile: [Literal::Text("editFile")]]);
 
 pub static OPERATION_SCHEMA: Schema = Schema::Tagged { tag: "tag", options: &[
     TaggedOption { values: &[Literal::Text("mkdir")], schema: &OPERATION_MKDIR_SCHEMA },
@@ -691,6 +869,7 @@ pub static OPERATION_SCHEMA: Schema = Schema::Tagged { tag: "tag", options: &[
     TaggedOption { values: &[Literal::Text("delete")], schema: &OPERATION_DELETE_SCHEMA },
     TaggedOption { values: &[Literal::Text("writeFile")], schema: &OPERATION_WRITE_FILE_SCHEMA },
     TaggedOption { values: &[Literal::Text("pluginOperation")], schema: &OPERATION_PLUGIN_OPERATION_SCHEMA },
+    TaggedOption { values: &[Literal::Text("editFile")], schema: &OPERATION_EDIT_FILE_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -789,6 +968,37 @@ wire_object!(OperationPluginOperation = OPERATION_PLUGIN_OPERATION_SCHEMA, ["tag
 pub static OPERATION_PLUGIN_OPERATION_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("pluginOperation")]) },
     Field { name: "val", required: true, schema: &PLUGIN_OPERATION_OP_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OperationEditFile {
+    pub val: EditFileOp,
+}
+
+wire_object!(OperationEditFile = OPERATION_EDIT_FILE_SCHEMA, ["tag" = Literal::Text("editFile")], {
+    required val "val",
+});
+
+pub static OPERATION_EDIT_FILE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("editFile")]) },
+    Field { name: "val", required: true, schema: &EDIT_FILE_OP_SCHEMA },
+] };
+
+/// `OtherFilePieceSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OtherFilePiece {
+    pub path: VfsPath,
+    pub part: FilePart,
+}
+
+wire_object!(OtherFilePiece = OTHER_FILE_PIECE_SCHEMA, [], {
+    required path "path",
+    required part "part",
+});
+
+pub static OTHER_FILE_PIECE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "path", required: true, schema: &VFS_PATH_SCHEMA },
+    Field { name: "part", required: true, schema: &FILE_PART_SCHEMA },
 ] };
 
 wire_values!(
@@ -1316,6 +1526,20 @@ wire_object!(WriteFileOp = WRITE_FILE_OP_SCHEMA, [], {
 pub static WRITE_FILE_OP_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "path", required: true, schema: &VFS_PATH_SCHEMA },
     Field { name: "content", required: true, schema: &FILE_CONTENT_SCHEMA },
+] };
+
+/// `ZerosPieceSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ZerosPiece {
+    pub length: u64,
+}
+
+wire_object!(ZerosPiece = ZEROS_PIECE_SCHEMA, [], {
+    required length "length",
+});
+
+pub static ZEROS_PIECE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "length", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
 ] };
 
 /// `HttpResponseSchema`.

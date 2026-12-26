@@ -730,16 +730,19 @@ pub static START_DRAFT_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFi
 pub struct SubmitJobRequest {
     pub plan_id: common::Id,
     pub excluded_operations: Option<Vec<u64>>,
+    pub separate_hard_links: Option<Vec<u64>>,
 }
 
 wire_object!(SubmitJobRequest = SUBMIT_JOB_REQUEST_SCHEMA, [], {
     required plan_id "planId",
     optional excluded_operations "excludedOperations",
+    optional separate_hard_links "separateHardLinks",
 });
 
 pub static SUBMIT_JOB_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "planId", required: true, schema: &common::ID_SCHEMA },
     Field { name: "excludedOperations", required: false, schema: &Schema::List { item: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] }, checks: &[LengthCheck { bound: Bound::Max, limit: 50_000, message: None }] } },
+    Field { name: "separateHardLinks", required: false, schema: &Schema::List { item: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] }, checks: &[LengthCheck { bound: Bound::Max, limit: 50_000, message: None }] } },
 ] };
 
 /// `UploadFileResponseSchema`.

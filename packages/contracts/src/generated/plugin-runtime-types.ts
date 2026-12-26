@@ -141,6 +141,69 @@ export interface WriteFileOp {
   content: FileContent;
 }
 
+/** Some bytes of a file, by their SHA-256 digest as 64 lowercase hex digits. */
+export interface FilePart {
+  offset: number;
+  length: number;
+  sha256: string;
+}
+
+/** The file an edit was made for. A file that is something else by now is left alone. */
+export interface ExpectedFile {
+  size: number;
+  /** As `files.stat` told it. */
+  mtimeMs: TimeMs;
+  /** Parts the plugin has read. Every byte that the edit drops must lie in one of them. */
+  parts: FilePart[];
+}
+
+/** Bytes of the edited file as it is. */
+export interface OldPiece {
+  offset: number;
+  length: number;
+}
+
+/** Zero bytes, such as the padding between tags and music. */
+export interface ZerosPiece {
+  length: number;
+}
+
+/** Bytes of another file, such as a picture to embed. */
+export interface OtherFilePiece {
+  path: VfsPath;
+  part: FilePart;
+}
+
+export type EditPiece =
+  | { tag: "old"; val: OldPiece }
+  /** Bytes that come with the plan; all of an edit together at most `jobs.maxWriteFileKilobytes` (1 MiB). */
+  | { tag: "new"; val: FileContent }
+  | { tag: "zeros"; val: ZerosPiece }
+  | { tag: "file"; val: OtherFilePiece };
+
+/** One change in words, for people: "Title", what it was and what it will be. */
+export interface EditChange {
+  label: string;
+  /** Absent: there was nothing. */
+  before?: string | undefined;
+  /** Absent: it is removed. */
+  after?: string | undefined;
+}
+
+/**
+ * The new content of an existing file, told as what the whole file is afterwards (API 0.6.1, capability
+ * `plan.edit-file`, ADR-0049). The core makes it safely; the old file stays until the new one is complete.
+ */
+export interface EditFileOp {
+  path: VfsPath;
+  expected: ExpectedFile;
+  /** The new file from its first byte to its last. Old pieces keep their order and never overlap. */
+  pieces: EditPiece[];
+  changes: EditChange[];
+  /** Keep the modification time. A backup that compares size and time then misses the edit. */
+  keepTime: boolean;
+}
+
 /**
  * A step that runs this plugin's operation (manifest `contributes.operations`) in a job. The
  * plugin writes only `declared-outputs`, through streams the core opens and finalises.
@@ -159,7 +222,9 @@ export type Operation =
   | { tag: "rename"; val: RenameOp }
   | { tag: "delete"; val: DeleteOp }
   | { tag: "writeFile"; val: WriteFileOp }
-  | { tag: "pluginOperation"; val: PluginOperationOp };
+  | { tag: "pluginOperation"; val: PluginOperationOp }
+  /** API 0.6.1, capability `plan.edit-file`. */
+  | { tag: "editFile"; val: EditFileOp };
 
 /**
  * A path below the folder chosen when a waiting job starts (`plan-template`); no segments: that

@@ -201,6 +201,11 @@ export const SubmitJobRequestSchema = z.object({
   planId: IdSchema,
   /** Indexes of operations the user deselected in the preview. */
   excludedOperations: z.array(z.int().nonnegative()).max(MAX_PLAN_SOURCES).optional(),
+  /**
+   * Indexes of edits that may separate a file from its other names (API 6.3.0, ADR-0049). An edit of a
+   * file with several hard links that is not named here leaves the file as it is.
+   */
+  separateHardLinks: z.array(z.int().nonnegative()).max(MAX_PLAN_SOURCES).optional(),
 });
 
 export const CreateDraftRequestSchema = z.object({

@@ -226,7 +226,7 @@ impl PlanCheck<'_> {
             self.invalid(problem);
         }
         let before = self.edit_bytes;
-        let bytes = edit.new_bytes().saturating_add(edit.text_bytes());
+        let bytes = edit.content.len().saturating_add(edit.text_bytes());
         self.edit_bytes = before.saturating_add(bytes);
         if before <= MAX_PLAN_EDIT_BYTES && self.edit_bytes > MAX_PLAN_EDIT_BYTES {
             self.invalid(format!(

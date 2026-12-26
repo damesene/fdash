@@ -2157,6 +2157,9 @@
               "sha256": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{64}$"
+              },
+              "edit": {
+                "$ref": "#/types/FileEditSummary"
               }
             },
             "required": ["type", "path", "size", "sha256"]
@@ -2196,6 +2199,56 @@
             "required": ["type", "pluginId", "operationId", "input", "inputs", "declaredOutputs"]
           }
         ]
+      },
+      "FileEditSummary": {
+        "type": "object",
+        "properties": {
+          "oldSize": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "newBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "bytesToWrite": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "hardLinks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/EditChange"
+            }
+          },
+          "keepsTime": {
+            "type": "boolean"
+          }
+        },
+        "required": ["oldSize", "newBytes", "bytesToWrite", "changes", "keepsTime"]
+      },
+      "EditChange": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "required": ["label"]
       },
       "__schema0": {
         "anyOf": [
@@ -2303,6 +2356,15 @@
             "$ref": "#/types/Id"
           },
           "excludedOperations": {
+            "maxItems": 50000,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "separateHardLinks": {
             "maxItems": 50000,
             "type": "array",
             "items": {

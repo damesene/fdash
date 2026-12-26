@@ -15,6 +15,8 @@ pub struct FileEdit {
     pub expected: ExpectedFile,
     /// The new file from its first byte to its last.
     pub pieces: Vec<EditPiece>,
+    /// The bytes that come with the plan: those of every [`EditPiece::New`], one after the other.
+    pub content: FileContent,
     /// What the edit means, for people. The word of the plugin; nothing checks it.
     pub changes: Vec<EditChange>,
     /// Keep the modification time, which hides the edit from a backup that compares size and time.
@@ -51,8 +53,10 @@ pub enum EditPiece {
         offset: u64,
         length: u64,
     },
-    /// Bytes that come with the plan.
-    New(FileContent),
+    /// The next bytes of [`FileEdit::content`].
+    New {
+        length: u64,
+    },
     Zeros {
         length: u64,
     },
@@ -76,8 +80,7 @@ pub struct EditChange {
 impl EditPiece {
     pub fn length(&self) -> u64 {
         match self {
-            Self::Old { length, .. } | Self::Zeros { length } => *length,
-            Self::New(content) => u64::try_from(content.len()).unwrap_or(u64::MAX),
+            Self::Old { length, .. } | Self::New { length } | Self::Zeros { length } => *length,
             Self::File { part, .. } => part.length,
         }
     }
@@ -88,6 +91,7 @@ impl FileEdit {
         path: VfsPath,
         expected: ExpectedFile,
         pieces: Vec<EditPiece>,
+        content: FileContent,
         changes: Vec<EditChange>,
         keep_time: bool,
     ) -> Self {
@@ -100,6 +104,7 @@ impl FileEdit {
             path,
             expected,
             pieces,
+            content,
             changes,
             keep_time,
             links: None,
@@ -119,16 +124,13 @@ impl FileEdit {
         lengths.fold(0, u64::saturating_add)
     }
 
-    /// The bytes that come with the plan, in the order of the pieces.
-    pub fn new_contents(&self) -> impl Iterator<Item = &FileContent> {
-        self.pieces.iter().filter_map(|piece| match piece {
-            EditPiece::New(content) => Some(content),
+    /// How many bytes the pieces take from [`Self::content`].
+    pub fn new_bytes(&self) -> u64 {
+        let new = self.pieces.iter().filter_map(|piece| match piece {
+            EditPiece::New { length } => Some(*length),
             _ => None,
-        })
-    }
-
-    pub fn new_bytes(&self) -> usize {
-        self.new_contents().map(|content| content.len()).sum()
+        });
+        new.fold(0, u64::saturating_add)
     }
 
     /// The length of all texts for people, in bytes.

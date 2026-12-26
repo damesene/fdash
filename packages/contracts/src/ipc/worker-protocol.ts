@@ -23,7 +23,7 @@ import { CompiledPluginSchema } from "../plugins/runtime-envelope.ts";
  * Messages between the server (supervisor side) and a job worker process over their link.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 17;
+export const WORKER_PROTOCOL_VERSION = 18;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -117,6 +117,42 @@ export const WorkerIntendedStepSchema = z.object({
 export const WriteFileStreamSchema = z.object({
   operationIndex: z.int().nonnegative(),
   stream: z.int().nonnegative(),
+});
+
+const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** Bytes of a file by their digest (domain `FilePart`). */
+const WorkerFilePartSchema = z.object({
+  offset: z.int().nonnegative(),
+  length: z.int().nonnegative(),
+  sha256: Sha256Schema,
+});
+
+/**
+ * How the worker makes the edit that operation `operationIndex` is (a `writeFile` with `edit`, ADR-0049; protocol
+ * 18). The new bytes come on the stream of the operation, those of every `new` piece one after the other.
+ */
+export const WorkerFileEditSchema = z.object({
+  operationIndex: z.int().nonnegative(),
+  expected: z.object({
+    size: z.int().nonnegative(),
+    mtimeMs: z.int(),
+    parts: z.array(WorkerFilePartSchema),
+  }),
+  pieces: z.array(
+    z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("old"),
+        offset: z.int().nonnegative(),
+        length: z.int().nonnegative(),
+      }),
+      z.object({ kind: z.literal("new"), length: z.int().nonnegative() }),
+      z.object({ kind: z.literal("zeros"), length: z.int().nonnegative() }),
+      z.object({ kind: z.literal("file"), path: VfsPathSchema, part: WorkerFilePartSchema }),
+    ]),
+  ),
+  /** The user agreed that a file with several names is separated from the others. */
+  separateLinks: z.boolean(),
 });
 
 /**
@@ -219,6 +255,8 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     plan: PlanSchema,
     /** One stream per `writeFile` operation of `plan`, carrying its content (P-13). */
     writeFileStreams: z.array(WriteFileStreamSchema),
+    /** One entry per `writeFile` operation with an `edit`. */
+    fileEdits: z.array(WorkerFileEditSchema),
     roots: z.array(WorkerRootSchema).min(1),
     /** Code of the plugins whose providers or operations the plan uses. */
     plugins: z.array(WorkerPluginCodeSchema),

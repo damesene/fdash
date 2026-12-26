@@ -129,6 +129,61 @@ export const WriteFileOpSchema = z.object({
   content: FileContentSchema,
 });
 
+/** JSON form of {@link FilePart}. */
+export const FilePartSchema = z.object({
+  offset: z.int().min(0),
+  length: z.int().min(0),
+  sha256: z.string(),
+});
+
+/** JSON form of {@link ExpectedFile}. */
+export const ExpectedFileSchema = z.object({
+  size: z.int().min(0),
+  mtimeMs: TimeMsSchema,
+  parts: z.array(FilePartSchema),
+});
+
+/** JSON form of {@link OldPiece}. */
+export const OldPieceSchema = z.object({
+  offset: z.int().min(0),
+  length: z.int().min(0),
+});
+
+/** JSON form of {@link ZerosPiece}. */
+export const ZerosPieceSchema = z.object({
+  length: z.int().min(0),
+});
+
+/** JSON form of {@link OtherFilePiece}. */
+export const OtherFilePieceSchema = z.object({
+  path: VfsPathSchema,
+  part: FilePartSchema,
+});
+
+/** JSON form of {@link EditPiece}. */
+export const EditPieceSchema = z.discriminatedUnion("tag", [
+  z.object({ tag: z.literal("old"), val: OldPieceSchema }),
+  z.object({ tag: z.literal("new"), val: FileContentSchema }),
+  z.object({ tag: z.literal("zeros"), val: ZerosPieceSchema }),
+  z.object({ tag: z.literal("file"), val: OtherFilePieceSchema }),
+]);
+
+/** JSON form of {@link EditChange}. */
+export const EditChangeSchema = z.object({
+  label: z.string(),
+  before: z.string().optional(),
+  after: z.string().optional(),
+});
+
+/** JSON form of {@link EditFileOp}. */
+export const EditFileOpSchema = z.object({
+  path: VfsPathSchema,
+  expected: ExpectedFileSchema,
+  pieces: z.array(EditPieceSchema),
+  changes: z.array(EditChangeSchema),
+  keepTime: z.boolean(),
+});
+
 /** JSON form of {@link PluginOperationOp}. */
 export const PluginOperationOpSchema = z.object({
   operationId: z.string(),
@@ -146,6 +201,7 @@ export const OperationSchema = z.discriminatedUnion("tag", [
   z.object({ tag: z.literal("delete"), val: DeleteOpSchema }),
   z.object({ tag: z.literal("writeFile"), val: WriteFileOpSchema }),
   z.object({ tag: z.literal("pluginOperation"), val: PluginOperationOpSchema }),
+  z.object({ tag: z.literal("editFile"), val: EditFileOpSchema }),
 ]);
 
 /** JSON form of {@link TargetPath}. */

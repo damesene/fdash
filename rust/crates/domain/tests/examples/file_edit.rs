@@ -15,7 +15,8 @@ fn old(offset: u64, length: u64) -> EditPiece {
 }
 
 fn new(text: &str) -> EditPiece {
-    EditPiece::New(FileContent::new(text.as_bytes()))
+    let length = text.len() as u64;
+    EditPiece::New { length }
 }
 
 fn part(offset: u64, length: u64) -> FilePart {
@@ -33,7 +34,12 @@ fn edit_of(at: &str, parts: Vec<FilePart>, pieces: Vec<EditPiece>) -> FileEdit {
         mtime_ms: 1,
         parts,
     };
-    FileEdit::new(path(at), expected, pieces, Vec::new(), false)
+    let new = pieces.iter().map(|piece| match piece {
+        EditPiece::New { length } => *length as usize,
+        _ => 0,
+    });
+    let content = FileContent::new(vec![b'x'; new.sum()]);
+    FileEdit::new(path(at), expected, pieces, content, Vec::new(), false)
 }
 
 fn operation(edit: FileEdit) -> Operation {
@@ -115,6 +121,14 @@ fn an_edit_has_no_empty_piece_and_changes_something() {
         refusal(vec![], vec![old(0, 40), old(40, 60)]),
         "An edit changes nothing"
     );
+}
+
+#[test]
+fn the_pieces_fit_the_new_bytes() {
+    let mut edit = good("/media/a");
+    edit.content = FileContent::new(*b"ti");
+    let refused = ["The pieces of an edit do not fit its new bytes"];
+    assert_eq!(messages(vec![operation(edit)]), refused);
 }
 
 #[test]
