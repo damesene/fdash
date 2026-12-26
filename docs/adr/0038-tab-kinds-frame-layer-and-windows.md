@@ -1,6 +1,6 @@
 # ADR-0038: Tab kinds, a frame layer and detachable windows
 
-- **Status:** Accepted (the owner's go of 2026-12-24), with the amendment of 2026-12-25; the amendment of 2026-12-26 is `Proposed`
+- **Status:** Accepted (the owner's go of 2026-12-24), with the amendment of 2026-12-25; the amendment of 2026-12-26 (owner)
 - **Date:** 2026-12-22
 
 ## Context
@@ -229,7 +229,7 @@ amendment holds.
 13. **A viewer has one form in the app's window: its panel** (owner decision 2026-12-25). There is no form over the whole
     window; a window of its own is for more room. Its header has no X, as its tab has one.
 
-## Amendment 2026-12-26 (Proposed): the tab of a plugin in a window of its own
+## Amendment 2026-12-26 (Accepted): the tab of a plugin in a window of its own
 
 The owner decided (2026-12-26) that a plugin stays in one panel and that whoever wants more room opens it in a window.
 Closing that window closes the tab; "Attach back" is the way back. This holds for both forms of a plugin's tab: a described
