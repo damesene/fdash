@@ -5,18 +5,20 @@ use std::sync::Arc;
 use super::{
     AddToDraft, AnswerJob, CancelJob, CancelPluginChange, CancelPluginForm, CancelRestart,
     ClearFinishedJobs, ComputePluginColumn, ConfirmPluginInstall, CreateDownloadJob, CreateDraft,
-    CreateFileUrl, CreateUploadJob, DeleteUserDataItem, DisablePlugin, DiscardJob, DiscardPlan,
-    DownloadPlugin, EnablePlugin, GetFileHints, GetJob, GetJobReport, GetPlan, GetPluginSettings,
-    GetRestartState, GetRoot, GetSettings, GetUserData, InvokePluginCommand, ListDirectory,
-    ListJobs, ListMountProviders, ListPluginRepositories, ListPluginSettings, ListPlugins,
-    ListRoots, OpenDownload, OpenMount, PasteDraft, PreparePlan, ReadContent,
-    ReadContentByCapability, ReadPluginAsset, ReadRendition, RefreshPluginRepository, RemovePlugin,
-    RequestRestart, ResumeJob, RetryJob, SaveUserDataItem, SaveUserDocument, SendUploadFile,
-    StagePluginInstall, StartDraft, StartPluginTask, StatEntry, SubmitPlan, SubmitPluginForm,
-    UpdatePluginSettings, UpdateSettings, UploadFile, UseCaseDeps, UsePluginData,
+    CreateFileUrl, CreateTextUrl, CreateUploadJob, DeleteUserDataItem, DisablePlugin, DiscardJob,
+    DiscardPlan, DownloadPlugin, EnablePlugin, GetFileHints, GetJob, GetJobReport, GetPlan,
+    GetPluginSettings, GetRestartState, GetRoot, GetSettings, GetUserData, InvokePluginCommand,
+    ListDirectory, ListJobs, ListMountProviders, ListPluginRepositories, ListPluginSettings,
+    ListPlugins, ListRoots, OpenDownload, OpenMount, PasteDraft, PreparePlan, ReadContent,
+    ReadContentByCapability, ReadPluginAsset, ReadRendition, ReadTextLines,
+    RefreshPluginRepository, RemovePlugin, RequestRestart, ResumeJob, RetryJob, SaveUserDataItem,
+    SaveUserDocument, SendUploadFile, StagePluginInstall, StartDraft, StartPluginTask, StatEntry,
+    SubmitPlan, SubmitPluginForm, UpdatePluginSettings, UpdateSettings, UploadFile, UseCaseDeps,
+    UsePluginData,
 };
 use crate::plugins::PendingForms;
 use crate::renditions::RenditionRenderer;
+use crate::text_scans::TextScans;
 
 /// Every use case of the core, built from the same dependencies. Transports reach use cases only through
 /// this object. The access test takes it apart without `..`, so a new use case does not compile until it
@@ -79,6 +81,8 @@ pub struct UseCases {
     pub read_plugin_asset: ReadPluginAsset,
     pub create_file_url: CreateFileUrl,
     pub read_content_by_capability: ReadContentByCapability,
+    pub create_text_url: CreateTextUrl,
+    pub read_text_lines: ReadTextLines,
     pub list_plugin_settings: ListPluginSettings,
     pub get_plugin_settings: GetPluginSettings,
     pub update_plugin_settings: UpdatePluginSettings,
@@ -99,6 +103,8 @@ impl UseCases {
         let invoke_plugin_command = Arc::new(InvokePluginCommand::new(&deps, &forms));
         // One renderer: it serialises renders per plugin and shares a render between equal requests.
         let renditions = Arc::new(RenditionRenderer::new(&deps));
+        // One set of scans: it limits how many run and remembers the lines they counted.
+        let text_scans = Arc::new(TextScans::new(Arc::clone(&deps.text_scanner)));
         Self {
             list_roots: ListRoots::new(&deps),
             get_root: GetRoot::new(&deps),
@@ -153,6 +159,8 @@ impl UseCases {
             read_plugin_asset: ReadPluginAsset::new(&deps),
             create_file_url: CreateFileUrl::new(&deps),
             read_content_by_capability: ReadContentByCapability::new(&deps, &read_content),
+            create_text_url: CreateTextUrl::new(&deps),
+            read_text_lines: ReadTextLines::new(&deps, &text_scans),
             list_plugin_settings: ListPluginSettings::new(&deps),
             get_plugin_settings: GetPluginSettings::new(&deps),
             update_plugin_settings: UpdatePluginSettings::new(&deps),

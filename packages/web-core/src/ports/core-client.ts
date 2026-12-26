@@ -55,7 +55,7 @@ export type ClientResult<T> =
  * plugin file route answers a token the client turns into a URL. Every other JSON route is a
  * derived method ({@link RouteCalls}).
  */
-export const HAND_WRITTEN_ROUTES = ["pluginFileUrl"] as const;
+export const HAND_WRITTEN_ROUTES = ["pluginFileUrl", "pluginTextUrl"] as const;
 
 /** A JSON route the client calls by its name with its request (B7). */
 export type CallableRouteName = Exclude<JsonRouteName, (typeof HAND_WRITTEN_ROUTES)[number]>;
@@ -110,6 +110,14 @@ export interface CoreClient extends RouteCalls {
    * read files.
    */
   pluginFileUrl(
+    pluginId: string,
+    path: string,
+  ): Promise<ClientResult<{ readonly url: string; readonly expiresInSeconds: number }>>;
+  /**
+   * An absolute URL from which the plugin SDK makes the addresses of `textLines` and `textMatches` for the file at
+   * `path` (ADR-0051), with the rules of {@link pluginFileUrl}.
+   */
+  pluginTextUrl(
     pluginId: string,
     path: string,
   ): Promise<ClientResult<{ readonly url: string; readonly expiresInSeconds: number }>>;

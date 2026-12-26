@@ -3,11 +3,11 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, Record, WireText};
-use super::{common, entries, jobs, plans, plugin_runtime_schemas, runtime_envelope};
+use super::{common, entries, jobs, plans, plugin_runtime_schemas, runtime_envelope, text_scan_protocol, text_scans};
 
 pub const RECORDED_STEPS_PAGE_SIZE: u64 = 1_000;
 
-pub const WORKER_PROTOCOL_VERSION: u64 = 17;
+pub const WORKER_PROTOCOL_VERSION: u64 = 18;
 
 /// `PluginStoreRequestSchema`.
 #[derive(Debug, Clone, PartialEq)]
@@ -157,7 +157,7 @@ pub struct SupervisorToWorkerStart {
     pub synchronous_file_calls: bool,
 }
 
-wire_object!(SupervisorToWorkerStart = SUPERVISOR_TO_WORKER_START_SCHEMA, ["type" = Literal::Text("start"), "protocolVersion" = Literal::Number(17.0)], {
+wire_object!(SupervisorToWorkerStart = SUPERVISOR_TO_WORKER_START_SCHEMA, ["type" = Literal::Text("start"), "protocolVersion" = Literal::Number(18.0)], {
     required job "job",
     required heartbeat_interval_ms "heartbeatIntervalMs",
     required synchronous_file_calls "synchronousFileCalls",
@@ -165,7 +165,7 @@ wire_object!(SupervisorToWorkerStart = SUPERVISOR_TO_WORKER_START_SCHEMA, ["type
 
 pub static SUPERVISOR_TO_WORKER_START_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("start")]) },
-    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(17.0)]) },
+    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(18.0)]) },
     Field { name: "job", required: true, schema: &WORKER_JOB_SCHEMA },
     Field { name: "heartbeatIntervalMs", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
     Field { name: "synchronousFileCalls", required: true, schema: &Schema::Bool },
@@ -385,15 +385,17 @@ pub enum WorkerJob {
     Cleanup(WorkerJobCleanup),
     PluginTask(WorkerJobPluginTask),
     Download(WorkerJobDownload),
+    TextScan(WorkerJobTextScan),
 }
 
-wire_tagged!(WorkerJob = WORKER_JOB_SCHEMA, "kind", [], [Plan: [Literal::Text("plan")], Cleanup: [Literal::Text("cleanup")], PluginTask: [Literal::Text("pluginTask")], Download: [Literal::Text("download")]]);
+wire_tagged!(WorkerJob = WORKER_JOB_SCHEMA, "kind", [], [Plan: [Literal::Text("plan")], Cleanup: [Literal::Text("cleanup")], PluginTask: [Literal::Text("pluginTask")], Download: [Literal::Text("download")], TextScan: [Literal::Text("textScan")]]);
 
 pub static WORKER_JOB_SCHEMA: Schema = Schema::Tagged { tag: "kind", options: &[
     TaggedOption { values: &[Literal::Text("plan")], schema: &WORKER_JOB_PLAN_SCHEMA },
     TaggedOption { values: &[Literal::Text("cleanup")], schema: &WORKER_JOB_CLEANUP_SCHEMA },
     TaggedOption { values: &[Literal::Text("pluginTask")], schema: &WORKER_JOB_PLUGIN_TASK_SCHEMA },
     TaggedOption { values: &[Literal::Text("download")], schema: &WORKER_JOB_DOWNLOAD_SCHEMA },
+    TaggedOption { values: &[Literal::Text("textScan")], schema: &WORKER_JOB_TEXT_SCAN_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -673,6 +675,91 @@ wire_object!(WorkerJobDownloadHello = WORKER_JOB_DOWNLOAD_HELLO_SCHEMA, [], {
 });
 
 pub static WORKER_JOB_DOWNLOAD_HELLO_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "hostVersion", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "apiVersions", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
+    Field { name: "capabilities", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerJobTextScan {
+    pub id: common::Id,
+    pub attempt: u64,
+    pub file: text_scan_protocol::ScannedFile,
+    pub archive: Option<text_scan_protocol::ScannedFile>,
+    pub encoding: text_scans::TextEncodingDto,
+    pub step_bytes: u64,
+    pub tail: Option<WorkerJobTextScanTail>,
+    pub scan: text_scan_protocol::TextScan,
+    pub roots: Vec<WorkerRoot>,
+    pub plugins: Vec<WorkerPluginCode>,
+    pub sandbox: Option<WorkerPluginSandbox>,
+    pub hello: Option<WorkerJobTextScanHello>,
+    pub caller: Option<plugin_runtime_schemas::Caller>,
+}
+
+wire_object!(WorkerJobTextScan = WORKER_JOB_TEXT_SCAN_SCHEMA, ["kind" = Literal::Text("textScan")], {
+    required id "id",
+    required attempt "attempt",
+    required file "file",
+    optional archive "archive",
+    required encoding "encoding",
+    required step_bytes "stepBytes",
+    optional tail "tail",
+    required scan "scan",
+    required roots "roots",
+    required plugins "plugins",
+    optional sandbox "sandbox",
+    optional hello "hello",
+    optional caller "caller",
+});
+
+pub static WORKER_JOB_TEXT_SCAN_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
+    Field { name: "kind", required: true, schema: &Schema::Values(&[Literal::Text("textScan")]) },
+    Field { name: "id", required: true, schema: &common::ID_SCHEMA },
+    Field { name: "attempt", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+    Field { name: "file", required: true, schema: &text_scan_protocol::SCANNED_FILE_SCHEMA },
+    Field { name: "archive", required: false, schema: &text_scan_protocol::SCANNED_FILE_SCHEMA },
+    Field { name: "encoding", required: true, schema: &text_scans::TEXT_ENCODING_SCHEMA },
+    Field { name: "stepBytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+    Field { name: "tail", required: false, schema: &WORKER_JOB_TEXT_SCAN_TAIL_SCHEMA },
+    Field { name: "scan", required: true, schema: &text_scan_protocol::TEXT_SCAN_SCHEMA },
+    Field { name: "roots", required: true, schema: &Schema::List { item: &WORKER_ROOT_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
+    Field { name: "plugins", required: true, schema: &Schema::List { item: &WORKER_PLUGIN_CODE_SCHEMA, checks: &[] } },
+    Field { name: "sandbox", required: false, schema: &WORKER_PLUGIN_SANDBOX_SCHEMA },
+    Field { name: "hello", required: false, schema: &WORKER_JOB_TEXT_SCAN_HELLO_SCHEMA },
+    Field { name: "caller", required: false, schema: &plugin_runtime_schemas::CALLER_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerJobTextScanTail {
+    pub end: u64,
+    pub digest: WireText,
+}
+
+wire_object!(WorkerJobTextScanTail = WORKER_JOB_TEXT_SCAN_TAIL_SCHEMA, [], {
+    required end "end",
+    required digest "digest",
+});
+
+pub static WORKER_JOB_TEXT_SCAN_TAIL_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "end", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "digest", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerJobTextScanHello {
+    pub host_version: WireText,
+    pub api_versions: Vec<WireText>,
+    pub capabilities: Vec<WireText>,
+}
+
+wire_object!(WorkerJobTextScanHello = WORKER_JOB_TEXT_SCAN_HELLO_SCHEMA, [], {
+    required host_version "hostVersion",
+    required api_versions "apiVersions",
+    required capabilities "capabilities",
+});
+
+pub static WORKER_JOB_TEXT_SCAN_HELLO_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "hostVersion", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "apiVersions", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
     Field { name: "capabilities", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[] } },
@@ -1059,12 +1146,15 @@ pub enum WorkerToSupervisor {
     StepsIntended(WorkerToSupervisorStepsIntended),
     Download(WorkerToSupervisorDownload),
     Question(WorkerToSupervisorQuestion),
+    TextProgress(text_scan_protocol::TextProgress),
+    TextSteps(text_scan_protocol::TextSteps),
+    TextPlace(text_scan_protocol::TextPlace),
     Log(WorkerToSupervisorLog),
     StoreRequest(WorkerToSupervisorStoreRequest),
     Result(WorkerToSupervisorResult),
 }
 
-wire_tagged!(WorkerToSupervisor = WORKER_TO_SUPERVISOR_SCHEMA, "type", [Ready: WorkerToSupervisorReady, NextRecordedSteps: WorkerToSupervisorNextRecordedSteps], [Heartbeat: [Literal::Text("heartbeat")], Progress: [Literal::Text("progress")], StepStarted: [Literal::Text("stepStarted")], StepsDone: [Literal::Text("stepsDone")], StepsIntended: [Literal::Text("stepsIntended")], Download: [Literal::Text("download")], Question: [Literal::Text("question")], Log: [Literal::Text("log")], StoreRequest: [Literal::Text("storeRequest")], Result: [Literal::Text("result")]]);
+wire_tagged!(WorkerToSupervisor = WORKER_TO_SUPERVISOR_SCHEMA, "type", [Ready: WorkerToSupervisorReady, NextRecordedSteps: WorkerToSupervisorNextRecordedSteps], [Heartbeat: [Literal::Text("heartbeat")], Progress: [Literal::Text("progress")], StepStarted: [Literal::Text("stepStarted")], StepsDone: [Literal::Text("stepsDone")], StepsIntended: [Literal::Text("stepsIntended")], Download: [Literal::Text("download")], Question: [Literal::Text("question")], TextProgress: [Literal::Text("textProgress")], TextSteps: [Literal::Text("textSteps")], TextPlace: [Literal::Text("textPlace")], Log: [Literal::Text("log")], StoreRequest: [Literal::Text("storeRequest")], Result: [Literal::Text("result")]]);
 
 pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("ready")], schema: &WORKER_TO_SUPERVISOR_READY_SCHEMA },
@@ -1076,6 +1166,9 @@ pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", o
     TaggedOption { values: &[Literal::Text("stepsIntended")], schema: &WORKER_TO_SUPERVISOR_STEPS_INTENDED_SCHEMA },
     TaggedOption { values: &[Literal::Text("download")], schema: &WORKER_TO_SUPERVISOR_DOWNLOAD_SCHEMA },
     TaggedOption { values: &[Literal::Text("question")], schema: &WORKER_TO_SUPERVISOR_QUESTION_SCHEMA },
+    TaggedOption { values: &[Literal::Text("textProgress")], schema: &text_scan_protocol::TEXT_PROGRESS_SCHEMA },
+    TaggedOption { values: &[Literal::Text("textSteps")], schema: &text_scan_protocol::TEXT_STEPS_SCHEMA },
+    TaggedOption { values: &[Literal::Text("textPlace")], schema: &text_scan_protocol::TEXT_PLACE_SCHEMA },
     TaggedOption { values: &[Literal::Text("log")], schema: &WORKER_TO_SUPERVISOR_LOG_SCHEMA },
     TaggedOption { values: &[Literal::Text("storeRequest")], schema: &WORKER_TO_SUPERVISOR_STORE_REQUEST_SCHEMA },
     TaggedOption { values: &[Literal::Text("result")], schema: &WORKER_TO_SUPERVISOR_RESULT_SCHEMA },
@@ -1084,11 +1177,11 @@ pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", o
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerToSupervisorReady {}
 
-wire_empty!(WorkerToSupervisorReady = WORKER_TO_SUPERVISOR_READY_SCHEMA, ["type" = Literal::Text("ready"), "protocolVersion" = Literal::Number(17.0)]);
+wire_empty!(WorkerToSupervisorReady = WORKER_TO_SUPERVISOR_READY_SCHEMA, ["type" = Literal::Text("ready"), "protocolVersion" = Literal::Number(18.0)]);
 
 pub static WORKER_TO_SUPERVISOR_READY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("ready")]) },
-    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(17.0)]) },
+    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(18.0)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

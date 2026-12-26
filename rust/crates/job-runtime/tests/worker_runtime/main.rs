@@ -13,6 +13,7 @@ mod plugin_downloads;
 mod plugin_tasks;
 mod scripted_sandbox;
 mod supervisor;
+mod text_scans;
 
 use std::sync::Arc;
 

@@ -86,6 +86,7 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         RouteName::RemovePlugin => plugins::remove(api, input).boxed(),
         RouteName::CancelPluginChange => plugins::cancel_change(api, input).boxed(),
         RouteName::PluginFileUrl => plugins::file_url(api, input).boxed(),
+        RouteName::PluginTextUrl => plugins::text_url(api, input).boxed(),
         RouteName::ListPluginSettings => plugin_settings::list(api, input).boxed(),
         RouteName::GetPluginSettings => plugin_settings::get(api, input).boxed(),
         RouteName::UpdatePluginSettings => plugin_settings::update(api, input).boxed(),
@@ -104,6 +105,7 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         RouteName::Content
         | RouteName::CapabilityContent
         | RouteName::RenditionContent
+        | RouteName::TextLines
         | RouteName::Upload
         | RouteName::SendUploadFile
         | RouteName::DownloadJob

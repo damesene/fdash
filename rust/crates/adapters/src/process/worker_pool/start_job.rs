@@ -99,7 +99,7 @@ fn described<'a>(
         .collect()
 }
 
-fn read_only(mut root: WorkerRoot) -> WorkerRoot {
+pub(super) fn read_only(mut root: WorkerRoot) -> WorkerRoot {
     root.capabilities.writable = false;
     root
 }

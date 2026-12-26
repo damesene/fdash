@@ -32,6 +32,7 @@ mod use_cases {
     pub(crate) mod settings;
     pub(crate) mod start_draft;
     pub(crate) mod support;
+    pub(crate) mod text_scans;
     pub(crate) mod upload_file;
     pub(crate) mod upload_jobs;
     pub(crate) mod upload_stops;

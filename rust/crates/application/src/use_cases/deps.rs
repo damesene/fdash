@@ -7,12 +7,12 @@ use fdash_json::JsonObject;
 
 use crate::RestartControl;
 use crate::mounts::RootResolver;
-use crate::plugins::{PluginAdmin, PluginHosts, PluginStoreAccess};
+use crate::plugins::{JobPluginDirectory, PluginAdmin, PluginHosts, PluginStoreAccess};
 use crate::ports::{
     AccessPolicy, Clock, DownloadScheduler, EventPublisher, IdGenerator, JobRepository,
     JobScheduler, Logger, PlanStore, PluginAssetReader, PluginPackageManager,
-    PluginSettingsRepository, RenditionCache, RootRegistry, TaskSpawner, UploadScheduler,
-    UrlSigner, UserDataKey, UserDataStore, UserSettingsRepository,
+    PluginSettingsRepository, RenditionCache, RootRegistry, TaskSpawner, TextScanner,
+    UploadScheduler, UrlSigner, UserDataKey, UserDataStore, UserSettingsRepository,
 };
 use crate::repositories::PluginRepositories;
 
@@ -66,6 +66,10 @@ pub struct UseCaseDeps {
     pub url_signer: Arc<dyn UrlSigner>,
     /// Renditions and their placeholders (ADR-0034).
     pub rendition_cache: Arc<dyn RenditionCache>,
+    /// Counts the lines of text files (ADR-0051).
+    pub text_scanner: Arc<dyn TextScanner>,
+    /// The code of the plugins that open the archives a scan reads from.
+    pub job_plugins: Arc<dyn JobPluginDirectory>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

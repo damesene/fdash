@@ -10,6 +10,7 @@ pub const FRAME_CALL_CAPABILITIES: &[(&str, &str)] = &[
     ("rendition.url", "frame.renditions"),
     ("settings.get", "frame.settings"),
     ("settings.set", "frame.settings.set"),
+    ("text.url", "frame.text"),
     ("state.save", "frame.state"),
     ("task.start", "frame.tasks"),
     ("task.cancel", "frame.tasks"),
@@ -25,6 +26,7 @@ pub const FRAME_RPC_METHODS: &[&str] = &[
     "listDirectory",
     "stat",
     "file.url",
+    "text.url",
     "invokeCommand",
     "openPath",
     "showMessage",
@@ -188,6 +190,7 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     ListDirectory = "listDirectory",
     Stat = "stat",
     FileUrl = "file.url",
+    TextUrl = "text.url",
     InvokeCommand = "invokeCommand",
     OpenPath = "openPath",
     ShowMessage = "showMessage",
@@ -204,7 +207,7 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     KvList = "kv.list",
 });
 
-pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("settings.set"), Literal::Text("state.save"), Literal::Text("task.start"), Literal::Text("task.cancel"), Literal::Text("kv.get"), Literal::Text("kv.set"), Literal::Text("kv.delete"), Literal::Text("kv.list")]);
+pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("text.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("settings.set"), Literal::Text("state.save"), Literal::Text("task.start"), Literal::Text("task.cancel"), Literal::Text("kv.get"), Literal::Text("kv.set"), Literal::Text("kv.delete"), Literal::Text("kv.list")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameToHostKey {

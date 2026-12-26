@@ -30,16 +30,17 @@ use fdash_application::ports::{BlockingRoots, Clock, LinkEvent, LinkEvents, Mess
 use fdash_contracts::{
     Contract as _, Json, SupervisorToWorker, SupervisorToWorkerRecordedSteps,
     SupervisorToWorkerStart, WorkerJob, WorkerJobDownload, WorkerJobPlan, WorkerJobPluginTask,
-    WorkerRoot, WorkerToSupervisor, WorkerToSupervisorLogLevel, WorkerToSupervisorResult,
+    WorkerJobTextScan, WorkerRoot, WorkerToSupervisor, WorkerToSupervisorLogLevel,
+    WorkerToSupervisorResult,
 };
 use fdash_core_api::wire::conflict_resolution_from_dto;
-use fdash_domain::{DomainError, Plan};
+use fdash_domain::{DomainError, Plan, VfsPath};
 
 use self::heartbeat::Heartbeat;
 use self::incompatible_protocol::incompatible_protocol_result;
 use self::job_thread::JobThread;
 use self::recorded_steps::add_recorded;
-use crate::executor::{ExecutionOutcome, RecordedSteps};
+use crate::executor::{ExecutionOutcome, Mounts, RecordedSteps};
 
 pub use self::job_context::JobContext;
 pub use self::outbox::Outbox;
@@ -114,6 +115,17 @@ pub trait PluginJobs: fmt::Debug + Send + Sync {
         roots: &Arc<dyn BlockingRoots>,
         context: &Arc<JobContext>,
         run: RunPlan<'_>,
+    ) -> ExecutionOutcome;
+
+    /// Opens the archives that the file of a scan lies in and calls `run` with them. Fails without `run` when one
+    /// cannot be opened.
+    fn run_scan(
+        &self,
+        job: &WorkerJobTextScan,
+        file: &VfsPath,
+        roots: &Arc<dyn BlockingRoots>,
+        context: &Arc<JobContext>,
+        run: &dyn Fn(&Mounts) -> ExecutionOutcome,
     ) -> ExecutionOutcome;
 }
 

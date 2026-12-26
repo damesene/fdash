@@ -15,7 +15,7 @@ use fdash_application::plugins::{
 };
 use fdash_application::ports::{
     AccessPolicy, ApplicationLifecycle, Clock, EventPublisher, IdGenerator, JobRepository, Logger,
-    PlanStore, RenditionCache, RootRegistry, TaskSpawner, UserDataKey, UserDataShape,
+    PlanStore, RenditionCache, RootRegistry, TaskSpawner, TextScanner, UserDataKey, UserDataShape,
     UserDataStore, UserSettingsRepository, WorkerPool,
 };
 use fdash_application::use_cases::{UseCaseDeps, UseCaseLimits, UseCases};
@@ -48,6 +48,7 @@ pub(super) struct CoreDeps {
     pub(super) plugins: PluginAdapters,
     pub(super) pool: Arc<dyn WorkerPool>,
     pub(super) rendition_cache: Arc<dyn RenditionCache>,
+    pub(super) text_scanner: Arc<dyn TextScanner>,
     pub(super) roots: Arc<dyn RootRegistry>,
     pub(super) settings: Arc<dyn UserSettingsRepository>,
     pub(super) tasks: Arc<dyn TaskSpawner>,
@@ -157,6 +158,8 @@ impl Core {
             plugin_assets: deps.plugins.assets,
             url_signer: deps.plugins.url_signer,
             rendition_cache: deps.rendition_cache,
+            text_scanner: deps.text_scanner,
+            job_plugins: plugins.clone(),
         });
         Self {
             use_cases,

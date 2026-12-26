@@ -101,10 +101,12 @@
       "capability frame.tasks": "offered",
       "capability frame.kv": "offered",
       "capability frame.settings.set": "offered",
+      "capability frame.text": "offered",
       "page call viewer.showing": "needs the capability frame.viewer.showing",
       "page call rendition.url": "needs the capability frame.renditions",
       "page call settings.get": "needs the capability frame.settings",
       "page call settings.set": "needs the capability frame.settings.set",
+      "page call text.url": "needs the capability frame.text",
       "page call state.save": "needs the capability frame.state",
       "page call task.start": "needs the capability frame.tasks",
       "page call task.cancel": "needs the capability frame.tasks",
@@ -475,6 +477,16 @@
         "additionalProperties": false
       },
       "page call file.url": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/VfsPath"
+          }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "page call text.url": {
         "type": "object",
         "properties": {
           "path": {
@@ -1118,6 +1130,22 @@
         "$ref": "#/types/Entry"
       },
       "answer to the page call file.url": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 3600
+          }
+        },
+        "required": ["url", "expiresInSeconds"],
+        "additionalProperties": false
+      },
+      "answer to the page call text.url": {
         "type": "object",
         "properties": {
           "url": {
@@ -3013,6 +3041,7 @@
                   "listDirectory",
                   "stat",
                   "file.url",
+                  "text.url",
                   "invokeCommand",
                   "openPath",
                   "showMessage",

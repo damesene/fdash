@@ -14,6 +14,7 @@ mod recorded_steps;
 mod start_job;
 mod stop;
 mod supervised_worker;
+mod text_scanner;
 mod turns;
 mod waiting_worker;
 mod write_files;
@@ -33,6 +34,8 @@ use futures_util::FutureExt as _;
 use futures_util::future::BoxFuture;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
+
+pub use text_scanner::ProcessTextScanner;
 
 pub use options::{
     SandboxHello, WorkerLimits, WorkerPluginOptions, WorkerPoolOptions, WorkerRoots,
@@ -82,6 +85,11 @@ impl ProcessWorkerPool {
             searches: Turns::new(MAX_SECOND_SEARCHES),
             leftovers: Arc::new(LeftoverWorkers::new(orphans, logger)),
         }
+    }
+
+    /// Scans text files in workers of the same kind.
+    pub fn text_scanner(&self) -> ProcessTextScanner {
+        ProcessTextScanner::new(Arc::clone(&self.options))
     }
 
     /// Returns when the cleanup workers have ended (for tests and an orderly shutdown).

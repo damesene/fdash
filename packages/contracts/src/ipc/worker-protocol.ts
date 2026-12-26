@@ -15,50 +15,23 @@ import {
   PlanSchema as RuntimePlanSchema,
   ReportSchema as RuntimeReportSchema,
 } from "../generated/plugin-runtime-schemas.ts";
+import { TextEncodingSchema } from "../http/text-scans.ts";
 import { JobProgressSchema, JobQuestionSchema, JobResultSchema } from "../jobs.ts";
 import { PlanSchema } from "../plans.ts";
 import { CompiledPluginSchema } from "../plugins/runtime-envelope.ts";
+import {
+  ScannedFileSchema,
+  TextPlaceSchema,
+  TextProgressSchema,
+  TextScanSchema,
+  TextStepsSchema,
+} from "./text-scan-protocol.ts";
 
 /**
  * Messages between the server (supervisor side) and a job worker process over their link.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 17;
-
-/**
- * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
- * from the supervisor), read before full validation (G19), so a peer of another version is told so
- * instead of getting a generic protocol error. `undefined` for any other message.
- */
-export function announcedWorkerProtocolVersion(raw: unknown, type: "ready" | "start"): unknown {
-  if (typeof raw !== "object" || raw === null) return undefined;
-  const message = raw as { readonly type?: unknown; readonly protocolVersion?: unknown };
-  return message.type === type ? message.protocolVersion : undefined;
-}
-
-/**
- * The details of an `incompatibleWorkerProtocol` failure (G19), the same shape whichever side
- * notices it (R-B5): each side's protocol version as JSON text, so a version of any type the peer
- * announced is kept as it was sent.
- */
-export function incompatibleWorkerProtocolDetails(versions: {
-  readonly worker: unknown;
-  readonly server: unknown;
-}): {
-  readonly reason: "incompatibleWorkerProtocol";
-  readonly workerVersion: string;
-  readonly serverVersion: string;
-} {
-  return {
-    reason: "incompatibleWorkerProtocol",
-    workerVersion: versionText(versions.worker),
-    serverVersion: versionText(versions.server),
-  };
-}
-
-function versionText(version: unknown): string {
-  return JSON.stringify(version) ?? String(version);
-}
+export const WORKER_PROTOCOL_VERSION = 18;
 
 /**
  * Recorded steps per message on resume (F-07): a job resumed after millions of copied
@@ -305,6 +278,29 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     hello: WorkerHelloSchema,
     caller: RuntimeCallerSchema,
   }),
+  /**
+   * A scan of one text file (ADR-0051), which is no job of the user: nobody stores it and it ends with who asked for
+   * it. The worker reads and answers numbers, never text. It reads `file` up to its `size`, whatever was added since.
+   */
+  z.strictObject({
+    kind: z.literal("textScan"),
+    id: IdSchema,
+    attempt: z.int().positive(),
+    file: ScannedFileSchema,
+    /** The outermost archive that `file` lies in. */
+    archive: ScannedFileSchema.optional(),
+    encoding: TextEncodingSchema,
+    stepBytes: z.int().positive(),
+    /** What the file had before `end` when it was smaller (`textSteps`): otherwise it did not only grow. */
+    tail: z.object({ end: z.int().nonnegative(), digest: z.string().min(1) }).optional(),
+    scan: TextScanSchema,
+    roots: z.array(WorkerRootSchema).min(1),
+    /** The providers of the mounts `file` lies in, with what starts them. */
+    plugins: z.array(WorkerPluginCodeSchema),
+    sandbox: WorkerPluginSandboxSchema.optional(),
+    hello: WorkerHelloSchema.optional(),
+    caller: RuntimeCallerSchema.optional(),
+  }),
 ]);
 
 export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
@@ -389,6 +385,9 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
    */
   z.object({ type: z.literal("download"), stream: z.int().nonnegative() }),
   z.object({ type: z.literal("question"), question: JobQuestionSchema }),
+  TextProgressSchema,
+  TextStepsSchema,
+  TextPlaceSchema,
   z.object({
     type: z.literal("log"),
     level: z.enum(["debug", "info", "warn", "error"]),

@@ -169,6 +169,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("RootIdSchema", &ROOT_ID_SCHEMA, rewrite::<RootId>),
     ("RootSchema", &ROOT_SCHEMA, rewrite::<RootDto>),
     ("SaveUserDataRequestSchema", &SAVE_USER_DATA_REQUEST_SCHEMA, rewrite::<SaveUserDataRequest>),
+    ("ScannedFileSchema", &SCANNED_FILE_SCHEMA, rewrite::<ScannedFile>),
     ("SetPluginDataRequestSchema", &SET_PLUGIN_DATA_REQUEST_SCHEMA, rewrite::<SetPluginDataRequest>),
     ("SettingsSetQuery", &SETTINGS_SET_QUERY, rewrite::<SettingsSetQuery>),
     ("StagedPluginParams", &STAGED_PLUGIN_PARAMS, rewrite::<StagedPluginParams>),
@@ -178,6 +179,14 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("SubmitJobRequestSchema", &SUBMIT_JOB_REQUEST_SCHEMA, rewrite::<SubmitJobRequest>),
     ("SupervisorToWorkerSchema", &SUPERVISOR_TO_WORKER_SCHEMA, rewrite::<SupervisorToWorker>),
     ("TabSetSchema", &TAB_SET_SCHEMA, rewrite::<TabSetDto>),
+    ("TextByteRangeSchema", &TEXT_BYTE_RANGE_SCHEMA, rewrite::<TextByteRange>),
+    ("TextEncodingSchema", &TEXT_ENCODING_SCHEMA, rewrite::<TextEncodingDto>),
+    ("TextLinesItemSchema", &TEXT_LINES_ITEM_SCHEMA, rewrite::<TextLinesItem>),
+    ("TextPlaceSchema", &TEXT_PLACE_SCHEMA, rewrite::<TextPlace>),
+    ("TextProgressSchema", &TEXT_PROGRESS_SCHEMA, rewrite::<TextProgress>),
+    ("TextScanSchema", &TEXT_SCAN_SCHEMA, rewrite::<TextScan>),
+    ("TextStepRangeSchema", &TEXT_STEP_RANGE_SCHEMA, rewrite::<TextStepRange>),
+    ("TextStepsSchema", &TEXT_STEPS_SCHEMA, rewrite::<TextSteps>),
     ("TimestampSchema", &TIMESTAMP_SCHEMA, rewrite::<Timestamp>),
     ("TransferPlanRequestSchema", &TRANSFER_PLAN_REQUEST_SCHEMA, rewrite::<TransferPlanRequest>),
     ("UploadFileResponseSchema", &UPLOAD_FILE_RESPONSE_SCHEMA, rewrite::<UploadFileResponse>),
@@ -335,6 +344,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("route.FileHintsBody", &FILE_HINTS_BODY, rewrite::<FileHintsBody>),
     ("route.FileHintsResponse", &FILE_HINTS_RESPONSE, rewrite::<FileHintsResponse>),
     ("route.RenditionContentQuery", &RENDITION_CONTENT_QUERY, rewrite::<RenditionContentQuery>),
+    ("route.TextLinesQuery", &TEXT_LINES_QUERY, rewrite::<TextLinesQuery>),
 ];
 
 /// Patterns that are exported on their own, so perhaps in no schema.

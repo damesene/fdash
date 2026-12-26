@@ -267,6 +267,7 @@ What the cases prove about real plugin processes:
 | `plugin-changes`                                    | A small package installed, replaced and removed, each at the restart, and each cancelled                                                                                                                 |
 | `plugin-repositories`, `plugin-repository-failures` | A plugin repository on this machine: install, update, another version, data of another source; 404, nobody there, broken lists, a wrong size or checksum, a killed download                              |
 | `movie-organizer`                                   | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `text-scans`                                        | Lines found by number and place in a file of many steps, in an archive, through a link and after it grew; tokens of the right kind only; no job and no process left                                      |
 | `plugin-pages`                                      | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe

@@ -7,7 +7,8 @@ use fdash_adapters::plugins::sandbox::{
 };
 use fdash_adapters::process::SandboxHello;
 use fdash_application::ports::BlockingRoots;
-use fdash_contracts::{WorkerJobPlan, WorkerPluginCode, WorkerPluginSandbox};
+use fdash_contracts::plugin_runtime::Caller;
+use fdash_contracts::{WorkerJobPlan, WorkerJobTextScan, WorkerPluginCode, WorkerPluginSandbox};
 use fdash_domain::{DomainError, DomainErrorCode, Plan, UserId, UserIdentity, VfsPath};
 
 use super::call_router::CallRouter;
@@ -80,21 +81,6 @@ pub(super) fn run_plan_with_plugins(
     tools: &PluginTools,
     run: RunPlan<'_>,
 ) -> ExecutionOutcome {
-    let caller = job.caller.as_ref().map_or_else(
-        || {
-            let display_name = "owner".to_owned();
-            let id = UserId::owner();
-            Ok(UserIdentity { id, display_name })
-        },
-        caller_of,
-    );
-    let launch = job.sandbox.clone().zip(job.hello.as_ref().map(|hello| {
-        sandbox_hello(
-            &hello.host_version,
-            &hello.api_versions,
-            &hello.capabilities,
-        )
-    }));
     let paths: Vec<VfsPath> = plan
         .operations
         .iter()
@@ -106,7 +92,10 @@ pub(super) fn run_plan_with_plugins(
         })
         .flatten()
         .collect();
-    let outcome = caller.and_then(|caller| {
+    let hello = job.hello.as_ref();
+    let hello = hello.map(|it| sandbox_hello(&it.host_version, &it.api_versions, &it.capabilities));
+    let launch = job.sandbox.clone().zip(hello);
+    let outcome = caller_or_owner(job.caller.as_ref()).and_then(|caller| {
         let job = SandboxJob {
             plugins: &job.plugins,
             launch,
@@ -116,8 +105,44 @@ pub(super) fn run_plan_with_plugins(
             run(&PlanPluginSupport { mounts, plugins })
         })
     });
-    outcome.unwrap_or_else(|error| match error.code {
+    outcome.unwrap_or_else(ended_by)
+}
+
+pub(super) fn run_scan_with_plugins(
+    job: &WorkerJobTextScan,
+    file: &VfsPath,
+    roots: &Arc<dyn BlockingRoots>,
+    context: &Arc<JobContext>,
+    tools: &PluginTools,
+    run: &dyn Fn(&Mounts) -> ExecutionOutcome,
+) -> ExecutionOutcome {
+    let hello = job.hello.as_ref();
+    let hello = hello.map(|it| sandbox_hello(&it.host_version, &it.api_versions, &it.capabilities));
+    let launch = job.sandbox.clone().zip(hello);
+    let outcome = caller_or_owner(job.caller.as_ref()).and_then(|caller| {
+        let job = SandboxJob {
+            plugins: &job.plugins,
+            launch,
+            caller,
+        };
+        let paths = std::slice::from_ref(file);
+        with_plugins(job, paths, roots, context, tools, |mounts, _| run(mounts))
+    });
+    outcome.unwrap_or_else(ended_by)
+}
+
+fn caller_or_owner(caller: Option<&Caller>) -> Result<UserIdentity, DomainError> {
+    let owner = || UserIdentity {
+        id: UserId::owner(),
+        display_name: "owner".to_owned(),
+    };
+    caller.map_or_else(|| Ok(owner()), caller_of)
+}
+
+/// How a job ends whose plugins could not be started.
+fn ended_by(error: DomainError) -> ExecutionOutcome {
+    match error.code {
         DomainErrorCode::Cancelled => ExecutionOutcome::new(ExecutionStatus::Cancelled),
         _ => ExecutionOutcome::failed(error),
-    })
+    }
 }

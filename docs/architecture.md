@@ -223,6 +223,7 @@ touch input over CDP.
 - [Mounted roots and plugin operations](architecture/mounted-roots.md): Archives opened as folders (mounted roots in structured paths, ADR-0004), VFS providers in plugins and plugin operations that produce plans.
 - [Downloads of folders and selections (ADR-0033)](architecture/folder-downloads.md): Folders and selections downloaded as one file a plugin operation packs while the browser receives it (ADR-0033).
 - [Renditions and the content probe (ADR-0034, phase 1)](architecture/renditions.md): `POST /fs/hints`: the content probe and renditions (thumbnails, ThumbHash), the rendition cache and signed rendition URLs (ADR-0034).
+- [Scans of text files (ADR-0051)](architecture/text-scans.md): Line numbers and search in a large text file for a plugin page: a process for each scan, the line index, the token and the two streaming routes.
 - [Plugin pages and viewers (M5, layer 5)](architecture/plugin-pages.md): Plugin pages and viewers in sandboxed frames: asset serving, the frame host and its calls, capability URLs and the viewer rules (brief 8.7).
 - [Tabs in windows of their own](architecture/detached-windows.md): Moving a viewer's tab to its own window and back: who owns the tab, the messages, `window.html` and Electron (ADR-0038).
 - [Plugin runtime interface (M5)](architecture/plugin-runtime.md): The plugin runtime interface defined once in WIT (`packages/contracts/wit`, ADR-0023) and the generated types and schemas.

@@ -14,6 +14,7 @@ mod plan_dto;
 mod plugin_index_dto;
 mod settings_values;
 mod step_record_dto;
+mod text_encoding;
 mod values;
 
 pub use job_event_dto::{
@@ -40,6 +41,7 @@ pub use step_record_dto::{
     intended_step_from_dto, intended_step_to_dto, recorded_intent_from_dto, recorded_step_from_dto,
     recorded_step_to_dto,
 };
+pub use text_encoding::{text_encoding_from_dto, text_encoding_to_dto};
 pub use values::{
     capabilities_from_dto, capabilities_to_dto, clipboard_mode_from_dto, clipboard_mode_to_dto,
     conflict_policy_from_dto, conflict_policy_to_dto, conflict_resolution_from_dto,

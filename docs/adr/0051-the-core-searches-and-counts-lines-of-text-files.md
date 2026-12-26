@@ -49,9 +49,11 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
 6. **The request is the life of the scan.** When the answer's reader goes away (Stop, a new query, the page or tab closed, the
    connection lost), the process is killed. It also ends when the plugin is disabled and with the server.
 7. **Limits.** Four scans at a time for the whole core; more wait in the order they came and are told so (`waiting`). A query has 1 to 1,000 characters
-   and no line break. A reader that takes nothing for 30 s ends its scan. There is no limit of time, as a file may have any size.
+   and no line break. A slow reader holds nobody up: the scan does not wait for it, and what waits to
+   be sent is small, because progress is left out meanwhile and places and counts are limited (17). There is no limit of time, as a file may have any size.
 8. **Disks that sleep or hang.** The worker's heartbeat and `AwakeDisk` apply as for jobs: waking a disk takes as long as
-   it takes, a read that hangs ends the scan with `IO_ERROR`. Stop works at any time.
+   it takes, a read that hangs ends the scan with
+   `IO_ERROR` and `details.reason` `unresponsive`, a process that dies with `crashed`. Stop works at any time.
 
 ### The line index
 
@@ -78,7 +80,7 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
 17. **Bounds of the answer.** Places are at most `limit`. Counts come for at most 8,192 parts of a file (1 MiB each up to 8 GiB,
     then larger). So 20 million matches make an answer of some hundred KB at most.
 18. **A file that changes during a scan:** size, time and identity are compared at the end. Grown is well, and `end` has the size that was read.
-    Otherwise the answer ends with an `error` with reason `sourceChanged`, and nothing of it enters the index.
+    Otherwise the answer ends with an `error` (`CONFLICT`) with reason `sourceChanged`, and nothing of it enters the index.
 
 ### Files in archives
 
@@ -114,4 +116,5 @@ quiet machine (docs/benchmarks, 2026-12-24) and 11.5 ms on this one. So one proc
 - The first question about the end of a file on a slow disk takes one reading of the file (500 MiB at 150 MB/s: about 3.5 s, computed).
 - A proxy that holds answers back delays progress and the first match until the scan ends; the header `X-Accel-Buffering: no` tells nginx not to.
 - The worker protocol gets a new version, and conformance cases cover killed scans, closed readers, bad disks and mounts.
-- Not checked yet: that closing the answer reaches the core in the desktop app, where it goes over the core link.
+- In the desktop app closing the answer reaches the core as `scheme.cancel` over the core link, which drops the request
+  as a closed connection does.

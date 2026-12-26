@@ -47,6 +47,14 @@ export {
   type PageStore,
 } from "./page-api.ts";
 export { taskPath } from "./task-path.ts";
+export type {
+  PageText,
+  TextAt,
+  TextEncoding,
+  TextLine,
+  TextScanOptions,
+  TextScanProgress,
+} from "./text-scans.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";
 export {
   type ChromeButton,

@@ -33,6 +33,7 @@ function httpApiShape(): ApiShape {
     if (route.bodyLimitBytes !== undefined)
       takes[`${name}, body in bytes`] = { maximum: route.bodyLimitBytes };
     if (route.response !== null) gives[`${name}, answer`] = schemas.read(route.response);
+    if (route.items !== undefined) gives[`${name}, each line of the answer`] = schemas.read(route.items);
   }
   // The routes carry them as any JSON.
   for (const { key, limits, schema, shape } of contracts.USER_DATA_DEFINITIONS) {
@@ -49,8 +50,10 @@ function httpApiShape(): ApiShape {
 }
 
 /** What a client must know of a route besides its schemas. */
-function routeText({ identity, mutating, response, revision, streaming }: contracts.RouteContract): string {
-  const answer = streaming === "response" ? "bytes" : response === null ? "nothing" : "JSON";
+function routeText(route: contracts.RouteContract): string {
+  const { identity, items, mutating, response, revision, streaming } = route;
+  const bytes = items === undefined ? "bytes" : "JSON lines";
+  const answer = streaming === "response" ? bytes : response === null ? "nothing" : "JSON";
   return [
     mutating ? "a change" : "a question",
     ...(streaming === "request" ? ["takes bytes"] : []),

@@ -38,6 +38,8 @@ export interface FrameCalls {
   listDirectory(path: VfsPathDto, cursor: string | undefined): Promise<FrameCallResult>;
   stat(path: VfsPathDto): Promise<FrameCallResult>;
   fileUrl(path: VfsPathDto): Promise<FrameCallResult>;
+  /** A URL for asking about the text of the file (`text.url`, ADR-0051). */
+  textUrl(path: VfsPathDto): Promise<FrameCallResult>;
   /** Runs the command on the shown file and answers `null` at once (fire and forget, M5-8). */
   invokeCommand(commandId: string): Promise<FrameCallResult>;
   openPath(path: VfsPathDto): Promise<FrameCallResult>;

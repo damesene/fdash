@@ -28,6 +28,6 @@ pub use partial_files::{
 };
 pub use process_launcher::ChildProcessLauncher;
 pub use worker_pool::{
-    CLEANUP_ID, ProcessWorkerPool, SandboxHello, WORKER_JOB_ARG, WorkerLimits, WorkerPluginOptions,
-    WorkerPoolOptions, WorkerRoots, heartbeat_interval_for,
+    CLEANUP_ID, ProcessTextScanner, ProcessWorkerPool, SandboxHello, WORKER_JOB_ARG, WorkerLimits,
+    WorkerPluginOptions, WorkerPoolOptions, WorkerRoots, heartbeat_interval_for,
 };

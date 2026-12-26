@@ -34,6 +34,7 @@ mod process_launcher;
 mod rendition_cache;
 mod root_registry;
 mod task_spawner;
+mod text_scanner;
 mod upload_scheduler;
 mod url_signer;
 mod user_data_store;
@@ -95,6 +96,10 @@ pub use process_launcher::{
 pub use rendition_cache::{CachedRendition, Placeholder, RenditionCache, RenditionInfo};
 pub use root_registry::RootRegistry;
 pub use task_spawner::TaskSpawner;
+pub use text_scanner::{
+    CountedSteps, OTHER_BEGINNING, SOURCE_CHANGED, ScannedFile, TextEncoding, TextScanEvent,
+    TextScanEvents, TextScanRequest, TextScanTask, TextScanner, TextTail,
+};
 pub use upload_scheduler::{UploadFileOutcome, UploadFileTicket, UploadScheduler};
 pub use url_signer::UrlSigner;
 pub use user_data_store::{

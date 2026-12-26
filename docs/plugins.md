@@ -317,6 +317,7 @@ never reused.
 | `renditions`           | rendition handlers (thumbnails, previews)   |
 | `frame.settings`       | `page.settings()` in a page                 |
 | `frame.settings.set`   | `page.saveSettings(values)` in a page       |
+| `frame.text`           | `page.text(path)` in a viewer               |
 | `frame.state`          | `page.saveState(state)` in a page           |
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
@@ -727,6 +728,27 @@ fitted to the frame, at a pixel ratio of at most 2 (`MAX_RENDITION_PIXEL_RATIO`)
 pixels (`SMALL_STAGE_CSS_EDGE`). The SDK exports both, with `fitScale` and `isSmallStage`. When it knows the source's pixel size, the rendition in `init` is sized
 by it, and it answers the page's first `rendition` call for the file whatever size that asks.
 
+A viewer that shows only a part of a large text file asks fdash for what needs all of it (plugin API 0.6.1, capability
+`frame.text`, needs `permissions.fs`; ADR-0051). `page.text(path).lines(at, { encoding })` finds the line that holds
+a byte (`{ byte }`) or where a line starts (`{ line }`, the first is 1; past the end the last one):
+
+```ts
+const text = page.text(file.path);
+const stop = new AbortController();
+const { line, byte, lines, size } = await text.lines(
+  { line: 120_000 },
+  {
+    encoding: "utf-8", // or "windows-1252", "utf-16le", "utf-16be": fdash does not guess
+    signal: stop.signal, // ends the scan in fdash too
+    onProgress: (progress) => show(progress), // "waiting" or { read, of } in bytes
+  },
+);
+```
+
+A line ends with a line feed. `lines`, the number of all of them, is there once fdash has counted the whole file. The first question reads the file up
+to that place, later ones take some milliseconds. fdash runs four such scans at a time, so give up what the user no longer waits for. A failure is a
+`FrameCallError`; with `details.reason` `sourceChanged` the file was changed meanwhile: ask again.
+
 A viewer that is loaded again can be where it was (plugin API 0.6): list `frame.state` in `capabilities.uses`
 and call `page.saveState(state)` at every change of the user's place (its page, its zoom), with any JSON
 of at most 16 KiB (`VIEW_STATE_MAX_BYTES`), nested at most 32 levels deep. Any other value throws a
@@ -752,7 +774,7 @@ viewers do, rather than leaving "Loading…" on screen. Give your own reads a ti
 The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`; in viewers only),
 `invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, `viewer.showing`
 (capability `frame.viewer.showing`; `page.showing` resolves `false` when fdash does not offer
-it), `rendition.url` (capability `frame.renditions`, needs `permissions.fs`) and `state.save` (capability
+it), `rendition.url` (capability `frame.renditions`, needs `permissions.fs`), `text.url` (capability `frame.text`, needs `permissions.fs`; behind `page.text`) and `state.save` (capability
 `frame.state`). File content never travels in messages: read it from `fileUrl`, which stays valid for
 `expiresInSeconds` (at most an hour). fdash passes its theme as `--fd-*` CSS custom properties
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a

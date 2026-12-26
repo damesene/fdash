@@ -80,6 +80,8 @@ probes! {
     read_plugin_asset,
     create_file_url,
     read_content_by_capability,
+    create_text_url,
+    read_text_lines,
     list_plugin_settings,
     get_plugin_settings,
     update_plugin_settings,

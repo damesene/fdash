@@ -25,6 +25,7 @@ import {
 } from "./page-api.ts";
 import { PageJobs } from "./page-jobs.ts";
 import { pageStore } from "./page-store.ts";
+import { pageText } from "./page-text.ts";
 import { StateSaver } from "./state-saver.ts";
 
 /**
@@ -233,6 +234,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         }
         return call("file.url", { path });
       },
+      text: (path) => pageText(view, call, offered, path),
       showing: async (path) => {
         shows?.(path);
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;

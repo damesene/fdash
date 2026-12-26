@@ -258,6 +258,11 @@ impl SupervisedWorker {
                 let file = self.download.announce(message.stream)?;
                 self.hand_on(file);
             }
+            WorkerToSupervisor::TextProgress(_)
+            | WorkerToSupervisor::TextSteps(_)
+            | WorkerToSupervisor::TextPlace(_) => {
+                return Err(protocol_error("A job sent what only a scan reports"));
+            }
         }
         Ok(())
     }

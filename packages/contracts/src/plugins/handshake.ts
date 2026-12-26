@@ -59,6 +59,8 @@ export const PLUGIN_CAPABILITIES = [
   "frame.kv",
   // plugin API 0.6.1 (ADR-0052): a page changes its plugin's settings (frame call `settings.set`).
   "frame.settings.set",
+  // plugin API 0.6.1 (ADR-0051): fdash finds lines and searches in a text file for a page (frame call `text.url`).
+  "frame.text",
 ] as const;
 
 /**

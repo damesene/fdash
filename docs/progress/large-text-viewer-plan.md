@@ -1,6 +1,7 @@
 # Text viewer for large files: plan
 
-Plan, 2026-12-25, for work after release 0.10.0 (owner), with the owner's answers of the same day. Nothing of it is built. "Measured" means a throwaway page in
+Plan, 2026-12-25, for work after release 0.10.0 (owner), with the owner's answers of the same day. Being built since 2026-12-26 on
+`feat/large-text-viewer`; section 9 says what is done. "Measured" means a throwaway page in
 headless Chromium 161 on the Windows workstation, sandboxed and with the CSP of plugin pages, or a program run there,
 all while other work ran on the machine. "Estimate", "computed" and **(unverified)** mean what they say.
 
@@ -200,7 +201,9 @@ A button "Follow" in the header; on, the view stays at the end as the file grows
 
 ## 9. Steps
 
-Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. They are guesses. The ADRs need the owner's yes before steps 1 and 4.
+Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. They are guesses.
+
+Done: step 1. Step 4 came with the new settings (ADR-0052, ADR-0053): "Word wrap" is one setting with the switch "Everywhere | Phone".
 
 | Step | Track    | What                                                                                                                                                       | Needs    | Size |
 | ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |

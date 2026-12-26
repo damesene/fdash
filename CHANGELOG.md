@@ -11,6 +11,8 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - The server starts its output with the name fdash in large letters and its version. It goes to the standard error; the log on the standard output stays JSON, one object per line.
 
+- For plugin authors: a viewer can ask fdash for a line of a text file of any size, by its number or by a place in it (`page.text(path).lines()`, plugin API 0.6.1).
+
 ### Changed
 
 - Settings are one window with categories and a search over everything, keyboard shortcuts and plugins included. The window keeps its size, and on a phone it fills the screen.
