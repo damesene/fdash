@@ -14,7 +14,7 @@ import { SettingsWindow, type SettingsWindowProps } from "../ui/settings/setting
 import { renderWithApp } from "./render.tsx";
 
 /** The plugins page without any module. */
-export const NO_PLUGIN_MODULES: PluginsPageModules = {
+const NO_PLUGIN_MODULES: PluginsPageModules = {
   pluginsTabs: () => [],
   pluginsSubtitles: () => null,
   pluginsHeadings: () => null,

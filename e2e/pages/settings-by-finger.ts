@@ -91,7 +91,8 @@ export class SettingsByFinger {
         for (let element = queue.shift(); element !== undefined; element = queue.shift()) {
           const overflow = element.ownerDocument.defaultView?.getComputedStyle(element).overflowY;
           const scrolls = overflow === "auto" || overflow === "scroll" || element === dialog;
-          if (scrolls && element.scrollWidth > element.clientWidth) wide.push(`${element.tagName} ${element.scrollWidth} > ${element.clientWidth}`);
+          if (scrolls && element.scrollWidth > element.clientWidth)
+            wide.push(`${element.tagName} ${element.scrollWidth} > ${element.clientWidth}`);
           queue.push(...Array.from(element.children));
         }
         return wide;

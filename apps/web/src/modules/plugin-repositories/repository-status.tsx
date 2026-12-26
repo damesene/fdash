@@ -54,7 +54,7 @@ const UNITS = [
 ] as const;
 
 /** How long ago a time was, in whole days, hours or minutes ("2 hours ago", "now"). */
-export function agoText(then: number, now: number, locale: string): string {
+function agoText(then: number, now: number, locale: string): string {
   const passed = Math.max(0, now - then);
   const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   for (const [unit, ms] of UNITS) if (passed >= ms) return format.format(-Math.floor(passed / ms), unit);
