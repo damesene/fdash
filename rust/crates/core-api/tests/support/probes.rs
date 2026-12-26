@@ -234,6 +234,7 @@ fn plugin_probe(name: RouteName) -> Probe {
     let plugin = format!(r#"{{"id":"{PLUGIN}"}}"#);
     match name {
         RouteName::ListPlugins => probe.listed("plugins"),
+        RouteName::ListPluginSettings => probe.listed("items"),
         RouteName::EnablePlugin
         | RouteName::DisablePlugin
         | RouteName::RemovePlugin

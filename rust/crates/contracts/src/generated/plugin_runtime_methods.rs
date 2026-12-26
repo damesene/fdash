@@ -3,4 +3,4 @@
 
 pub const PLUGIN_API_PACKAGE: &str = "fdash:plugin";
 
-pub const PLUGIN_API_VERSION: &str = "0.6.0";
+pub const PLUGIN_API_VERSION: &str = "0.6.1";

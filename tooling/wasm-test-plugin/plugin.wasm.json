@@ -1,12 +1,12 @@
 {
-  "component": "af4924e066961aa119ce878b853304d4dfe67310fdb046529884b723217ba405",
+  "component": "94c1f0d7d4e966bb490c572e6cb9fff800e213429ad42098c7d66f9a5f9314dd",
   "inputs": {
-    "packages/contracts/wit/guest.wit": "2b66b06f4b71ff80cf65e001ba4207f7012bf0aa1e12ad6c394d948e4e18e9c6",
-    "packages/contracts/wit/host.wit": "c52923dcc493d20d8f5ccdc95f976b26a0f05193a3811464d0101b795a669512",
-    "packages/contracts/wit/types.wit": "a8910074ee7d7e17825e323aecef7ef0589cde4b99e743853311d848d80aee8d",
-    "packages/contracts/wit/worlds.wit": "08fb10a3a4524ff64c0163535b6558b2b7c60860ca83f9d56696d2e6479bb82a",
+    "packages/contracts/wit/guest.wit": "d7f7d9ff46a92a5c203771d0e0de2ebf375ff6d8c9009e7b1732af3f05064414",
+    "packages/contracts/wit/host.wit": "aefee3977dc235895c5ff75011817d302e79ce00d9c30b2d00e2e8979c776da1",
+    "packages/contracts/wit/types.wit": "bb8f9d2c083706fe2eae699ccf4228d89a542f57a458afc488f230634764c66e",
+    "packages/contracts/wit/worlds.wit": "5fe17b19f7c86f22152030ed621b0e4240415a43f0c075b6ed9d1a168f63ecc9",
     "tooling/wasm-test-plugin/Cargo.lock": "0132f573a44be3c040d39cabc383266e6563aee159eb482f36dc8dc780f47bf6",
     "tooling/wasm-test-plugin/Cargo.toml": "7bfacdf54cf147da86720a0e8a5ad0f1fabff2d4d4d2508b9eefe526d602cbbb",
-    "tooling/wasm-test-plugin/src/lib.rs": "638719a3c9a9baf9c20f798b6415854b808d5bda8394736f6d8f7336e98bceda"
+    "tooling/wasm-test-plugin/src/lib.rs": "d6d6a826210306ab9a8a0a39d2176376e9bdeedf914a127aeafddd0e30888290"
   }
 }

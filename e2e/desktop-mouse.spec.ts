@@ -7,7 +7,7 @@ import { pointOn } from "./pages/mouse.ts";
 /**
  * The mouse on the desktop (owner decision 2026-12-20, brief 11.6): Total Commander selection by
  * default, the context menu at the pointer, middle clicks on rows and tabs, and the Standard mode
- * of the device setting "Mouse selection".
+ * of the setting "Mouse selection".
  */
 
 const FILE_MENU = "File actions";
@@ -110,7 +110,7 @@ test("Right button reversed: a right press opens the menu at once, Ctrl+right pr
   await app.settings.chooseMouseSelection("Standard");
   await app.settings.expectRightButtonEnabled(false);
   await app.settings.chooseMouseSelection("Total Commander");
-  await app.settings.chooseRightButton("Opens the menu, Ctrl marks");
+  await app.settings.chooseRightButton("Opens the menu");
   await app.settings.save();
   await app.mouse.watchNativeMenus();
   const point = await app.mouse.rightClickAtCentre(app.left.row("b.txt"));

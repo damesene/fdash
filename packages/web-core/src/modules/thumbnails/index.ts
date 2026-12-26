@@ -1,5 +1,5 @@
 /**
- * List thumbnails (ADR-0034): a file's rendition in place of its row icon, switched by the device
+ * List thumbnails (ADR-0034): a file's rendition in place of its row icon, switched by the
  * setting "Thumbnails in the list". The public API of the module; everything else in this folder is
  * internal (AGENTS.md "Features are modules").
  *

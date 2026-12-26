@@ -1,35 +1,25 @@
-import type { DeviceSettings } from "../layout/device-settings.ts";
-import type { ModuleDeviceSetting } from "./core-module.ts";
-import { ENABLED_MODULES } from "./registry.ts";
+import { MODULE_SETTINGS, type UserSettingsDto } from "@fdash-app/contracts";
 
-type DeclaredSetting = ModuleDeviceSetting & { readonly moduleId: string };
+/** The settings of modules among the user's. */
+type WithModules = Pick<UserSettingsDto, "modules">;
 
-/** Where a module's device setting is stored in `DeviceSettings.modules`. */
+/** Where a module's setting is in `modules` of the user's settings. */
 export function moduleSettingName(moduleId: string, key: string): string {
   return `${moduleId}.${key}`;
 }
 
-/**
- * A module's device setting (ADR-0031): the value the user chose on this device, else the
- * module's declared default (`false` for a setting no enabled module declares).
- */
-export function moduleSetting(
-  settings: DeviceSettings,
-  moduleId: string,
-  key: string,
-  declared: readonly DeclaredSetting[] = ENABLED_MODULES.deviceSettings,
-): boolean {
-  const stored = settings.modules[moduleSettingName(moduleId, key)];
-  if (stored !== undefined) return stored;
-  return declared.find((setting) => setting.moduleId === moduleId && setting.key === key)?.default ?? false;
+/** An on/off setting of a module: its value, else its declared default (off for one nobody declares). */
+export function moduleSetting(settings: WithModules, moduleId: string, key: string): boolean {
+  const name = moduleSettingName(moduleId, key);
+  return (settings.modules[name] ?? MODULE_SETTINGS[name]?.default) === true;
 }
 
-/** The settings with a module's device setting changed. */
-export function withModuleSetting(
-  settings: DeviceSettings,
+/** The settings with one of a module changed. */
+export function withModuleSetting<S extends WithModules>(
+  settings: S,
   moduleId: string,
   key: string,
   value: boolean,
-): DeviceSettings {
+): S {
   return { ...settings, modules: { ...settings.modules, [moduleSettingName(moduleId, key)]: value } };
 }

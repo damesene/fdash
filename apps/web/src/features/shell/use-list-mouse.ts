@@ -26,7 +26,7 @@ import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 export interface ListMouseDeps {
   readonly store: WorkspaceStore;
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
-  /** The device settings "Mouse selection" and "Right button". */
+  /** The settings "Mouse selection" and "Right button". */
   readonly mouse: MouseSettings;
   readonly run: (commandId: string) => void;
   /** Opens the file context menu at `anchor`, acting on `scope`. */
@@ -35,7 +35,7 @@ export interface ListMouseDeps {
 
 /**
  * The mouse in the file lists (owner decision 2026-12-20): what the lists report goes through the
- * web-core pointer policy (`pointer-policy.ts`, mode per device setting), whose intents become
+ * web-core pointer policy (`pointer-policy.ts`, mode per setting), whose intents become
  * workspace actions, the file context menu at the pointer, or commands by id. Holds the policy's
  * state and the timers of a held right button: one shows the ring at the pointer (`hold`, web-core
  * `holdIndicator`), the other opens the menu when the hold lasted.

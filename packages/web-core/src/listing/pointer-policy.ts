@@ -4,7 +4,7 @@
  * intents (workspace actions, commands by id, the context menu at a point); components hold no
  * conditions on the mode. Fingers keep their own rules (`touch-interaction.ts`).
  *
- * `totalCommander` (the default device setting):
+ * `totalCommander` (the default setting):
  * - left click moves the cursor only; Ctrl+click toggles the mark; Shift+click marks the range
  *   from the cursor (as in Windows Explorer);
  * - right click toggles the mark of the row under the pointer and moves the cursor there;
@@ -13,7 +13,7 @@
  * - the right button held {@link RIGHT_HOLD_MENU_MS} without moving opens the context menu at the
  *   pointer for that row: on the selection when the row is marked, else on the row alone;
  * - Ctrl+right press opens the context menu at once at the pointer, marking nothing (owner decision
- *   2026-12-21); the device setting "Right button" ({@link RightButton}) can swap the two: a plain
+ *   2026-12-21); the setting "Right button" ({@link RightButton}) can swap the two: a plain
  *   right press opens the menu and Ctrl+right press marks (painting and holding as above).
  *
  * `standard` (Explorer): a left click selects that row only, Ctrl and Shift extend; a right click
@@ -22,26 +22,34 @@
  * In both, a middle click on a folder row opens it in a new background tab (the app runs
  * `entry.openInNewTab` after the intent's actions put the cursor there).
  */
+import type { UserSettingsDto } from "@fdash-app/contracts";
 import { MOUSE_HOLD_SLOP_PX, RIGHT_HOLD_MENU_MS } from "../gestures/gesture-constants.ts";
 import type { FolderData } from "../tab-kinds/folder/index.ts";
 import { sameName, type WorkspaceAction } from "../workspace/workspace-state.ts";
 import { clickRow } from "./interaction.ts";
 import { isFolder, type Row, rangeNames } from "./listing-view.ts";
 
-/** The device setting "Mouse selection". */
+/** The setting "Mouse selection". */
 export type MouseSelection = "totalCommander" | "standard";
 
 /**
- * The device setting "Right button" (Total Commander mode only, owner decision 2026-12-21):
+ * The setting "Right button" (Total Commander mode only, owner decision 2026-12-21):
  * `marks`: a right press marks, Ctrl+right press opens the menu (the default); `menu`: a right
  * press opens the menu, Ctrl+right press marks.
  */
 export type RightButton = "marks" | "menu";
 
-/** The mouse device settings the policy reads. */
+/** The mouse settings the policy reads. */
 export interface MouseSettings {
   readonly selection: MouseSelection;
   readonly rightButton: RightButton;
+}
+
+/** Them among the user's settings. */
+export function mouseSettings(
+  settings: Pick<UserSettingsDto, "mouseSelection" | "rightButton">,
+): MouseSettings {
+  return { selection: settings.mouseSelection, rightButton: settings.rightButton };
 }
 
 /** Mouse buttons as `PointerEvent.button` numbers them. */

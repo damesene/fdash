@@ -5,12 +5,15 @@ import { type FrameShellCalls, frameCalls } from "./frame-calls.ts";
 
 const PATH = { rootId: "media", segments: ["photo.jpg"] };
 
+const NO_SETTINGS = { settings: vi.fn(), saveSettings: vi.fn() };
+
 function calls(fileHints: CoreClient["fileHints"]) {
   const client = {
     fileHints,
     renditionUrl: (token: string) => `http://fdash/api/v1/fs/rendition?token=${token}`,
   } as unknown as CoreClient;
   return frameCalls({
+    settings: NO_SETTINGS,
     client,
     pluginId: "image-viewer",
     file: () => PATH,
@@ -24,6 +27,7 @@ function calls(fileHints: CoreClient["fileHints"]) {
 describe("frameCalls in a window of its own", () => {
   it("refuses what needs the shell, with a message for the user", async () => {
     const refused = frameCalls({
+      settings: NO_SETTINGS,
       client: {} as CoreClient,
       pluginId: "text-viewer",
       file: () => PATH,
@@ -45,6 +49,7 @@ describe("frameCalls the shell could not do", () => {
   it("are refused with the shell's reason", async () => {
     const error = { code: "CONFLICT", message: "Full" } as const;
     const full = frameCalls({
+      settings: NO_SETTINGS,
       client: {} as CoreClient,
       pluginId: "organizer",
       file: () => undefined,
@@ -104,6 +109,7 @@ describe("frameCalls tasks (ADR-0045)", () => {
     cancelJob: CoreClient["cancelJob"] = vi.fn<CoreClient["cancelJob"]>(),
   ) =>
     frameCalls({
+      settings: NO_SETTINGS,
       client: { cancelJob } as unknown as CoreClient,
       pluginId: "board",
       file: () => undefined,
@@ -148,6 +154,7 @@ describe("frameCalls findJob", () => {
     ];
     const getJob = vi.fn(async () => answers.shift());
     const { findJob } = frameCalls({
+      settings: NO_SETTINGS,
       client: { getJob } as unknown as CoreClient,
       pluginId: "board",
       file: () => undefined,
@@ -171,6 +178,7 @@ describe("frameCalls data (ADR-0046)", () => {
     const getPluginData = vi.fn(async () => ({ ok: true as const, value: { value: 1 } }));
     const setPluginData = vi.fn(async () => ({ ok: true as const, value: undefined }));
     const { data } = frameCalls({
+      settings: NO_SETTINGS,
       client: { getPluginData, setPluginData } as unknown as CoreClient,
       pluginId: "board",
       file: () => undefined,

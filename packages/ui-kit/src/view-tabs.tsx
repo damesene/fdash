@@ -6,6 +6,8 @@ import { cn } from "./cn.ts";
 export interface ViewTab {
   readonly id: string;
   readonly label: string;
+  /** How many things the view has, shown after its name and read as its description. */
+  readonly count?: number | undefined;
 }
 
 export interface ViewTabsProps {
@@ -27,7 +29,7 @@ export interface ViewTabsProps {
 export function ViewTabs({ label, tabs, shown, onSelect, children }: ViewTabsProps) {
   const id = useId();
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className="grid min-w-0">
       <RovingFocus.Root asChild orientation="horizontal" loop>
         <div role="tablist" aria-label={label} className="flex min-w-0 gap-1 border-b border-border">
           {tabs.map((tab) => {
@@ -47,6 +49,9 @@ export function ViewTabs({ label, tabs, shown, onSelect, children }: ViewTabsPro
                   onClick={() => onSelect(tab.id)}
                 >
                   {tab.label}
+                  {tab.count === undefined ? null : (
+                    <span className="text-sm font-normal text-muted-fg">{tab.count}</span>
+                  )}
                 </Button>
               </RovingFocus.Item>
             );

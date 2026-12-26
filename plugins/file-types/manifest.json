@@ -2,7 +2,7 @@
   "id": "file-types",
   "name": "File types",
   "version": "1.3.0",
-  "api": "^0.6.0",
+  "api": "^0.6.1",
   "description": "The file types fdash knows by default, with their icons: audio, images, video, text, documents and archives. Declarative only: it runs no code; content rules tell files without an extension, or with one two types share (.ts), apart by their first bytes. Other plugins override a type by declaring the same extension.",
   "contributes": {
     "fileTypes": [

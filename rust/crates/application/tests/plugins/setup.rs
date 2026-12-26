@@ -126,7 +126,7 @@ impl Hosts {
     }
 
     pub(crate) async fn call(&self, plugin_id: &str) -> Result<PluginGuestAnswer, DomainError> {
-        let owner = UserIdentity::owner();
+        let owner = (&UserIdentity::owner()).into();
         self.coordinator
             .call_export(plugin_id, ping().into(), &owner)
             .await

@@ -107,7 +107,7 @@ Web side:
   The SDK validates a call's params before posting it (M5-26). `init` carries the theme
   (`FRAME_THEME_TOKENS`), the locale, the file and the keys the app keeps (web-core `pageKeys`: those of the
   tab's kind (Escape, F3 and, with two panels, Tab), and those for tabs, the other panel, the buttons and the jobs). The page lives as long as its tab, so
-  `context.changed` tells it a changed language, keys or settings; file content comes from `file.url`
+  `context.changed` tells it a changed language, keys, settings, kind of device or whether it is shown; file content comes from `file.url`
   (`CoreClient.pluginFileUrl`, an absolute capability URL). A viewer's `FrameHost` asks for the
   opened file's URL when it is made, while the frame loads: `init.fileUrl` carries it when it came
   by `ready`, else it answers the page's first `file.url` for that file; either way it is used
@@ -123,11 +123,16 @@ Web side:
   theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
   call for the opened file answers with `init.fileUrl` without a message), `onFocus`,
   `onContext` (message `context.changed`: always the whole context, so `FrameHost` reads the settings
-  when the app does not know them and sends only the newest; the image viewer follows its size setting),
+  when the app does not know them, sends only the newest and nothing the page knows already; the image viewer follows its size setting),
   `giveBackFocus`, `showing`, `rendition` (capability `frame.renditions`; its first call for
   the opened file answers with `init.rendition` by `preloadedRenditionFits`) and `settings`
   (capability `frame.settings`, frame call `settings.get`: the plugin's settings without secrets,
-  read by the host while the page loads).
+  read by the host while the page loads) and `saveSettings` (capability `frame.settings.set`, frame call
+  `settings.set`, ADR-0052).
+- The settings of a plugin with an open page that uses them are a query of `useTabPages`, which `plugin.settings.changed` reloads
+  by revision. `pagePluginSettings` (`apps/web/src/features/plugins/`) reads and saves them for the page: one change after the other, to the set of this
+  kind of device, on `CONFLICT` once more from the newest. web-core `pageSettings` gives the values that hold on the device and
+  `pageSettingsProblem` refuses secret and undeclared fields before anything is sent.
 - **View state** (ADR-0038, capability `frame.state`): a viewer's page saves where the user is with the frame
   call `state.save` (`page.saveState`, throttled by the SDK's `StateSaver`, which names the file), any JSON of at most
   `VIEW_STATE_MAX_BYTES`. `checkViewState` (contracts) is the one check, used once by each of the SDK,
@@ -167,8 +172,8 @@ Web side:
   (`fittedEdge`, `defaultFittedEdge`, `preloadedRenditionFits`), shared by `FrameHost` (its first
   ask, from `FrameConnection.frameSize()`, with the hints item's `facts` so the core makes the
   smallest rendition when no placeholder is cached, whether or not the `thumbnails` module runs;
-  again at the fitted size once the pixel size is known)
-  and the image viewer (its settings `auto`, and the zoom steps 1024, 2048, original).
+  again at the fitted size once the pixel size is known; at most 1024 on a phone only, not in a small panel)
+  and the image viewer (its setting `auto`, by the same rule, and the zoom steps 1024, 2048, original).
 - A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`

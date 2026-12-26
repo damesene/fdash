@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
+use fdash_application::plugins::PluginCaller;
 use fdash_application::ports::{CancelSignal, KillSignal, OutgoingStream, PluginHostExitReason};
 use fdash_contracts::plugin_runtime::CallInfo;
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::DomainError;
 use tokio::time::timeout;
 
 use super::{GuestMethod, PluginProcess};
@@ -14,7 +15,7 @@ impl PluginProcess {
     /// hears of it, and its answer is still waited for.
     pub async fn call_until_done<M: GuestMethod>(
         &self,
-        caller: &UserIdentity,
+        caller: impl Into<PluginCaller>,
         signal: &CancelSignal,
         params: impl FnOnce(CallInfo) -> M,
     ) -> Result<M::Answer, DomainError> {

@@ -62,9 +62,8 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   record at the restart. The process reaches no `https:` server at a private address (`UreqHttpClient::for_public_hosts`). A download goes on when
   its browser is gone, within the limits of the process. The staged answer says `downgrade` and `otherSource`; without `?keepData=true` a plugin from another source
   loses its settings and data at the restart.
-- **File types page** (OQ-11, owner decision 2026-12-22). "File types…" next to "Plugins…" in
-  the settings opens a read-only page (`ui/file-types-dialog.tsx`, same give-way-and-come-back
-  pattern as the plugins page): every file type of the enabled plugins as a ui-kit `InfoCard`
+- **File types page** (OQ-11, owner decision 2026-12-22). "File types" is
+  a page of the settings (`ui/settings/file-types-page.tsx`): the viewers the user chose for good, then every file type of the enabled plugins as a ui-kit `InfoCard`
   (icon, extensions, MIME types, plugin, viewers), sorted by title. web-core `fileTypesOverview`
   computes it with `viewersFor` per extension, so the default marked ("default", or "default for
   .log" when it opens only some of the type's extensions) is exactly what opening a file would
@@ -74,12 +73,12 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   the updates to "Installed". Its downloads run one at a time in `PluginDownloads`, outside the components, which also keeps the result until the page is open. A downloaded package goes to
   the page's own confirmation (`usePluginAdmin` `ask`; a second package waits until the first is decided), which names first and marks the permissions an update adds
   (`stagedPermissions`), warns of an older version and asks about the data of another source.
-- **In the UI** (brief 11.11). The plugins page is a page of the settings (`ui/plugins-dialog.tsx`,
-  `plugin-list-item.tsx`, `plugin-change-dialogs.tsx`; data and actions in
+- **In the UI** (brief 11.11). The plugins page is a page of the settings (`ui/settings/plugins-page.tsx`,
+  `plugin-entry.tsx`, `plugin-page.tsx`, `plugin-change-dialogs.tsx`; data and actions in
   `features/plugins/use-plugin-admin.ts`, texts and rules in web-core `plugins/plugin-admin.ts`):
-  each plugin with status, reason, permissions and pending change, enable and disable, Remove
+  each plugin in one row with status, reason, pending change and a switch; on its own page also facts, permissions and Remove
   (keep or delete data), "Keep as it is" (cancel the change), "Install from file…" (upload, then the
-  confirmation with permissions and the trust statement), and above the list the restart notice
+  confirmation with permissions and the trust statement), and in the strip below the restart notice
   ("Restart now", "After jobs finish", or the scheduled restart with its cancel). The restart state
   lives in the query cache (`features/system/use-restart.ts`), set by `system.restart` and reloaded
   on `plugins.changed` and resync. A command can ask for attention (`Command.attention`, an i18n

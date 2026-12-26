@@ -1,13 +1,13 @@
 //! The key-value data and settings that plugin code may read and write, with their limits.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
-use fdash_domain::{DomainError, DomainErrorCode};
-use fdash_json::{Json, WireText, from_integer};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode, FormSchema};
+use fdash_json::{Json, JsonObject, WireText, from_integer};
 
 use super::{PluginStoreAccess, PluginStoreCaller, PluginStoreRequest, StoreScope};
-use crate::ports::{PluginKvScope, PluginKvStore, PluginSettingsRepository};
+use crate::ports::{PluginKvScope, PluginKvStore, PluginRegistry, PluginSettingsRepository};
 
 /// Limits that keep one plugin from filling the database (decisions log "M5: plugin KV limits"). A key
 /// is counted in UTF-16 code units (the length of a JavaScript string), so one of characters outside
@@ -20,15 +20,44 @@ pub const MAX_PLUGIN_STORE_BYTES: u64 = 64 * 1024 * 1024;
 /// Plugin key-value data and settings for plugin code (brief 8.5 `t.kv`, `t.settings`): `User` scope
 /// is the caller's, `Global` the instance's. The plugin id comes from the process the request arrived
 /// on, never from the plugin, so a plugin reaches only its own data.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct PluginStore {
     kv: Arc<dyn PluginKvStore>,
     settings: Arc<dyn PluginSettingsRepository>,
+    /// Knows which settings are secret; made after the plugin hosts, which need this store.
+    plugins: OnceLock<Arc<dyn PluginRegistry>>,
 }
 
 impl PluginStore {
     pub fn new(kv: Arc<dyn PluginKvStore>, settings: Arc<dyn PluginSettingsRepository>) -> Self {
-        Self { kv, settings }
+        Self {
+            kv,
+            settings,
+            plugins: OnceLock::new(),
+        }
+    }
+
+    /// Gives the store the plugins with their settings, once. Until then a plugin gets the values of Everywhere on
+    /// every device: what a set has may be a secret now.
+    pub fn connect(&self, plugins: Arc<dyn PluginRegistry>) {
+        // A second registry would be a mistake of the composition; the first one stays.
+        let _ = self.plugins.set(plugins);
+    }
+
+    /// The values a plugin gets on a device. A field of a set that became a secret after it was stored there does
+    /// not count: a secret is the same for every device (ADR-0053).
+    async fn settings_on(
+        &self,
+        plugin_id: &str,
+        device: Option<DeviceKind>,
+    ) -> Result<JsonObject, DomainError> {
+        let stored = self.settings.get(plugin_id).await?.value;
+        let (Some(_), Some(plugins)) = (device, self.plugins.get()) else {
+            return Ok(stored.values);
+        };
+        let plugin = plugins.get(plugin_id).await?;
+        let secrets = plugin.settings.iter().flat_map(FormSchema::secret_fields);
+        Ok(stored.only_everywhere(secrets).on_device(device))
     }
 }
 
@@ -46,8 +75,8 @@ impl PluginStoreAccess for PluginStore {
         };
         match request {
             PluginStoreRequest::SettingsGet => {
-                let settings = self.settings.get(plugin_id).await?;
-                Ok(Some(Json::Object(settings.value)))
+                let settings = self.settings_on(plugin_id, caller.device).await?;
+                Ok(Some(Json::Object(settings)))
             }
             PluginStoreRequest::KvGet { scope: of, key } => {
                 check_key(&key)?;

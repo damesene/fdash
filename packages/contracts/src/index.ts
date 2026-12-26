@@ -3,6 +3,7 @@ import "./schema-mode.ts";
 
 export * from "./common.ts";
 export * from "./config.ts";
+export * from "./device-kind.ts";
 export * from "./entries.ts";
 export * as pluginRuntime from "./generated/plugin-runtime.ts";
 export * from "./http/query-string.ts";

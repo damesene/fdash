@@ -1,4 +1,5 @@
 import {
+  type FormValuesDto,
   FormValuesSchema,
   FRAME_CALL_CAPABILITIES,
   FRAME_PROTOCOL_VERSION,
@@ -8,11 +9,13 @@ import {
 } from "@fdash-app/contracts";
 import { chordOf } from "../keymap/chord.ts";
 import { FrameAnswers } from "./frame-answers.ts";
-import type { FrameContext, FrameFiles, FrameHostDeps, FrameStart } from "./frame-host-deps.ts";
+import type { FrameContext, FrameFiles, FrameHostDeps, FrameSituation } from "./frame-host-deps.ts";
 import { FrameJobs } from "./frame-jobs.ts";
 
 /** The page's messages that carry the channel's token (frame protocol 2). */
 const TOKEN_MESSAGES: ReadonlySet<unknown> = new Set(["rpc.call", "key", "focus.leave"]);
+/** The calls whose answer is all of the plugin's settings. */
+const SETTINGS_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["settings.get", "settings.set"]);
 
 /**
  * fdash's side of a plugin page (brief 8.7, M5 L5), without the DOM: the app hands it every
@@ -39,12 +42,14 @@ export class FrameHost {
   #change = 0;
   /** Dropped on the page before it said `ready`: told right after `init`. */
   #dropped: FrameFiles = [];
-  /** The language and keys as the page knows them, or will from `init`. */
-  #context: Pick<FrameStart, "locale" | "appKeys">;
+  /** The page's situation as it is now; `init` tells it. */
+  #situation: FrameSituation;
+  /** The situation and the settings as the page heard them last (JSON): it is told only of a difference. */
+  #told: { readonly situation?: string; readonly settings?: string } = {};
 
   constructor(deps: FrameHostDeps) {
     this.#deps = deps;
-    this.#context = deps.start;
+    this.#situation = situationOf(deps.start);
     this.#jobs = new FrameJobs(
       (job) => deps.post({ type: "job.changed", job }),
       (jobId) => deps.calls.findJob(jobId),
@@ -87,6 +92,7 @@ export class FrameHost {
         }
         this.#started = true;
         const { start } = this.#deps;
+        this.#told = { situation: JSON.stringify(this.#situation) };
         this.#deps.post({
           type: "init",
           protocolVersion: FRAME_PROTOCOL_VERSION,
@@ -94,8 +100,7 @@ export class FrameHost {
           pluginId: start.pluginId,
           slot: start.slot,
           theme: { ...start.theme },
-          locale: this.#context.locale,
-          appKeys: [...this.#context.appKeys],
+          ...messageOf(this.#situation),
           ...(start.file === undefined ? {} : { file: start.file }),
           ...(start.files === undefined ? {} : { files: [...start.files] }),
           ...(start.state === undefined ? {} : { state: start.state }),
@@ -119,7 +124,7 @@ export class FrameHost {
           shiftKey: message.shift,
           metaKey: message.meta,
         });
-        if (chord !== null && this.#context.appKeys.includes(chord)) this.#deps.onKey(chord);
+        if (chord !== null && this.#situation.appKeys.includes(chord)) this.#deps.onKey(chord);
         return;
       }
       case "focus.leave":
@@ -141,20 +146,18 @@ export class FrameHost {
   }
 
   /**
-   * The language, the app's keys or the plugin's settings changed: the page is told all of them as they
-   * are now. A page that did not start yet gets the new language and keys in `init` and reads the
-   * settings itself.
+   * The page's situation (language, the app's keys, device, shown or not) or the plugin's settings changed: the
+   * page is told all of them as they are now, unless it knows them. A page that did not start yet gets the new
+   * situation in `init` and asks for the settings itself.
    */
-  contextChanged({ locale, appKeys, settings }: FrameContext): void {
-    this.#context = { locale, appKeys };
-    if (!this.#started) {
-      this.#answers.forgetSettings();
-      return;
-    }
-    void this.#tellContext({ locale, appKeys, ...(settings === undefined ? {} : { settings }) });
+  contextChanged(context: FrameContext): void {
+    this.#situation = situationOf(context);
+    const settings = valid(FormValuesSchema.safeParse(context.settings));
+    if (this.#started) void this.#tellContext(settings);
+    else this.#answers.settingsChanged(settings);
   }
 
-  async #tellContext({ locale, appKeys, settings }: FrameContext): Promise<void> {
+  async #tellContext(settings: FormValuesDto | undefined): Promise<void> {
     this.#change += 1;
     const change = this.#change;
     let values: unknown;
@@ -168,10 +171,13 @@ export class FrameHost {
     // The message is the whole context, so a newer one says all of this one too.
     if (this.#closed || change !== this.#change) return;
     const known = valid(FormValuesSchema.safeParse(values));
+    const situation = JSON.stringify(this.#situation);
+    const told = this.#told;
+    this.#told = { situation, ...(known === undefined ? {} : { settings: JSON.stringify(known) }) };
+    if (told.situation === situation && told.settings === this.#told.settings) return;
     this.#deps.post({
       type: "context.changed",
-      locale,
-      appKeys: [...appKeys],
+      ...messageOf(this.#situation),
       ...(known === undefined ? {} : { settings: known }),
     });
   }
@@ -196,6 +202,9 @@ export class FrameHost {
   async #call(id: number, method: FrameRpcMethod, params: unknown): Promise<void> {
     const answer = await this.#answers.answer(method, params);
     if (this.#closed) return;
+    if (answer.ok && this.#deps.usesSettings === true && SETTINGS_METHODS.has(method)) {
+      this.#told = { ...this.#told, settings: JSON.stringify(answer.value) };
+    }
     this.#deps.post(
       answer.ok
         ? { type: "rpc.result", id, result: answer.value as never }
@@ -203,6 +212,14 @@ export class FrameHost {
     );
     if (answer.ok && method === "task.start") this.#jobs.known((answer.value as { jobId: string }).jobId);
   }
+}
+
+function situationOf({ locale, appKeys, device, shown }: FrameSituation): FrameSituation {
+  return { locale, appKeys, device, shown };
+}
+
+function messageOf(situation: FrameSituation) {
+  return { ...situation, appKeys: [...situation.appKeys] };
 }
 
 /** A parsed value, or `undefined` when it did not parse (nothing was there, or it was invalid). */

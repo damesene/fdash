@@ -417,3 +417,36 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Default without an answer:** A.
 - **Cost of change later:** low to medium: one place (`Located::rename`), plus the cleanup of partial files and tests
   that end a worker between the renames.
+
+## OQ-19: Settings that a device may override
+
+- **What and why:** settings are the same on all devices, except the device settings of the app, which are a separate list. Where a phone needs
+  another value, a plugin declares two fields: the image viewer has a size for small and one for large screens, and word wrap of the text viewer
+  will have two as well. The owner finds the pairs odd (2026-12-25) and asks whether any setting could be overridden on a device instead.
+- **Options:**
+  - A. Pairs of fields, as now. Nothing new, but each plugin invents its own, the plugins page shows everything twice, and two computers cannot differ.
+  - B. Any setting has one value for all devices, and a device may override it ("Only on this device", with a way back to the common value). The app keeps the
+    overrides on the device and gives pages the value that holds there. Server code of a plugin does not know them.
+  - D. As B, but the server keeps the overrides (idea of the owner): each browser or desktop app makes a random id at its first start, keeps it and sends it with
+    every request; the server knows the device by it, with a name ("Chrome on Windows") that can be changed. Server code of a plugin then gets the value that holds
+    for the device that asked, and a job keeps the device that started it. Work that nobody's device started uses the common value. To solve: a browser whose data are
+    deleted, or a private window, is a new device, so devices need a list with a way to forget them, and copying the settings of another one; the id
+    is no proof of who asks, so no right may depend on it; a plugin host that serves several devices must get the values with each call and not once
+    at its start; secrets cannot be overridden; what a viewer's own button changes; whether today's device settings become the same thing.
+  - C. Values for kinds of devices (phone, computer) for every setting, kept on the server. No storage on the device, but again two values, and two computers cannot differ.
+  - E. As D, but the overrides belong to a named **profile** ("Phone", "Computer") and not to one device (idea of the owner). Several browsers and devices can
+    use one profile, and a change shows on all of them. A browser keeps only which profile it uses. A new one, or one whose data were deleted, uses the common
+    values until the user picks a profile from the list. So devices need no list of their own and nothing has to be copied. To solve: what the first
+    override in a browser without a profile does (ask for a name, offer the existing ones); deleting a profile that is in use; whether a new phone is offered
+    a fitting profile. With users later, a profile belongs to its user. The rest is as in D.
+  - F. One field, two possible values: a setting for which it makes sense is marked in its declaration, has one value, and may have another one for small
+    screens ("Different on small screens"). The server keeps both; the page or call says which kind of screen asks, found out by one rule for the app and all
+    plugins. No ids, no profiles, nothing to pick: a new browser, or one whose data were deleted, is right at once. A viewer's button changes the value that
+    holds on this screen. Two computers cannot differ. The stored form is the common values and a named set of what differs ("small"), so profiles (E) can
+    be added later as more names.
+  - G. As F, but for every setting and without marks: one switch "Everywhere | Phone" in Settings. Phone has the values of Everywhere until one is changed there. What
+    cannot differ (secrets, plugins being on or off) is not shown as a setting.
+- **Recommendation:** G, overtaking F: the owner does not want exceptions that a user has to understand (2026-12-25). Designed in ADR-0053 (`Proposed`) and
+  [settings-plan.md](settings-plan.md). E stays possible, as the stored form is a named set.
+- **Default without an answer:** G is built as designed.
+- **Cost of change later:** low before 1.0. After 1.0 it needs a migration.

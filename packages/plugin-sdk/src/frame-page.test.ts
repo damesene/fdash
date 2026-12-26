@@ -249,8 +249,13 @@ describe("connect", () => {
     const seen: unknown[] = [];
     connected.onContext((context) => seen.push(context));
     page.fromParent({ type: "context.changed", locale: "en", appKeys: ["Alt+V", "F4"] });
-    page.fromParent({ type: "context.changed", locale: "en", appKeys: ["F4"], settings: { size: "auto" } });
-    expect(seen).toEqual([{ locale: "en" }, { locale: "en", settings: { size: "auto" } }]);
+    const phone = { device: "phone", shown: false, settings: { size: "auto" } };
+    page.fromParent({ type: "context.changed", locale: "en", appKeys: ["F4"], ...phone });
+    // An older fdash says neither: a computer, and a page in sight.
+    expect(seen).toEqual([
+      { locale: "en", device: "computer", shown: true },
+      { locale: "en", ...phone },
+    ]);
     expect(page.key("F4")).toBe(true);
     expect(page.key("Escape")).toBe(false);
   });
@@ -374,6 +379,34 @@ describe("connect", () => {
     });
     page.fromParent({ type: "rpc.result", id: 0, result: { largeScreenSize: "large" } });
     await expect(read).resolves.toEqual({ largeScreenSize: "large" });
+  });
+
+  it("saves settings only on an fdash offering it, and answers all of them", async () => {
+    const older = fakeWindow();
+    const connectingOlder = connect(older.view);
+    older.fromParent({ ...INIT, capabilities: ["frame.settings"] });
+    const refused = (await connectingOlder).saveSettings({ wrap: true });
+    await expect(refused).rejects.toMatchObject({ code: "UNSUPPORTED" });
+    expect(older.sent).toHaveLength(1);
+
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, capabilities: ["frame.settings.set"] });
+    const saved = (await connecting).saveSettings({ wrap: true });
+    expect(page.sent.at(-1)).toMatchObject({ method: "settings.set", params: { values: { wrap: true } } });
+    page.fromParent({ type: "rpc.result", id: 0, result: { wrap: true, size: 2 } });
+    await expect(saved).resolves.toEqual({ wrap: true, size: 2 });
+  });
+
+  it("knows the device and whether it is shown from the start", async () => {
+    const older = fakeWindow();
+    const connectingOlder = connect(older.view);
+    older.fromParent(INIT);
+    expect(await connectingOlder).toMatchObject({ device: "computer", shown: true });
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, device: "phone", shown: false });
+    expect(await connecting).toMatchObject({ device: "phone", shown: false });
   });
 
   it("answers the first ask from a preloaded rendition sized to the source, whatever the ask", async () => {

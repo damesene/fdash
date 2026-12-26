@@ -66,7 +66,7 @@ fn context() -> PluginCommandContext {
 impl PluginCore {
     fn invoke(&self, command_id: &str) -> Result<PluginCommandOutcome, DomainError> {
         let invoke = &self.use_cases.invoke_plugin_command;
-        self.run(invoke.execute(&self.owner, "checksum", command_id, context()))
+        self.run(invoke.execute(&(&self.owner).into(), "checksum", command_id, context()))
     }
 
     /// The command and context of the last call into the plugin.
@@ -88,7 +88,7 @@ impl PluginCore {
     ) -> Result<PluginCommandOutcome, DomainError> {
         let values = Json::Object(values.iter().cloned().collect());
         let submit = &self.use_cases.submit_plugin_form;
-        self.run(submit.execute(user, plugin_id, form_id, &values))
+        self.run(submit.execute(&user.into(), plugin_id, form_id, &values))
     }
 
     /// The form the command opens.
@@ -150,6 +150,7 @@ fn starts_a_task_as_a_job_with_the_version_of_the_plugin() {
         input: 1.into(),
         plugin_version: "3.1.0".to_owned(),
         is_quiet: false,
+        device: None,
     };
     assert_eq!(job.task.as_deref(), Some(&task));
 }
@@ -277,6 +278,7 @@ fn gives_the_report_of_a_job_to_its_owner_only() {
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
         is_quiet: false,
+        device: None,
     };
     let job = create_plugin_task_job(new, task, label("Hash", None));
     let report = ReportTable {

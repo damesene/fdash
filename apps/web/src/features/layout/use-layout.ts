@@ -1,15 +1,16 @@
 import {
-  type DeviceSettings,
-  type DeviceSettingsStore,
+  type DeviceState,
+  type DeviceStateStore,
   decideInput,
   decideLayout,
-  decodeDeviceSettings,
-  encodeDeviceSettings,
+  decodeDeviceState,
+  encodeDeviceState,
   type InputMode,
   type Layout,
   type Platform,
 } from "@fdash-app/web-core";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { DEFAULT_SETTINGS, useSettings } from "../settings/use-settings.ts";
 
 export interface LayoutState {
   /** `undefined` until the shell was measured once (before the first paint). */
@@ -17,34 +18,36 @@ export interface LayoutState {
   readonly input: InputMode;
   /** Width of the shell in CSS pixels (0 before measuring). */
   readonly width: number;
-  readonly deviceSettings: DeviceSettings;
-  readonly saveDeviceSettings: (settings: DeviceSettings) => void;
+  /** What this device remembers of its windows. */
+  readonly state: DeviceState;
+  readonly saveState: (state: DeviceState) => void;
   /** Attach to the element whose width is available to the workspace (the app shell). */
   readonly measure: (element: HTMLElement | null) => void;
 }
 
 /**
  * Layout and input policy in the page (brief 11.3): the shell's width, measured on every resize,
- * goes through `decideLayout` with the layout shown now, so the hysteresis holds; the device's
- * overrides come from the `DeviceSettingsStore`, and the input mode follows the primary pointer as it
+ * goes through `decideLayout` with the layout shown now, so the hysteresis holds; the
+ * overrides are settings of the user (ADR-0053), and the input mode follows the primary pointer as it
  * changes (`Platform.onCoarsePointerChange`). Switching layouts changes only what is shown:
  * tabs and selection stay in the workspace model.
  */
-export function useLayout(store: DeviceSettingsStore, platform: Platform): LayoutState {
-  const [deviceSettings, setDeviceSettings] = useState(() => decodeDeviceSettings(store.load()));
+export function useLayout(store: DeviceStateStore, platform: Platform): LayoutState {
+  const settings = useSettings().data?.settings ?? DEFAULT_SETTINGS;
+  const [state, setState] = useState(() => decodeDeviceState(store.load()));
   const [layout, setLayout] = useState<Layout | undefined>(undefined);
   const [width, setWidth] = useState(0);
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [coarse, setCoarse] = useState(() => platform.coarsePointer());
-  const override = useRef(deviceSettings.layout);
-  override.current = deviceSettings.layout;
-  const lastWidth = useRef(0);
+  const override = settings.layout;
 
-  const decide = useCallback((available: number) => {
-    lastWidth.current = available;
-    setWidth(available);
-    setLayout((current) => decideLayout({ availableWidth: available, override: override.current, current }));
-  }, []);
+  const decide = useCallback(
+    (available: number) => {
+      setWidth(available);
+      setLayout((current) => decideLayout({ availableWidth: available, override, current }));
+    },
+    [override],
+  );
 
   useLayoutEffect(() => {
     if (element === null) return undefined;
@@ -65,24 +68,20 @@ export function useLayout(store: DeviceSettingsStore, platform: Platform): Layou
     return platform.onCoarsePointerChange(setCoarse);
   }, [platform]);
 
-  const saveDeviceSettings = useCallback(
-    (next: DeviceSettings) => {
-      store.save(encodeDeviceSettings(next));
-      setDeviceSettings(next);
-      override.current = next.layout;
-      setLayout((current) =>
-        decideLayout({ availableWidth: lastWidth.current, override: next.layout, current }),
-      );
+  const saveState = useCallback(
+    (next: DeviceState) => {
+      store.save(encodeDeviceState(next, store.load()));
+      setState(next);
     },
     [store],
   );
 
   return {
     layout,
-    input: decideInput({ override: deviceSettings.input, coarsePointer: coarse }),
+    input: decideInput({ override: settings.input, coarsePointer: coarse }),
     width,
-    deviceSettings,
-    saveDeviceSettings,
+    state,
+    saveState,
     measure: setElement,
   };
 }

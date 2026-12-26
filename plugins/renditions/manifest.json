@@ -2,7 +2,7 @@
   "id": "renditions",
   "name": "Image thumbnails",
   "version": "1.2.0",
-  "api": "^0.6.0",
+  "api": "^0.6.1",
   "description": "Makes thumbnails and previews of JPEG, PNG and WebP images, with a blurred placeholder shown while they load. Uses a camera's embedded thumbnail where it is large enough.",
   "entry": { "server": "dist/server.wasm", "runtime": "wasm" },
   "capabilities": {

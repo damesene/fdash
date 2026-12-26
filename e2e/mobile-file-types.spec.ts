@@ -30,6 +30,5 @@ test("shows each file type with its viewers on a phone", async ({ page }) => {
   await fileTypes.expectFacts("Text", {
     Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv, .ts); Log viewer (default for .log)",
   });
-  await fileTypes.close();
-  await app.settings.cancel();
+  await app.settings.close();
 });

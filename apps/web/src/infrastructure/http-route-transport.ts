@@ -4,9 +4,11 @@ import {
   BUILD_VERSION_HEADER,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
+  DEVICE_KIND_HEADER,
   encodeQuery,
   IDEMPOTENCY_KEY_HEADER,
   revisionTag,
+  type SettingsSet,
 } from "@fdash-app/contracts";
 import type { RouteExchange, RouteTransport, TransportReply } from "./route-transport.ts";
 
@@ -19,8 +21,15 @@ export type FetchFunction = (input: string, init: RequestInit) => Promise<Respon
 export class HttpRouteTransport implements RouteTransport {
   readonly #baseUrl: string;
   readonly #fetch: FetchFunction;
+  readonly #device: () => SettingsSet | undefined;
 
-  constructor(options: { readonly baseUrl: string; readonly fetch: FetchFunction }) {
+  constructor(options: {
+    readonly baseUrl: string;
+    readonly fetch: FetchFunction;
+    /** The set of settings that holds on this device now (ADR-0053). */
+    readonly device?: (() => SettingsSet | undefined) | undefined;
+  }) {
+    this.#device = options.device ?? (() => undefined);
     this.#baseUrl = options.baseUrl;
     this.#fetch = options.fetch;
   }
@@ -28,6 +37,8 @@ export class HttpRouteTransport implements RouteTransport {
   async send(exchange: RouteExchange, signal: AbortSignal): Promise<TransportReply> {
     const { contract, body } = exchange;
     const headers: Record<string, string> = { accept: "application/json" };
+    const device = this.#device();
+    if (device !== undefined) headers[DEVICE_KIND_HEADER] = device;
     if (contract.mutating) headers[CSRF_HEADER] = CSRF_HEADER_VALUE;
     if (exchange.key !== undefined) headers[IDEMPOTENCY_KEY_HEADER] = exchange.key;
     if (body !== undefined) headers["content-type"] = "application/json";

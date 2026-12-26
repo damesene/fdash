@@ -3,7 +3,7 @@
 use std::fmt;
 
 use async_trait::async_trait;
-use fdash_domain::{DomainError, Job, JobResult, PluginId, UserId};
+use fdash_domain::{DeviceKind, DomainError, Job, JobResult, PluginId, UserId};
 use fdash_json::{Json, WireText};
 
 use super::PluginTaskOutput;
@@ -88,6 +88,8 @@ pub enum StoreScope {
 pub struct PluginStoreCaller {
     pub plugin_id: PluginId,
     pub user_id: UserId,
+    /// Whose values `settings.get` answers (ADR-0053); without it those of Everywhere.
+    pub device: Option<DeviceKind>,
 }
 
 /// Served to plugin hosts and plugin task workers by the composition root; implemented by

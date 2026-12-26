@@ -7,15 +7,15 @@ pub mod host {
         inline: "
             package fdash:sdk-host;
             world host {
-                import fdash:plugin/log@0.6.0;
-                import fdash:plugin/kv@0.6.0;
-                import fdash:plugin/settings@0.6.0;
-                import fdash:plugin/source@0.6.0;
-                import fdash:plugin/files@0.6.0;
-                import fdash:plugin/outputs@0.6.0;
-                import fdash:plugin/job@0.6.0;
-                import fdash:plugin/http@0.6.0;
-                import fdash:plugin/bytes@0.6.0;
+                import fdash:plugin/log@0.6.1;
+                import fdash:plugin/kv@0.6.1;
+                import fdash:plugin/settings@0.6.1;
+                import fdash:plugin/source@0.6.1;
+                import fdash:plugin/files@0.6.1;
+                import fdash:plugin/outputs@0.6.1;
+                import fdash:plugin/job@0.6.1;
+                import fdash:plugin/http@0.6.1;
+                import fdash:plugin/bytes@0.6.1;
             }
         ",
         path: "../contracts/wit",
@@ -31,7 +31,7 @@ macro_rules! guest {
                 inline: $package,
                 path: "../contracts/wit",
                 world: $world,
-                with: { "fdash:plugin/types@0.6.0": crate::types },
+                with: { "fdash:plugin/types@0.6.1": crate::types },
                 pub_export_macro: true,
             });
         }
@@ -40,36 +40,36 @@ macro_rules! guest {
 
 guest!(
     lifecycle,
-    "package fdash:sdk-lifecycle; world sdk-lifecycle { export fdash:plugin/lifecycle@0.6.0; }",
+    "package fdash:sdk-lifecycle; world sdk-lifecycle { export fdash:plugin/lifecycle@0.6.1; }",
     "fdash:sdk-lifecycle/sdk-lifecycle"
 );
 guest!(
     commands,
-    "package fdash:sdk-commands; world sdk-commands { export fdash:plugin/commands@0.6.0; }",
+    "package fdash:sdk-commands; world sdk-commands { export fdash:plugin/commands@0.6.1; }",
     "fdash:sdk-commands/sdk-commands"
 );
 guest!(
     columns,
-    "package fdash:sdk-columns; world sdk-columns { export fdash:plugin/columns@0.6.0; }",
+    "package fdash:sdk-columns; world sdk-columns { export fdash:plugin/columns@0.6.1; }",
     "fdash:sdk-columns/sdk-columns"
 );
 guest!(
     tasks,
-    "package fdash:sdk-tasks; world sdk-tasks { export fdash:plugin/tasks@0.6.0; }",
+    "package fdash:sdk-tasks; world sdk-tasks { export fdash:plugin/tasks@0.6.1; }",
     "fdash:sdk-tasks/sdk-tasks"
 );
 guest!(
     vfs,
-    "package fdash:sdk-vfs; world sdk-vfs { export fdash:plugin/vfs@0.6.0; }",
+    "package fdash:sdk-vfs; world sdk-vfs { export fdash:plugin/vfs@0.6.1; }",
     "fdash:sdk-vfs/sdk-vfs"
 );
 guest!(
     operations,
-    "package fdash:sdk-operations; world sdk-operations { export fdash:plugin/operations@0.6.0; }",
+    "package fdash:sdk-operations; world sdk-operations { export fdash:plugin/operations@0.6.1; }",
     "fdash:sdk-operations/sdk-operations"
 );
 guest!(
     renditions,
-    "package fdash:sdk-renditions; world sdk-renditions { export fdash:plugin/renditions@0.6.0; }",
+    "package fdash:sdk-renditions; world sdk-renditions { export fdash:plugin/renditions@0.6.1; }",
     "fdash:sdk-renditions/sdk-renditions"
 );

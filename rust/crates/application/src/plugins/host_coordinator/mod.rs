@@ -10,14 +10,16 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::Json;
 use futures_util::FutureExt as _;
 use tokio::sync::oneshot;
 
 use slots::{HostSlots, Slot, SlotId};
 
-use super::{CrashPolicy, PluginDirectory, PluginHostOffer, PluginHosts, PluginLease};
+use super::{
+    CrashPolicy, PluginCaller, PluginDirectory, PluginHostOffer, PluginHosts, PluginLease,
+};
 use crate::ports::{
     Clock, Logger, PluginGuestAnswer, PluginGuestCall, PluginHostCall, PluginHostPool, TaskSpawner,
 };
@@ -135,7 +137,7 @@ impl PluginHosts for PluginHostCoordinator {
         &self,
         plugin_id: &str,
         call: PluginGuestCall,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
     ) -> Result<PluginGuestAnswer, DomainError> {
         let hosts = Arc::clone(&self.0);
         let call = hosts.call(plugin_id.to_owned(), call, caller.clone());
@@ -196,7 +198,7 @@ impl Hosts {
         self: Arc<Self>,
         plugin_id: String,
         call: PluginGuestCall,
-        caller: UserIdentity,
+        caller: PluginCaller,
     ) -> Result<PluginGuestAnswer, DomainError> {
         if let Some(activation) = self.activation(&plugin_id, &call, &caller)? {
             activation.await?;

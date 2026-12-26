@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use fdash_domain::RenditionLimits;
+use fdash_json::{Json, JsonObject};
 
 use super::{
     FakeArchiveFactory, FakeClock, FakeJobScheduler, FakePluginAdmin, FakePluginHosts,
@@ -55,6 +56,14 @@ pub struct TestCore {
     pub plugin_kv: Arc<InMemoryPluginKvStore>,
     pub plugin_assets: Arc<InMemoryPluginAssetReader>,
     pub rendition_cache: Arc<InMemoryRenditionCache>,
+}
+
+/// Two settings: a text and a record.
+fn settings_defaults() -> JsonObject {
+    let keymap = Json::Object(JsonObject::default());
+    [("theme", "system".into()), ("keymap", keymap)]
+        .into_iter()
+        .collect()
 }
 
 fn user_data_keys() -> Vec<UserDataKey> {
@@ -134,6 +143,8 @@ impl TestCore {
             tasks: Arc::new(self.tasks.clone()),
             idle_grace_ms: 1000,
         });
+        let plugin_store = PluginStore::new(self.plugin_kv.clone(), self.plugin_settings.clone());
+        plugin_store.connect(self.plugins.clone());
         UseCaseDeps {
             access: self.access.clone(),
             clock: self.clock.clone(),
@@ -149,6 +160,7 @@ impl TestCore {
             roots,
             resolver,
             settings: self.settings.clone(),
+            settings_defaults: settings_defaults(),
             user_data: self.user_data.clone(),
             user_data_keys: user_data_keys(),
             plans: self.plans.clone(),
@@ -162,10 +174,7 @@ impl TestCore {
             packages: Some(self.packages.clone()),
             repositories: Some(Arc::new(self.repositories())),
             plugin_settings: self.plugin_settings.clone(),
-            plugin_store: Arc::new(PluginStore::new(
-                self.plugin_kv.clone(),
-                self.plugin_settings.clone(),
-            )),
+            plugin_store: Arc::new(plugin_store),
             plugin_assets: self.plugin_assets.clone(),
             url_signer: Arc::new(FakeUrlSigner::default()),
             rendition_cache: self.rendition_cache.clone(),

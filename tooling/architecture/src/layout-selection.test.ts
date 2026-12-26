@@ -172,7 +172,7 @@ describe("the input type", () => {
 
 describe("modal views in the app", () => {
   it("are Modal, which picks a sheet or a dialog by the input, outside the allow-list", async () => {
-    expect(appFiles).toContain("apps/web/src/ui/settings-dialog.tsx");
+    expect(appFiles).toContain("apps/web/src/ui/about-dialog.tsx");
     expect(
       (await readSources(appFiles)).flatMap(({ file, source }) => directDialogViolations(file, source)),
     ).toEqual([]);

@@ -1,3 +1,4 @@
+import { SettingsSetQuery } from "../device-kind.ts";
 import { JobSchema } from "../jobs.ts";
 import {
   CapabilityQuery,
@@ -29,7 +30,11 @@ import {
   StagedPluginSchema,
   StartPluginTaskRequestSchema,
 } from "../plugins/plugin-dto.ts";
-import { PluginSettingsPatchSchema, PluginSettingsResponseSchema } from "../plugins/plugin-settings-dto.ts";
+import {
+  ListPluginSettingsResponseSchema,
+  PluginSettingsPatchSchema,
+  PluginSettingsResponseSchema,
+} from "../plugins/plugin-settings-dto.ts";
 import { LARGE_BODY_LIMIT_BYTES, type RouteContract } from "./route.ts";
 
 /**
@@ -109,6 +114,13 @@ export const pluginRoutes = {
     response: PluginSettingsResponseSchema,
     mutating: false,
   },
+  /** The settings of all plugins at once (API 6.3.0), each as `getPluginSettings` answers it. */
+  listPluginSettings: {
+    method: "GET",
+    path: "/plugins/settings",
+    response: ListPluginSettingsResponseSchema,
+    mutating: false,
+  },
   /**
    * Changes a plugin's settings based on the revision the client saw (`If-Match`, ADR-0019),
    * checked against the manifest's settings schema; idempotent with `Idempotency-Key` (ADR-0017).
@@ -117,6 +129,7 @@ export const pluginRoutes = {
     method: "PATCH",
     path: "/plugins/:id/settings",
     params: PluginIdParams,
+    query: SettingsSetQuery,
     body: PluginSettingsPatchSchema,
     response: PluginSettingsResponseSchema,
     mutating: true,

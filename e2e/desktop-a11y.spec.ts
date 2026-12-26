@@ -133,7 +133,6 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(app.shortcuts.recordingButton).toBeFocused();
       await scan.expectNoViolations("shortcuts while recording");
       await app.press("Escape");
-      await app.shortcuts.cancel();
       await app.settings.openPlugins();
       const plugins = new PluginsPage(page);
       await expect(plugins.dialog).toBeVisible();

@@ -27,7 +27,7 @@ test("a mouse drags Sort to the top of the browsing list and the narrow window's
     .poll(() => app.actionBarSettings.items("While browsing"))
     .toEqual(["Sort", ...before.slice(0, 3), ...before.slice(4)]);
   await app.actionBarSettings.save();
-  await app.settings.cancel();
+  await app.settings.close();
 
   await app.resizeTo(412);
   await app.single.expectFirstAction("Sort");
@@ -67,7 +67,7 @@ test("a plugin command added to the selection list shows on a zip only, with the
   await app.actionBarSettings.expectPluginBadge("In selection mode", "Unpack here");
   await app.actionBarSettings.moveToTop("In selection mode", "Unpack here");
   await app.actionBarSettings.save();
-  await app.settings.cancel();
+  await app.settings.close();
 
   // A narrow window: the single layout with its action bar, used with the keyboard and the mouse.
   await app.resizeTo(412);

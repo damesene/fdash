@@ -1,0 +1,4 @@
+["setting.thumbnails.shown",true]
+["setting.thumbnails.shown",false]
+["setting.thumbnails.shown",1e+300,null,[["","Invalid input: expected boolean, received number"]]]
+["setting.thumbnails.shown",1.5,null,[["","Invalid input: expected boolean, received number"]]]

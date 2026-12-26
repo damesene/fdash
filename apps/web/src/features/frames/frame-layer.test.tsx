@@ -32,7 +32,7 @@ function pageOf(tabId: string, shown = true, page = "text"): FramePage {
     onFiles: () => undefined,
     host: {
       start: { pluginId: "acme", slot: "viewer" },
-      context: { locale: "en", appKeys: [] },
+      context: { locale: "en", appKeys: [], device: "computer", shown: true },
       readsFiles: false,
       calls: {} as FramePage["host"]["calls"],
       onKey: () => undefined,

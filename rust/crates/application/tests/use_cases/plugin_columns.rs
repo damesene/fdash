@@ -1,10 +1,10 @@
 //! The columns of plugins and what is kept of their values.
 
-use fdash_application::plugins::{ColumnType, ManifestColumn};
+use fdash_application::plugins::{ColumnType, ManifestColumn, PluginCaller};
 use fdash_application::ports::{ComputeColumn, PluginGuestAnswer, PluginGuestCall};
 use fdash_application::testing::{test_manifest, test_path as p};
 use fdash_application::use_cases::{MAX_COLUMN_BATCH, PluginColumnValue};
-use fdash_domain::{DomainError, DomainErrorCode, EntryKind, UserIdentity, VfsPath};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode, EntryKind, UserIdentity, VfsPath};
 use fdash_json::Json;
 
 use super::plugin_core::{PluginCore, builtin, code, guest, plugin_error};
@@ -14,7 +14,7 @@ const GENRE: &str = "movies.genre";
 
 /// `answer` gives the values of a call.
 fn setup(
-    answer: impl Fn(&ComputeColumn, &UserIdentity) -> Vec<Json> + Send + Sync + 'static,
+    answer: impl Fn(&ComputeColumn, &PluginCaller) -> Vec<Json> + Send + Sync + 'static,
 ) -> PluginCore {
     let mut manifest = test_manifest("movies");
     let columns = [(YEAR, ColumnType::Number), (GENRE, ColumnType::Text)];
@@ -41,13 +41,13 @@ fn setup(
 impl PluginCore {
     fn cells(
         &self,
-        user: &UserIdentity,
+        caller: impl Into<PluginCaller>,
         column: &str,
         paths: &[&str],
     ) -> Result<Vec<PluginColumnValue>, DomainError> {
         let paths: Vec<_> = paths.iter().map(|path| p(path)).collect();
         let compute = &self.use_cases.compute_plugin_column;
-        self.run(compute.execute(user, "movies", column, &paths))
+        self.run(compute.execute(&caller.into(), "movies", column, &paths))
     }
 
     /// The path, kind and size of the entries of each call.
@@ -97,7 +97,7 @@ fn asks_the_plugin_once_for_each_changed_entry_and_keeps_the_values() {
 #[test]
 fn keeps_the_values_of_one_user_from_another() {
     let test = setup(|call, caller| {
-        let name = || caller.id.as_str().into();
+        let name = || caller.identity.id.as_str().into();
         call.entries.iter().map(|_| name()).collect()
     });
     let owner = UserIdentity::owner();
@@ -105,6 +105,24 @@ fn keeps_the_values_of_one_user_from_another() {
         let cells = test.cells(user, GENRE, &["/media/a.txt"]);
         let expected = PluginColumnValue::Text(user.id.as_str().into());
         assert_eq!(cells, Ok(vec![expected]));
+    }
+    assert_eq!(test.calls.len(), 2);
+}
+
+#[test]
+fn keeps_the_values_of_a_phone_from_other_devices() {
+    let test = setup(|call, caller| {
+        let device = || caller.device.map_or("none", DeviceKind::as_str).into();
+        call.entries.iter().map(|_| device()).collect()
+    });
+    let on = |device| PluginCaller {
+        identity: UserIdentity::owner(),
+        device,
+    };
+    let phone = Some(DeviceKind::Phone);
+    for (device, value) in [(None, "none"), (phone, "phone"), (None, "none")] {
+        let cells = test.cells(on(device), GENRE, &["/media/a.txt"]);
+        assert_eq!(cells, Ok(vec![PluginColumnValue::Text(value.into())]));
     }
     assert_eq!(test.calls.len(), 2);
 }

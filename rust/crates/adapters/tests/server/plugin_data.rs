@@ -4,7 +4,7 @@ use fdash_adapters::server::SqlitePluginKvStore;
 use fdash_application::plugins::{ColumnType, ReportCell, ReportColumn, ReportTable};
 use fdash_application::ports::{JobRepository, PluginKvScope, PluginKvStore};
 use fdash_domain::{
-    DomainErrorCode, Job, JobLabel, JobReport, JobResult, JobStatus, JobTask, UserId,
+    DeviceKind, DomainErrorCode, Job, JobLabel, JobReport, JobResult, JobStatus, JobTask, UserId,
     create_plugin_task_job,
 };
 use fdash_json::WireText;
@@ -111,6 +111,7 @@ fn the_report_of_a_task_is_stored_and_removed_with_its_job() {
         input: json(r#"{"files":2}"#),
         plugin_version: "1.2.0".to_owned(),
         is_quiet: true,
+        device: Some(DeviceKind::Phone),
     };
     let label = JobLabel::Plugin {
         plugin_id: "checksum".to_owned(),

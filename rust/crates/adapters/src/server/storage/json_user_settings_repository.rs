@@ -4,122 +4,70 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use fdash_application::ports::UserSettingsRepository;
-use fdash_application::{
-    ActionBarOrder, DateFormat, NewTabLocation, Revisioned, SizeFormat, Sort, SortDirection,
-    SortKey, Theme, UserSettings, UserSettingsPatch, ViewMode,
-};
-use fdash_contracts::{Contract, Schema, VFS_PATH_SCHEMA, VfsPathDto};
-use fdash_core_api::wire::{from_path_dto, to_path_dto};
-use fdash_domain::{ConflictPolicy, DomainError, DomainErrorCode, UserId};
-use fdash_json::{Json, JsonObject, Record, WireText};
+use fdash_application::{Revisioned, SettingsDocument};
+use fdash_contracts::{Contract, Schema};
+use fdash_core_api::wire::{check_stored_settings, default_settings};
+use fdash_domain::{DomainError, DomainErrorCode, UserId};
+use fdash_json::{Json, JsonObject, Record};
 
 use super::revision_conflict;
 use super::state_file::{StateFile, StateFiles};
-use super::stored::{Named, POSITIVE, StoredName, TEXT, with_field};
+use super::stored::{POSITIVE, STORED_VALUES, TEXT, with_field};
 use super::user_folders::{stored_users, user_folder};
 use super::versioned_format::{Migration, VersionedFormat};
 use crate::system::run_blocking;
 
-stored_names!(
-    Theme,
-    DateFormat,
-    SizeFormat,
-    ConflictPolicy,
-    NewTabLocation,
-    ViewMode,
-    SortKey,
-    SortDirection,
-);
-
-static TEXTS: Schema = Schema::List {
-    item: &TEXT,
-    checks: &[],
-};
-
 stored_object! {
-    struct StoredSort {
-        required key "key": Named<SortKey> = SortKey::SCHEMA,
-        required dir "dir": Named<SortDirection> = SortDirection::SCHEMA,
-    }
-}
-
-stored_object! {
-    /// Plain lists of ids, without the limits a request has, so tightening the contract never makes a
-    /// stored file unreadable.
-    struct StoredActionBar {
-        required browsing "browsing": Vec<WireText> = &TEXTS,
-        required selection "selection": Vec<WireText> = &TEXTS,
-    }
-}
-
-stored_object! {
-    struct StoredSettings {
-        required theme "theme": Named<Theme> = Theme::SCHEMA,
-        required date_format "dateFormat": Named<DateFormat> = DateFormat::SCHEMA,
-        required size_format "sizeFormat": Named<SizeFormat> = SizeFormat::SCHEMA,
-        required keymap "keymap": Record<Vec<WireText>> = &Schema::Record {
-            key: &TEXT,
-            value: &TEXTS,
-        },
-        required default_conflict_policy "defaultConflictPolicy": Named<ConflictPolicy> =
-            ConflictPolicy::SCHEMA,
-        required new_tab_location "newTabLocation": Named<NewTabLocation> = NewTabLocation::SCHEMA,
-        required default_view_mode "defaultViewMode": Named<ViewMode> = ViewMode::SCHEMA,
-        required default_sort "defaultSort": StoredSort = StoredSort::SCHEMA,
-        required show_hidden "showHidden": bool = &Schema::Bool,
-        required action_bar "actionBar": StoredActionBar = StoredActionBar::SCHEMA,
-        required default_viewers "defaultViewers": Record<WireText> = &Schema::Record {
-            key: &TEXT,
-            value: &TEXT,
-        },
-        optional home_folder "homeFolder": VfsPathDto = &VFS_PATH_SCHEMA,
-    }
-}
-
-stored_object! {
-    /// The stored shape of `users/<userId>/settings.json` (ADR-0018, ADR-0019).
+    /// The stored shape of `users/<userId>/settings.json` (ADR-0018, ADR-0019, ADR-0053): the chosen values by
+    /// field, that of a module as `<module>.<name>`.
     struct StoredDocument {
         required revision "revision": u64 = &POSITIVE,
-        required settings "settings": StoredSettings = StoredSettings::SCHEMA,
+        required values "values": JsonObject = &STORED_VALUES,
+        required sets "sets": Record<JsonObject> = &Schema::Record {
+            key: &TEXT,
+            value: &STORED_VALUES,
+        },
     }
 }
 
 static FORMAT: VersionedFormat = VersionedFormat {
     name: "user-settings",
     schema: StoredDocument::SCHEMA,
-    current_version: 3,
+    current_version: 4,
     migrations: &[
-        // Version 2 adds the phone's action bar order; version 1 files keep the default order.
+        // Version 2 added the phone's action bar order and version 3 the viewers chosen per extension. A file
+        // without them has the defaults, which version 4 does not store.
         Migration {
             from: 1,
-            migrate: |document| {
-                let lists = ["browsing", "selection"].map(|list| (list, Json::List(Vec::new())));
-                let action_bar = Json::Object(lists.into_iter().collect());
-                with_setting(document, "actionBar", action_bar)
-            },
+            migrate: |document| document,
         },
-        // Version 3 adds the viewers chosen per extension (M5 L5); none chosen yet.
         Migration {
             from: 2,
-            migrate: |document| {
-                with_setting(
-                    document,
-                    "defaultViewers",
-                    Json::Object(JsonObject::default()),
-                )
-            },
+            migrate: |document| document,
+        },
+        // Version 4 has only what was chosen, and sets (ADR-0053): every value was one for all devices.
+        Migration {
+            from: 3,
+            migrate: only_chosen,
         },
     ],
 };
 
-/// `document` with one field more in its `settings`.
-fn with_setting(document: JsonObject, name: &str, value: Json) -> JsonObject {
-    let settings = document.get("settings").and_then(Json::as_object).cloned();
-    let settings = with_field(settings.unwrap_or_default(), name, value);
-    with_field(document, "settings", Json::Object(settings))
+fn only_chosen(document: JsonObject) -> JsonObject {
+    // One without them is left as it is, and the check of the current version refuses it.
+    let Some(settings) = document.get("settings").and_then(Json::as_object).cloned() else {
+        return document;
+    };
+    let defaults = default_settings();
+    let chosen = settings.into_iter();
+    let chosen = chosen.filter(|entry| !defaults.iter().any(|default| default == entry));
+    let values = Json::Object(chosen.collect());
+    let rest = document.into_iter().filter(|(key, _)| *key != "settings");
+    let document = with_field(rest.collect(), "values", values);
+    with_field(document, "sets", Json::Object(JsonObject::default()))
 }
 
-type Settings = Revisioned<UserSettings>;
+type Settings = Revisioned<SettingsDocument>;
 
 /// Personal settings as one JSON file per user under the configuration folder
 /// (`users/<userId>/settings.json`), written atomically; updates of one user run one after another. An
@@ -163,31 +111,31 @@ impl UserSettingsRepository for JsonUserSettingsRepository {
         self.files.read(self.path(user_id), read).await
     }
 
-    async fn update(
+    async fn save(
         &self,
         user_id: &UserId,
-        patch: &UserSettingsPatch,
+        settings: SettingsDocument,
         base_revision: u64,
     ) -> Result<Settings, DomainError> {
-        let (user, patch) = (user_id.clone(), patch.clone());
+        let user = user_id.clone();
         let update = move |file: &StateFile| {
-            let current = load(file, &user)?;
-            if current.revision != base_revision {
+            let current = load(file, &user)?.revision;
+            if current != base_revision {
                 let message = "The settings changed elsewhere; reload and try again";
-                return Err(revision_conflict(message, current.revision));
+                return Err(revision_conflict(message, current));
             }
-            let next = Revisioned {
-                value: current.value.with(&patch),
-                revision: current.revision + 1,
+            let stored = StoredDocument {
+                revision: current + 1,
+                values: settings.values,
+                sets: settings.sets,
             };
-            file.write(&FORMAT.encode(&to_stored(&next)))
-                .map_err(|reason| {
-                    // Only the error code: the message names OS paths, which never leave the server.
-                    let message = "The settings could not be saved";
-                    DomainError::new(DomainErrorCode::IoError, message)
-                        .with_details([("reason", reason.into())])
-                })?;
-            Ok(next)
+            file.write(&FORMAT.encode(&stored)).map_err(|reason| {
+                // Only the error code: the message names OS paths, which never leave the server.
+                let message = "The settings could not be saved";
+                DomainError::new(DomainErrorCode::IoError, message)
+                    .with_details([("reason", reason.into())])
+            })?;
+            Ok(from_stored(stored))
         };
         self.files.change(self.path(user_id), update).await
     }
@@ -202,62 +150,20 @@ fn load(file: &StateFile, user_id: &UserId) -> Result<Settings, DomainError> {
     let Some(raw) = file.read().map_err(invalid)? else {
         return Ok(Settings::default());
     };
-    let stored = FORMAT.decode(raw).map_err(invalid)?;
-    from_stored(stored).map_err(|error| invalid(error.message))
+    let settings = from_stored(FORMAT.decode(raw).map_err(invalid)?);
+    let SettingsDocument { values, sets } = &settings.value;
+    for values in [values].into_iter().chain(sets.iter().map(|(_, set)| set)) {
+        check_stored_settings(values).map_err(invalid)?;
+    }
+    Ok(settings)
 }
 
-fn from_stored(stored: StoredDocument) -> Result<Settings, DomainError> {
-    let settings = stored.settings;
-    let home_folder = settings.home_folder.as_ref().map(from_path_dto);
-    let value = UserSettings {
-        theme: settings.theme.0,
-        date_format: settings.date_format.0,
-        size_format: settings.size_format.0,
-        keymap: settings.keymap,
-        default_conflict_policy: settings.default_conflict_policy.0,
-        new_tab_location: settings.new_tab_location.0,
-        default_view_mode: settings.default_view_mode.0,
-        default_sort: Sort {
-            key: settings.default_sort.key.0,
-            dir: settings.default_sort.dir.0,
+fn from_stored(stored: StoredDocument) -> Settings {
+    Revisioned {
+        value: SettingsDocument {
+            values: stored.values,
+            sets: stored.sets,
         },
-        show_hidden: settings.show_hidden,
-        home_folder: home_folder.transpose()?,
-        action_bar: ActionBarOrder {
-            browsing: settings.action_bar.browsing,
-            selection: settings.action_bar.selection,
-        },
-        default_viewers: settings.default_viewers,
-    };
-    Ok(Revisioned {
-        value,
         revision: stored.revision,
-    })
-}
-
-fn to_stored(settings: &Settings) -> StoredDocument {
-    let value = &settings.value;
-    StoredDocument {
-        revision: settings.revision,
-        settings: StoredSettings {
-            theme: Named(value.theme),
-            date_format: Named(value.date_format),
-            size_format: Named(value.size_format),
-            keymap: value.keymap.clone(),
-            default_conflict_policy: Named(value.default_conflict_policy),
-            new_tab_location: Named(value.new_tab_location),
-            default_view_mode: Named(value.default_view_mode),
-            default_sort: StoredSort {
-                key: Named(value.default_sort.key),
-                dir: Named(value.default_sort.dir),
-            },
-            show_hidden: value.show_hidden,
-            action_bar: StoredActionBar {
-                browsing: value.action_bar.browsing.clone(),
-                selection: value.action_bar.selection.clone(),
-            },
-            default_viewers: value.default_viewers.clone(),
-            home_folder: value.home_folder.as_ref().map(to_path_dto),
-        },
     }
 }

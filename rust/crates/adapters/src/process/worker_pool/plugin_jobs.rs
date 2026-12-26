@@ -160,6 +160,7 @@ pub(super) fn serve_store_request(
     let caller = PluginStoreCaller {
         plugin_id: PluginId::parse(&task.plugin_id)?,
         user_id: job.owner_id.clone(),
+        device: task.device,
     };
     let store = Arc::clone(&options.store);
     tokio::spawn(async move {

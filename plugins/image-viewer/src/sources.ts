@@ -1,4 +1,4 @@
-import { defaultFittedEdge, isSmallStage, renditionPixelRatio } from "@fdash-app/plugin-sdk/web";
+import { defaultFittedEdge, fittedEdge, renditionPixelRatio } from "@fdash-app/plugin-sdk/web";
 import type { Size } from "./zoom.ts";
 
 /**
@@ -24,15 +24,15 @@ export function browserShows(name: string): boolean {
 }
 
 /**
- * A level of the settings "Image size on small screens" and "on large screens", stored by name
- * so the sizes behind it can change without changing anyone's setting.
+ * A level of the setting "Image size", stored by name so the sizes behind it can change without changing
+ * anyone's setting.
  */
 export type SizeLevel = "small" | "medium" | "large" | "auto";
 
 /**
  * The one table from levels to rendition sizes (device pixels, fdash's buckets); `auto` is fdash's
- * own rule (`defaultFittedEdge`: the fitted picture, the pixel ratio at most 2, at most 1024 on a
- * phone-sized stage), the same fdash asks while the page loads.
+ * own rule (the fitted picture, the pixel ratio at most 2, on a phone at most 1024), the same fdash asks
+ * while the page loads.
  */
 export const LEVEL_EDGES: Readonly<Record<Exclude<SizeLevel, "auto">, number>> = {
   small: 512,
@@ -40,42 +40,37 @@ export const LEVEL_EDGES: Readonly<Record<Exclude<SizeLevel, "auto">, number>> =
   large: 2048,
 };
 
-/** The viewer's size settings (manifest `contributes.settings`), defaults filled in. */
+/** What decides the size of a picture: the setting's level for this device, and whether that is a phone. */
 export interface SizeSettings {
-  readonly small: SizeLevel;
-  readonly large: SizeLevel;
+  readonly level: SizeLevel;
+  readonly isPhone: boolean;
 }
-
-/** The defaults: `auto` on every stage (owner 2026-12-23); the others are overrides. */
-export const DEFAULT_SIZES: SizeSettings = { small: "auto", large: "auto" };
 
 const isLevel = (value: unknown): value is SizeLevel =>
   value === "auto" || (typeof value === "string" && Object.hasOwn(LEVEL_EDGES, value));
 
-/** The settings from the values fdash passes the page (absent or unknown values: the defaults). */
-export function sizeSettings(values: Readonly<Record<string, unknown>> | undefined): SizeSettings {
-  const small = values?.smallScreenSize;
-  const large = values?.largeScreenSize;
-  return {
-    small: isLevel(small) ? small : DEFAULT_SIZES.small,
-    large: isLevel(large) ? large : DEFAULT_SIZES.large,
-  };
+/** The settings from the values and the device fdash passes the page (an absent or unknown level: `auto`). */
+export function sizeSettings(
+  values: Readonly<Record<string, unknown>> | undefined,
+  device: string,
+): SizeSettings {
+  const level = values?.imageSize;
+  return { level: isLevel(level) ? level : "auto", isPhone: device === "phone" };
 }
 
 /**
- * The rendition size, in device pixels, of the fitted picture: the level set for the stage's kind
- * (small: its longer edge at most 1000 CSS pixels) through {@link LEVEL_EDGES}, or `auto`
- * (`defaultFittedEdge`; the stage's longer edge while the image's size is unknown). fdash rounds
- * it up to the rendition sizes it makes.
+ * The rendition size, in device pixels, of the fitted picture: the level through {@link LEVEL_EDGES}, or `auto`,
+ * which is limited on a phone only and not in a small panel (the stage's longer edge while the image's size is
+ * unknown). fdash rounds it up to the rendition sizes it makes.
  */
 export function fittedSize(
-  settings: SizeSettings,
+  { level, isPhone }: SizeSettings,
   stage: Size,
   devicePixelRatio: number,
   source: Size | undefined,
 ): number {
-  const level = isSmallStage(stage) ? settings.small : settings.large;
-  return level === "auto" ? defaultFittedEdge(stage, devicePixelRatio, source) : LEVEL_EDGES[level];
+  if (level !== "auto") return LEVEL_EDGES[level];
+  return (isPhone ? defaultFittedEdge : fittedEdge)(stage, devicePixelRatio, source);
 }
 
 /**

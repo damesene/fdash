@@ -1,4 +1,5 @@
 import type { UserSettingsDto } from "@fdash-app/contracts";
+import type { DeviceScreen } from "../settings/device-kind.ts";
 import type { PanelIndex } from "../workspace/workspace-state.ts";
 import type { UploadFile } from "./core-client.ts";
 import type { NavigationHistory } from "./navigation-history.ts";
@@ -32,6 +33,10 @@ export interface Platform {
    * a mouse docked); returns a function that stops it.
    */
   onCoarsePointerChange(listener: (coarse: boolean) => void): () => void;
+  /** The device's screen, which decides whether it is a phone (`deviceKind`). */
+  deviceScreen(): DeviceScreen;
+  /** Calls `listener` when the screen may be another one (a device unfolded); returns a function that stops it. */
+  onDeviceScreenChange(listener: () => void): () => void;
   /**
    * Puts the focus on the first button of a panel (its tabs, then the row under them). Until it goes elsewhere the arrow
    * keys, Home and End walk through them all and Escape calls `leave`.
@@ -86,11 +91,8 @@ export interface Platform {
    * a browser does nothing.
    */
   followTheme(element: object | null): void;
-  /**
-   * Shows the theme of the settings on the whole page and keeps it on this device, so the next start has it from
-   * its first paint, before the settings are here.
-   */
-  rememberTheme(theme: ThemeSetting): void;
+  /** Shows the theme of the settings on the whole page, also around the app. */
+  showTheme(theme: ThemeSetting): void;
 }
 
 /** The theme a user chose; "system" follows the operating system. */

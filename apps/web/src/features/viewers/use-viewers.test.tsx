@@ -44,7 +44,12 @@ function setup(
   const store = new WorkspaceStore();
   const getSettings = async () => ({
     ok: true as const,
-    value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
+    value: {
+      revision: 1,
+      settings: { ...DEFAULT_SETTINGS, defaultViewers },
+      sets: { phone: {} },
+      syncedAt: 0,
+    },
   });
   let input: InputMode = "fine";
   const hook = renderHookWithApp(

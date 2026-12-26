@@ -5,6 +5,7 @@ mod macros;
 
 mod conflict;
 mod content_probe;
+mod device_kind;
 mod download_job;
 mod entry;
 mod entry_name;
@@ -43,6 +44,7 @@ pub use content_probe::{
     CONTENT_PROBE_BYTES, ContentCandidate, ContentRule, ContentTest, MagicBytes, hex_bytes,
     looks_like_text, probe_content,
 };
+pub use device_kind::DeviceKind;
 pub use download_job::{
     DownloadInterruption, DownloadRun, MAX_DOWNLOAD_ITEMS, create_download_job, download_file_name,
     download_interrupted, download_label, download_plan,

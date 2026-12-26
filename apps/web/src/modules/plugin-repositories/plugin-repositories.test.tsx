@@ -4,12 +4,10 @@ import type { CoreClient, CoreClientError } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFormatters } from "../../features/panel/format.ts";
-import { DEFAULT_SETTINGS } from "../../features/settings/use-settings.ts";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import { createI18n } from "../../i18n/i18n.ts";
 import { testModuleHost } from "../../test-support/module-host.ts";
-import { renderWithApp } from "../../test-support/render.tsx";
-import { PluginsDialog } from "../../ui/plugins-dialog.tsx";
+import { showSettings } from "../../test-support/settings-window.tsx";
 import { PluginRepositoriesRuntime } from "./plugin-repositories-runtime.ts";
 
 afterEach(cleanup);
@@ -70,14 +68,14 @@ interface Core {
   readonly upload?: Promise<StagedPluginDto>;
 }
 
-/** The plugins page with the module, on a core that answers this and records what it is asked to do. */
+/** The plugins page of the settings with the module, on a core that answers this and records what it is asked to do. */
 function show(core: Core) {
   const { calls, open } = app(core);
   open();
   return calls;
 }
 
-/** The app, in which `open` opens the plugins page. */
+/** The app, in which `open` opens the plugins page of the settings. */
 function app({ plugins = [], known = unread, afterRead = read, download = staged, upload }: Core) {
   const calls: string[] = [];
   let current = known;
@@ -104,26 +102,23 @@ function app({ plugins = [], known = unread, afterRead = read, download = staged
   const { t } = createI18n();
   const module = new PluginRepositoriesRuntime(testModuleHost(new WorkspaceStore(), { client, t }));
   const open = () =>
-    renderWithApp(
-      <PluginsDialog
-        onClose={() => undefined}
-        pickFiles={async () => (upload === undefined ? [] : [new File([], "a.fdplug")])}
-        notify={() => undefined}
-        formats={createFormatters({ ...DEFAULT_SETTINGS, dateFormat: "iso" })}
-        modules={{
-          pluginsTabs: (page) => [module.pluginsTab(page)],
-          pluginsHeadings: module.pluginsHeading,
-          installedPlugin: module.installedPlugin,
-        }}
-      />,
-      client,
-    );
+    showSettings(client, {
+      pickFiles: async () => (upload === undefined ? [] : [new File([], "a.fdplug")]),
+      formats: createFormatters({ sizeFormat: "binary", dateFormat: "iso" }),
+      modules: {
+        pluginsTabs: (page) => [module.pluginsTab(page)],
+        pluginsSubtitles: module.pluginsSubtitle,
+        pluginsHeadings: module.pluginsHeading,
+        pluginsWatches: module.pluginsWatch,
+        installedPlugin: module.installedPlugin,
+      },
+    }).go("Plugins");
   return { calls, open };
 }
 
 const openAvailable = () => fireEvent.click(screen.getByRole("tab", { name: "Available" }));
 const entry = (name: string) => screen.findByRole("region", { name });
-const status = () => screen.getByRole("status").textContent;
+const statuses = () => screen.getAllByRole("status").map((status) => status.textContent);
 const press = (within_: HTMLElement, name: string) =>
   fireEvent.click(within(within_).getByRole("button", { name }));
 
@@ -131,7 +126,7 @@ describe("the plugins of a repository on the plugins page", () => {
   it("asks no repository before Available is opened or updates are checked", async () => {
     const calls = show({ plugins: [installedClock] });
     await entry("Clock");
-    await waitFor(() => expect(status()).toBe("https://example.org/index.json, not read yet"));
+    await waitFor(() => expect(statuses()).toContain("Not looked for updates yet."));
     expect(calls).toEqual([]);
     openAvailable();
     await entry("Alarm");
@@ -145,10 +140,10 @@ describe("the plugins of a repository on the plugins page", () => {
       download: { ...staged, upgradeFrom: "1.0.0" },
     });
     const clock = await entry("Clock");
-    fireEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Look now" }));
     await within(clock).findByRole("button", { name: "Update to 1.1.0…" });
-    expect(screen.getByRole("dialog").textContent).toContain("1 update available: Clock");
-    expect(clock.textContent).toContain("From Test plugins");
+    const category = screen.getByRole("button", { name: "Plugins" });
+    expect(category.getAttribute("aria-description")).toBe("1 update");
     expect(clock.textContent).toContain("Version 1.0.0 was withdrawn: It stopped at noon.");
     press(clock, "Update to 1.1.0…");
     const confirm = await screen.findByRole("dialog", { name: "Update Clock from 1.0.0 to 1.1.0?" });
@@ -172,10 +167,13 @@ describe("the plugins of a repository on the plugins page", () => {
     const other = { ...installedClock, id: "alarm", name: "Alarm" };
     const plugins = [{ ...other, id: "zip", name: "Zip", source: "builtin" as const }, installedClock, other];
     show({ plugins, afterRead: withUpdate, download: { ...staged, upgradeFrom: "1.0.0" } });
-    const names = () => screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
+    const names = () =>
+      within(screen.getByRole("list", { name: "Installed" }))
+        .getAllByRole("region")
+        .map((region) => region.getAttribute("aria-label"));
     await entry("Clock");
     expect(names()).toEqual(["Alarm", "Clock", "Zip"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Look now" }));
     await waitFor(() => expect(names()).toEqual(["Clock", "Alarm", "Zip"]));
     // The update now waits for the restart, and the page keeps its order.
     press(await entry("Clock"), "Update to 1.1.0…");
@@ -199,11 +197,11 @@ describe("the plugins of a repository on the plugins page", () => {
     await download.promise;
     open();
     press(await screen.findByRole("dialog", { name: "Install Clock 1.1.0?" }), "Cancel");
-    await screen.findByRole("dialog", { name: "Plugins" });
+    await screen.findByRole("heading", { name: "Plugins" });
     cleanup();
     // It was asked about once.
     open();
-    await screen.findByRole("dialog", { name: "Plugins" });
+    await screen.findByRole("heading", { name: "Plugins" });
     expect(calls.some((call) => call.startsWith("confirm"))).toBe(false);
   });
 
@@ -266,7 +264,7 @@ describe("the plugins of a repository on the plugins page", () => {
     const calls = show({ known: read });
     openAvailable();
     const clock = await entry("Clock");
-    press(clock, "Versions");
+    press(clock, "Clock, versions");
     const rows = () =>
       within(within(clock).getByRole("list", { name: "Versions" }))
         .getAllByRole("listitem")
@@ -313,11 +311,13 @@ describe("the plugins of a repository on the plugins page", () => {
     show({ plugins: [installedClock], known: read, afterRead: { ...read, problem: "notAvailable" } });
     openAvailable();
     await waitFor(() =>
-      expect(status()).toMatch(/This plugin repository is not available now.*What you see here was read/),
+      expect(statuses().join()).toMatch(
+        /This plugin repository is not available now.*What you see here was read/,
+      ),
     );
     expect(screen.queryByRole("alert")).toBeNull();
     await entry("Alarm");
-    fireEvent.click(screen.getByRole("tab", { name: "Installed" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Installed/ }));
     await entry("Clock");
   });
 
@@ -330,7 +330,9 @@ describe("the plugins of a repository on the plugins page", () => {
     cleanup();
     show({ afterRead: { ...unread, problem: "unreachable" } });
     openAvailable();
-    await waitFor(() => expect(status()).toContain("cannot be reached"));
+    await waitFor(() => expect(statuses()).toContain("The plugin repository cannot be reached."));
+    expect(statuses().join()).not.toContain("Not looked");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(panel()).not.toContain(none);
   });
 
@@ -345,5 +347,15 @@ describe("the plugins of a repository on the plugins page", () => {
     expect((await within(clock).findByRole("alert")).textContent).toContain(
       "not the one the plugin repository names",
     );
+  });
+
+  it("says on a plugin's page where it came from, and offers its other versions there", async () => {
+    const calls = show({ plugins: [installedClock], known: read });
+    press(await entry("Clock"), "Clock");
+    expect(screen.getAllByRole("definition").map((fact) => fact.textContent)).toContain("Test plugins");
+    fireEvent.click(await screen.findByRole("button", { name: "Other versions…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Install 1.1.0…" }));
+    await screen.findByRole("dialog", { name: "Install Clock 1.1.0?" });
+    expect(calls).toEqual(["download main clock 1.1.0"]);
   });
 });

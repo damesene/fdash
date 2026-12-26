@@ -181,7 +181,7 @@ describe("useThumbnails (ADR-0034)", () => {
     expect(hook.result.current).toBeUndefined();
   });
 
-  it("asks nothing with the device setting off", async () => {
+  it("asks nothing with the setting off", async () => {
     const core = client(() => []);
     core.release();
     const hook = renderHookWithApp(

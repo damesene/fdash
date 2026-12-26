@@ -10,6 +10,7 @@ const NOT_GENERATED: ReadonlyMap<string, string> = new Map([
   ["renditionRoutes", "part of the route table"],
   ["userDataRoutes", "part of the route table"],
   ["USER_DATA_REGISTRY", "the same declarations as USER_DATA_DEFINITIONS, by key"],
+  ["APP_SETTINGS_DEFAULTS", "part of USER_SETTINGS_DEFAULTS"],
   ["FRAME_RPC", "calls between a plugin page and the web client"],
 ]);
 
@@ -25,6 +26,11 @@ export function valueText(entry: NamedValue, registry: Registry, types: ModuleTy
   }
   if (name === "HOST_METHODS" || name === "GUEST_METHODS") return methodsText(name, entry.module, registry);
   if (name === "USER_DATA_DEFINITIONS") return definitionsText(registry);
+  if (name === "MODULE_SETTINGS") return moduleSettingsText(entry.module, registry);
+  if (name === "USER_SETTINGS_DEFAULTS")
+    return `/// JSON text.\npub const ${name}: &str = ${rustString(JSON.stringify(value))};`;
+  // What one module declares: all of them are in MODULE_SETTINGS.
+  if (isModuleSettings(value)) return undefined;
   if (isUserData(value)) return userDataText(name, entry.module, value, registry);
   if (Array.isArray(value)) return listText(name, value);
   if (typeof value === "object" && value !== null) return mapText(name, Object.entries(value));
@@ -103,6 +109,21 @@ function userDataText(
     `    empty: ${optional(empty)},`,
     "};",
   ].join("\n");
+}
+
+function isModuleSettings(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const settings: unknown[] = Object.values(value);
+  const isSetting = (one: unknown) =>
+    typeof one === "object" && one !== null && "default" in one && "schema" in one && isZodSchema(one.schema);
+  return settings.length > 0 && settings.every(isSetting);
+}
+
+function moduleSettingsText(module: string, registry: Registry): string {
+  const rows = Object.entries(contracts.MODULE_SETTINGS).map(
+    ([key, { schema }]) => `    (${rustString(key)}, ${tableRef(schema, module, registry)}),`,
+  );
+  return `/// The settings of modules by their key, with what each may be.\npub static MODULE_SETTINGS: &[(&str, &Schema)] = &[\n${rows.join("\n")}\n];`;
 }
 
 function definitionsText(registry: Registry): string {

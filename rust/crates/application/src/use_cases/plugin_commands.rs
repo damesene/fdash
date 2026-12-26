@@ -14,8 +14,9 @@ use super::template_drafts::{TemplateOrigin, create_template_draft};
 use super::{PluginFormView, UseCaseDeps};
 use crate::JobView;
 use crate::plugins::{
-    MessageLevel, PendingForms, PluginAction, PluginCommandContext, PluginCommandDeclaration,
-    PluginPlanDraft, PluginPlanTemplate, PluginView, ReportTable, plugin_plan,
+    MessageLevel, PendingForms, PluginAction, PluginCaller, PluginCommandContext,
+    PluginCommandDeclaration, PluginPlanDraft, PluginPlanTemplate, PluginView, ReportTable,
+    plugin_plan,
 };
 use crate::ports::{AccessAction, AccessResource, InvokeCommand, StoredPlan};
 
@@ -55,7 +56,7 @@ pub struct InvokePluginCommand {
 
 /// A command that ran, for the action it answered.
 struct Invoked<'a> {
-    identity: &'a UserIdentity,
+    caller: &'a PluginCaller,
     plugin: &'a PluginView,
     command: &'a PluginCommandDeclaration,
     context: &'a PluginCommandContext,
@@ -71,12 +72,12 @@ impl InvokePluginCommand {
 
     pub async fn execute(
         &self,
-        identity: &UserIdentity,
+        caller: &PluginCaller,
         plugin_id: &str,
         command_id: &str,
         context: PluginCommandContext,
     ) -> Result<PluginCommandOutcome, DomainError> {
-        let deps = &self.deps;
+        let (deps, identity) = (&self.deps, &caller.identity);
         deps.check_plugin(identity, AccessAction::Control, plugin_id)
             .await?;
         for path in &context.selection {
@@ -94,9 +95,9 @@ impl InvokePluginCommand {
             context: context.clone(),
         };
         let hosts = &deps.plugin_hosts;
-        let action = hosts.call(plugin_id, invoke, identity).await?;
+        let action = hosts.call(plugin_id, invoke, caller).await?;
         let invoked = Invoked {
-            identity,
+            caller,
             plugin: &plugin,
             command,
             context: &context,
@@ -116,16 +117,14 @@ impl InvokePluginCommand {
                 PluginCommandOutcome::Message { level, text }
             }
             PluginAction::OpenPath(path) => {
-                let (deps, identity) = (&self.deps, invoked.identity);
+                let (deps, identity) = (&self.deps, invoked.identity());
                 deps.check_path(identity, AccessAction::Read, &path).await?;
                 PluginCommandOutcome::OpenPath(path)
             }
             PluginAction::OpenForm(request) => {
+                let identity = invoked.identity();
                 let Invoked {
-                    identity,
-                    plugin,
-                    context,
-                    ..
+                    plugin, context, ..
                 } = *invoked;
                 let form = open_plugin_form(&self.forms, identity, plugin, request, context)?;
                 PluginCommandOutcome::Form(form)
@@ -154,7 +153,7 @@ impl InvokePluginCommand {
         invoked: &Invoked<'_>,
         draft: PluginPlanDraft,
     ) -> Result<StoredPlan, DomainError> {
-        let (deps, identity) = (&self.deps, invoked.identity);
+        let (deps, identity) = (&self.deps, invoked.identity());
         let id = PlanId::parse(&deps.ids.next())?;
         let plan = plugin_plan(id, invoked.plugin_id().to_owned(), draft);
         let plan = checked_plan(deps, identity, plan).await?;
@@ -179,7 +178,7 @@ impl InvokePluginCommand {
             version: &invoked.plugin.plugin.version,
             command_id: Some(&invoked.command.id),
         };
-        create_template_draft(&self.deps, invoked.identity, origin, template).await
+        create_template_draft(&self.deps, invoked.identity(), origin, template).await
     }
 
     async fn start_task(
@@ -195,17 +194,15 @@ impl InvokePluginCommand {
             input,
             is_quiet: false,
         };
-        start_plugin_task(
-            &self.deps,
-            invoked.identity,
-            task,
-            invoked.task_label(title),
-        )
-        .await
+        start_plugin_task(&self.deps, invoked.caller, task, invoked.task_label(title)).await
     }
 }
 
 impl Invoked<'_> {
+    fn identity(&self) -> &UserIdentity {
+        &self.caller.identity
+    }
+
     fn plugin_id(&self) -> &str {
         self.plugin.plugin.id.as_str()
     }

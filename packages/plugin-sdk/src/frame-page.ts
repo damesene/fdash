@@ -92,9 +92,12 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "context.changed": {
           appKeys = new Set(message.appKeys);
           const { locale, settings } = message;
-          for (const listener of contextListeners) {
-            listener({ locale, ...(settings === undefined ? {} : { settings }) });
-          }
+          const context = {
+            locale,
+            ...situationOf(message),
+            ...(settings === undefined ? {} : { settings }),
+          };
+          for (const listener of contextListeners) listener(context);
           return;
         }
         case "job.changed":
@@ -216,6 +219,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       pluginId: init.pluginId,
       slot: init.slot,
       locale: init.locale,
+      ...situationOf(init),
       file: init.file,
       files: init.files,
       detached: init.detached === true,
@@ -249,6 +253,10 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["settings.get"])) return undefined;
         return call("settings.get", {});
       },
+      saveSettings: async (values) => {
+        offered("settings.set");
+        return call("settings.set", { values });
+      },
       state: init.state,
       saveState: (state) => {
         const checked = typeof state === "function" ? () => usableState(state()) : usableState(state);
@@ -280,6 +288,11 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),
     };
   }
+}
+
+/** What an fdash before plugin API 0.6.1 does not say: a computer, and a page in sight. */
+function situationOf({ device = "computer", shown = true }: Pick<Init, "device" | "shown">) {
+  return { device, shown };
 }
 
 /** The state as fdash takes it. */
