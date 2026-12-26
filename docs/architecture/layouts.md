@@ -229,7 +229,12 @@ on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
 
 **A list that is not on screen** keeps its place: ui-kit `useListPlace` stores the row at the top of a
 tab's list when it goes away (`ListPlacesProvider`, above the layouts, while the page lives) and brings it
-back, whichever component draws it then. A cursor that moved meanwhile comes into view. While a viewer is
+back, whichever component draws it then. A cursor that moved meanwhile comes into view.
+Its rows are formatted as they are drawn (`FileList` asks `rowAt(index)`), so a folder's size costs nothing there.
+The scrollbar stands for all rows. Browsers cannot draw an element of any height (the least is 11.1 million pixels, Chromium
+at three device pixels to one; 254,200 rows of 44 px), so above 8 million `scroll-scale.ts` lets one pixel of the
+thumb's way stand for more of the rows; a wheel or a finger still moves them one to one, and the thumb is put right when
+scrolling ends. Only `RowScroll` reads or sets the `scrollTop` of a list or record table. While a viewer is
 a panel's active tab, the panel keeps the listing of the tab it was opened from, or of the one it covers when the
 other panel shows that already (`usePanelViews`), so live events reach that list and closing the viewer requests nothing.
 

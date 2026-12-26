@@ -86,19 +86,18 @@ export function TabList(props: TabListProps) {
   const fileTypes = useFileTypes();
   // Formatting every row is the costly part, done once per listing. What changes while it is shown
   // (selection, thumbnails, plugins' answers) is put on the drawn rows alone (`drawnRow`).
-  const cells = useMemo(
-    () =>
-      view.rows.map(
-        (row): FileListRow =>
-          toFileListRow(row, formats, fileTypes, {
-            readOnly: t("panel.readOnly"),
-            parent: t("panel.parentRow"),
-            folder: (count, formatted) =>
-              count === undefined ? t("panel.rowFolder") : t("panel.rowFolderItems", { count, formatted }),
-          }),
-      ),
-    [view.rows, formats, fileTypes, t],
-  );
+  const rowAt = useMemo(() => {
+    const texts = {
+      readOnly: t("panel.readOnly"),
+      parent: t("panel.parentRow"),
+      folder: (count: number | undefined, formatted: string) =>
+        count === undefined ? t("panel.rowFolder") : t("panel.rowFolderItems", { count, formatted }),
+    };
+    return (index: number): FileListRow | undefined => {
+      const row = view.rows[index];
+      return row === undefined ? undefined : toFileListRow(row, formats, fileTypes, texts);
+    };
+  }, [view.rows, formats, fileTypes, t]);
   const { blocks, onVisibleRange } = useVisibleBlocks();
   const { withColumns, extraColumns } = usePluginColumnCells(view.rows, props.variant, formats, blocks);
   const withProbedIcon = useContentProbe(view.rows, blocks);
@@ -144,7 +143,8 @@ export function TabList(props: TabListProps) {
       {decorators}
       <FileList
         label={folder.location === null ? t("panel.roots") : t("panel.files", { folder: folderName })}
-        rows={cells}
+        count={view.rows.length}
+        rowAt={rowAt}
         drawnRow={drawnRow}
         cursorIndex={cursorIndex}
         active={props.active}

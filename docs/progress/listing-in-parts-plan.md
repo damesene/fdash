@@ -232,4 +232,25 @@ size of the folder as well as possible, shown by tests of its length and place, 
 
 ## 10. What is built
 
-Nothing yet.
+**Step 1**, on `feat/listing-drawn-rows`. 100,000 files, medians of three alternating rounds of three starts each:
+
+|                                | Before   | After    |
+| ------------------------------ | -------- | -------- |
+| First rows                     | 1,621 ms | 1,070 ms |
+| Private memory of the page     | 230 MB   | 188 MB   |
+| Its peak                       | 294 MB   | 253 MB   |
+| JavaScript heap, after a sweep | 71 MB    | 53 MB    |
+
+The scrollbar went wrong from this many rows on (measured, headless):
+
+| Height of a row                          | 28 px     | 36 px   | 44 px   |
+| ---------------------------------------- | --------- | ------- | ------- |
+| Chromium, one device pixel to one        | 1,198,372 | 932,067 | 762,600 |
+| Chromium, two to one                     | 599,186   | 466,033 | 381,300 |
+| Chromium, three to one                   | 399,457   | 310,689 | 254,200 |
+| Firefox (the list did not scroll at all) | 639,132   | 497,102 | 406,720 |
+
+It is solved in `row-window.ts` (`scroll-scale.ts`, `row-scroll.ts`), so the record tables of plugins have it too. Tried with
+a million rows of each height in Chromium (one and three device pixels to one) and Firefox: end, middle, wheel, a press on
+a row, twice as many rows, a filter; in Chromium also the thumb dragged with the mouse. Tests: `scroll-scale.test.ts`,
+`row-scroll.test.ts`, `list-scrollbar.spec.ts` (both layouts), `mobile-list-scrollbar.spec.ts`, `desktop-filter.spec.ts`.

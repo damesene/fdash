@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listMetrics } from "./density.ts";
 import { FileList } from "./file-list.tsx";
 import type { ListPlace, ListPlaces } from "./list-place.ts";
+import { rowsOf } from "./test-support/rows-of.ts";
 import { UiRoot } from "./ui-root.tsx";
 
 const { rowHeight, twoLineRowHeight } = listMetrics("fine", "compact");
@@ -37,17 +38,19 @@ function app() {
       {shown === null ? null : (
         <FileList
           label="Files"
-          rows={Array.from({ length: shown.rows ?? 100 }, (_, index) => ({
-            id: `row-${index}`,
-            name: `row ${index}`,
-            ext: "",
-            size: "",
-            modified: "",
-            kind: "file" as const,
-            icon: "file" as const,
-            selected: false,
-            hidden: false,
-          }))}
+          {...rowsOf(
+            Array.from({ length: shown.rows ?? 100 }, (_, index) => ({
+              id: `row-${index}`,
+              name: `row ${index}`,
+              ext: "",
+              size: "",
+              modified: "",
+              kind: "file" as const,
+              icon: "file" as const,
+              selected: false,
+              hidden: false,
+            })),
+          )}
           cursorIndex={shown.cursor ?? 0}
           active
           columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}
@@ -72,6 +75,9 @@ function app() {
       list().scrollTop = row * rowHeight;
       // The browser reports the scrolling, and the list is drawn again.
       rerender(view(shown));
+    },
+    userScrollsTo: (row: number) => {
+      fireEvent.scroll(list(), { target: { scrollTop: row * rowHeight } });
     },
     top: (height = rowHeight) => list().scrollTop / height,
   };
@@ -134,5 +140,23 @@ describe("the place of a list", () => {
     it.show(null);
     it.show({ id: "a", twoLine: true });
     expect(it.top(twoLineRowHeight)).toBe(40);
+  });
+
+  it("keeps the row at the top when the rows get another height, and the cursor out of view with it", () => {
+    const it = app();
+    it.show({ id: "a" });
+    it.userScrollsTo(40);
+    it.show({ id: "a", twoLine: true });
+    expect(it.top(twoLineRowHeight)).toBe(40);
+    it.show({ id: "a" });
+    expect(it.top()).toBe(40);
+  });
+
+  it("keeps a cursor in view that would leave it with higher rows", () => {
+    const it = app();
+    it.show({ id: "a", cursor: 40 + VISIBLE - 1 });
+    it.userScrollsTo(40);
+    it.show({ id: "a", cursor: 40 + VISIBLE - 1, twoLine: true });
+    expect(it.top(twoLineRowHeight)).toBeCloseTo(40 + VISIBLE - (VISIBLE * rowHeight) / twoLineRowHeight, 5);
   });
 });

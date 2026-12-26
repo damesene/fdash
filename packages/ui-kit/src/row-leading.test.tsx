@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FileList } from "./file-list.tsx";
 import type { FileListRow, RowLeading } from "./file-row.tsx";
+import { rowsOf } from "./test-support/rows-of.ts";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
@@ -25,7 +26,7 @@ function list(rows: readonly FileListRow[], variant: "details" | "compact") {
     <UiRoot input={variant === "details" ? "fine" : "coarse"} theme="light">
       <FileList
         label="Files"
-        rows={rows}
+        {...rowsOf(rows)}
         cursorIndex={0}
         active
         columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}

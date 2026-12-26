@@ -1,9 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
-import { WORK_ROOT } from "./fixtures/work-root.ts";
+import { WORK_ROOT, writeManyFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { FilterBar } from "./pages/filter-bar.ts";
+import { ListScrollbar } from "./pages/list-scrollbar.ts";
 import { pressWithoutCode } from "./pages/press-without-code.ts";
 import { WindowFocus } from "./pages/window-focus.ts";
 
@@ -252,4 +253,29 @@ test("the filter stays when coming back to the window loads the folder again", a
   await expect(app.left.rows).toHaveCount(6);
   await filter.expectQuery("old");
   await expect(app.left.row("zebra.txt")).toBeHidden();
+});
+
+test("the scrollbar stands for the rows the filter leaves, and for all of them again after it", async ({
+  page,
+}) => {
+  writeManyFiles("many", 3000);
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/many");
+  await app.left.expectFolder("many");
+  const filter = new FilterBar(page, app.left.region);
+  const scrollbar = new ListScrollbar(app.left.list);
+  await scrollbar.expectReal(3001);
+  await scrollbar.dragTo(1);
+  await scrollbar.expectAtEnd(3001);
+  await app.left.list.focus();
+  // Files 200 to 299 and 2000 to 2999, and the parent row.
+  await filter.typeInList("file-2");
+  await expect(app.left.status).toHaveText("1,100 of 3,000 items");
+  await scrollbar.expectReal(1101);
+  await scrollbar.dragTo(1);
+  await scrollbar.expectAtEnd(1101);
+  await app.press("Escape");
+  await filter.expectClosed();
+  await scrollbar.expectReal(3001);
 });

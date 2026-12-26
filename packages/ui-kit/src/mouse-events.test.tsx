@@ -6,6 +6,7 @@ import { FileList, type ListPointerEvent } from "./file-list.tsx";
 import type { MenuAnchor } from "./menu.tsx";
 import { PathBar } from "./path-bar.tsx";
 import { TabStrip } from "./tab-strip.tsx";
+import { rowsOf } from "./test-support/rows-of.ts";
 import { UiRoot } from "./ui-root.tsx";
 
 // The mouse in lists, tab strips and the path row (owner decision 2026-12-20).
@@ -30,7 +31,7 @@ function renderList(events: ListPointerEvent[]) {
     <UiRoot input="fine" theme="system">
       <FileList
         label="Files"
-        rows={rows}
+        {...rowsOf(rows)}
         cursorIndex={0}
         active
         columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}

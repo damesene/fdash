@@ -1,0 +1,61 @@
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "./fixtures/test.ts";
+import { WORK_ROOT, writeManyFiles } from "./fixtures/work-root.ts";
+import { FdashApp } from "./pages/fdash-app.ts";
+import { ListScrollbar } from "./pages/list-scrollbar.ts";
+import { WindowFocus } from "./pages/window-focus.ts";
+
+/**
+ * The scrollbar of a large folder stands for all its rows although only those in view are drawn (owner, 2026-12-26):
+ * its thumb is as long, and where, as the rows on the screen are among all of them. Both layouts.
+ */
+
+const FILES = 3000;
+/** With the parent row. */
+const ROWS = FILES + 1;
+
+async function openLarge(page: import("@playwright/test").Page): Promise<ListScrollbar> {
+  writeManyFiles("many", FILES);
+  const app = new FdashApp(page);
+  await app.open();
+  await app.any.goTo("/work/many", "many");
+  return new ListScrollbar(await app.any.list());
+}
+
+test("the thumb is where the rows are, at the start, in the middle and at the end", async ({ page }) => {
+  const scrollbar = await openLarge(page);
+  await scrollbar.expectReal(ROWS);
+  await scrollbar.dragTo(0.5);
+  await scrollbar.expectReal(ROWS);
+  expect(Math.abs((await scrollbar.topRow()) - ROWS / 2)).toBeLessThan(30);
+  await scrollbar.dragTo(1);
+  await scrollbar.expectAtEnd(ROWS);
+  await scrollbar.expectReal(ROWS);
+});
+
+test("the thumb follows a folder that was loaded again with other files", async ({ page }) => {
+  const scrollbar = await openLarge(page);
+  const focus = new WindowFocus(page);
+  await scrollbar.dragTo(0.5);
+  await scrollbar.expectReal(ROWS);
+  const row = await scrollbar.topRow();
+
+  await focus.lose();
+  // They sort after all others.
+  for (let index = 0; index < 500; index += 1)
+    writeFileSync(join(WORK_ROOT, "many", `new-${1000 + index}.txt`), "");
+  await focus.regain();
+  await scrollbar.expectReal(ROWS + 500);
+  expect(await scrollbar.topRow()).toBe(row);
+
+  await scrollbar.dragTo(1);
+  await scrollbar.expectAtEnd(ROWS + 500);
+  // Coming back twice in a moment loads once.
+  await page.clock.runFor(10_000);
+  await focus.lose();
+  for (let index = 0; index < 500; index += 1) rmSync(join(WORK_ROOT, "many", `new-${1000 + index}.txt`));
+  await focus.regain();
+  await scrollbar.expectReal(ROWS);
+  await scrollbar.expectAtEnd(ROWS);
+});

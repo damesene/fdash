@@ -47,7 +47,9 @@ export interface FileListEditor extends InlineNameEditorProps {
 export interface FileListProps {
   /** Accessible name of the list, e.g. "Files in Movies". */
   readonly label: string;
-  readonly rows: readonly FileListRow[];
+  readonly count: number;
+  /** One row, asked for as it is drawn, so a folder of any size costs only the rows in view. */
+  readonly rowAt: (index: number) => FileListRow | undefined;
   /**
    * What changes while the list is shown (selection, thumbnails, plugins' cells), put on a row as it is
    * drawn. It is called for the drawn rows only, so such a change costs the same in a folder of any size.
@@ -108,7 +110,7 @@ export interface FileListProps {
  * the DOM, so 10,000 entries scroll smoothly. Keys are handled by the app's keymap, not here.
  */
 export function FileList(props: FileListProps) {
-  const { rows, cursorIndex } = props;
+  const { count, rowAt, cursorIndex } = props;
   const twoLine = props.variant === "compact";
   const metrics = listMetrics(useInputDensity(), useDensity());
   const rowHeight = twoLine ? metrics.twoLineRowHeight : metrics.rowHeight;
@@ -125,14 +127,14 @@ export function FileList(props: FileListProps) {
   );
   // The row a pointer went down on, until the press reaches the list itself (it bubbles there).
   const pressedRow = useRef<number | null>(null);
-  const rowWindow = useRowWindow({ viewport, rowHeight, count: rows.length, cursorIndex });
-  const { scrollTop, setScrollTop, height, pageRows, first, last, rendered } = rowWindow;
+  const rowWindow = useRowWindow({ viewport, rowHeight, count, cursorIndex });
+  const { scroll, height, pageRows, first, last, rendered } = rowWindow;
   const { onPageSize } = props;
   useEffect(() => onPageSize(pageRows), [pageRows, onPageSize]);
 
-  const loaded = rows.length > 0;
+  const loaded = count > 0;
   const { place } = props;
-  useListPlace({ viewport, place, loaded, cursorIndex, height, rowHeight, onScrolled: setScrollTop });
+  useListPlace({ scroll, place, loaded, cursorIndex, height, rowHeight });
 
   const { focusToken, active } = props;
   const requested = useRef(false);
@@ -164,9 +166,9 @@ export function FileList(props: FileListProps) {
   }, [first, last, onVisibleRange]);
   const extraCount = twoLine ? 0 : (props.extraColumns?.length ?? 0);
   const rowId = (index: number) => `${id}-row-${index}`;
-  const cursorRow = rows[cursorIndex];
+  const hasCursor = cursorIndex >= 0 && cursorIndex < count;
   const { editor } = props;
-  const editorRow = editor === undefined ? undefined : rows[editor.index];
+  const editorRow = editor === undefined ? undefined : rowAt(editor.index);
   const cursor = props.active ? "active" : "inactive";
   const { onListPointer } = props;
   const keyed = useKeyedFocus();
@@ -182,10 +184,10 @@ export function FileList(props: FileListProps) {
     }
     const box = element.getBoundingClientRect();
     const inside = event.clientY >= box.top && event.clientY < box.bottom;
-    const at = Math.floor((event.clientY - box.top + element.scrollTop) / rowHeight);
+    const at = Math.floor((event.clientY - box.top + scroll.offset()) / rowHeight);
     onListPointer({
       phase,
-      index: inside && at >= 0 && at < rows.length ? at : null,
+      index: inside && at >= 0 && at < count ? at : null,
       button: event.button,
       ctrl: event.ctrlKey || event.metaKey,
       x: event.clientX,
@@ -221,21 +223,22 @@ export function FileList(props: FileListProps) {
           role="listbox"
           aria-label={props.label}
           aria-multiselectable="true"
-          aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
+          aria-activedescendant={hasCursor ? rowId(cursorIndex) : undefined}
           tabIndex={0}
           {...keyed.props}
           className="group/list min-h-0 touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-y-contain bg-list-bg outline-none"
-          style={{ "--list-height": `${rows.length * rowHeight}px` }}
+          style={{ "--list-height": `${rowWindow.listHeight}px` }}
           onFocus={props.onFocus}
-          onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+          onScroll={rowWindow.onScroll}
+          onScrollEnd={rowWindow.onScrollEnd}
           onPointerDown={pointer("down")}
           onPointerMove={pointer("move")}
           onPointerUp={pointer("up")}
           onPointerCancel={pointer("cancel")}
         >
-          <div className="relative h-(--list-height)">
+          <div className={cn("relative h-(--list-height)", rowWindow.isScaled && "overflow-clip")}>
             {rendered.map((index) => {
-              const row = rows[index];
+              const row = rowAt(index);
               if (row === undefined) return null;
               return (
                 <FileRow
@@ -243,8 +246,8 @@ export function FileList(props: FileListProps) {
                   id={rowId(index)}
                   row={props.drawnRow?.(row, index) ?? row}
                   index={index}
-                  top={index * rowHeight}
-                  count={rows.length}
+                  top={rowWindow.topOf(index)}
+                  count={count}
                   twoLine={twoLine}
                   cursor={index === cursorIndex ? cursor : "none"}
                   dropTarget={index === props.dropIndex}
@@ -262,7 +265,7 @@ export function FileList(props: FileListProps) {
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <FileRowEditor
               row={props.drawnRow?.(editorRow, editor.index) ?? editorRow}
-              top={editor.index * rowHeight - scrollTop}
+              top={editor.index * rowHeight - rowWindow.offset}
               twoLine={twoLine}
               editor={editor}
             />

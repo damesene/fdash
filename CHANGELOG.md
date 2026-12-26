@@ -39,6 +39,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ### Fixed
 
+- Large folders open faster and take less memory in the browser. The scrollbar reaches the last file also in folders of several hundred thousand files, and other touch sizes keep your place in the list.
 - On a touch screen, "More actions" opens again when the bar has room for all of fdash's own actions and only actions of plugins are left for the menu.
 - Scrolling a folder with tens of thousands of pictures stays smooth while their thumbnails arrive.
 
