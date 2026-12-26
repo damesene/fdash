@@ -8,6 +8,7 @@ use std::os::windows::io::{AsRawHandle as _, BorrowedHandle};
 use windows_sys::Wdk::Storage::FileSystem::FILE_NON_DIRECTORY_FILE;
 use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+    ERROR_SHARING_VIOLATION,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_READONLY,
@@ -54,6 +55,8 @@ impl Folder {
         match open_with(self.handle(), name, &opening) {
             Ok(_) => Ok(true),
             Err(error) if has_code(&error, &[ERROR_ACCESS_DENIED]) => Ok(false),
+            // Asked only after the rights: a program that lets nobody write now takes them from no one.
+            Err(error) if has_code(&error, &[ERROR_SHARING_VIOLATION]) => Ok(true),
             Err(error) => Err(error),
         }
     }

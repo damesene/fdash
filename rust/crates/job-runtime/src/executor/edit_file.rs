@@ -74,16 +74,20 @@ impl ExecutionState<'_> {
         edit: &FileEdit,
     ) -> Result<Edited, DomainError> {
         let path = &edit.path;
-        let file = self.provider(path)?.open_to_replace(path)?;
-        let was = match self.begun_before(step_ref) {
-            Some(begun) => self.state_after(&*file, edit, begun)?,
-            None => EarlierAttempt::ChangedNothing,
+        let (file, was) = match self.open_to_edit(step_ref, edit) {
+            // The file cannot be looked at, and the earlier attempt may have replaced it.
+            Err(error)
+                if concerns_only_the_file(&error) && self.begun_before(step_ref).is_some() =>
+            {
+                self.leave_unknown(&format!(": {}", reason_of(&error)), path);
+                return Ok(Edited::LeftAlone);
+            }
+            opened => opened?,
         };
         match was {
             EarlierAttempt::Finished => return Ok(Edited::Before),
             EarlierAttempt::Unknown => {
-                let reason = "the job was interrupted, and it cannot be told whether it changed it";
-                self.leave_file(reason, path);
+                self.leave_unknown("", path);
                 return Ok(Edited::LeftAlone);
             }
             EarlierAttempt::ChangedNothing => {}
@@ -102,6 +106,21 @@ impl ExecutionState<'_> {
         }
         self.write_edit(started, step_ref, edit, file)?;
         Ok(Edited::Now)
+    }
+
+    /// Holds the file and finds out what an earlier attempt did to it.
+    fn open_to_edit(
+        &self,
+        step_ref: &StepRef,
+        edit: &FileEdit,
+    ) -> Result<(Box<dyn FileReplacement>, EarlierAttempt), DomainError> {
+        let path = &edit.path;
+        let file = self.provider(path)?.open_to_replace(path)?;
+        let was = match self.begun_before(step_ref) {
+            Some(begun) => self.state_after(&*file, edit, begun)?,
+            None => EarlierAttempt::ChangedNothing,
+        };
+        Ok((file, was))
     }
 
     /// What an earlier attempt that recorded the step did to the file. The checksum of the whole new file
@@ -159,6 +178,14 @@ impl ExecutionState<'_> {
             intent: StepIntent::of_edit(&result, &old, new.sha256, now),
         })?;
         self.put_new_version(new, path)
+    }
+
+    /// It must not say that the file was not changed: an earlier attempt may have done it.
+    fn leave_unknown(&mut self, why: &str, path: &VfsPath) {
+        let message = format!(
+            "Left as it is, because the job was interrupted and it cannot be told whether it changed the file{why}"
+        );
+        self.warn(&message, path);
     }
 
     fn leave_file(&mut self, reason: &str, path: &VfsPath) {

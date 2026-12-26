@@ -332,7 +332,7 @@ nothing is written into the old one.
 
 1. **Open and hold.** The user has to be allowed to write the file, although the rename alone would not ask that: Linux asks
    `faccessat`, Windows the access list by opening it to write. The new version gets the name that the folder holds, so a
-   plan that names `A.MP3` does not rename `a.mp3`. The file is opened without following a link. Windows: no other program may write to it meanwhile, and one
+   plan that names `A.MP3` does not rename `a.mp3`; the name of the plan must then still stand for that same file. The file is opened without following a link. Windows: no other program may write to it meanwhile, and one
    that has it open to write already makes the file "busy". Linux: `flock`, which only fdash heeds, and a lease, which
    tells that a program wants to write (only on own files and local filesystems).
 2. **Compare with the plan.** Size, time, and the SHA-256 of every `expected` part.
@@ -374,6 +374,8 @@ file, not for all of them, because each old one goes before the next begins.
 | an intent with marks | certainly the old file (its mark), as the plan expects it | made                     |
 | an intent with marks | anything else                                             | left, with a warning     |
 | an intent without    | anything                                                  | left, with a warning     |
+
+When the file cannot be opened or read then (a program holds it), it stays too, and the warning does not say that it was not changed.
 
 The checksum needs no file numbers or creation times, so it holds on FAT and network shares too. A `writeFile` needs none of this: its
 content is all in the plan, so doing it twice makes the same file. Only an edit reads what it replaces.

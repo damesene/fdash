@@ -231,6 +231,29 @@ fn leaves_a_file_that_a_program_does_not_let_go() {
     assert_left(&env, &run, "another program uses it");
 }
 
+/// It reads the file and lets nobody write to it, but lets it be replaced.
+#[cfg(windows)]
+#[test]
+fn replaces_a_file_that_a_program_only_reads() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    for operation in both_ways() {
+        let env = setup();
+        let stream = env.path("media", "a.mp3:note");
+        fs::write(&stream, "a note").unwrap();
+        env.touch("media/a.mp3", TIME);
+        // FILE_SHARE_READ and FILE_SHARE_DELETE.
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 | 4)
+            .open(env.path("media", "a.mp3"))
+            .unwrap();
+        let run = run(&env, operation);
+        drop(reader);
+        assert_eq!((text(&env).as_str(), run.warnings), (NEW, Vec::new()));
+        assert_eq!(fs::read_to_string(&stream).unwrap(), "a note");
+    }
+}
+
 /// An edit and a written file both take the place of a file that has more than its content.
 fn both_ways() -> [Operation; 2] {
     [retag().into_operation(), write("/media/a.mp3", NEW)]

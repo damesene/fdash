@@ -1,6 +1,7 @@
 //! Replaces a file by a new version of itself, which is complete and on the disk before it takes the name.
 
 use std::cell::Cell;
+use std::ffi::OsString;
 use std::io;
 use std::sync::Arc;
 
@@ -65,8 +66,8 @@ impl LocalVfs {
             .call(&self.disk, DiskUse::Metadata, look)
             .map_err(failed)?;
         // The new version gets the name that the file has, not another case of it that the path may have.
-        let named = target.call(&self.disk, DiskUse::Metadata, |_, _| old.name_in_folder());
-        if let Some(name) = named.map_err(failed)? {
+        let named = name_on_disk(&self.disk, &target, &old, &opened);
+        if let Some(name) = named.map_err(|error| place_error(&error, path))? {
             target.name = name;
         }
         if opened.kind != ItemKind::File {
@@ -91,13 +92,28 @@ impl LocalVfs {
     }
 }
 
+/// The name that the folder has for the file `old`, which was opened as `target`. A file that got another name
+/// meanwhile must not be replaced there, so the asked name has to stand for it still. `None`: the asked name.
+fn name_on_disk(
+    disk: &WatchedRoot,
+    target: &Located,
+    old: &HeldFile,
+    opened: &Stats,
+) -> io::Result<Option<OsString>> {
+    let found = target.call(disk, DiskUse::Metadata, |_, _| old.name_in_folder())?;
+    // Without file numbers nothing tells a renamed file from the asked one.
+    if found.is_none() || opened.inode == 0 {
+        return Ok(None);
+    }
+    if target.stats(disk)?.is_same_item(opened) {
+        return Ok(found);
+    }
+    Err(io::Error::other(Changed))
+}
+
 impl LocalReplacement {
     fn error(&self, error: &io::Error) -> DomainError {
         fs_error(error, &self.path)
-    }
-
-    fn changed(&self) -> DomainError {
-        changed_error("The file was changed meanwhile", &self.path)
     }
 
     fn old(&self) -> Result<&HeldFile, DomainError> {
@@ -151,14 +167,14 @@ impl LocalReplacement {
             })
         })
     }
+}
 
-    fn place_error(&self, error: &io::Error) -> DomainError {
-        let is_changed = matches!(error.get_ref(), Some(inner) if inner.is::<Changed>());
-        if is_changed || error.kind() == io::ErrorKind::NotFound {
-            return self.changed();
-        }
-        create_error(error, &self.path)
+fn place_error(error: &io::Error, path: &VfsPath) -> DomainError {
+    let is_changed = matches!(error.get_ref(), Some(inner) if inner.is::<Changed>());
+    if is_changed || error.kind() == io::ErrorKind::NotFound {
+        return changed_error("The file was changed meanwhile", path);
     }
+    create_error(error, path)
 }
 
 /// The old file is not what it was.
@@ -273,7 +289,7 @@ impl FileReplacement for LocalReplacement {
             }
             renamed
         })
-        .map_err(|error| self.place_error(&error))?;
+        .map_err(|error| place_error(&error, &self.path))?;
         // From here on the new version is the file: nothing may remove it.
         let Some(new) = self.new.take() else {
             return Ok(());
@@ -315,5 +331,63 @@ fn not_carried(lost: Lost) -> NotCarried {
         Lost::ExtendedAttributes => NotCarried::ExtendedAttributes,
         Lost::Streams => NotCarried::Streams,
         Lost::Attributes => NotCarried::Attributes,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use fdash_domain::{EntryName, RootId, VfsPath};
+    use fdash_os::fs::Folder;
+
+    use super::super::super::awake_disk::DiskUse;
+    use super::super::super::probes::default_capabilities;
+    use super::super::writing::Confined;
+    use super::super::{LocalVfs, LocalVfsOptions};
+    use super::{name_on_disk, place_error};
+    use crate::system::SystemClock;
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "a test prepares files")]
+    fn a_file_that_gets_another_name_is_not_replaced_there() {
+        // The asked name is free afterwards, or another file has it.
+        for is_taken in [false, true] {
+            let folder = tempfile::tempdir().unwrap();
+            let at = |name| folder.path().join(name);
+            std::fs::write(at("a.mp3"), "old").unwrap();
+            let root = VfsPath::root(RootId::parse("media").unwrap());
+            // Only Windows is asked for the name, because only there a rename over it changes its case.
+            let asked = if cfg!(windows) { "A.MP3" } else { "a.mp3" };
+            let asked = root.child(&EntryName::parse(asked).unwrap());
+            let vfs = LocalVfs::new(LocalVfsOptions {
+                root,
+                os_path: folder.path().to_owned(),
+                capabilities: default_capabilities(true),
+                expected_disk: None,
+                clock: Arc::new(SystemClock),
+                calls: Arc::default(),
+            });
+            let target = vfs.prepare(&asked, None, Confined::Folders).unwrap();
+            let held = target.call(vfs.disk(), DiskUse::Read, Folder::hold_file);
+            let held = held.unwrap();
+            let opened = held.stats().unwrap();
+            let name = || name_on_disk(vfs.disk(), &target, &held, &opened);
+            let expected = cfg!(windows).then(|| "a.mp3".into());
+            assert_eq!(name().unwrap(), expected);
+            std::fs::rename(at("a.mp3"), at("b.mp3")).unwrap();
+            if is_taken {
+                std::fs::write(at("a.mp3"), "old").unwrap();
+            }
+            if !cfg!(windows) {
+                assert_eq!(name().unwrap(), None);
+                continue;
+            }
+            let error = place_error(&name().unwrap_err(), &asked);
+            assert_eq!(
+                error.details.unwrap().get("reason"),
+                Some(&"changed".into())
+            );
+        }
     }
 }

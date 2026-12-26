@@ -438,6 +438,44 @@ fn does_not_edit_what_it_cannot_record() {
     assert_eq!(names_in(&*env.roots, "/media"), ["a.mp3", "b.mp3"]);
 }
 
+/// The file was replaced, but nobody can look at it now: the warning must not say that it was not changed.
+#[test]
+fn a_resumed_job_does_not_say_that_a_file_it_cannot_open_was_not_changed() {
+    let errors = [
+        (DomainErrorCode::IoError, "EBUSY", "another program"),
+        (DomainErrorCode::PermissionDenied, "", "does not allow it"),
+        (DomainErrorCode::NotFound, "", "not there any more"),
+    ];
+    for (code, reason, told) in errors {
+        let env = setup();
+        let lost = |_: &fdash_domain::JobStep| false;
+        let options = RunOptions {
+            on_ended: &lost,
+            ..RunOptions::default()
+        };
+        let first = run_plan(&env, vec![retag("/media/a.mp3")], options);
+        let hooked = env.hooked(move |moment| {
+            if moment.call == Call::Read && moment.when == When::Before {
+                let error = DomainError::new(code, "Refused");
+                return Err(error.with_details([("reason", reason.into())]));
+            }
+            Ok(())
+        });
+        let options = RunOptions {
+            recorded: Some(first.recorded),
+            ..RunOptions::default()
+        };
+        let run = run_plan(&hooked, vec![retag("/media/a.mp3")], options);
+        assert!(run.succeeded(), "{:?}", run.outcome);
+        assert_eq!(text(&env, "/a.mp3"), NEW);
+        assert_eq!((run.skipped(), run.warnings.len()), (1, 1));
+        let warning = run.warnings.concat();
+        assert!(warning.contains("cannot be told"), "{warning}");
+        assert!(warning.contains(told), "{warning}");
+        assert!(!warning.contains("Not changed"), "{warning}");
+    }
+}
+
 #[test]
 fn a_resumed_job_leaves_what_the_user_made_of_the_file() {
     let same_size_and_time = "NEW, music";

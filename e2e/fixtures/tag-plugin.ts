@@ -84,7 +84,12 @@ const MANIFEST = {
   activation: ["onCommand:e2e-tags.tag"],
   contributes: {
     commands: [
-      { id: "e2e-tags.tag", title: "Tag three songs", placements: ["contextMenu"], when: "targetCount > 0" },
+      {
+        id: "e2e-tags.tag",
+        title: "Tag three songs",
+        placements: ["contextMenu"],
+        when: "targetExtensions in ['.song']",
+      },
     ],
   },
 };
