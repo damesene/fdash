@@ -15,6 +15,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 ### Changed
 
 - A plugin's plan that is open for review in two windows is decided once: the other preview closes with a message, and fdash refuses to start the plan again with other choices.
+- Scrolling fast through a large folder is smoother: far fewer frames are late, on the desktop and on a phone.
 
 ### Fixed
 

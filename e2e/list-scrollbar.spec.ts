@@ -15,6 +15,7 @@ import { WindowFocus } from "./pages/window-focus.ts";
 const FILES = 3000;
 /** With the parent row. */
 const ROWS = FILES + 1;
+const nameOf = (row: number) => (row === 0 ? "Parent folder" : `file-${String(row).padStart(3, "0")}.txt`);
 
 async function openLarge(page: import("@playwright/test").Page): Promise<ListScrollbar> {
   writeManyFiles("many", FILES);
@@ -86,6 +87,21 @@ for (const { row, keys, top, wheel } of [
     await scrollbar.expectAt(top);
   });
 }
+
+test("every row says its own file, however the list is scrolled", async ({ page }) => {
+  const scrollbar = await openLarge(page);
+  const app = new FdashApp(page);
+  const list = await app.any.list();
+  await scrollbar.expectReal(ROWS);
+  for (const wheel of [200, 5000, -200, 20_000, -5000, 100, -100]) {
+    const before = await scrollbar.topRow();
+    await app.mouse.wheelOver(list, wheel);
+    await expect.poll(() => scrollbar.topRow()).not.toBe(before);
+    await scrollbar.expectReal(ROWS);
+    const names = await scrollbar.names();
+    expect([...names.values()]).toEqual([...names.keys()].map(nameOf));
+  }
+});
 
 test("the thumb follows a folder that was loaded again with other files", async ({ page }) => {
   const scrollbar = await openLarge(page);

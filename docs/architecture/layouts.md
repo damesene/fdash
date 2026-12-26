@@ -231,6 +231,8 @@ on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
 tab's list when it goes away (`ListPlacesProvider`, above the layouts, while the page lives) and brings it
 back, whichever component draws it then. A cursor that moved meanwhile comes into view.
 Its rows are formatted as they are drawn (`FileList` asks `rowAt(index)`), so a folder's size costs nothing there.
+Rows that scroll into view are drawn in the elements of rows that went away (ui-kit `row-slots.ts`): a row in view, the cursor's
+row and the row pressed last keep their own, and state inside a row carries a `key` of its file (`row-reuse.test.tsx`).
 The scrollbar stands for all rows. Browsers cannot draw an element of any height (Chromium cuts it at 2^25 pixels of the
 device, so zoom lowers the limit), so above 6 million pixels, fewer where more than five of the device make one
 (`useMostDrawn` follows zoom), `scroll-scale.ts` lets one pixel of the thumb's way stand for more of the rows. A wheel or a

@@ -345,9 +345,25 @@ A folder of 1,000 files scrolled up and down does the same (70 to 250 MB). It is
 - The browser gives it back by itself, mostly within 30 s; once 307 MB were left then. A simulated signal of critical memory pressure
   freed nothing within 5 s, so whether real pressure frees it sooner is not known.
 
-**Proposal, not built:** draw a row in the element of a row that scrolled away (a key by place instead of by file). Tried with one
-changed line, three starts of four scrolls each: the main thread works 3.4 instead of 6.2 s per scroll, and 0 to 7 instead of 40 to 97
-of about 700 frames take longer than 25 ms. The memory stays the same (peak 419 to 592 MB). So it would be done for smoothness only.
-To solve first: state a row's element keeps (renaming in place, focus, dragging, a thumbnail still loading) must not pass to another file.
+### Rows in the elements of others
+
+Since then a row that comes into view is drawn in the element of one that went away (ui-kit `row-slots.ts`). Measured
+2026-12-26 on Windows with the packaged core and app of the commit before and of this one, 100,000 files, three alternating starts
+with two scrolls each way; median and range. Fast: 500 turns of the wheel of 8,000 pixels in 8 s. Web and phone are Chromium without
+a window.
+
+| Fast scrolling | Main thread, before | After              | Frames over 25 ms, before | After       |
+| -------------- | ------------------- | ------------------ | ------------------------- | ----------- |
+| Electron, down | 5.1 s (4.7 to 5.3)  | 2.2 s (2.0 to 3.2) | 63 (48 to 80)             | 3 (0 to 14) |
+| Electron, up   | 4.2 s (2.3 to 4.6)  | 2.2 s (1.9 to 2.8) | 22 (0 to 56)              | 5 (0 to 12) |
+| Web, down      | 5.3 s (4.9 to 5.6)  | 2.1 s (1.9 to 3.0) | 101 (63 to 120)           | 1 (0 to 1)  |
+| Web, up        | 3.7 s (2.3 to 4.5)  | 2.0 s (1.9 to 2.9) | 12 (0 to 37)              | 1 (0 to 2)  |
+| Phone, down    | 6.7 s (6.4 to 7.2)  | 2.2 s (2.0 to 3.9) | 143 (140 to 165)          | 1 (0 to 1)  |
+| Phone, up      | 5.0 s (4.2 to 6.8)  | 2.1 s (1.8 to 2.9) | 42 (22 to 144)            | 2 (0 to 3)  |
+
+- **Slow scrolling gains nothing:** 300 turns of 100 pixels take 0.6 to 1.3 s before and 0.5 to 1.4 after; the medians
+  in Electron and the web are up to 0.3 s higher after, on the phone about 0.1 s lower. One of 36 slow parts after had 35 late frames, why is not known. Upwards a few rows at a time get new
+  elements anyway, because React would move all others for each one used again.
+- **Memory stays the same:** the page holds 407 to 561 MB right after a scroll before, 416 to 568 after.
 
 Open: step 5.

@@ -86,6 +86,22 @@ export class ListScrollbar {
       .toBeCloseTo(part, 4);
   }
 
+  /** The names of the drawn rows by their number in the list, from 0. */
+  async names(): Promise<ReadonlyMap<number, string>> {
+    const rows = await this.#list
+      .getByRole("option")
+      .evaluateAll((elements: Box[]) =>
+        elements.map(
+          (element) =>
+            [
+              Number(element.getAttribute("aria-posinset")) - 1,
+              element.getAttribute("aria-label") ?? "",
+            ] as const,
+        ),
+      );
+    return new Map(rows);
+  }
+
   /** How much of the list is in view, in pixels. */
   async viewHeight(): Promise<number> {
     return this.#list.evaluate((element: Box) => element.clientHeight);

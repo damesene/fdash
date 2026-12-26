@@ -8,6 +8,7 @@ import { focusIsFree } from "./focus-return.ts";
 import type { InlineNameEditorProps } from "./inline-name-editor.tsx";
 import { useKeyedFocus } from "./keyed-focus.ts";
 import { type ListPlaceOptions, useListPlace } from "./list-place.ts";
+import { useRowSlots } from "./row-slots.ts";
 import { useRowWindow } from "./row-window.ts";
 import { useDensity, useInputDensity } from "./ui-root.tsx";
 
@@ -109,7 +110,8 @@ export interface FileListProps {
  * The file list of a tab (brief 11.6, 11.7, 11.8, 11.10): a listbox whose options are the entries.
  * Focus stays on the listbox and `aria-activedescendant` names the cursor row, so the cursor works
  * with virtualised rows that come and go. Selection is `aria-selected`. Only visible rows are in
- * the DOM, so 10,000 entries scroll smoothly. Keys are handled by the app's keymap, not here.
+ * the DOM, so 10,000 entries scroll smoothly, and rows that come are drawn in the elements of rows that went
+ * away (`row-slots.ts`): what a row remembers of its file needs a `key` of the file. Keys are handled by the app's keymap, not here.
  */
 export function FileList(props: FileListProps) {
   const { count, rowAt, cursorIndex } = props;
@@ -162,6 +164,17 @@ export function FileList(props: FileListProps) {
     }
     wasEditing.current = editing;
   }, [editing]);
+
+  // The row pressed last: a click, a second one, a drag or a finger still on it belongs to its element.
+  const heldRow = useRef<string | undefined>(undefined);
+  const rows = rendered.flatMap((index) => {
+    const row = rowAt(index);
+    return row === undefined ? [] : [{ index, row }];
+  });
+  const slots = useRowSlots(
+    rows.map(({ row }) => row.id),
+    heldRow,
+  );
 
   const { onVisibleRange } = props;
   useEffect(() => {
@@ -240,12 +253,10 @@ export function FileList(props: FileListProps) {
           onPointerCancel={pointer("cancel")}
         >
           <div className={cn("relative h-(--list-height)", rowWindow.isScaled && "overflow-clip")}>
-            {rendered.map((index) => {
-              const row = rowAt(index);
-              if (row === undefined) return null;
+            {rows.map(({ index, row }) => {
               return (
                 <FileRow
-                  key={row.id}
+                  key={slots.get(row.id)}
                   id={rowId(index)}
                   row={props.drawnRow?.(row, index) ?? row}
                   index={index}
@@ -258,6 +269,7 @@ export function FileList(props: FileListProps) {
                   onOpen={props.onRowOpen}
                   onPress={(pressed) => {
                     pressedRow.current = pressed;
+                    heldRow.current = row.id;
                   }}
                 />
               );

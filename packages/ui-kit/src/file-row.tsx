@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { cursorState, type RowCursor } from "./cursor-state.ts";
 import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
@@ -200,7 +200,8 @@ function RowIcon({ row, className }: { readonly row: FileListRow; readonly class
   }
   const props = row.iconSvg === undefined ? { type: row.icon } : { type: row.icon, svg: row.iconSvg };
   const icon = <FileTypeIcon {...props} {...(className === undefined ? {} : { className })} />;
-  return row.leading === undefined ? icon : row.leading(icon, className);
+  // A list draws other rows in the same elements: what a decoration remembers is of one file.
+  return row.leading === undefined ? icon : <Fragment key={row.id}>{row.leading(icon, className)}</Fragment>;
 }
 
 function DetailsContent({
