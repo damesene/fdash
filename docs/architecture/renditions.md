@@ -68,7 +68,9 @@ Part of the [architecture overview](../architecture.md).
   content rules (priority first) and explains them.
 - **Web.** `TabList` takes the visible 50-row blocks (`useVisibleBlocks`) for plugin columns, the
   content probe (`useContentProbe`: web-core `probedFiles`, rows' probed icons, the neutral icon
-  until the answer) and the row decorators of feature modules.
+  until the answer) and the row decorators of feature modules. What they answer, and the selection, is put
+  on a row as it is drawn (`FileList` `drawnRow`), never on all rows, so an answer costs the same in a
+  folder of any size; the blocks stay the same array while the list scrolls within them.
 - **List thumbnails are the feature module `thumbnails`** (follow-up a, ADR-0031): web-core
   `modules/thumbnails` (`THUMBNAILS_MODULE` declares the setting `shown`, on by default;
   `renditionItems`, `mayHaveRendition`, `LIST_THUMBNAIL_EDGE`), apps/web `modules/thumbnails`

@@ -40,6 +40,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 ### Fixed
 
 - On a touch screen, "More actions" opens again when the bar has room for all of fdash's own actions and only actions of plugins are left for the menu.
+- Scrolling a folder with tens of thousands of pictures stays smooth while their thumbnails arrive.
 
 ## 0.10.0 - 2026-12-25
 

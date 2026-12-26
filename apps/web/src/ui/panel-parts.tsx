@@ -84,8 +84,8 @@ export function TabList(props: TabListProps) {
   const { folder, view } = props;
   const formats = useFormatters(props.formats);
   const fileTypes = useFileTypes();
-  // Formatting every row is the costly part; it does not depend on the selection, which changes
-  // with every Space or Insert. Marking selected rows afterwards is a cheap pass.
+  // Formatting every row is the costly part, done once per listing. What changes while it is shown
+  // (selection, thumbnails, plugins' answers) is put on the drawn rows alone (`drawnRow`).
   const cells = useMemo(
     () =>
       view.rows.map(
@@ -101,18 +101,16 @@ export function TabList(props: TabListProps) {
   );
   const { blocks, onVisibleRange } = useVisibleBlocks();
   const { withColumns, extraColumns } = usePluginColumnCells(view.rows, props.variant, formats, blocks);
-  const withProbedIcons = useContentProbe(view.rows, blocks);
+  const withProbedIcon = useContentProbe(view.rows, blocks);
   const { decorators, leadingOf } = useRowDecorations(view.rows, blocks);
-  const rows = useMemo(() => {
-    const shown = withProbedIcons(withColumns(cells)).map((cell, index) => {
-      const leading = leadingOf(index);
-      return leading === undefined ? cell : { ...cell, leading };
-    });
-    if (folder.selection.length === 0) return shown;
-    const selected = new Set(folder.selection.map(nameKey));
-    return shown.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
-  }, [cells, withColumns, withProbedIcons, leadingOf, folder.selection]);
-  const cursorIndex = cursorIndexOf(view.rows, folder.cursor);
+  const selected = useMemo(() => new Set(folder.selection.map(nameKey)), [folder.selection]);
+  const drawnRow = (cell: FileListRow, index: number): FileListRow => {
+    const shown = withProbedIcon(withColumns(cell, index), index);
+    const leading = leadingOf(index);
+    const decorated = leading === undefined ? shown : { ...shown, leading };
+    return selected.has(cell.id) ? { ...decorated, selected: true } : decorated;
+  };
+  const cursorIndex = useMemo(() => cursorIndexOf(view.rows, folder.cursor), [view.rows, folder.cursor]);
   const editor = useInlineEditor()(props.tabId, view.rows);
   const places = useListPlaces();
   const { viewportRef, onListElement } = props;
@@ -146,7 +144,8 @@ export function TabList(props: TabListProps) {
       {decorators}
       <FileList
         label={folder.location === null ? t("panel.roots") : t("panel.files", { folder: folderName })}
-        rows={rows}
+        rows={cells}
+        drawnRow={drawnRow}
         cursorIndex={cursorIndex}
         active={props.active}
         columns={{

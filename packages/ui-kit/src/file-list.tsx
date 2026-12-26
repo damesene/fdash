@@ -48,6 +48,11 @@ export interface FileListProps {
   /** Accessible name of the list, e.g. "Files in Movies". */
   readonly label: string;
   readonly rows: readonly FileListRow[];
+  /**
+   * What changes while the list is shown (selection, thumbnails, plugins' cells), put on a row as it is
+   * drawn. It is called for the drawn rows only, so such a change costs the same in a folder of any size.
+   */
+  readonly drawnRow?: (row: FileListRow, index: number) => FileListRow;
   /** Index of the row under the cursor; -1 when there is none. */
   readonly cursorIndex: number;
   /**
@@ -236,7 +241,7 @@ export function FileList(props: FileListProps) {
                 <FileRow
                   key={row.id}
                   id={rowId(index)}
-                  row={row}
+                  row={props.drawnRow?.(row, index) ?? row}
                   index={index}
                   top={index * rowHeight}
                   count={rows.length}
@@ -256,7 +261,7 @@ export function FileList(props: FileListProps) {
         {editor === undefined || editorRow === undefined ? null : (
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <FileRowEditor
-              row={editorRow}
+              row={props.drawnRow?.(editorRow, editor.index) ?? editorRow}
               top={editor.index * rowHeight - scrollTop}
               twoLine={twoLine}
               editor={editor}

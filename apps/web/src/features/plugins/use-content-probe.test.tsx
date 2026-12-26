@@ -106,11 +106,12 @@ describe("useContentProbe (ADR-0034)", () => {
       ],
     });
     const cells = [cell("clip.ts"), cell("a.jpg"), cell("README")];
+    const drawn = () => cells.map(hook.result.current);
     // Pending: the neutral icon, never a guess.
-    expect(hook.result.current(cells)[0]).not.toHaveProperty("iconSvg");
+    expect(drawn()[0]).not.toHaveProperty("iconSvg");
     core.release();
-    await waitFor(() => expect(hook.result.current(cells)[0]?.iconSvg).toBe(`${ICON} `));
-    const shown = hook.result.current(cells);
+    await waitFor(() => expect(drawn()[0]?.iconSvg).toBe(`${ICON} `));
+    const shown = drawn();
     // Not probed: untouched; probed without a match: the type by name (none for README here).
     expect(shown[1]).toBe(cells[1]);
     expect(shown[2]).not.toHaveProperty("iconSvg");
@@ -123,6 +124,7 @@ describe("useContentProbe (ADR-0034)", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(core.asked).toEqual([]);
     const cells = [cell("a.jpg"), cell("b.txt")];
-    expect(hook.result.current(cells)).toBe(cells);
+    expect(cells.map(hook.result.current)[0]).toBe(cells[0]);
+    expect(cells.map(hook.result.current)[1]).toBe(cells[1]);
   });
 });

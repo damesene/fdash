@@ -89,17 +89,15 @@ export function usePluginColumnCells(
 
   const format = useMemo(() => ({ number: formats.count, date: formats.date }), [formats]);
   const withColumns = useCallback(
-    (cells: readonly FileListRow[]): readonly FileListRow[] => {
-      if (columns.length === 0) return cells;
-      return cells.map((cell, index) => {
-        const row = rows[index];
-        if (row === undefined || !isEntry(row)) return { ...cell, extra: columns.map(() => "") };
-        const path = formatPathText(row.path);
-        return {
-          ...cell,
-          extra: columns.map((column) => columnCellText(column, byColumn.get(column.id)?.get(path), format)),
-        };
-      });
+    (cell: FileListRow, index: number): FileListRow => {
+      if (columns.length === 0) return cell;
+      const row = rows[index];
+      if (row === undefined || !isEntry(row)) return { ...cell, extra: columns.map(() => "") };
+      const path = formatPathText(row.path);
+      return {
+        ...cell,
+        extra: columns.map((column) => columnCellText(column, byColumn.get(column.id)?.get(path), format)),
+      };
     },
     [columns, rows, byColumn, format],
   );
