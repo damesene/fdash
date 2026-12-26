@@ -17,6 +17,7 @@ mod identity;
 mod ids;
 mod job;
 mod job_factory;
+mod job_folder;
 mod job_label;
 mod job_retry;
 mod job_state_machine;
@@ -67,12 +68,13 @@ pub use job_factory::{
     MAX_DRAFT_SOURCES, add_to_draft, consume_draft, create_draft_job, create_plan_job,
     create_plugin_task_job,
 };
+pub use job_folder::{FolderChange, JobFolder};
 pub use job_label::{
     JobLabel, JobLabelItems, MAX_LABEL_NAMES, draft_label, label_items, plan_label,
 };
 pub use job_retry::{build_retry_plan, check_retryable, mark_retried, remaining_plan};
 pub use job_state_machine::transition_job;
-pub use job_step::{JobStep, JobStepStatus, StepRef};
+pub use job_step::{JobStep, JobStepStatus, StepEnding, StepRef};
 pub use mount::{mount_chain, path_lineage};
 pub use name_filter::NameFilter;
 pub use name_rules::{

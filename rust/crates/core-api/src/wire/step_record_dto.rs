@@ -3,8 +3,8 @@
 
 use fdash_contracts as dto;
 use fdash_domain::{
-    DomainError, EditMarks, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep,
-    StepIntent, StepRef,
+    DomainError, EditMarks, FolderChange, IntendedStep, ItemMark, JobFolder, Proof,
+    RecordedOutcome, RecordedStep, StepIntent, StepRef,
 };
 
 use super::file_edit_dto::{sha256_from_text, sha256_text};
@@ -85,16 +85,49 @@ pub fn recorded_intent_from_dto(
     recorded::from_dto(intent)
 }
 
+/// What a step made, as its report and the job store hold it.
+pub fn made_to_dto(mark: &ItemMark) -> dto::WorkerStepMade {
+    made::to_dto(mark)
+}
+
+pub fn made_from_dto(mark: &dto::WorkerStepMade) -> Result<ItemMark, DomainError> {
+    made::from_dto(mark)
+}
+
+pub fn job_folder_to_dto(folder: &JobFolder) -> dto::WorkerJobFolder {
+    dto::WorkerJobFolder {
+        operation_index: count_to_dto(folder.operation_index),
+        path: to_path_dto(&folder.path),
+        made: match &folder.change {
+            FolderChange::Made(mark) => Some(made_folder::to_dto(mark)),
+            FolderChange::Removed => None,
+        },
+    }
+}
+
+pub fn job_folder_from_dto(folder: &dto::WorkerJobFolder) -> Result<JobFolder, DomainError> {
+    let made = folder
+        .made
+        .as_ref()
+        .map(made_folder::from_dto)
+        .transpose()?;
+    Ok(JobFolder {
+        operation_index: count_from_dto(folder.operation_index),
+        path: from_path_dto(&folder.path)?,
+        change: made.map_or(FolderChange::Removed, FolderChange::Made),
+    })
+}
+
 /// The codec of one of the equal mark types that the generator made.
 macro_rules! mark_codec {
     ($module:ident: $mark:ident, $kind:ident) => {
         mod $module {
             use fdash_domain as domain;
 
-            use super::super::super::values::same_values;
-            use super::super::{
+            use crate::wire::step_record_dto::{
                 DomainError, ItemMark, dto, plain_text, size_to_dto, whole, whole_size,
             };
+            use crate::wire::values::same_values;
 
             same_values!(kind_to_dto, kind_from_dto: EntryKind = $kind { File, Directory, Symlink, Other });
 
@@ -123,6 +156,9 @@ macro_rules! mark_codec {
     };
 }
 
+mark_codec!(made: WorkerStepMade, WorkerStepMadeKind);
+mark_codec!(made_folder: WorkerJobFolderMade, WorkerJobFolderMadeKind);
+
 /// The codec of one of the three equal intent types that the generator made.
 macro_rules! intent_codec {
     ($module:ident: $intent:ident, $edit:ident, $source:ident, $source_kind:ident, $old:ident, $old_kind:ident) => {
@@ -137,6 +173,7 @@ macro_rules! intent_codec {
             pub(super) fn to_dto(intent: &StepIntent) -> dto::$intent {
                 dto::$intent {
                     source: source::to_dto(&intent.source),
+                    replaced: intent.replaced,
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
                     copied: intent.copied,
@@ -158,6 +195,7 @@ macro_rules! intent_codec {
             pub(super) fn from_dto(intent: &dto::$intent) -> Result<StepIntent, DomainError> {
                 Ok(StepIntent {
                     source: source::from_dto(&intent.source)?,
+                    replaced: intent.replaced,
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
                     copied: intent.copied,
@@ -175,14 +213,15 @@ intent_codec!(recorded: WorkerRecordedStepStartedIntent, WorkerRecordedStepStart
 
 #[cfg(test)]
 mod tests {
-    use fdash_contracts::{Contract as _, WorkerIntendedStep, WorkerRecordedStep};
+    use fdash_contracts::{Contract as _, WorkerIntendedStep, WorkerJobFolder, WorkerRecordedStep};
     use fdash_json::Json;
 
     use super::{
-        intended_step_from_dto, intended_step_to_dto, recorded_step_from_dto, recorded_step_to_dto,
+        intended_step_from_dto, intended_step_to_dto, job_folder_from_dto, job_folder_to_dto,
+        recorded_step_from_dto, recorded_step_to_dto,
     };
 
-    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"copied":true,"weak":true,"edit":{"result":"b4e3d013870b53f85b4dc97f8c597729040e8b4ed7cc0f1ad35d62960570839a","old":{"kind":"file","size":4,"mtimeMs":5,"identity":"local:1:3"}}}"#;
+    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"replaced":true,"copied":true,"weak":true,"edit":{"result":"b4e3d013870b53f85b4dc97f8c597729040e8b4ed7cc0f1ad35d62960570839a","old":{"kind":"file","size":4,"mtimeMs":5,"identity":"local:1:3"}}}"#;
     const PATH: &str = r#"{"rootId":"media","segments":["a"]}"#;
 
     #[test]
@@ -192,8 +231,18 @@ mod tests {
         );
         let step = WorkerIntendedStep::parse(Json::parse(&text).unwrap()).unwrap();
         let read = intended_step_from_dto(&step).unwrap();
-        assert!(read.intent.copied && !read.intent.lookalike);
+        assert!(read.intent.copied && read.intent.replaced && !read.intent.lookalike);
         assert_eq!(intended_step_to_dto(&read), step);
+    }
+
+    #[test]
+    fn a_folder_that_was_made_or_removed_survives_the_wire() {
+        for made in ["", r#","made":{"kind":"directory","mtimeMs":5,"born":"9"}"#] {
+            let text = format!(r#"{{"operationIndex":2,"path":{PATH}{made}}}"#);
+            let folder = WorkerJobFolder::parse(Json::parse(&text).unwrap()).unwrap();
+            let read = job_folder_from_dto(&folder).unwrap();
+            assert_eq!(job_folder_to_dto(&read), folder);
+        }
     }
 
     #[test]

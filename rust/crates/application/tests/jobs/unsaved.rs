@@ -84,6 +84,7 @@ fn stores_the_steps_a_worker_is_about_to_begin_before_it_may() {
                 born: None,
                 born_uncertain: false,
             },
+            replaced: false,
             lookalike: false,
             emptied: false,
             copied: false,

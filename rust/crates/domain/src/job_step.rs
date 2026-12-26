@@ -5,6 +5,7 @@ use std::fmt;
 use crate::entry_name::EntryName;
 use crate::errors::DomainErrorCode;
 use crate::path_text::{decode_segment, encode_segment};
+use crate::step_intent::ItemMark;
 use crate::vfs_path::VfsPath;
 
 /// Stable identity of a step: operation index plus the path relative to the operation's source.
@@ -82,6 +83,18 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// How the item of a done step came to its target.
+    StepEnding {
+        /// By one rename, a folder with everything in it.
+        Renamed = "renamed",
+        /// Its content was copied; a move then removed the source.
+        Copied = "copied",
+        /// A folder: item by item, each a step of its own (its folders: `JobFolder`).
+        Walked = "walked",
+    }
+}
+
 /// One concrete unit of work (one file copied, one directory created), recorded as it completes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobStep {
@@ -93,4 +106,8 @@ pub struct JobStep {
     pub status: JobStepStatus,
     pub bytes: u64,
     pub error_code: Option<DomainErrorCode>,
+    /// Only of a done copy, move or rename, and only when it is certain.
+    pub ending: Option<StepEnding>,
+    /// What the step made, looked up right after it: of a written file and of a move that copied.
+    pub made: Option<ItemMark>,
 }

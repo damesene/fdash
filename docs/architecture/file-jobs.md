@@ -65,6 +65,12 @@ one uses its names again (`one` renamed to `three`, then `two` to `one`). A dele
 of step is recorded the same way, because it may remove that step's result; deletes before it that
 recorded nothing (a missing item) do not change that.
 
+When SQLite cannot store an intent, the step is made all the same and has no record. But when an older record of that step
+is stored, the step fails before it changes anything (`IO_ERROR`, reason `notRecorded`): the old record would stay and be
+taken for what the step did, by the next resume and by an undo. The older record is one of an earlier attempt, or in a
+first attempt too the step's own: it was stored, then the source changed before the copy opened it, and the record of the
+changed source could not be stored.
+
 A resumed job reads the recorded steps first (`remaining_of` in `resumed_step.rs`, the one place that decides what is
 left of a begun step; `ended_before` in `earlier_attempts.rs` alone accepts a step as ended):
 
@@ -297,6 +303,24 @@ A controlled restart and a shutdown (`docker stop`) ask each worker to stop firs
 (at most 2 s, then SIGKILL) and store the steps it still reports. Intents are stored
 and answered too, in the order they came with the steps before them, because the worker waits for the
 answer before it removes a source.
+
+### Kept for a later undo
+
+Undo of a finished job (ADR-0055) is not built yet, but every job already keeps what it will need. None of it changes what a
+resume, a retry or a cancel does: `recorded_steps` leaves the intent of a `done` step with a source out, as if it were gone.
+
+- **The intent of a done step** stays: the mark of the item that was moved, and `replaced` when another item was in its place (not its own
+  name in another case). A delete keeps none.
+- **`ending`**: `renamed`, `copied` or `walked` (a folder that was gone through item by item), only when it is certain.
+- **`made`**: the mark of a written file and of the copy that a move between disks made, as they are after the last change. The
+  move looks at its copy anyway; a written file costs one more look. A copy on its own has none yet.
+- **Folders** besides the steps (domain `JobFolder`): those the job made, with their mark, and those it removed because they were emptied.
+  The worker sends them (`foldersChanged`) before the steps that ended, because a job that goes on meets only
+  a step again that is not recorded. It waits for no answer, so a kill can lose the last ones.
+  A `mkdir` of a folder that exists records none; nor do uploads and the files of plugin operations.
+
+A retry gets all of it with the recorded steps. `step_records.rs` (`fdash-job-runtime`) kills jobs before and after every change, lets them go on and
+takes them back with nothing but these records.
 
 ## A skipped item stays
 

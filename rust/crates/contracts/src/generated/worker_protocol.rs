@@ -321,6 +321,7 @@ pub static WORKER_INTENDED_STEP_SCHEMA: Schema = Schema::Object { others: OtherF
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerIntendedStepIntent {
     pub source: WorkerIntendedStepIntentSource,
+    pub replaced: bool,
     pub lookalike: bool,
     pub emptied: bool,
     pub copied: bool,
@@ -330,6 +331,7 @@ pub struct WorkerIntendedStepIntent {
 
 wire_object!(WorkerIntendedStepIntent = WORKER_INTENDED_STEP_INTENT_SCHEMA, [], {
     required source "source",
+    flag replaced "replaced" (Literal::Bool(true)),
     flag lookalike "lookalike" (Literal::Bool(true)),
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
@@ -339,6 +341,7 @@ wire_object!(WorkerIntendedStepIntent = WORKER_INTENDED_STEP_INTENT_SCHEMA, [], 
 
 pub static WORKER_INTENDED_STEP_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "source", required: true, schema: &WORKER_INTENDED_STEP_INTENT_SOURCE_SCHEMA },
+    Field { name: "replaced", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "lookalike", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
@@ -437,6 +440,64 @@ WorkerIntendedStepIntentEditOldKind = WORKER_INTENDED_STEP_INTENT_EDIT_OLD_KIND_
 });
 
 pub static WORKER_INTENDED_STEP_INTENT_EDIT_OLD_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
+
+/// `WorkerJobFolderSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerJobFolder {
+    pub operation_index: u64,
+    pub path: common::VfsPathDto,
+    pub made: Option<WorkerJobFolderMade>,
+}
+
+wire_object!(WorkerJobFolder = WORKER_JOB_FOLDER_SCHEMA, [], {
+    required operation_index "operationIndex",
+    required path "path",
+    optional made "made",
+});
+
+pub static WORKER_JOB_FOLDER_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "operationIndex", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
+    Field { name: "made", required: false, schema: &WORKER_JOB_FOLDER_MADE_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerJobFolderMade {
+    pub kind: WorkerJobFolderMadeKind,
+    pub size: Option<f64>,
+    pub mtime_ms: f64,
+    pub identity: Option<WireText>,
+    pub born: Option<WireText>,
+    pub born_uncertain: bool,
+}
+
+wire_object!(WorkerJobFolderMade = WORKER_JOB_FOLDER_MADE_SCHEMA, [], {
+    required kind "kind",
+    optional size "size",
+    required mtime_ms "mtimeMs",
+    optional identity "identity",
+    optional born "born",
+    flag born_uncertain "bornUncertain" (Literal::Bool(true)),
+});
+
+pub static WORKER_JOB_FOLDER_MADE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &WORKER_JOB_FOLDER_MADE_KIND_SCHEMA },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: false, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mtimeMs", required: true, schema: &Schema::Number { whole: false, checks: &[] } },
+    Field { name: "identity", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "born", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "bornUncertain", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+] };
+
+wire_values!(
+WorkerJobFolderMadeKind = WORKER_JOB_FOLDER_MADE_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static WORKER_JOB_FOLDER_MADE_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 /// `WorkerJobSchema`.
 #[derive(Debug, Clone, PartialEq)]
@@ -947,6 +1008,7 @@ pub static WORKER_RECORDED_STEP_DONE_SCHEMA: Schema = Schema::Object { others: O
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerRecordedStepDoneIntent {
     pub source: WorkerRecordedStepDoneIntentSource,
+    pub replaced: bool,
     pub lookalike: bool,
     pub emptied: bool,
     pub copied: bool,
@@ -956,6 +1018,7 @@ pub struct WorkerRecordedStepDoneIntent {
 
 wire_object!(WorkerRecordedStepDoneIntent = WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA, [], {
     required source "source",
+    flag replaced "replaced" (Literal::Bool(true)),
     flag lookalike "lookalike" (Literal::Bool(true)),
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
@@ -965,6 +1028,7 @@ wire_object!(WorkerRecordedStepDoneIntent = WORKER_RECORDED_STEP_DONE_INTENT_SCH
 
 pub static WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "source", required: true, schema: &WORKER_RECORDED_STEP_DONE_INTENT_SOURCE_SCHEMA },
+    Field { name: "replaced", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "lookalike", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
@@ -1101,6 +1165,7 @@ pub static WORKER_RECORDED_STEP_STARTED_SCHEMA: Schema = Schema::Object { others
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerRecordedStepStartedIntent {
     pub source: WorkerRecordedStepStartedIntentSource,
+    pub replaced: bool,
     pub lookalike: bool,
     pub emptied: bool,
     pub copied: bool,
@@ -1110,6 +1175,7 @@ pub struct WorkerRecordedStepStartedIntent {
 
 wire_object!(WorkerRecordedStepStartedIntent = WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA, [], {
     required source "source",
+    flag replaced "replaced" (Literal::Bool(true)),
     flag lookalike "lookalike" (Literal::Bool(true)),
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
@@ -1119,6 +1185,7 @@ wire_object!(WorkerRecordedStepStartedIntent = WORKER_RECORDED_STEP_STARTED_INTE
 
 pub static WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "source", required: true, schema: &WORKER_RECORDED_STEP_STARTED_INTENT_SOURCE_SCHEMA },
+    Field { name: "replaced", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "lookalike", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
@@ -1278,6 +1345,8 @@ pub struct WorkerStep {
     pub status: WorkerStepStatus,
     pub bytes: f64,
     pub error_code: Option<common::ErrorCode>,
+    pub ending: Option<WorkerStepEnding>,
+    pub made: Option<WorkerStepMade>,
 }
 
 wire_object!(WorkerStep = WORKER_STEP_SCHEMA, [], {
@@ -1289,6 +1358,8 @@ wire_object!(WorkerStep = WORKER_STEP_SCHEMA, [], {
     required status "status",
     required bytes "bytes",
     optional error_code "errorCode",
+    optional ending "ending",
+    optional made "made",
 });
 
 pub static WORKER_STEP_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -1300,6 +1371,8 @@ pub static WORKER_STEP_SCHEMA: Schema = Schema::Object { others: OtherFields::Dr
     Field { name: "status", required: true, schema: &WORKER_STEP_STATUS_SCHEMA },
     Field { name: "bytes", required: true, schema: &Schema::Number { whole: false, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "errorCode", required: false, schema: &common::ERROR_CODE_SCHEMA },
+    Field { name: "ending", required: false, schema: &WORKER_STEP_ENDING_SCHEMA },
+    Field { name: "made", required: false, schema: &WORKER_STEP_MADE_SCHEMA },
 ] };
 
 wire_values!(
@@ -1311,6 +1384,53 @@ WorkerStepStatus = WORKER_STEP_STATUS_SCHEMA {
 
 pub static WORKER_STEP_STATUS_SCHEMA: Schema = Schema::Values(&[Literal::Text("done"), Literal::Text("skipped"), Literal::Text("failed")]);
 
+wire_values!(
+WorkerStepEnding = WORKER_STEP_ENDING_SCHEMA {
+    Renamed = "renamed",
+    Copied = "copied",
+    Walked = "walked",
+});
+
+pub static WORKER_STEP_ENDING_SCHEMA: Schema = Schema::Values(&[Literal::Text("renamed"), Literal::Text("copied"), Literal::Text("walked")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerStepMade {
+    pub kind: WorkerStepMadeKind,
+    pub size: Option<f64>,
+    pub mtime_ms: f64,
+    pub identity: Option<WireText>,
+    pub born: Option<WireText>,
+    pub born_uncertain: bool,
+}
+
+wire_object!(WorkerStepMade = WORKER_STEP_MADE_SCHEMA, [], {
+    required kind "kind",
+    optional size "size",
+    required mtime_ms "mtimeMs",
+    optional identity "identity",
+    optional born "born",
+    flag born_uncertain "bornUncertain" (Literal::Bool(true)),
+});
+
+pub static WORKER_STEP_MADE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "kind", required: true, schema: &WORKER_STEP_MADE_KIND_SCHEMA },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: false, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mtimeMs", required: true, schema: &Schema::Number { whole: false, checks: &[] } },
+    Field { name: "identity", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "born", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "bornUncertain", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+] };
+
+wire_values!(
+WorkerStepMadeKind = WORKER_STEP_MADE_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static WORKER_STEP_MADE_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
+
 /// `WorkerToSupervisorSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum WorkerToSupervisor {
@@ -1320,6 +1440,7 @@ pub enum WorkerToSupervisor {
     Progress(WorkerToSupervisorProgress),
     StepStarted(WorkerToSupervisorStepStarted),
     StepsDone(WorkerToSupervisorStepsDone),
+    FoldersChanged(WorkerToSupervisorFoldersChanged),
     StepsIntended(WorkerToSupervisorStepsIntended),
     Download(WorkerToSupervisorDownload),
     Question(WorkerToSupervisorQuestion),
@@ -1333,7 +1454,7 @@ pub enum WorkerToSupervisor {
     Result(WorkerToSupervisorResult),
 }
 
-wire_tagged!(WorkerToSupervisor = WORKER_TO_SUPERVISOR_SCHEMA, "type", [Ready: WorkerToSupervisorReady, NextRecordedSteps: WorkerToSupervisorNextRecordedSteps], [Heartbeat: [Literal::Text("heartbeat")], Progress: [Literal::Text("progress")], StepStarted: [Literal::Text("stepStarted")], StepsDone: [Literal::Text("stepsDone")], StepsIntended: [Literal::Text("stepsIntended")], Download: [Literal::Text("download")], Question: [Literal::Text("question")], TextProgress: [Literal::Text("textProgress")], TextSteps: [Literal::Text("textSteps")], TextPlace: [Literal::Text("textPlace")], TextMatches: [Literal::Text("textMatches")], TextParts: [Literal::Text("textParts")], Log: [Literal::Text("log")], StoreRequest: [Literal::Text("storeRequest")], Result: [Literal::Text("result")]]);
+wire_tagged!(WorkerToSupervisor = WORKER_TO_SUPERVISOR_SCHEMA, "type", [Ready: WorkerToSupervisorReady, NextRecordedSteps: WorkerToSupervisorNextRecordedSteps], [Heartbeat: [Literal::Text("heartbeat")], Progress: [Literal::Text("progress")], StepStarted: [Literal::Text("stepStarted")], StepsDone: [Literal::Text("stepsDone")], FoldersChanged: [Literal::Text("foldersChanged")], StepsIntended: [Literal::Text("stepsIntended")], Download: [Literal::Text("download")], Question: [Literal::Text("question")], TextProgress: [Literal::Text("textProgress")], TextSteps: [Literal::Text("textSteps")], TextPlace: [Literal::Text("textPlace")], TextMatches: [Literal::Text("textMatches")], TextParts: [Literal::Text("textParts")], Log: [Literal::Text("log")], StoreRequest: [Literal::Text("storeRequest")], Result: [Literal::Text("result")]]);
 
 pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("ready")], schema: &WORKER_TO_SUPERVISOR_READY_SCHEMA },
@@ -1342,6 +1463,7 @@ pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", o
     TaggedOption { values: &[Literal::Text("progress")], schema: &WORKER_TO_SUPERVISOR_PROGRESS_SCHEMA },
     TaggedOption { values: &[Literal::Text("stepStarted")], schema: &WORKER_TO_SUPERVISOR_STEP_STARTED_SCHEMA },
     TaggedOption { values: &[Literal::Text("stepsDone")], schema: &WORKER_TO_SUPERVISOR_STEPS_DONE_SCHEMA },
+    TaggedOption { values: &[Literal::Text("foldersChanged")], schema: &WORKER_TO_SUPERVISOR_FOLDERS_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("stepsIntended")], schema: &WORKER_TO_SUPERVISOR_STEPS_INTENDED_SCHEMA },
     TaggedOption { values: &[Literal::Text("download")], schema: &WORKER_TO_SUPERVISOR_DOWNLOAD_SCHEMA },
     TaggedOption { values: &[Literal::Text("question")], schema: &WORKER_TO_SUPERVISOR_QUESTION_SCHEMA },
@@ -1434,6 +1556,20 @@ wire_object!(WorkerToSupervisorStepsDone = WORKER_TO_SUPERVISOR_STEPS_DONE_SCHEM
 pub static WORKER_TO_SUPERVISOR_STEPS_DONE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("stepsDone")]) },
     Field { name: "steps", required: true, schema: &Schema::List { item: &WORKER_STEP_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerToSupervisorFoldersChanged {
+    pub folders: Vec<WorkerJobFolder>,
+}
+
+wire_object!(WorkerToSupervisorFoldersChanged = WORKER_TO_SUPERVISOR_FOLDERS_CHANGED_SCHEMA, ["type" = Literal::Text("foldersChanged")], {
+    required folders "folders",
+});
+
+pub static WORKER_TO_SUPERVISOR_FOLDERS_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("foldersChanged")]) },
+    Field { name: "folders", required: true, schema: &Schema::List { item: &WORKER_JOB_FOLDER_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

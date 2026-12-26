@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use fdash_application::Question;
@@ -15,9 +16,9 @@ use fdash_application::testing::{
 };
 use fdash_application::use_cases::{UseCaseDeps, UseCases};
 use fdash_domain::{
-    ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, IntendedStep, Job, JobId,
-    JobProgress, JobStatus, JobStep, NewJob, Operation, Plan, StepRef, UserId, UserIdentity,
-    VfsPath, create_plan_job,
+    ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, IntendedStep, Job, JobFolder,
+    JobId, JobProgress, JobStatus, JobStep, NewJob, Operation, Plan, StepIntent, StepRef, UserId,
+    UserIdentity, VfsPath, create_plan_job,
 };
 use fdash_job_runtime::executor::{
     ConflictAnswer, ExecutionInput, ExecutionOutcome, ExecutionReporter, RecordedSteps,
@@ -63,6 +64,12 @@ struct Worker {
     /// The change right before which the user cancels.
     cancel_at: Option<usize>,
     cancel: CancelSource,
+    /// Reports of folders together with steps so far, and the one that the server ends in the middle of.
+    reports: usize,
+    cut_at: Option<usize>,
+    /// Requests to store what steps are about to do so far, and the one that is refused.
+    requests: usize,
+    refused_at: Option<usize>,
 }
 
 fn watch(worker: &Mutex<Worker>, moment: Moment<'_>) {
@@ -169,12 +176,38 @@ impl KillableJob {
         kill: Option<Kill>,
         cancel_at: Option<usize>,
     ) -> Option<ExecutionOutcome> {
-        self.attempt += 1;
-        *self.worker.lock().unwrap() = Worker {
+        self.run_as(Worker {
             kill,
             cancel_at,
             ..Worker::default()
-        };
+        })
+    }
+
+    /// [`KillableJob::run`] with a server that ends between the two messages of the `cut_at`-th report (from 1) that
+    /// has folders and steps; its worker ends with it.
+    pub(crate) fn run_cut(&mut self, cut_at: usize) -> Option<ExecutionOutcome> {
+        self.run_as(Worker {
+            cut_at: Some(cut_at),
+            ..Worker::default()
+        })
+    }
+
+    /// [`KillableJob::run`] with a server that cannot store the `refused_at`-th request (from 1).
+    pub(crate) fn run_refused(&mut self, refused_at: usize) -> Option<ExecutionOutcome> {
+        self.run_as(Worker {
+            refused_at: Some(refused_at),
+            ..Worker::default()
+        })
+    }
+
+    /// Whether the store takes what the workers are about to do.
+    pub(crate) fn store_intents(&self, stores: bool) {
+        self.jobs.refuses_intents.store(!stores, Ordering::SeqCst);
+    }
+
+    fn run_as(&mut self, worker: Worker) -> Option<ExecutionOutcome> {
+        self.attempt += 1;
+        *self.worker.lock().unwrap() = worker;
         let partials = Mutex::default();
         let ran = catch_unwind(AssertUnwindSafe(|| self.execute(&partials)));
         self.remove_partials(&partials.into_inner().unwrap());
@@ -192,6 +225,7 @@ impl KillableJob {
             job: self,
             cancel: &cancel,
             unconfirmed: Mutex::default(),
+            folders: Mutex::default(),
             partials,
         };
         let outcome = execute_plan(&ExecutionInput {
@@ -210,6 +244,20 @@ impl KillableJob {
         // A worker that ends by itself still tells everything.
         reporter.arrive();
         outcome
+    }
+
+    /// Every ended step, with what it was about to do.
+    pub(crate) fn ended_steps(&self) -> Vec<(JobStep, Option<StepIntent>)> {
+        self.jobs.ended_steps_of(&self.id)
+    }
+
+    /// Steps that no worker reported as ended.
+    pub(crate) fn begun_steps(&self) -> Vec<IntendedStep> {
+        self.jobs.intents_of(&self.id)
+    }
+
+    pub(crate) fn folders(&self) -> Vec<JobFolder> {
+        self.jobs.folders_of(&self.id)
     }
 
     fn recorded(&self) -> RecordedSteps {
@@ -281,6 +329,7 @@ struct Reporter<'a> {
     job: &'a KillableJob,
     cancel: &'a CancelSource,
     unconfirmed: Mutex<Vec<JobStep>>,
+    folders: Mutex<Vec<JobFolder>>,
     /// Temporary files the worker announced.
     partials: &'a Mutex<Vec<VfsPath>>,
 }
@@ -289,10 +338,27 @@ impl Reporter<'_> {
     /// What the worker sent so far reaches the store.
     fn arrive(&self) {
         let steps = std::mem::take(&mut *self.unconfirmed.lock().unwrap());
+        let folders = std::mem::take(&mut *self.folders.lock().unwrap());
         let KillableJob {
             runtime, jobs, id, ..
         } = self.job;
+        runtime.block_on(jobs.save_folders(id, &folders)).unwrap();
+        if !folders.is_empty() && !steps.is_empty() && self.is_cut() {
+            resume_unwind(Box::new(Killed));
+        }
         runtime.block_on(jobs.save_steps(id, &steps)).unwrap();
+    }
+
+    fn is_cut(&self) -> bool {
+        let mut worker = self.job.worker.lock().unwrap();
+        worker.reports += 1;
+        worker.cut_at == Some(worker.reports)
+    }
+
+    fn is_refused(&self) -> bool {
+        let mut worker = self.job.worker.lock().unwrap();
+        worker.requests += 1;
+        worker.refused_at == Some(worker.requests)
     }
 }
 
@@ -307,16 +373,22 @@ impl ExecutionReporter for Reporter<'_> {
         self.unconfirmed.lock().unwrap().push(step.clone());
     }
 
+    fn folder_changed(&self, folder: &JobFolder) {
+        self.folders.lock().unwrap().push(folder.clone());
+    }
+
     fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) -> bool {
         if when_cancelled == WhenCancelled::GiveUp && self.cancel.signal().is_cancelled() {
             return false;
         }
         self.arrive();
+        if self.is_refused() {
+            return false;
+        }
         let KillableJob {
             runtime, jobs, id, ..
         } = self.job;
-        runtime.block_on(jobs.save_intents(id, steps)).unwrap();
-        true
+        runtime.block_on(jobs.save_intents(id, steps)).is_ok()
     }
 
     fn ask(&self, _: Question) -> Option<ConflictAnswer> {

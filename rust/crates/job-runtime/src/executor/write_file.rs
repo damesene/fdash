@@ -4,8 +4,8 @@ use fdash_application::ports::{
     BytesReader, FileReplacement, NewTime, RenameOptions, WriteOptions,
 };
 use fdash_domain::{
-    DomainError, DomainErrorCode, Entry, EntryKind, FileContent, IntendedStep, StepIntent, StepRef,
-    VfsPath,
+    DomainError, DomainErrorCode, Entry, EntryKind, FileContent, IntendedStep, ItemMark,
+    StepIntent, StepRef, VfsPath,
 };
 
 use super::conflict_resolver::{Decision, Taking};
@@ -46,7 +46,8 @@ impl ExecutionState<'_> {
         {
             let started = self.start_step(index, &step_ref, Some(path), None);
             self.progress.add_bytes(bytes);
-            self.finish_step(&started, StepPaths::only_target(target), bytes);
+            let paths = StepPaths::only_target(target).made(Some(&written));
+            self.finish_step(&started, paths, bytes);
             return Ok(());
         }
         // The time is set on the file too, so a resumed job recognises it.
@@ -88,7 +89,10 @@ impl ExecutionState<'_> {
             self.fail_step(&started, paths, &error);
             return Err(error);
         }
-        self.finish_step(&started, paths, bytes);
+        // Another file that got the name in this moment is not what the step made.
+        let made = self.stat(target).ok();
+        let made = made.filter(|made| ItemMark::of(&file).looks_like(made));
+        self.finish_step(&started, paths.made(made.as_ref()), bytes);
         Ok(())
     }
 

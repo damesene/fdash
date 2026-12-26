@@ -9,9 +9,10 @@ use fdash_application::ports::{
 };
 use fdash_application::testing::{InMemoryVfs, test_path};
 use fdash_domain::{
-    ConflictPolicy, DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobLabel, JobStatus,
-    JobStep, JobStepStatus, NewJob, Operation, Plan, PlanId, PlanOrigin, PluginOperation,
-    RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, UserIdentity, create_plan_job,
+    ConflictPolicy, DomainError, DomainErrorCode, FolderChange, IntendedStep, Job, JobFolder,
+    JobId, JobLabel, JobStatus, JobStep, JobStepStatus, NewJob, Operation, Plan, PlanId,
+    PlanOrigin, PluginOperation, RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef,
+    UserIdentity, create_plan_job,
 };
 use fdash_json::Json;
 use futures_util::FutureExt as _;
@@ -153,6 +154,8 @@ fn ended(index: usize, status: JobStepStatus) -> JobStep {
         status,
         bytes: 1,
         error_code: None,
+        ending: None,
+        made: None,
     }
 }
 
@@ -198,8 +201,36 @@ fn does_not_check_operations_that_finished_and_gives_the_retry_their_steps() {
     let steps = failed.steps_of(&retried.id);
     assert_eq!(steps, failed.steps_of(&failed.job.id));
     assert_eq!(steps.len(), 1);
+    assert!(retried.keeps_marks);
     assert_eq!(retried.label, failed.job.label);
     assert!(matches!(&retried.label, JobLabel::Move { items, .. } if items.count == 2));
+}
+
+/// What an undo of the retry will need of the run before (ADR-0055).
+#[test]
+fn gives_the_retry_the_marks_and_folders_of_the_run_and_what_it_undoes() {
+    let mut failed = failed(vec![move_a(), move_b()], ConflictPolicy::Overwrite);
+    failed.job.undoes = Some(job_id("job-0"));
+    failed.job.keeps_marks = false;
+    let jobs = &failed.test.core.jobs;
+    failed.test.run(jobs.save(&failed.job)).unwrap();
+    failed.begin(&[failed.intended(0, A, BACKUP_A)]);
+    failed.end(&[ended(0, JobStepStatus::Done)]);
+    let folder = JobFolder {
+        operation_index: 0,
+        path: test_path("/media/old"),
+        change: FolderChange::Removed,
+    };
+    let saved = jobs.save_folders(&failed.job.id, std::slice::from_ref(&folder));
+    failed.test.run(saved).unwrap();
+    failed.remove(A);
+    let retried = failed.retry().unwrap();
+    assert_eq!(retried.undoes, failed.job.undoes);
+    assert!(!retried.keeps_marks, "some of its steps have no marks");
+    let steps = jobs.ended_steps_of(&retried.id);
+    assert_eq!(steps, jobs.ended_steps_of(&failed.job.id));
+    assert!(steps[0].1.is_some());
+    assert_eq!(jobs.folders_of(&retried.id), [folder]);
 }
 
 #[test]

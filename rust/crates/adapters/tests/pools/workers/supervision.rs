@@ -12,8 +12,8 @@ use fdash_application::testing::{Recording, recorded_steps_of, test_path};
 use fdash_application::{Answer, JobAnswer};
 use fdash_contracts::{MAX_LINK_MESSAGE_BYTES, RECORDED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION};
 use fdash_domain::{
-    ConflictResolution, DomainError, DomainErrorCode, FileContent, JobResult, Operation, Plan,
-    StepRef,
+    ConflictResolution, DomainError, DomainErrorCode, FileContent, FolderChange, JobResult,
+    Operation, Plan, StepRef,
 };
 use fdash_json::Json;
 
@@ -534,6 +534,26 @@ async fn a_log_line_is_handed_on_with_its_fields() {
     let line = lines.take().pop().expect("a line");
     assert_eq!(line.entry.message.to_string_lossy(), "careful");
     assert_eq!(Json::Object(line.fields).to_text(), r#"{"n":1}"#);
+}
+
+/// What a later undo needs of folders (ADR-0055).
+#[tokio::test(start_paused = true)]
+async fn the_folders_a_job_made_and_removed_are_reported() {
+    let setup = Setup::new();
+    let mut worker = setup.start();
+    worker.process.say(concat!(
+        r#"{"type":"foldersChanged","folders":[{"operationIndex":0,"path":{"rootId":"media","segments":["new"]},"#,
+        r#""made":{"kind":"directory","mtimeMs":5,"identity":"local:1:2"}},"#,
+        r#"{"operationIndex":1,"path":{"rootId":"media","segments":["old"]}}]}"#
+    ));
+    let events = worker.events().await;
+    let Some(WorkerEvent::FoldersChanged(folders)) = events.last() else {
+        panic!("{events:?}");
+    };
+    let made = matches!(&folders[0].change, FolderChange::Made(mark) if mark.mtime_ms == 5);
+    assert!(made, "{folders:?}");
+    assert_eq!(folders[1].operation_index, 1);
+    assert_eq!(folders[1].change, FolderChange::Removed);
 }
 
 #[tokio::test(start_paused = true)]

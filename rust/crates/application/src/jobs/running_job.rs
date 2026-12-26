@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{DomainError, IntendedStep, Job, JobId, JobStatus, JobStep, VfsPath};
+use fdash_domain::{DomainError, IntendedStep, Job, JobFolder, JobId, JobStatus, JobStep, VfsPath};
 use futures_util::FutureExt as _;
 use futures_util::future::BoxFuture;
 
@@ -82,6 +82,7 @@ impl Coordination {
             }
             WorkerEvent::StepStarted { .. } => {}
             WorkerEvent::StepsDone(steps) => self.record_steps(id, &steps).await,
+            WorkerEvent::FoldersChanged(folders) => self.record_folders(id, &folders).await,
             WorkerEvent::StepsIntended { batch, steps } => {
                 if let Some(worker) = self.worker_of(id) {
                     self.record_intents(id, &*worker, batch, &steps).await;
@@ -169,9 +170,16 @@ impl Coordination {
         }
     }
 
+    pub(super) async fn record_folders(&self, id: &JobId, folders: &[JobFolder]) {
+        if let Err(error) = self.deps.jobs.save_folders(id, folders).await {
+            self.log_lost("Cannot record the folders of a job", id, &error);
+        }
+    }
+
     /// Stores steps the worker is about to begin and tells it whether they are. The job goes on also when
-    /// they cannot be stored: they only matter to a later resume, which then fails instead of guessing. An edit
-    /// is not made without its record.
+    /// they cannot be stored: they only matter to a later resume, which then fails instead of guessing. The worker
+    /// does not make an edit without its record, nor a step of which an older one is stored: of an earlier attempt, or
+    /// of the same one before the source changed.
     pub(super) async fn record_intents(
         &self,
         id: &JobId,

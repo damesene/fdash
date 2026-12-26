@@ -6,28 +6,28 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use fdash_application::plugins::ReportTable;
 use fdash_application::ports::{
-    EndedPageTask, FinishedJobFilter, JobListFilter, JobLogEntry, JobRepository, LeftFiles,
-    LogLevel, Logger, RecordedStepPage, RecordedStepPageRequest,
+    EndedPageTask, FinishedJobFilter, JobListFilter, JobLogEntry, JobRepository, LeftFiles, Logger,
+    RecordedStepPage, RecordedStepPageRequest,
 };
-use fdash_domain::{DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStep};
-use fdash_json::WireText;
+use fdash_domain::{
+    DomainError, DomainErrorCode, IntendedStep, Job, JobFolder, JobId, JobStep, StepIntent,
+};
 use rusqlite::{OptionalExtension as _, Transaction, params};
 
-use super::copied_steps::copy_steps_part;
+use super::copied_steps::copy_recorded;
 use super::database::{SqliteDatabase, SqliteError};
 use super::job_list::{UnknownJob, ended_page_tasks, list_finished_jobs, list_jobs, prune_jobs};
-use super::job_row::{find_job, integer, named, save_job};
+use super::job_logs::{append_logs, read_logs};
+use super::job_row::{find_job, integer, save_job};
 use super::left_files::{
     clear_unsearched, forget_left_files, mark_unsearched, read_left_files, read_unsearched,
     save_left_files,
 };
 use super::migrations::recorded_step;
 use super::report_codec::{report_from_column, report_to_column};
-use super::saved_steps::{save_intents, save_steps};
-use super::step_row::{recorded_step_from_row, step_from_row};
-
-/// Log lines kept per job; older lines are dropped.
-pub const MAX_LOG_LINES_PER_JOB: usize = 1000;
+use super::saved_steps::{save_folders, save_intents, save_steps};
+use super::step_row::{RECORDED_COLUMNS, recorded_step_from_row};
+use super::undo_records::{read_ended_steps, read_folders};
 
 /// Jobs, their steps and logs in SQLite (brief 10.3). JSON columns are versioned formats
 /// (ADR-0018): a job whose plan, draft or task cannot be decoded is still listed, marked
@@ -74,32 +74,37 @@ impl SqliteJobRepository {
 
     /// Ended steps of a job in order (for the job details view and tests).
     pub async fn steps(&self, job_id: &JobId) -> Result<Vec<JobStep>, DomainError> {
+        let steps = self.ended_steps(job_id).await?;
+        Ok(steps.into_iter().map(|(step, _)| step).collect())
+    }
+
+    /// [`SqliteJobRepository::steps`], each with what it was about to do, where that is kept.
+    pub async fn ended_steps(
+        &self,
+        job_id: &JobId,
+    ) -> Result<Vec<(JobStep, Option<StepIntent>)>, DomainError> {
         let id = job_id.clone();
-        let read = self.database.run(move |connection| {
-            let mut select = connection.prepare_cached(
-                "SELECT * FROM job_steps WHERE job_id = ?1 AND status <> 'started' ORDER BY seq",
-            )?;
-            select.query_map([id.as_str()], step_from_row)?.collect()
-        });
+        let read = self
+            .database
+            .run(move |connection| read_ended_steps(connection, &id));
+        read.await.map_err(unusable)
+    }
+
+    /// The folders a job made or removed, by operation and path.
+    pub async fn folders(&self, job_id: &JobId) -> Result<Vec<JobFolder>, DomainError> {
+        let id = job_id.clone();
+        let read = self
+            .database
+            .run(move |connection| read_folders(connection, &id));
         read.await.map_err(unusable)
     }
 
     /// Log lines of a job, oldest first.
     pub async fn logs(&self, job_id: &JobId) -> Result<Vec<JobLogEntry>, DomainError> {
         let id = job_id.clone();
-        let read = self.database.run(move |connection| {
-            let mut select = connection.prepare_cached(
-                "SELECT ts, level, message FROM job_logs WHERE job_id = ?1 ORDER BY ts, rowid",
-            )?;
-            let entries = select.query_map([id.as_str()], |row| {
-                Ok(JobLogEntry {
-                    ts: row.get("ts")?,
-                    level: named(row, "level", LogLevel::from_text)?,
-                    message: WireText::from(row.get::<_, String>("message")?),
-                })
-            })?;
-            entries.collect()
-        });
+        let read = self
+            .database
+            .run(move |connection| read_logs(connection, &id));
         read.await.map_err(unusable)
     }
 }
@@ -157,6 +162,14 @@ impl JobRepository for SqliteJobRepository {
         save.await.map_err(unusable)
     }
 
+    async fn save_folders(&self, job_id: &JobId, folders: &[JobFolder]) -> Result<(), DomainError> {
+        let (job_id, folders) = (job_id.clone(), folders.to_vec());
+        let save = self
+            .database
+            .transaction(move |transaction| save_folders(transaction, &job_id, &folders));
+        save.await.map_err(unusable)
+    }
+
     async fn save_intents(
         &self,
         job_id: &JobId,
@@ -191,7 +204,7 @@ impl JobRepository for SqliteJobRepository {
                 ""
             };
             let mut select = connection.prepare_cached(&format!(
-                "SELECT ref, status, target, intent_json FROM job_steps
+                "SELECT {RECORDED_COLUMNS} FROM job_steps
                  WHERE job_id = ?1 AND {} AND ref > ?2 {whole} ORDER BY ref LIMIT ?3",
                 recorded_step!()
             ))?;
@@ -211,15 +224,8 @@ impl JobRepository for SqliteJobRepository {
 
     /// Each part is one transaction of a few dozen milliseconds; other requests run between them.
     async fn copy_recorded_steps(&self, from: &JobId, to: &JobId) -> Result<(), DomainError> {
-        let mut after = Some(String::new());
-        while let Some(start) = after {
-            let (from, to) = (from.clone(), to.clone());
-            let copy = self
-                .database
-                .transaction(move |transaction| copy_steps_part(transaction, &from, &to, &start));
-            after = copy.await.map_err(unusable)?;
-        }
-        Ok(())
+        let copy = copy_recorded(&self.database, from, to);
+        copy.await.map_err(unusable)
     }
 
     async fn append_logs(
@@ -228,25 +234,10 @@ impl JobRepository for SqliteJobRepository {
         entries: &[JobLogEntry],
     ) -> Result<(), DomainError> {
         let (job_id, entries) = (job_id.clone(), entries.to_vec());
-        let append = self.database.transaction(move |transaction| {
-            let mut insert = transaction.prepare_cached(
-                "INSERT INTO job_logs (job_id, ts, level, message) VALUES (?1, ?2, ?3, ?4)",
-            )?;
-            for entry in &entries {
-                insert.execute(params![
-                    job_id.as_str(),
-                    entry.ts,
-                    entry.level.as_str(),
-                    entry.message.to_string_lossy(),
-                ])?;
-            }
-            transaction.execute(
-                "DELETE FROM job_logs WHERE job_id = ?1 AND rowid NOT IN
-                   (SELECT rowid FROM job_logs WHERE job_id = ?1 ORDER BY ts DESC, rowid DESC LIMIT ?2)",
-                params![job_id.as_str(), integer(MAX_LOG_LINES_PER_JOB as u64)],
-            )
-        });
-        append.await.map(drop).map_err(unusable)
+        let append = self
+            .database
+            .transaction(move |transaction| append_logs(transaction, &job_id, &entries));
+        append.await.map_err(unusable)
     }
 
     async fn save_report(&self, job_id: &JobId, report: &ReportTable) -> Result<(), DomainError> {

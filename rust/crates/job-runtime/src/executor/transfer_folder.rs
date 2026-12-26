@@ -2,7 +2,7 @@
 
 use std::slice;
 
-use fdash_domain::{DomainError, DomainErrorCode, Entry, VfsPath};
+use fdash_domain::{DomainError, DomainErrorCode, Entry, StepEnding, VfsPath};
 
 use super::conflict_resolver::{Decision, Destination};
 use super::execution_state::StepPaths;
@@ -74,6 +74,9 @@ impl Transfer<'_, '_> {
                 let _removed = self.state.provider(&target)?.remove(&target, false);
             }
             return Err(error);
+        }
+        if existing.is_none() {
+            self.state.folder_made(self.index, &target);
         }
         self.transfer_contents(item, entry, &target)
     }
@@ -155,6 +158,7 @@ impl Transfer<'_, '_> {
             self.state
                 .provider(&entry.path)?
                 .remove(&entry.path, false)?;
+            self.state.folder_removed(self.index, &entry.path);
         }
         self.end_whole(item, target);
         Ok(())
@@ -167,7 +171,7 @@ impl Transfer<'_, '_> {
             let started = self
                 .state
                 .start_step(self.index, &item.step_ref, from, None);
-            let paths = StepPaths::between(&item.from, target);
+            let paths = StepPaths::between(&item.from, target).ending(StepEnding::Walked);
             self.state.record_done(&started, paths, 0);
         }
     }
@@ -187,6 +191,7 @@ impl Transfer<'_, '_> {
         let paths = StepPaths::between(&item.from, to);
         match rename_to(self.state, &item.from, to, false) {
             Ok(()) => {
+                let paths = paths.ending(StepEnding::Renamed);
                 self.state.finish_step(&started, paths, 0);
                 Ok(true)
             }

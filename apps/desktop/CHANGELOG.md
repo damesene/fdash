@@ -7,6 +7,14 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 ## Unreleased
 
+### Added
+
+- The app has fdash 0.11.0 inside. What is new in it is in [the changelog of fdash](https://github.com/fdash-app/fdash/blob/main/CHANGELOG.md).
+
+### Changed
+
+- **Going back to 0.2 needs a step by hand:** 0.2 does not start any more once this version has run, because this version upgrades the job database (`fdash.db`) at its first start and, when you change a setting, the settings (`users/<user>/settings.json`). Back up the folder `core` in the app's data folder before you update; to go back, stop fdash and restore that backup.
+
 ## 0.2.0 - 2026-12-25
 
 ### Added

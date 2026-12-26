@@ -90,7 +90,7 @@ pub(super) fn run_action(
             }
             Err(error) => Err(error),
         },
-        StepAction::Finish(_) => {
+        StepAction::Finish { .. } => {
             let partial = partial.ok_or_else(|| invalid_target(&target.to))?;
             state.refuse_copy_that_is_its_source(&step.source.path, target, partial)?;
             state.progress.add_bytes(step.source.size.unwrap_or(0));

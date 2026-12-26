@@ -1,11 +1,12 @@
 //! Recorded steps of the stored jobs in memory, and pages of them.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, IntendedStep, JobStep, RecordedOutcome, RecordedStep, StepIntent, StepRef,
-    ended_outcome,
+    DomainError, IntendedStep, JobFolder, JobStep, JobStepStatus, RecordedOutcome, RecordedStep,
+    StepIntent, StepRef, ended_outcome,
 };
 
 use crate::ports::{RecordedStepPage, RecordedStepPageRequest, RecordedStepSource};
@@ -67,5 +68,31 @@ impl RecordedStepSource for DoneSteps {
         request: RecordedStepPageRequest,
     ) -> Result<RecordedStepPage, DomainError> {
         Ok(page_of(self.0.clone(), &request))
+    }
+}
+
+pub(super) fn end_steps(known: &mut BTreeMap<StepRef, Step>, ended: &[JobStep]) {
+    for step in ended {
+        let intent = match known.get(&step.step_ref) {
+            Some(Step::Begun(begun)) => Some(begun.intent.clone()),
+            Some(Step::Ended(_, intent)) => intent.clone(),
+            None => None,
+        };
+        // A failed step stays as it was begun.
+        if step.status == JobStepStatus::Failed && intent.is_some() {
+            continue;
+        }
+        let step_ref = step.step_ref.clone();
+        known.insert(step_ref, Step::Ended(step.clone(), intent));
+    }
+}
+
+/// A folder that is recorded again takes the place of its record.
+pub(super) fn change_folders(known: &mut Vec<JobFolder>, changed: &[JobFolder]) {
+    for folder in changed {
+        known.retain(|known| {
+            (known.operation_index, &known.path) != (folder.operation_index, &folder.path)
+        });
+        known.push(folder.clone());
     }
 }

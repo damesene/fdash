@@ -19,6 +19,7 @@ mod plugin_indexes;
 mod plugin_settings;
 mod plugin_state;
 mod timing;
+mod undo_records;
 mod user_data;
 mod user_settings;
 

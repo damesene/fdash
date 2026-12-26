@@ -9,6 +9,7 @@ use fdash_domain::{DomainError, JobProgress, JobResult, JobStep, StepRef};
 
 use super::numbers::{count_from_dto, count_to_dto, size_to_dto, whole_size};
 use super::path_dto::{from_path_dto, from_segment_dto, plain_text, to_path_dto, to_segment_dto};
+use super::step_record_dto::{made_from_dto, made_to_dto};
 use super::values::{error_code_from_dto, error_code_to_dto, same_values};
 
 pub fn progress_to_dto(progress: &JobProgress) -> dto::JobProgressDto {
@@ -129,6 +130,8 @@ pub fn step_to_dto(step: &JobStep) -> dto::WorkerStep {
         status: step_status_to_dto(step.status),
         bytes: size_to_dto(step.bytes),
         error_code: step.error_code.map(error_code_to_dto),
+        ending: step.ending.map(step_ending_to_dto),
+        made: step.made.as_ref().map(made_to_dto),
     }
 }
 
@@ -142,6 +145,8 @@ pub fn step_from_dto(step: &dto::WorkerStep) -> Result<JobStep, DomainError> {
         status: step_status_from_dto(step.status),
         bytes: whole_size(step.bytes),
         error_code: step.error_code.map(error_code_from_dto),
+        ending: step.ending.map(step_ending_from_dto),
+        made: step.made.as_ref().map(made_from_dto).transpose()?,
     })
 }
 
@@ -194,20 +199,23 @@ mod values {
     same_values!(pub(super) step_status_to_dto, step_status_from_dto: JobStepStatus = WorkerStepStatus {
         Done, Skipped, Failed,
     });
+    same_values!(pub(super) step_ending_to_dto, step_ending_from_dto: StepEnding = WorkerStepEnding {
+        Renamed, Copied, Walked
+    });
     same_values!(pub(super) problem_to_dto, problem_from_dto: NameProblem = InvalidNameQuestionProblem {
         NotUtf8, ReservedCharacter, ReservedName, TrailingDotOrSpace, TooLong,
     });
 }
 use values::{
-    phase_from_dto, phase_to_dto, problem_from_dto, problem_to_dto, step_status_from_dto,
-    step_status_to_dto,
+    phase_from_dto, phase_to_dto, problem_from_dto, problem_to_dto, step_ending_from_dto,
+    step_ending_to_dto, step_status_from_dto, step_status_to_dto,
 };
 
 #[cfg(test)]
 mod tests {
     use fdash_contracts::{Contract as _, ErrorBody, JobProgressDto, JobQuestionDto, Wire as _};
     use fdash_contracts::{JobResult as JobResultDto, WorkerStep};
-    use fdash_domain::DomainErrorCode;
+    use fdash_domain::{DomainErrorCode, StepEnding};
     use fdash_json::Json;
 
     use super::{
@@ -251,6 +259,12 @@ mod tests {
         let step = WorkerStep::parse(json(text)).unwrap();
         let read = step_from_dto(&step).unwrap();
         assert_eq!(read.error_code, Some(DomainErrorCode::NoSpace));
+        assert_eq!(step_to_dto(&read), step);
+        let text = r#"{"seq":4,"operationIndex":1,"ref":"1:b","status":"done","bytes":7,"ending":"copied","made":{"kind":"file","size":7,"mtimeMs":5,"identity":"local:1:3","born":"9"}}"#;
+        let step = WorkerStep::parse(json(text)).unwrap();
+        let read = step_from_dto(&step).unwrap();
+        assert_eq!(read.ending, Some(StepEnding::Copied));
+        assert!(read.made.is_some());
         assert_eq!(step_to_dto(&read), step);
     }
 

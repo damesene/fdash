@@ -247,7 +247,8 @@ and tasks, a download format, renditions, worker threads, a movie organizer) tha
 `shipped` runs the core from an application folder with only its bundles, as in a release, so a plugin's process may
 read no more than there; `prepare` changes a copy of the plugins or adds files before the core starts. `harness/requests.ts` sends requests as
 the web app does, or exactly as given where `fetch` would change them; `harness/events.ts` is a client of the
-event stream that checks every message against the contract; `harness/plugins.ts` runs plugin commands.
+event stream that checks every message against the contract; `harness/undo-records.ts` reads what a job keeps for a later undo from the
+database, the one exception to "only over HTTP and WebSocket", until a route shows it; `harness/plugins.ts` runs plugin commands.
 `harness/operations.ts` starts a job with any operations: the plugin `plans` asks for a plan in a form and
 proposes it, because the routes of the core make only one kind of plan each.
 
@@ -312,6 +313,8 @@ resumed or retried. They need a second executable, so CI runs them in a job of t
   retry with `ask` or `rename` ends like an undisturbed run: no second number, no second question.
 - `killed-edits.conformance.ts` kills the worker of two edits of files (ADR-0049) at every single file call, and its server at every
   fifth. Each file is then the whole old or the whole new one, and the job goes on to the end without a warning.
+- `killed-undo-records.conformance.ts` kills moves on one disk and between two, resumes or retries them, and expects a record of every
+  file for a later undo (ADR-0055).
 - `random-kills.conformance.ts` draws jobs (copy or move, policy, devices, files that are there already) and kills
   them up to three times at random file calls. Whatever happened, no original is lost or overwritten against
   the policy and no partial file stays. The name of each case has the seed: `FDASH_TEST_SEED=<seed>` repeats a run,

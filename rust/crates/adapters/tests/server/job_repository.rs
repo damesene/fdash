@@ -36,6 +36,8 @@ fn step(seq: u64, file: &str, status: JobStepStatus) -> JobStep {
         status,
         bytes: 10,
         error_code: None,
+        ending: None,
+        made: None,
     }
 }
 
@@ -55,6 +57,7 @@ fn intended(index: usize) -> IntendedStep {
                 born: None,
                 born_uncertain: false,
             },
+            replaced: false,
             lookalike: false,
             emptied: false,
             copied: false,
@@ -471,6 +474,7 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             target: target.clone(),
             intent: StepIntent {
                 source: source.clone(),
+                replaced: false,
                 lookalike: true,
                 emptied: false,
                 copied: true,
@@ -533,11 +537,11 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             status: JobStepStatus::Failed,
             bytes: 0,
             error_code: Some(DomainErrorCode::PermissionDenied),
+            ending: None,
+            made: None,
         };
-        db.jobs
-            .save_steps(&job, slice::from_ref(&failed))
-            .await
-            .unwrap();
+        let ended = slice::from_ref(&failed);
+        db.jobs.save_steps(&job, ended).await.unwrap();
         assert_eq!(recorded().await, begun);
         assert_eq!(db.jobs.steps(&job).await.unwrap(), slice::from_ref(&failed));
 
@@ -547,17 +551,15 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             error_code: None,
             ..failed
         };
-        db.jobs
-            .save_steps(&job, slice::from_ref(&done))
-            .await
-            .unwrap();
+        let ended = slice::from_ref(&done);
+        db.jobs.save_steps(&job, ended).await.unwrap();
         assert!(recorded().await.is_done());
         assert_eq!(db.jobs.steps(&job).await.unwrap(), [done]);
     });
 }
 
 #[test]
-fn a_done_step_keeps_what_it_was_about_to_do_only_when_it_had_no_source() {
+fn a_resume_reads_what_a_done_step_was_about_to_do_only_when_it_had_no_source() {
     run(async {
         let db = JobDatabase::new();
         let job = id("j1");

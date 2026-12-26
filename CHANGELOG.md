@@ -35,7 +35,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - The page "File types" lists the viewers you chose with "Always use", so you can choose another one or none.
 - The image viewer has one setting "Image size" instead of one for small and one for large screens. If you changed either of them, choose the size again; the old values are not taken over. "Auto" limits the size on a phone only, no longer in a small panel on a computer.
 - A plugin's settings changed in one window or on one device now reach its open pages everywhere at once.
-- **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
+- **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start any more once this version has run, because this version upgrades the job database (`fdash.db`) at its first start and, when you change a setting, the settings (`users/<user>/settings.json`). Back up `/config` before you update; to go back, stop fdash and restore that backup.
 
 ### Fixed
 

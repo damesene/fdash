@@ -1,7 +1,8 @@
 //! What is left of a step that an earlier attempt began and did not report.
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, Entry, EntryKind, FolderAtSource, StepIntent, StepRef, VfsPath,
+    DomainError, DomainErrorCode, Entry, EntryKind, FolderAtSource, StepEnding, StepIntent,
+    StepRef, VfsPath,
 };
 
 use super::conflict_resolver::Taking;
@@ -11,8 +12,8 @@ use super::execution_state::ExecutionState;
 /// What is left of a step an earlier attempt began and did not report.
 #[derive(Debug, Clone)]
 pub(super) enum Remaining {
-    /// The item is at the target, nothing is left.
-    Done,
+    /// The item is at the target, nothing is left. How it came there, where that is certain.
+    Done(Option<StepEnding>),
     /// Nothing is to be made of what has the source's name now, also when nothing shows that the step
     /// had begun: it is not part of the step (a log file began anew) or cannot be told from an item that
     /// is not.
@@ -25,6 +26,27 @@ pub(super) enum Remaining {
     Into(VfsPath),
     /// Nothing proves that the step happened, so it is decided and done afresh.
     Again,
+}
+
+impl Remaining {
+    pub(super) fn ending(&self) -> Option<StepEnding> {
+        match self {
+            Self::Done(ending) => *ending,
+            _ => None,
+        }
+    }
+}
+
+/// How the item of a step that has landed came to the target, where `found` is now. A file that only looks like
+/// the source may have been renamed all the same (a rename on FAT changes the file number).
+fn ending_of(intent: &StepIntent, found: &Entry) -> Option<StepEnding> {
+    if intent.emptied {
+        Some(StepEnding::Walked)
+    } else if intent.was_renamed(found, None) {
+        Some(StepEnding::Renamed)
+    } else {
+        intent.copied.then_some(StepEnding::Copied)
+    }
 }
 
 /// Compares what the attempt recorded before the step (`StepIntent`) with what is there now. A
@@ -50,7 +72,10 @@ pub(super) fn remaining_of(
     let has_landed = intent.has_landed(found.as_ref(), source.as_ref().ok());
     let source = match source {
         Ok(source) => source,
-        Err(_) if has_landed => return Ok(Remaining::Done),
+        Err(_) if has_landed => {
+            let ending = found.and_then(|found| ending_of(intent, &found));
+            return Ok(Remaining::Done(ending));
+        }
         Err(error) => return Err(error.clone()),
     };
     let Some(found) = found else {
@@ -58,7 +83,7 @@ pub(super) fn remaining_of(
     };
     // The source's name holds another item by now, which a later step may have put there.
     if intent.was_renamed(&found, Some(source)) {
-        return Ok(Remaining::Done);
+        return Ok(Remaining::Done(Some(StepEnding::Renamed)));
     }
     // Not every target keeps the time of a file, so a copy that was made may not look like one.
     let is_unchanged = intent.source.is_unchanged(source);
@@ -113,7 +138,7 @@ fn remaining_of_folder(
     found: &Entry,
 ) -> Remaining {
     match intent.folder_at_source(source, found) {
-        FolderAtSource::Other => Remaining::Done,
+        FolderAtSource::Other => Remaining::Done(Some(StepEnding::Renamed)),
         FolderAtSource::Unsure if !state.has_steps_below(step_ref) => Remaining::Other,
         FolderAtSource::Recorded | FolderAtSource::Unsure => Remaining::Into(found.path.clone()),
     }

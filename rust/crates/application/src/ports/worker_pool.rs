@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, DownloadRun, IntendedStep, Job, JobId, JobProgress, JobResult, JobStep,
+    DomainError, DownloadRun, IntendedStep, Job, JobFolder, JobId, JobProgress, JobResult, JobStep,
     ProviderId, RootId, StepRef, UserIdentity, VfsPath, text_enum,
 };
 use fdash_json::JsonObject;
@@ -44,6 +44,8 @@ pub enum WorkerEvent {
         current: Option<VfsPath>,
     },
     StepsDone(Vec<JobStep>),
+    /// Folders the job made or removed besides its steps.
+    FoldersChanged(Vec<JobFolder>),
     /// Steps the worker is about to begin. It waits for `WorkerHandle::intents_recorded` with `batch`
     /// before it changes anything.
     StepsIntended {
