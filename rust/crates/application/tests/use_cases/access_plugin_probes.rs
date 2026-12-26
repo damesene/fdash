@@ -53,11 +53,17 @@ probe!(DownloadPlugin, |it, owner| {
     Seen::of(it.execute(owner, "fdash", "tidy", "1.0.0").await)
 });
 probe!(InvokePluginCommand, |it, owner| {
-    Seen::of(it.execute(owner, PLUGIN, COMMAND, command_context()).await)
+    Seen::of(
+        it.execute(&owner.into(), PLUGIN, COMMAND, command_context())
+            .await,
+    )
 });
 probe!(StartPluginTask, |it, owner| {
     let task = "scan".to_owned();
-    Seen::of(it.execute(owner, PLUGIN, task, Json::Null, None).await)
+    Seen::of(
+        it.execute(&owner.into(), PLUGIN, task, Json::Null, None)
+            .await,
+    )
 });
 probe!(UsePluginData, |it, owner| {
     let key = "a".into();
@@ -66,11 +72,11 @@ probe!(UsePluginData, |it, owner| {
 });
 probe!(ComputePluginColumn, |it, owner| {
     let paths = [test_path(FILE)];
-    Seen::of(it.execute(owner, PLUGIN, COLUMN, &paths).await)
+    Seen::of(it.execute(&owner.into(), PLUGIN, COLUMN, &paths).await)
 });
 probe!(SubmitPluginForm, |it, owner| {
     let values = Json::Object(JsonObject::default());
-    Seen::of(it.execute(owner, PLUGIN, FORM, &values).await)
+    Seen::of(it.execute(&owner.into(), PLUGIN, FORM, &values).await)
 });
 probe!(CancelPluginForm, |it, owner| Seen::of(
     it.execute(owner, PLUGIN, FORM).await

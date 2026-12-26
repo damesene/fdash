@@ -9,7 +9,7 @@ use fdash_application::plugins::{
 };
 use fdash_application::ports::{PluginKvScope, PluginKvStore as _, PluginSettingsRepository};
 use fdash_application::testing::{InMemoryPluginKvStore, InMemoryPluginSettingsRepository, run};
-use fdash_domain::{DomainError, DomainErrorCode, PluginId, UserId, UserIdentity};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode, PluginId, UserId, UserIdentity};
 use fdash_json::Json;
 
 struct Setup {
@@ -41,7 +41,11 @@ impl Setup {
 
 fn caller(plugin_id: &str, user_id: UserId) -> PluginStoreCaller {
     let plugin_id = PluginId::parse(plugin_id).unwrap();
-    PluginStoreCaller { plugin_id, user_id }
+    PluginStoreCaller {
+        plugin_id,
+        user_id,
+        device: None,
+    }
 }
 
 fn owner() -> PluginStoreCaller {
@@ -157,4 +161,25 @@ fn gives_plugin_code_its_settings() {
     };
     run(setup.settings.save("checksum", stored, 0)).unwrap();
     assert_eq!(settings(), r#"{"algorithm":"sha256"}"#);
+}
+
+#[test]
+fn gives_plugin_code_the_settings_of_the_device_it_is_called_from() {
+    let setup = Setup::new();
+    let phone = [("limit", Json::from(2))].into_iter().collect();
+    let stored = SettingsDocument {
+        values: [("algorithm", "sha256".into()), ("limit", 1.into())]
+            .into_iter()
+            .collect(),
+        sets: [(DeviceKind::Phone.as_str(), phone)].into_iter().collect(),
+    };
+    run(setup.settings.save("checksum", stored, 0)).unwrap();
+    let on = |device| {
+        let caller = PluginStoreCaller { device, ..owner() };
+        let answer = setup.ask(&caller, PluginStoreRequest::SettingsGet);
+        answer.unwrap().unwrap().to_text()
+    };
+    assert_eq!(on(None), r#"{"algorithm":"sha256","limit":1}"#);
+    let phone = on(Some(DeviceKind::Phone));
+    assert_eq!(phone, r#"{"algorithm":"sha256","limit":2}"#);
 }

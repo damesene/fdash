@@ -66,9 +66,10 @@ pub(super) async fn update(api: &Context, mut input: Input) -> Handled {
 pub(super) async fn submit_form(api: &Context, mut input: Input) -> Handled {
     let values = input.body::<PluginFormAnswerDto>()?.values.to_json();
     let PluginFormParams { id, form_id } = input.params()?;
+    let caller = input.plugin_caller()?;
     let forms = &api.use_cases.submit_plugin_form;
     let form_id = name(&form_id);
-    let outcome = forms.execute(input.caller()?, &id, &form_id, &values);
+    let outcome = forms.execute(&caller, &id, &form_id, &values);
     Ok(Reply::new(command_result_to_dto(outcome.await?)))
 }
 
@@ -82,9 +83,10 @@ pub(super) async fn cancel_form(api: &Context, mut input: Input) -> Handled {
 pub(super) async fn compute_column(api: &Context, mut input: Input) -> Handled {
     let paths = paths_from_dto(&input.body::<PluginColumnRequest>()?.paths)?;
     let PluginColumnParams { id, column_id } = input.params()?;
+    let caller = input.plugin_caller()?;
     let columns = &api.use_cases.compute_plugin_column;
     let column_id = name(&column_id);
-    let values = columns.execute(input.caller()?, &id, &column_id, &paths);
+    let values = columns.execute(&caller, &id, &column_id, &paths);
     let values = values.await?.into_iter().map(|value| match value {
         PluginColumnValue::Text(text) => Some(PluginColumnResponseValuesItem::Text(text)),
         PluginColumnValue::Number(number) => Some(PluginColumnResponseValuesItem::Number(number)),

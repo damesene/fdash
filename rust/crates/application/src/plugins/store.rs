@@ -47,7 +47,7 @@ impl PluginStoreAccess for PluginStore {
         match request {
             PluginStoreRequest::SettingsGet => {
                 let settings = self.settings.get(plugin_id).await?;
-                Ok(Some(Json::Object(settings.value.on_device(None))))
+                Ok(Some(Json::Object(settings.value.on_device(caller.device))))
             }
             PluginStoreRequest::KvGet { scope: of, key } => {
                 check_key(&key)?;

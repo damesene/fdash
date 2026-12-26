@@ -29,7 +29,9 @@ Part of the [architecture overview](../architecture.md).
   `UpdatePluginSettings` (`GET`/`PATCH /plugins/:id/settings`, API 5.1.0): the manifest's form
   schema is checked by the domain (`plugin_form.rs`), a change is partial and based on a revision
   (ADR-0019), and `secret` fields are answered only as set or not. `?set=phone` changes what differs on a
-  phone, never a secret. `ListPluginSettings` answers all at once and leaves out what cannot be read. The web app draws the form with
+  phone, never a secret; `settings.get` answers the values of the device the user called from
+  (`PluginCaller`, from `x-fdash-device`): remembered with the call in `PluginProcess`, stored with the task of a job
+  (`JobTask.device`), part of the key of cached column values. Renditions and mounts use Everywhere. `ListPluginSettings` answers all at once and leaves out what cannot be read. The web app draws the form with
   the ui-kit `FormFields` from web-core's `formFields`/`formAnswer`. Every host
   capability is one the core offers; a context that cannot serve an import answers
   `unsupported`.

@@ -1,18 +1,18 @@
 //! Personal settings to and from the API.
 
-use fdash_application::{Revisioned, SettingsChange, SettingsDocument, SettingsSet};
+use fdash_application::{Revisioned, SettingsChange, SettingsDocument};
 use fdash_contracts::{
     MODULE_SETTINGS, ReadError, SettingsSetQuery, UserSettingsPatch, UserSettingsResponse,
     UserSettingsResponseSets, Wire,
 };
-use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode};
 use fdash_json::{Json, JsonObject, WireText};
 
 use crate::wire::{default_settings, from_path_dto, settings_fields, settings_of};
 
 /// The set a request names; Everywhere without one.
-pub(crate) fn settings_set(query: &SettingsSetQuery) -> Option<SettingsSet> {
-    query.set.then_some(SettingsSet::Phone)
+pub(crate) fn settings_set(query: &SettingsSetQuery) -> Option<DeviceKind> {
+    query.set.then_some(DeviceKind::Phone)
 }
 
 /// Personal settings as `GET` and `PATCH /me/settings` answer them (brief 13): every setting has a value for
@@ -21,7 +21,7 @@ pub(crate) fn to_settings_response(
     settings: Revisioned<SettingsDocument>,
 ) -> Result<UserSettingsResponse, DomainError> {
     let Revisioned { revision, value } = settings;
-    let phone = value.set(SettingsSet::Phone).cloned().unwrap_or_default();
+    let phone = value.set(DeviceKind::Phone).cloned().unwrap_or_default();
     let everywhere = default_settings().into_iter().chain(usable(value.values));
     let sets = UserSettingsResponseSets {
         phone: read(usable(phone).collect())?,
@@ -61,7 +61,7 @@ fn read<T: Wire>(fields: JsonObject) -> Result<T, DomainError> {
 
 /// The change a `PATCH /me/settings` body asks for; `null` puts a setting back.
 pub(crate) fn to_settings_change(
-    set: Option<SettingsSet>,
+    set: Option<DeviceKind>,
     body: &UserSettingsPatch,
 ) -> Result<SettingsChange, DomainError> {
     if let Some(Some(home)) = &body.home_folder {
@@ -99,9 +99,9 @@ fn refused(message: &str) -> DomainError {
 
 #[cfg(test)]
 mod tests {
-    use fdash_application::{Revisioned, SettingsChange, SettingsDocument, SettingsSet};
+    use fdash_application::{Revisioned, SettingsChange, SettingsDocument};
     use fdash_contracts::{Contract as _, UserSettingsPatch, Wire as _};
-    use fdash_domain::DomainError;
+    use fdash_domain::{DeviceKind, DomainError};
     use fdash_json::{Json, JsonObject};
 
     use super::{to_settings_change, to_settings_response};
@@ -155,7 +155,7 @@ mod tests {
             revision: 3,
             value: SettingsDocument {
                 values: object(values),
-                sets: [(SettingsSet::Phone.as_str(), object(phone))]
+                sets: [(DeviceKind::Phone.as_str(), object(phone))]
                     .into_iter()
                     .collect(),
             },

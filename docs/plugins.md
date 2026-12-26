@@ -250,7 +250,9 @@ the form from the schema, checks every change against it (`PATCH /plugins/:id/se
 revision) and stores the values in `<config>/plugin-data/<id>/settings.json`. A `secret` string
 (an API key) is write-only: the browser only learns whether one is stored, and the settings page
 can replace or remove it. The plugin reads its stored values, secrets included, with
-`ctx.settings()`; a field never saved is absent, so the plugin applies its own default.
+`ctx.settings()`; a field never saved is absent, so the plugin applies its own default. The user may choose other values
+for the phone, except of secrets, and each call gets those of the device it comes from (a task those of the device that
+started it). So read them in every call and never keep them from one call for the next.
 
 A page reads its plugin's settings with `page.settings()` (capability `frame.settings` in
 `capabilities.uses`): the values of the fields that are not secret, as the settings page shows them

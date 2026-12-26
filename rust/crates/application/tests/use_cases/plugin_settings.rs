@@ -4,10 +4,10 @@ use fdash_application::plugins::PluginManifestInfo;
 use fdash_application::ports::PluginSettingsRepository as _;
 use fdash_application::testing::test_manifest;
 use fdash_application::use_cases::PluginSettingsView;
-use fdash_application::{SettingsChange, SettingsDocument, SettingsSet};
+use fdash_application::{SettingsChange, SettingsDocument};
 use fdash_domain::{
-    DomainError, DomainErrorCode, FormFieldKind, FormSchema, FormValue, FormValues, NumberField,
-    TextField,
+    DeviceKind, DomainError, DomainErrorCode, FormFieldKind, FormSchema, FormValue, FormValues,
+    NumberField, TextField,
 };
 use fdash_json::{Json, JsonObject, Record};
 
@@ -67,7 +67,7 @@ impl PluginCore {
 
     fn change(
         &self,
-        device: Option<SettingsSet>,
+        device: Option<DeviceKind>,
         set: &[(&str, Json)],
         clear: &[&str],
         base_revision: u64,
@@ -169,7 +169,7 @@ fn leaves_out_stored_values_that_no_longer_fit_the_schema() {
         .collect();
     let stored = SettingsDocument {
         values: old.clone(),
-        sets: [(SettingsSet::Phone.as_str(), old)].into_iter().collect(),
+        sets: [(DeviceKind::Phone.as_str(), old)].into_iter().collect(),
     };
     let repository = &test.core.plugin_settings;
     test.run(repository.save("movies", stored, 0)).unwrap();
@@ -194,7 +194,7 @@ fn has_no_settings_to_read_of_a_plugin_without_them() {
 #[test]
 fn a_phone_has_only_what_differs_there() {
     let test = setup();
-    let phone = Some(SettingsSet::Phone);
+    let phone = Some(DeviceKind::Phone);
     test.update(&[("retries", 2.into())], &[], 0).unwrap();
     // The number of Everywhere and the default of the text say the same as the phone.
     let same = [
@@ -217,7 +217,7 @@ fn a_phone_has_only_what_differs_there() {
 #[test]
 fn a_phone_has_no_secret_of_its_own_and_only_values_the_schema_allows() {
     let test = setup();
-    let phone = Some(SettingsSet::Phone);
+    let phone = Some(DeviceKind::Phone);
     let message = "A secret is the same for every device";
     let secret = test.change(phone, &[("apiKey", "s3cret".into())], &[], 0);
     assert_eq!(problems(secret), Some(problem("apiKey", message)));

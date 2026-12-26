@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use fdash_domain::{DomainError, UserIdentity, text_enum};
+use fdash_domain::{DomainError, text_enum};
 use fdash_json::{JsonObject, WireText};
 
 use super::{GuestExport, LogLevel, PluginGuestAnswer, PluginGuestCall};
-use crate::plugins::PluginRuntime;
+use crate::plugins::{PluginCaller, PluginRuntime};
 
 text_enum! {
     /// Why a plugin host process ended.
@@ -48,7 +48,7 @@ pub struct PluginHostCall {
     pub plugin_id: String,
     pub call: PluginGuestCall,
     /// Who the call acts for (ADR-0020); always the owner in v1.
-    pub caller: UserIdentity,
+    pub caller: PluginCaller,
     pub timeout: Duration,
 }
 
@@ -138,13 +138,13 @@ impl dyn PluginHostPool {
         &self,
         plugin_id: &str,
         export: E,
-        caller: UserIdentity,
+        caller: impl Into<PluginCaller>,
         timeout: Duration,
     ) -> Result<E::Answer, DomainError> {
         let request = PluginHostCall {
             plugin_id: plugin_id.to_owned(),
             call: export.into(),
-            caller,
+            caller: caller.into(),
             timeout,
         };
         E::answer(plugin_id, self.call_export(request).await?)

@@ -37,4 +37,4 @@ pub use restart::{
     RestartControl, RestartJobs, RestartMode, RestartState, RestartView, RunningJobsListener,
 };
 pub use restart_coordinator::{PendingChanges, RestartCoordinator, RestartCoordinatorDeps};
-pub use settings::{Revisioned, SettingsChange, SettingsDocument, SettingsSet};
+pub use settings::{Revisioned, SettingsChange, SettingsDocument};

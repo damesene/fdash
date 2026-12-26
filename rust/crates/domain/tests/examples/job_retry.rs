@@ -51,6 +51,7 @@ fn accepts_only_a_failed_plan_job() {
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
         is_quiet: false,
+        device: None,
     };
     let label = JobLabel::Plugin {
         plugin_id: "x".to_owned(),

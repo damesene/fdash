@@ -1,8 +1,8 @@
 //! Changes of personal settings and their events.
 
 use fdash_application::testing::{FixedAccessPolicy, TestCore};
-use fdash_application::{CoreEvent, SettingsChange, SettingsSet};
-use fdash_domain::{DomainErrorCode, UserIdentity};
+use fdash_application::{CoreEvent, SettingsChange};
+use fdash_domain::{DeviceKind, DomainErrorCode, UserIdentity};
 use fdash_json::Json;
 
 use super::plugin_core::code;
@@ -40,7 +40,7 @@ fn a_set_keeps_what_differs_from_everywhere_and_from_the_defaults() {
         let updated = use_cases.update_settings.execute(&owner, change, base);
         core.run(updated).unwrap().value
     };
-    let phone = Some(SettingsSet::Phone);
+    let phone = Some(DeviceKind::Phone);
     let text = |values: Option<&fdash_json::JsonObject>| {
         values.map(|values| Json::Object(values.clone()).to_text())
     };
@@ -48,9 +48,9 @@ fn a_set_keeps_what_differs_from_everywhere_and_from_the_defaults() {
     let fields = r#"{"theme":"system","keymap":{"a":["F1"],"b":["F2"]}}"#;
     let settings = update(phone, fields, 1);
     let keys = r#"{"keymap":{"b":["F2"]}}"#.to_owned();
-    assert_eq!(text(settings.set(SettingsSet::Phone)), Some(keys));
+    assert_eq!(text(settings.set(DeviceKind::Phone)), Some(keys));
     let values = r#"{"keymap":{"a":["F1"]}}"#.to_owned();
     assert_eq!(text(Some(&settings.values)), Some(values));
     let settings = update(phone, r#"{"keymap":null}"#, 2);
-    assert_eq!(settings.set(SettingsSet::Phone), None);
+    assert_eq!(settings.set(DeviceKind::Phone), None);
 }

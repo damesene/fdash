@@ -100,6 +100,7 @@ pub(crate) fn task(plugin_id: &str) -> Job {
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
         is_quiet: false,
+        device: None,
     };
     let label = JobLabel::Plugin {
         plugin_id: plugin_id.to_owned(),

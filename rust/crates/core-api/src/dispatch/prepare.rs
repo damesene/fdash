@@ -2,9 +2,12 @@
 
 use std::mem;
 
+use fdash_application::plugins::PluginCaller;
 use fdash_application::ports::{IdentityProvider, RequestMeta};
-use fdash_contracts::{Issue, ReadError, RevisionRule, Route, Schema, Wire};
-use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
+use fdash_contracts::{
+    DEVICE_KIND_HEADER, DEVICE_KIND_SCHEMA, Issue, ReadError, RevisionRule, Route, Schema, Wire,
+};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode, UserIdentity};
 use fdash_json::{Json, JsonObject};
 
 /// The revision a change is based on (D2, ADR-0019; `If-Match` over HTTP).
@@ -26,6 +29,8 @@ pub struct ApiRequest {
     pub base_revision: Option<BaseRevision>,
     /// Client-chosen key that makes a mutating request idempotent (B3, ADR-0017; `Idempotency-Key`).
     pub idempotency_key: Option<String>,
+    /// The kind of device it comes from (ADR-0053; `x-fdash-device`), as sent.
+    pub device: Option<String>,
 }
 
 /// A request checked against its route contract, with the caller resolved. The parts are read as their
@@ -40,6 +45,8 @@ pub(crate) struct Input {
     pub(crate) base_revision: Option<u64>,
     /// As sent; checked where the route uses it.
     pub(crate) idempotency_key: Option<String>,
+    /// Not part of the fingerprint: it says which settings fit, not what is asked.
+    device: Option<DeviceKind>,
 }
 
 impl Input {
@@ -48,6 +55,13 @@ impl Input {
         self.caller
             .as_ref()
             .ok_or_else(|| internal("the route has no caller"))
+    }
+
+    /// The caller of a plugin, with the kind of device whose settings hold.
+    pub(crate) fn plugin_caller(&self) -> Result<PluginCaller, DomainError> {
+        let device = self.device;
+        let caller = self.caller()?.into();
+        Ok(PluginCaller { device, ..caller })
     }
 
     /// The revision of a route that requires one.
@@ -94,7 +108,7 @@ fn invalid(message: &str) -> DomainError {
 }
 
 /// Checks a request against its route contract and resolves the caller, in the order every transport
-/// shares: identity, revision, params, query, body.
+/// shares: identity, revision, params, query, body, device.
 pub(crate) async fn prepare(
     identity: &dyn IdentityProvider,
     route: &Route,
@@ -113,7 +127,21 @@ pub(crate) async fn prepare(
         query: check_part(route.query, request.query, "query")?,
         body: check_part(route.body, request.body, "body")?,
         idempotency_key: request.idempotency_key,
+        device: read_device(request.device)?,
     })
+}
+
+/// One that this fdash has no set for gets the settings of Everywhere.
+fn read_device(given: Option<String>) -> Result<Option<DeviceKind>, DomainError> {
+    let Some(given) = given else {
+        return Ok(None);
+    };
+    let device = DeviceKind::from_text(&given);
+    if DEVICE_KIND_SCHEMA.check(Some(&given.into())).is_empty() {
+        return Ok(device);
+    }
+    let message = format!("{DEVICE_KIND_HEADER} must be a short name, such as \"phone\"");
+    Err(invalid(&message))
 }
 
 fn read_revision(

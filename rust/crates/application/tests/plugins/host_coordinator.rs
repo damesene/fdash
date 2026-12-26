@@ -70,7 +70,7 @@ fn activates_a_plugin_on_its_first_call() {
         panic!("the first call activates");
     };
     assert_eq!(activate.event, "onCommand:echo.ping");
-    assert_eq!(calls[1].caller, UserIdentity::owner());
+    assert_eq!(calls[1].caller, (&UserIdentity::owner()).into());
     assert_eq!(calls[1].timeout, Duration::from_secs(5));
     assert!(hosts.coordinator.is_active("echo"));
 }
@@ -231,7 +231,7 @@ fn start_call(hosts: &Hosts) -> Outcome {
     let place = Arc::clone(&outcome);
     let coordinator = hosts.coordinator.clone();
     let call = async move {
-        let owner = UserIdentity::owner();
+        let owner = (&UserIdentity::owner()).into();
         let answer = coordinator.call_export("echo", ping().into(), &owner).await;
         *place.lock().unwrap() = Some(answer.map(drop));
     };
@@ -315,7 +315,7 @@ fn gives_a_render_and_an_opening_their_own_longer_timeouts() {
         source_name,
         source_size: 1,
     };
-    let owner = UserIdentity::owner();
+    let owner = (&UserIdentity::owner()).into();
     let mut timeouts = Vec::new();
     for call in [render.into(), open.into()] {
         // The fake has no picture; only the request matters.

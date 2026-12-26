@@ -4,7 +4,8 @@
 use fdash_contracts::{Contract, JobProgressDto, Schema, VFS_PATH_SCHEMA};
 use fdash_core_api::wire::{progress_from_dto, progress_to_dto};
 use fdash_domain::{
-    DomainError, DomainErrorCode, JobPhase, JobProgress, JobReport, JobResult, JobTask, PlanId,
+    DeviceKind, DomainError, DomainErrorCode, JobPhase, JobProgress, JobReport, JobResult, JobTask,
+    PlanId,
 };
 use fdash_json::{Json, JsonObject, WireText};
 
@@ -109,6 +110,8 @@ stored_object! {
         required plugin_version "pluginVersion": String = &TEXT,
         // Added within version 2: absent is no.
         optional quiet "quiet": bool = &Schema::Bool,
+        // As quiet; one this fdash does not know has the settings of Everywhere.
+        optional device "device": String = &TEXT,
     }
 }
 
@@ -130,6 +133,7 @@ pub(super) fn task_to_column(task: &JobTask) -> String {
         input: task.input.clone(),
         plugin_version: task.plugin_version.clone(),
         quiet: task.is_quiet.then_some(true),
+        device: task.device.map(|device| device.as_str().to_owned()),
     })
 }
 
@@ -141,6 +145,7 @@ pub(super) fn task_from_column(text: &str) -> Result<JobTask, String> {
         input: stored.input,
         plugin_version: stored.plugin_version,
         is_quiet: stored.quiet.unwrap_or(false),
+        device: stored.device.as_deref().and_then(DeviceKind::from_text),
     })
 }
 

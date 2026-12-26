@@ -1,13 +1,14 @@
 //! Shows and changes the settings of a plugin; a secret is only told to be set.
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, FormCheck, FormSchema, FormValue, FormValues, UserIdentity,
+    DeviceKind, DomainError, DomainErrorCode, FormCheck, FormSchema, FormValue, FormValues,
+    UserIdentity,
 };
 use fdash_json::{Json, JsonObject, Record, WireText};
 
 use super::UseCaseDeps;
 use crate::ports::AccessAction;
-use crate::{CoreEvent, Revisioned, SettingsChange, SettingsDocument, SettingsSet};
+use crate::{CoreEvent, Revisioned, SettingsChange, SettingsDocument};
 
 /// A plugin's settings as the browser may see them (brief 8.8): the schema, the stored values of the
 /// fields that are not secret (defaults are the client's to show), and for each secret field only
@@ -154,7 +155,7 @@ fn masked(
     schema: FormSchema,
     stored: Revisioned<SettingsDocument>,
 ) -> PluginSettingsView {
-    let phone = stored.value.set(SettingsSet::Phone).cloned();
+    let phone = stored.value.set(DeviceKind::Phone).cloned();
     let revision = stored.revision;
     let value = stored.value.values;
     let is_set = |key: &WireText| {
@@ -196,7 +197,7 @@ fn refusal(
     schema: &FormSchema,
     key: &WireText,
     is_put_back: bool,
-    set: Option<SettingsSet>,
+    set: Option<DeviceKind>,
 ) -> Option<&'static str> {
     if is_put_back && !declares(schema, key) {
         return Some("Unknown field");

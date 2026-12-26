@@ -1,15 +1,8 @@
 //! A document of settings: the values of Everywhere and what differs in a set (ADR-0053). It is the same for a
 //! user and for a plugin; the core does not know what a field means.
 
-use fdash_domain::text_enum;
+use fdash_domain::DeviceKind;
 use fdash_json::{Json, JsonObject, Record, WireText};
-
-text_enum! {
-    /// A set of values beside Everywhere, for the kind of device of the same name.
-    SettingsSet {
-        Phone = "phone",
-    }
-}
 
 /// Settings as they are stored: only what was chosen, by field. What a field is until then is up to whoever
 /// declares it.
@@ -24,14 +17,15 @@ pub struct SettingsDocument {
 /// A change of one set, or of Everywhere without one.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SettingsChange {
-    pub set: Option<SettingsSet>,
+    /// A set is for the kind of device it is named after.
+    pub set: Option<DeviceKind>,
     /// `None` puts a field back: in a set to Everywhere, else to its default.
     pub fields: Record<Option<Json>>,
 }
 
 impl SettingsChange {
     /// The change that sets fields to values; `null` puts one back.
-    pub fn of(set: Option<SettingsSet>, values: JsonObject) -> Self {
+    pub fn of(set: Option<DeviceKind>, values: JsonObject) -> Self {
         let fields = values.into_iter();
         let fields = fields.map(|(key, value)| (key, (value != Json::Null).then_some(value)));
         let fields = fields.collect();
@@ -41,14 +35,14 @@ impl SettingsChange {
 
 impl SettingsDocument {
     /// What differs in a set.
-    pub fn set(&self, set: SettingsSet) -> Option<&JsonObject> {
+    pub fn set(&self, set: DeviceKind) -> Option<&JsonObject> {
         self.sets.get(set.as_str())
     }
 
     /// The chosen values that hold on a device: those of its set, else those of Everywhere. A field of a set
     /// stands for the whole one.
     #[must_use]
-    pub fn on_device(&self, device: Option<SettingsSet>) -> JsonObject {
+    pub fn on_device(&self, device: Option<DeviceKind>) -> JsonObject {
         let own = device.and_then(|set| self.set(set)).cloned();
         let values = self.values.clone().into_iter();
         values.chain(own.unwrap_or_default()).collect()
@@ -124,7 +118,8 @@ pub struct Revisioned<T> {
 mod tests {
     use fdash_json::{Json, JsonObject};
 
-    use super::{SettingsChange, SettingsDocument, SettingsSet};
+    use super::{SettingsChange, SettingsDocument};
+    use fdash_domain::DeviceKind;
 
     fn object(text: &str) -> JsonObject {
         let Json::Object(object) = Json::parse(text).unwrap() else {
@@ -138,7 +133,7 @@ mod tests {
     }
 
     /// The document after changes, each of a set or of Everywhere; `null` puts a field back.
-    fn after(changes: &[(Option<SettingsSet>, &str)]) -> SettingsDocument {
+    fn after(changes: &[(Option<DeviceKind>, &str)]) -> SettingsDocument {
         let mut document = SettingsDocument::default();
         for (set, fields) in changes {
             let change = SettingsChange::of(*set, object(fields));
@@ -147,10 +142,10 @@ mod tests {
         document
     }
 
-    const PHONE: Option<SettingsSet> = Some(SettingsSet::Phone);
+    const PHONE: Option<DeviceKind> = Some(DeviceKind::Phone);
 
     fn phone(document: &SettingsDocument) -> Option<&JsonObject> {
-        document.set(SettingsSet::Phone)
+        document.set(DeviceKind::Phone)
     }
 
     #[test]
