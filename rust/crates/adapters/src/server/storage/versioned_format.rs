@@ -1,5 +1,7 @@
 //! A stored JSON format with its version and migrations (ADR-0018).
 
+use std::fmt;
+
 use fdash_contracts::{Issue, Schema, Wire};
 use fdash_json::{Json, JsonObject, to_integer};
 
@@ -15,13 +17,21 @@ use super::whole_number;
 /// - A newer version than this build knows, an unknown version or invalid data is an error that names
 ///   the format, so that startup can stop with a clear message or, for an interrupted job, mark it not
 ///   resumable with that explanation.
-#[derive(Debug)]
 pub struct VersionedFormat {
     pub name: &'static str,
     /// Checks the current version, without the field `schemaVersion`.
     pub schema: &'static Schema,
     pub current_version: u64,
     pub migrations: &'static [Migration],
+}
+
+/// Not the schema: nobody prints it, and every crate with a stored format would get the code for it.
+impl fmt::Debug for VersionedFormat {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut fields = formatter.debug_struct("VersionedFormat");
+        fields.field("name", &self.name);
+        fields.finish_non_exhaustive()
+    }
 }
 
 /// Turns a document of version `from` (without `schemaVersion`) into the next version.

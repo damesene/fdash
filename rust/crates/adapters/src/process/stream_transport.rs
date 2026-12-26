@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use std::{io, thread};
+use std::{fmt, io, thread};
 
 use fdash_application::ports::{ExitStatus, LinkEvent, LinkEvents, OutgoingStream, StreamError};
 use fdash_contracts::{LINK_WINDOW_BYTES, LinkFrameDecoder, LinkFrameEvent, next_stream_id};
@@ -29,7 +29,7 @@ const JOINED_BYTES: usize = 64 * 1024;
 /// The stacks of the threads. The one that reads parses messages, nested up to a limit.
 const STACK_BYTES: usize = 1 << 20;
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct State {
     /// The link is gone, and its user was told.
     disconnected: bool,
@@ -41,7 +41,6 @@ struct State {
     peer_exited: bool,
 }
 
-#[derive(Debug)]
 struct Shared {
     state: Mutex<State>,
     changed: Condvar,
@@ -65,10 +64,18 @@ pub(super) enum Peer {
 }
 
 /// One side of a link: messages and byte streams in the frames of `link-frames.ts` (ADR-0014).
-#[derive(Debug)]
 pub(super) struct StreamTransport {
     shared: Arc<Shared>,
     next_id: AtomicU32,
+}
+
+/// Not what waits and is open: nobody prints it, and every crate that has a link would get the code for it.
+impl fmt::Debug for StreamTransport {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("StreamTransport")
+            .finish_non_exhaustive()
+    }
 }
 
 impl StreamTransport {
