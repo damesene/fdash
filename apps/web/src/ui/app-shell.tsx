@@ -10,7 +10,7 @@ import { useShellScreens } from "../features/screens/use-shell-screens.ts";
 import type { ShellInputs } from "../features/shell/shell-inputs.ts";
 import { useShell } from "../features/shell/use-shell.ts";
 import { useTabPages } from "../features/viewers/use-tab-pages.ts";
-import { commandsOnTab, ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
+import { commandsOnTab, ViewersProvider, viewersViewOf } from "../features/viewers/viewers-context.ts";
 import { appMenuAttention, standingMessages } from "./app-shell-parts.ts";
 import { pathRowEndWithHome } from "./go-home-button.tsx";
 import { jobsModel } from "./job-items.ts";
@@ -75,12 +75,6 @@ export function AppShell({
     },
     onNotice: notices.setNotice,
   });
-  const viewersView: ViewersView = {
-    ...onTab,
-    loaded: shell.plugins.loaded,
-    viewerOf: shell.viewers.viewerOf,
-    pageOf: shell.viewers.pageOf,
-  };
   const Composition = layout === undefined ? null : LAYOUTS[layout];
 
   return (
@@ -92,7 +86,7 @@ export function AppShell({
       className="overscroll-none"
     >
       <FrameDeskProvider value={desk}>
-        <ViewersProvider value={viewersView}>
+        <ViewersProvider value={viewersViewOf(shell, onTab)}>
           <ScreensProvider value={screens}>
             <div className="flex h-full min-h-0 flex-col *:shrink-0">
               {Composition === null ? null : (
@@ -194,7 +188,12 @@ export function AppShell({
               onQuestions={shellState.setQuestions}
               onNotice={notices.setNotice}
             />
-            <PluginDialogs shell={shell} platform={platform} onNotice={notices.setNotice} />
+            <PluginDialogs
+              shell={shell}
+              platform={platform}
+              formats={formatters}
+              onNotice={notices.setNotice}
+            />
             <RestartOverlay onReload={onReload} />
             <ShellDialogs
               t={t}

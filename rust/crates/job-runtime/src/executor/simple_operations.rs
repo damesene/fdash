@@ -1,9 +1,8 @@
 //! The operations on a single item, which need no walk through a folder.
 
-use fdash_application::ports::{BytesReader, RenameOptions, WriteOptions};
 use fdash_domain::{
-    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, FileContent, IntendedStep,
-    StepIntent, StepRef, VfsPath,
+    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, IntendedStep, StepIntent, StepRef,
+    VfsPath,
 };
 
 use super::conflict_resolver::{Decision, Taking};
@@ -11,10 +10,8 @@ use super::earlier_attempts::Begun;
 use super::execution_state::{ExecutionState, SkipReason, StepPaths};
 use super::item_steps::{invalid_target, may_hold_items};
 use super::resumed_step::{Remaining, remaining_of};
-use super::same_contents::has_content;
 use super::scanner::look_up;
 use super::step_window::{PlacedTarget, PreparedStep, StepAction, Tally};
-use super::temporary_file::{make_temporary, remove_temporary};
 use super::types::WhenCancelled;
 
 impl<'p> StepPaths<'p> {
@@ -89,7 +86,7 @@ impl ExecutionState<'_> {
             }
         };
         let destination = match decision {
-            Decision::Write(destination) => destination,
+            Decision::Write(destination) => *destination,
             Decision::Skip(reason) => {
                 let started = self.start_step(index, &step_ref, Some(path), None);
                 self.skip_step(&started, paths, reason);
@@ -183,75 +180,6 @@ impl ExecutionState<'_> {
         self.progress.add_items(1);
         Ok(())
     }
-
-    /// Writes a small file from the plan (`WriteFile`), through a partial file like a copy.
-    pub(super) fn write_small_file(
-        &mut self,
-        index: usize,
-        path: &VfsPath,
-        content: &FileContent,
-    ) -> Result<(), DomainError> {
-        let step_ref = StepRef::new(index, &[]);
-        let bytes = u64::try_from(content.len()).unwrap_or(u64::MAX);
-        if let Some(Begun { target, intent }) = self.begun_before(&step_ref)
-            && let Ok(written) = self.stat(target)
-            && intent.has_landed(Some(&written), None)
-            && has_content(self.input, &written, content)?
-        {
-            let started = self.start_step(index, &step_ref, Some(path), None);
-            self.progress.add_bytes(bytes);
-            self.finish_step(&started, StepPaths::only_target(target), bytes);
-            return Ok(());
-        }
-        // The time is set on the file too, so a resumed job recognises it.
-        let file = new_file(path, Some(bytes), self.input.clock.now());
-        let destination = match self.decide(&file, path, Taking::Content)? {
-            Decision::Write(destination) => destination,
-            Decision::Skip(reason) => {
-                let started = self.start_step(index, &step_ref, Some(path), None);
-                self.skip_step(&started, StepPaths::only_target(path), reason);
-                self.progress.add_items(1);
-                return Ok(());
-            }
-        };
-        let target = &destination.to;
-        self.intend(&[IntendedStep {
-            operation_index: index,
-            step_ref: step_ref.clone(),
-            source: path.clone(),
-            target: target.clone(),
-            intent: StepIntent::new(&file, destination.existing.as_ref(), self.input.clock.now()),
-        }])?;
-        let started = self.start_step(index, &step_ref, Some(path), Some(target));
-        let provider = self.provider(target)?;
-        let partial = started.partial.as_ref();
-        let partial = partial.ok_or_else(|| invalid_target(target))?;
-        let options = WriteOptions {
-            signal: Some(self.input.signal.clone()),
-            mtime_ms: Some(file.mtime_ms),
-            ..WriteOptions::default()
-        };
-        let written = make_temporary(&*provider, partial, || {
-            let mut data = BytesReader::new(content.to_vec());
-            provider.write(partial, &mut data, &options)
-        });
-        let renamed = written.and_then(|()| {
-            let options = RenameOptions {
-                overwrite: destination.overwrite,
-                confine_to: None,
-            };
-            provider.rename(partial, target, &options)
-        });
-        let paths = StepPaths::only_target(target);
-        if let Err(error) = renamed {
-            remove_temporary(&*provider, partial);
-            self.fail_step(&started, paths, &error);
-            return Err(error);
-        }
-        self.progress.add_bytes(bytes);
-        self.finish_step(&started, paths, bytes);
-        Ok(())
-    }
 }
 
 /// A file as it will be at `path`.
@@ -268,5 +196,6 @@ pub(super) fn new_file(path: &VfsPath, size: Option<u64>, mtime_ms: i64) -> Entr
         identity: None,
         born: None,
         born_uncertain: false,
+        links: None,
     }
 }

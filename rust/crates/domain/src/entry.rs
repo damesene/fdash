@@ -43,6 +43,9 @@ pub struct Entry {
     /// `born` may be the time of the last change instead: they are equal, as for every item written at
     /// once, and a filesystem that keeps no creation time reports that one in its place.
     pub born_uncertain: bool,
+    /// How many names (hard links) a file has. Only `VfsProvider::stat` fills it, where the filesystem
+    /// tells it. Never sent to a client with an entry.
+    pub links: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

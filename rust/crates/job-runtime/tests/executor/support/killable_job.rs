@@ -307,15 +307,16 @@ impl ExecutionReporter for Reporter<'_> {
         self.unconfirmed.lock().unwrap().push(step.clone());
     }
 
-    fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) {
+    fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) -> bool {
         if when_cancelled == WhenCancelled::GiveUp && self.cancel.signal().is_cancelled() {
-            return;
+            return false;
         }
         self.arrive();
         let KillableJob {
             runtime, jobs, id, ..
         } = self.job;
         runtime.block_on(jobs.save_intents(id, steps)).unwrap();
+        true
     }
 
     fn ask(&self, _: Question) -> Option<ConflictAnswer> {

@@ -51,7 +51,7 @@ impl Worker {
             r#"{{"type":"start","protocolVersion":{WORKER_PROTOCOL_VERSION},"heartbeatIntervalMs":20,
             "synchronousFileCalls":true,"job":{{"kind":"plan","id":"job-1","attempt":1,"plan":{{
             "id":"plan-1","title":"Test","origin":{{"kind":"core"}},"operations":[{operation}],
-            "conflictPolicy":"ask","requiresConfirmation":false}},"writeFileStreams":[],"roots":[{{
+            "conflictPolicy":"ask","requiresConfirmation":false}},"writeFileStreams":[],"fileEdits":[],"roots":[{{
             "id":"media","capabilities":{{"writable":true,"caseSensitive":{},"supportsSymlinks":true,
             "supportsPosixPermissions":{}}},"provider":{{"type":"local","osPath":{os_path}}}}}],
             "plugins":[],"recordedSteps":[],"verifyCrossDeviceMoveWithChecksum":false}}}}"#,

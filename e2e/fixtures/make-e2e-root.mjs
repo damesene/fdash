@@ -5,6 +5,7 @@ import { join, resolve, sep } from "node:path";
 import { buildScreensPlugin } from "../../tooling/sample-screens/build.mjs";
 import { writePageApiPlugin } from "./page-api-plugin.ts";
 import { COLON_NAME, RAW_NAME } from "./special-names.ts";
+import { writeTagPlugin } from "./tag-plugin.ts";
 
 const [rootArg, configArg, workArg] = process.argv.slice(2);
 if (rootArg === undefined || configArg === undefined || workArg === undefined) {
@@ -410,3 +411,6 @@ await buildScreensPlugin(
   join(config, "plugins", "sample-screens", "1.0.0"),
   "targetExtensions in ['.screens']",
 );
+
+// An installed plugin that proposes edits of the invented songs a test writes (`<config>/plugins/e2e-tags/1.0.0`).
+writeTagPlugin(config);

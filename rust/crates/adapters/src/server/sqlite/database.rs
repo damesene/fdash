@@ -142,6 +142,20 @@ impl SqliteDatabase {
             .await
     }
 
+    /// [`SqliteDatabase::transaction`] that is on the disk when this answers, so no power cut undoes it.
+    pub(crate) async fn lasting_transaction<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T> + Send + 'static,
+    ) -> Result<T, SqliteError> {
+        self.run(move |connection| {
+            connection.pragma_update(None, "synchronous", "FULL")?;
+            let done = in_transaction(connection, work);
+            connection.pragma_update(None, "synchronous", "NORMAL")?;
+            done
+        })
+        .await
+    }
+
     /// Ends what was given and closes the file. It blocks: shutdown code.
     pub fn close(&self) {
         let owner = self

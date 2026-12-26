@@ -61,6 +61,8 @@ export const PLUGIN_CAPABILITIES = [
   "screens",
   // plugin API 0.6.1 (ADR-0052): a page changes its plugin's settings (frame call `settings.set`).
   "frame.settings.set",
+  // plugin API 0.6.1 (ADR-0049): a plan may change an existing file (operation `edit-file`).
+  "plan.edit",
 ] as const;
 
 /**

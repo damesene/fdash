@@ -29,7 +29,7 @@ pub fn partial_file_places(job: &Job) -> Vec<PartialFilePlace> {
     for operation in job.plan.iter().flat_map(|plan| &plan.operations) {
         let is_tree = match operation {
             Operation::Copy { .. } | Operation::Move { .. } | Operation::Plugin(_) => true,
-            Operation::WriteFile { .. } => false,
+            Operation::WriteFile { .. } | Operation::EditFile(_) => false,
             _ => continue,
         };
         for target in operation.targets().iter() {

@@ -4,11 +4,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, EntryKind, Operation, Plan, PlanValidationContext, UserIdentity,
-    VfsPath, validate_plan,
+    DomainError, DomainErrorCode, Entry, EntryKind, Operation, Plan, PlanValidationContext,
+    UserIdentity, VfsPath, validate_plan,
 };
 use futures_util::future::join_all;
-use futures_util::{StreamExt as _, stream};
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use super::UseCaseDeps;
 use crate::mounts::RootResolver;
@@ -49,6 +49,7 @@ pub(crate) async fn check_plan(
     check_access(checks.access, identity, &plan).await?;
     validate_with_roots(checks, &plan).await?;
     check_paths(checks.resolver, &plan).await?;
+    let plan = with_links(checks.resolver, plan).await?;
     Ok(Arc::new(plan))
 }
 
@@ -112,6 +113,37 @@ async fn validate_with_roots(checks: PlanChecks<'_>, plan: &Plan) -> Result<(), 
     validate_plan(plan, &context)
 }
 
+/// The plan with what the preview says of the files it changes: how many names each has. A file that is
+/// gone stays in the plan, because the job leaves it out and goes on, as it does with one that changed.
+async fn with_links(resolver: &RootResolver, mut plan: Plan) -> Result<Plan, DomainError> {
+    let paths: Vec<_> = plan.edits().map(|(_, edit)| edit.path.clone()).collect();
+    let lookups = paths.into_iter().map(|path| async move {
+        match entry_of(resolver, &path).await {
+            Ok(entry) if entry.kind == EntryKind::File => Ok(entry.links),
+            Ok(_) => {
+                let message = "Only a file can be edited, not a link or a folder";
+                Err(DomainError::new(DomainErrorCode::ValidationError, message)
+                    .with_details([("path", path.to_string().into())]))
+            }
+            Err(error) if error.code == DomainErrorCode::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    });
+    let links = stream::iter(lookups).buffered(PATH_CHECK_CONCURRENCY);
+    let links: Vec<Option<u64>> = links.try_collect().await?;
+    let edits = plan
+        .operations
+        .iter_mut()
+        .filter_map(|operation| match operation {
+            Operation::EditFile(edit) => Some(edit),
+            _ => None,
+        });
+    for (edit, links) in edits.zip(links) {
+        edit.links = links;
+    }
+    Ok(plan)
+}
+
 /// Items looked up at once while checking a plan's paths (a large selection names thousands).
 const PATH_CHECK_CONCURRENCY: usize = 16;
 
@@ -155,8 +187,13 @@ fn path_checks(plan: &Plan) -> Vec<(PathCheck, VfsPath)> {
     };
     let mut created = HashSet::new();
     for operation in &plan.operations {
-        for source in operation.sources() {
+        let is_edit = matches!(operation, Operation::EditFile(_));
+        // The edited file itself is looked at by `with_links`.
+        for source in operation.sources().iter().skip(usize::from(is_edit)) {
             add(PathCheck::Exists, source);
+        }
+        if is_edit {
+            continue;
         }
         for parent in operation.targets().iter().filter_map(VfsPath::parent) {
             if !created.contains(&parent) {
@@ -172,8 +209,12 @@ fn path_checks(plan: &Plan) -> Vec<(PathCheck, VfsPath)> {
 }
 
 async fn kind_of(resolver: &RootResolver, path: &VfsPath) -> Result<EntryKind, DomainError> {
+    Ok(entry_of(resolver, path).await?.kind)
+}
+
+async fn entry_of(resolver: &RootResolver, path: &VfsPath) -> Result<Entry, DomainError> {
     let provider = resolver.provider(path).await?;
-    Ok(provider.stat(path).await?.kind)
+    provider.stat(path).await
 }
 
 impl PathCheck {

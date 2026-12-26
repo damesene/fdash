@@ -102,6 +102,9 @@ be its change time), and a job of a `cleanup` may carry `unbounded` (no limit on
 Worker protocol 15 (2026-12-24): an intent may carry `weak` (an equal file number and creation time do not
 prove its source, docs/architecture/file-jobs.md).
 
+Worker protocol 18 (2026-12-26): `start` carries `fileEdits`; the intent of an edit carries `edit` (the digest of the new file and the mark of
+the old one, ADR-0049), and `intentsRecorded` may carry `failed`: the record is not stored, and the step must not happen.
+
 Worker protocol 12 (2026-12-24): each job of a `cleanup` carries `files`, partial files to remove by
 their exact paths.
 

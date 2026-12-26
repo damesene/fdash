@@ -366,6 +366,7 @@ export const EN = {
     planBy:
       "Proposed by the plugin {{plugin}}. Nothing changes until you confirm. Untick what should not run.",
     planChosen: "{{chosen}} of {{total}} will run.",
+    planWrites: "The changed files are written anew: {{size}} go to the disk.",
     planDiscarded: "The plan {{title}} was discarded, because another one was open. Start it again.",
     pageLeft:
       "{{title}} was not opened, because you were not in its page any more or a dialog was open. Start it again.",
@@ -459,7 +460,19 @@ export const EN = {
       rename: "Rename {{path}} to {{name}}",
       delete: "Delete {{path}}",
       writeFile: "Write file {{path}}",
+      editFile: "Change {{path}}",
       pluginOperation: "{{operation}} by {{plugin}}: {{from}} → {{to}}",
+    },
+    edit: {
+      says: "The plugin says it changes:",
+      saysNothing: "The plugin does not say what it changes.",
+      change: "{{label}}: {{before}} → {{after}}",
+      none: "(none)",
+      size: "Size: {{before}} → {{after}}. {{written}} to write, {{brought}} of it from the plugin.",
+      takesFrom: "Also takes bytes from {{files}}",
+      links:
+        "This file has {{count}} names (hard links). A change separates this one: the others keep the old content.",
+      keepsTime: "The modification time stays, so a backup may miss the change.",
     },
   },
   pluginForms: {

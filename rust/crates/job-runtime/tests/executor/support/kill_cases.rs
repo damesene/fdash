@@ -2,7 +2,9 @@
 
 use fdash_domain::{ConflictPolicy, ConflictResolution, Operation};
 
-use super::operations::{copy, delete, mkdir, mv, rename, write};
+use super::operations::{
+    IntoOperation, MOVED, TAGGED, copy, delete, edit, mkdir, mv, padded_edits, rename, write,
+};
 use super::place::Place;
 
 /// A plan of the kill matrix, on the files of [`seed_kill_files`].
@@ -34,6 +36,8 @@ impl KillCase {
 
 pub(crate) fn kill_cases() -> Vec<KillCase> {
     let mut cases = overwriting_cases();
+    cases.extend(edit_cases());
+    cases.extend(padding_cases());
     cases.extend(other_cases());
     cases
 }
@@ -71,6 +75,42 @@ fn overwriting_cases() -> Vec<KillCase> {
     ];
     let overwriting = |case: KillCase| case.with(ConflictPolicy::Overwrite);
     cases.map(overwriting).into()
+}
+
+fn edit_cases() -> [KillCase; 2] {
+    [
+        KillCase::new(
+            "an edited file that goes to another device",
+            vec![
+                edit("/media/one", "FIRST", TIME + 4, 2, "first of all: "),
+                mv("/media/one", "/backup/one"),
+                rename("/backup/one", "two"),
+            ],
+        ),
+        KillCase::new(
+            "files edited one after another",
+            vec![
+                edit("/media/one", "FIRST", TIME + 4, 5, ""),
+                edit("/media/two", "SECOND", -1_500, 0, "The "),
+                copy("/media/two", "/media/three"),
+                delete("/media/two"),
+            ],
+        ),
+    ]
+}
+
+/// Edits that keep the size and the time of the file, and after which its checked parts still hold what they
+/// held: only what was recorded tells the new file from the old one.
+fn padding_cases() -> [KillCase; 2] {
+    let edits = padded_edits("/media/tagged", "/media/moved", TIME + 5);
+    let [longer, moved] = edits.map(IntoOperation::into_operation);
+    [
+        KillCase::new("a tag that grows into its padding", vec![longer]),
+        KillCase::new(
+            "an edit that only moves what was there",
+            vec![moved, mv("/media/moved", "/backup/moved")],
+        ),
+    ]
 }
 
 fn other_cases() -> [KillCase; 11] {
@@ -166,10 +206,11 @@ fn other_cases() -> [KillCase; 11] {
     ]
 }
 
+const TIME: i64 = 1_700_000_000_000;
+
 /// What stands in the two roots before each plan. On disk the times lie just below their
 /// millisecond; one is before 1970.
 pub(crate) fn seed_kill_files(place: &dyn Place) {
-    const TIME: i64 = 1_700_000_000_000;
     place.put("media", "/one", "FIRST", TIME + 4);
     place.put("media", "/two", "SECOND", -1_500);
     place.put("media", "/Docs/a.txt", "aaaa", TIME + 8);
@@ -177,6 +218,8 @@ pub(crate) fn seed_kill_files(place: &dyn Place) {
     place.put("media", "/Docs/sub/c.txt", "c", TIME + 7);
     place.put_folder("media", "/Docs/empty");
     place.put_folder("media", "/other");
+    place.put("media", "/tagged", TAGGED, TIME + 5);
+    place.put("media", "/moved", MOVED, TIME + 5);
     // The same size and time as what replaces it.
     place.put("backup", "/a.txt", "AAAA", TIME + 8);
     place.put("backup", "/full/a.txt", "AAAA", TIME + 8);

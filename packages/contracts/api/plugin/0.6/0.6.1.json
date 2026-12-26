@@ -107,6 +107,7 @@
       "capability frame.kv": "offered",
       "capability screens": "offered",
       "capability frame.settings.set": "offered",
+      "capability plan.edit": "offered",
       "page call viewer.showing": "needs the capability frame.viewer.showing",
       "page call rendition.url": "needs the capability frame.renditions",
       "page call settings.get": "needs the capability frame.settings",
@@ -1468,6 +1469,167 @@
         },
         "required": ["path", "content"]
       },
+      "wit file-part": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "u64"
+          },
+          "length": {
+            "type": "u64"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": ["offset", "length", "sha256"]
+      },
+      "wit expected-file": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "u64"
+          },
+          "mtime-ms": {
+            "type": "s64",
+            "alias": "time-ms"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit file-part"
+            }
+          }
+        },
+        "required": ["size", "mtime-ms", "parts"]
+      },
+      "wit old-piece": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "u64"
+          },
+          "length": {
+            "type": "u64"
+          }
+        },
+        "required": ["offset", "length"]
+      },
+      "wit zeros-piece": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "u64"
+          }
+        },
+        "required": ["length"]
+      },
+      "wit other-file-piece": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "part": {
+            "$ref": "#/types/wit file-part"
+          }
+        },
+        "required": ["path", "part"]
+      },
+      "wit edit-piece": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "old"
+              },
+              "val": {
+                "$ref": "#/types/wit old-piece"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "new"
+              },
+              "val": {
+                "$ref": "#/types/wit file-content"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "zeros"
+              },
+              "val": {
+                "$ref": "#/types/wit zeros-piece"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "file"
+              },
+              "val": {
+                "$ref": "#/types/wit other-file-piece"
+              }
+            },
+            "required": ["tag", "val"]
+          }
+        ]
+      },
+      "wit edit-change": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "required": ["label"]
+      },
+      "wit edit-file-op": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/types/wit vfs-path"
+          },
+          "expected": {
+            "$ref": "#/types/wit expected-file"
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit edit-piece"
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/wit edit-change"
+            }
+          },
+          "keep-time": {
+            "type": "bool"
+          }
+        },
+        "required": ["path", "expected", "pieces", "changes", "keep-time"]
+      },
       "wit plugin-operation-op": {
         "type": "object",
         "properties": {
@@ -1574,6 +1736,18 @@
               },
               "val": {
                 "$ref": "#/types/wit plugin-operation-op"
+              }
+            },
+            "required": ["tag", "val"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "const": "edit-file"
+              },
+              "val": {
+                "$ref": "#/types/wit edit-file-op"
               }
             },
             "required": ["tag", "val"]

@@ -32,13 +32,15 @@ use exports::fdash::plugin::{
 use fdash::plugin::job::{self, Choice, ProgressUpdate, Question};
 use fdash::plugin::kv::{self, KvScope};
 use fdash::plugin::types::{
-    CallInfo, ColumnKind, ConflictPolicy, ErrorCode, MkdirOp, MountStep, Operation, PathSegment, Plan,
+    CallInfo, ColumnKind, ConflictPolicy, EditChange, EditFileOp, EditPiece, ErrorCode, ExpectedFile,
+    FileContent, FilePart, MkdirOp, MountStep, OldPiece, Operation, PathSegment, Plan,
     PluginError, PluginOperationOp, Report, ReportColumn, TransferOp, VfsPath,
 };
 use fdash::plugin::log::{self, LogLevel};
 use fdash::plugin::http::{self, HttpRequest};
 use fdash::plugin::{bytes, files, outputs, screen, settings, source};
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
 use std::cell::Cell;
 
 struct Plugin;
@@ -342,6 +344,49 @@ async fn hash(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, Plug
     Ok(report(Some("Sizes"), &columns, Value::Array(rows)))
 }
 
+/// Puts another title between the first `<` and `>` of each file, and keeps every other byte.
+async fn retag(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, PluginError> {
+    let mut operations = vec![];
+    for path in selection {
+        let entry = files::stat(call.id, path.clone()).await?;
+        let size = entry.size.unwrap_or_default();
+        let stream = files::read(call.id, path.clone(), Some(0), Some(64)).await?;
+        let mut head = vec![];
+        loop {
+            let chunk = bytes::read(stream, 64).await?;
+            if chunk.is_empty() {
+                break;
+            }
+            head.extend(chunk);
+        }
+        let at = |mark: u8| {
+            let place = head.iter().position(|byte| *byte == mark);
+            place.ok_or_else(|| error(ErrorCode::InvalidInput, "no title"))
+        };
+        let (start, end) = (at(b'<')? + 1, at(b'>')?);
+        let digest = Sha256::digest(&head[..end]);
+        let part = FilePart {
+            offset: 0,
+            length: end as u64,
+            sha256: digest.iter().map(|byte| format!("{byte:02x}")).collect(),
+        };
+        let expected = ExpectedFile { size, mtime_ms: entry.mtime_ms.unwrap_or_default(), parts: vec![part] };
+        let after = "new title".to_string();
+        let pieces = vec![
+            EditPiece::Old(OldPiece { offset: 0, length: start as u64 }),
+            EditPiece::New(FileContent::Text(after.clone())),
+            EditPiece::Old(OldPiece { offset: end as u64, length: size - end as u64 }),
+        ];
+        let before = String::from_utf8_lossy(&head[start..end]).into_owned();
+        let changes = vec![EditChange { label: "Title".into(), before: Some(before), after: Some(after) }];
+        let edit = EditFileOp { path: path.clone(), expected, pieces, changes, keep_time: false };
+        operations.push(Operation::EditFile(edit));
+    }
+    let title = "Change titles".to_string();
+    let plan = Plan { title, operations, conflict_policy: ConflictPolicy::Skip };
+    Ok(TaskResult { plan: Some(plan), report: None })
+}
+
 /// Whether each folder can be changed.
 async fn folders(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, PluginError> {
     let mut rows = vec![];
@@ -564,6 +609,7 @@ impl tasks::Guest for Plugin {
                     VfsPath { root_id: at.root_id.clone(), mounts: vec![], segments: vec![PathSegment::Text("from-task".into())] };
                 Ok(TaskResult { plan: Some(mkdir_plan("Create from-task", path)), report: None })
             }
+            "retag" => retag(&call, &selection).await,
             "functions" => functions(&call, &selection, input["url"].as_str().unwrap_or_default()).await,
             "codes" => Ok(codes(&call, &selection).await),
             "ends" => {

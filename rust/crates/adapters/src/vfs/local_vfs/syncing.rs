@@ -85,7 +85,7 @@ fn sync_files(files: &[(File, &VfsPath)]) -> Result<(), DomainError> {
 
 /// A filesystem that has no sync request, and an item that may not be opened again (its preserved mode
 /// forbids it), do not say that data was lost.
-fn ignore_refusal(synced: io::Result<()>, path: &VfsPath) -> Result<(), DomainError> {
+pub(super) fn ignore_refusal(synced: io::Result<()>, path: &VfsPath) -> Result<(), DomainError> {
     match synced {
         Err(error)
             if !matches!(

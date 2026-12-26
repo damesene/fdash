@@ -1,7 +1,8 @@
 //! Finds out how much a plan has to do, before anything is changed.
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, Operation, StepRef, VfsPath,
+    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, FileEdit, Operation, StepRef,
+    VfsPath,
 };
 
 use super::execution_state::ExecutionState;
@@ -13,18 +14,57 @@ use super::into_itself::{TargetFolders, TransferMode, into_itself, is_one_of, ta
 pub(super) struct PlanTotals {
     pub(super) items: u64,
     pub(super) bytes: u64,
-    /// The first target in each root that receives bytes from copies and cross-device moves, and how
-    /// many, for the free-space check.
-    pub(super) incoming: Vec<(VfsPath, u64)>,
+    /// For the free-space check, by the root.
+    spaces: Vec<Space>,
+}
+
+/// What the plan writes into one root.
+#[derive(Debug)]
+struct Space {
+    /// The first target there.
+    target: VfsPath,
+    /// From copies and moves across devices.
+    incoming: u64,
+    /// How much the edits so far make their files larger, negative when smaller.
+    growth: i128,
+    /// The most the edits need at once: a file is there twice while it is replaced.
+    peak: u64,
 }
 
 impl PlanTotals {
     fn add_incoming(&mut self, target: &VfsPath, bytes: u64) {
-        let mut roots = self.incoming.iter_mut();
-        match roots.find(|(known, _)| known.root_key() == target.root_key()) {
-            Some((_, incoming)) => *incoming = incoming.saturating_add(bytes),
-            None => self.incoming.push((target.clone(), bytes)),
+        let space = self.space_in(target);
+        space.incoming = space.incoming.saturating_add(bytes);
+    }
+
+    fn add_edit(&mut self, edit: &FileEdit) {
+        let space = self.space_in(&edit.path);
+        let new_size = i128::from(edit.new_size());
+        let needed = u64::try_from(space.growth + new_size).unwrap_or(0);
+        space.peak = space.peak.max(needed);
+        space.growth += new_size - i128::from(edit.expected.size);
+    }
+
+    fn space_in(&mut self, target: &VfsPath) -> &mut Space {
+        let known = |space: &Space| space.target.root_key() == target.root_key();
+        let index = self.spaces.iter().position(known);
+        let index = index.unwrap_or(self.spaces.len());
+        if index == self.spaces.len() {
+            self.spaces.push(Space {
+                target: target.clone(),
+                incoming: 0,
+                growth: 0,
+                peak: 0,
+            });
         }
+        #[expect(clippy::indexing_slicing, reason = "it is there or was added above")]
+        &mut self.spaces[index]
+    }
+
+    /// The first target in each root that receives bytes, and how many have to fit there.
+    pub(super) fn space_needed(&self) -> impl Iterator<Item = (&VfsPath, u64)> {
+        let spaces = self.spaces.iter();
+        spaces.map(|space| (&space.target, space.incoming.saturating_add(space.peak)))
     }
 }
 
@@ -59,6 +99,11 @@ pub(super) fn scan_plan(state: &mut ExecutionState<'_>) -> Result<PlanTotals, Do
                 let mut tree = TreeScan::new(index);
                 tree.scan(state, path, None, &[], None)?;
                 (tree.items, 0)
+            }
+            // Its name is on the disk already, so no rule is asked about it.
+            Operation::EditFile(edit) => {
+                totals.add_edit(edit);
+                (1, edit.new_size())
             }
             Operation::Mkdir { .. }
             | Operation::Rename { .. }

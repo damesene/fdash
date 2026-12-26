@@ -32,6 +32,7 @@ mod plugin_repository_dto;
 mod plugin_runtime_guest_methods;
 mod plugin_runtime_host_methods;
 mod plugin_runtime_methods;
+mod plugin_runtime_plan_schemas;
 mod plugin_runtime_schemas;
 mod plugin_settings_dto;
 mod registry;
@@ -54,6 +55,7 @@ mod view_state;
 mod when_keys;
 mod when_parser;
 mod worker_protocol;
+mod worker_written_files;
 mod ws;
 
 pub use bookmarks::*;
@@ -105,6 +107,7 @@ pub use view_state::*;
 pub use when_keys::*;
 pub use when_parser::*;
 pub use worker_protocol::*;
+pub use worker_written_files::*;
 pub use ws::*;
 
 /// The plugin runtime interface (ADR-0023), `pluginRuntime` in TypeScript.
@@ -112,5 +115,6 @@ pub mod plugin_runtime {
     pub use super::plugin_runtime_guest_methods::*;
     pub use super::plugin_runtime_host_methods::*;
     pub use super::plugin_runtime_methods::*;
+    pub use super::plugin_runtime_plan_schemas::*;
     pub use super::plugin_runtime_schemas::*;
 }

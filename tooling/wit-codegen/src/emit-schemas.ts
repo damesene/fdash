@@ -1,5 +1,6 @@
 import { camel, GENERATED_HEADER, schemaName, typeName } from "./names.ts";
-import type { FieldDef, Primitive, TypeDef, TypeRef, WitModel } from "./wit-model.ts";
+import { planTypesInUse, type TypeGroups } from "./plan-types.ts";
+import type { FieldDef, Primitive, TypeDef, TypeRef } from "./wit-model.ts";
 
 /**
  * zod schemas of the JSON form of every WIT type (ADR-0023): records are objects with camelCase
@@ -71,6 +72,22 @@ function schemaDeclaration(def: TypeDef): string {
   return `/** JSON form of {@link ${typeName(def.name)}}. */\nexport const ${schemaName(def.name)} = ${value};\n`;
 }
 
-export function emitSchemas(model: WitModel): string {
-  return [GENERATED_HEADER, 'import { z } from "zod";', "", ...model.types.map(schemaDeclaration)].join("\n");
+const PLAN_SCHEMAS = "./plugin-runtime-plan-schemas.ts";
+
+/** The schemas of a plan and of what it consists of. */
+export function emitPlanSchemas({ plan }: TypeGroups): string {
+  return [GENERATED_HEADER, 'import { z } from "zod";', "", ...plan.map(schemaDeclaration)].join("\n");
+}
+
+/** All other schemas; the module exports those of a plan too. */
+export function emitSchemas(groups: TypeGroups): string {
+  const used = planTypesInUse(groups).map(schemaName).sort();
+  return [
+    GENERATED_HEADER,
+    'import { z } from "zod";',
+    ...(used.length === 0 ? [] : [`import { ${used.join(", ")} } from "${PLAN_SCHEMAS}";`]),
+    ...(groups.plan.length === 0 ? [] : ["", `export * from "${PLAN_SCHEMAS}";`]),
+    "",
+    ...groups.others.map(schemaDeclaration),
+  ].join("\n");
 }

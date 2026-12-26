@@ -4,7 +4,9 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStrExt as _;
-use std::os::windows::io::{AsRawHandle as _, IntoRawHandle as _, OwnedHandle};
+use std::os::windows::io::{
+    AsHandle as _, AsRawHandle, BorrowedHandle, IntoRawHandle as _, OwnedHandle,
+};
 use std::path::{Path, PathBuf};
 use std::ptr;
 
@@ -37,6 +39,10 @@ pub struct Folder(OwnedHandle);
 impl Folder {
     pub(super) fn new(folder: OwnedHandle) -> Self {
         Self(folder)
+    }
+
+    pub(super) fn handle(&self) -> BorrowedHandle<'_> {
+        self.0.as_handle()
     }
 
     /// About the folder itself.
@@ -148,7 +154,7 @@ impl Folder {
         replace: bool,
     ) -> io::Result<()> {
         let item = self.open(name, DELETE | FILE_READ_ATTRIBUTES, 0)?;
-        rename_to(&item, &to.0, new_name, replace)
+        rename_to(&item, to.handle(), new_name, replace)
     }
 
     /// Removes a file or a link, also a read-only one.
@@ -201,13 +207,7 @@ impl Folder {
 
     fn remove(&self, name: &OsStr, options: u32) -> io::Result<()> {
         let item = self.open(name, DELETE, options)?;
-        let removal = FILE_DISPOSITION_INFO_EX {
-            Flags: FILE_DISPOSITION_FLAG_DELETE
-                | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS
-                | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
-        };
-        // The name is free at once, also while a program has the file open.
-        match set_information(&item, FileDispositionInfoEx, &removal) {
+        match remove_open(&item) {
             Err(error)
                 if has_code(
                     &error,
@@ -234,13 +234,24 @@ impl Folder {
     }
 }
 
+/// Removes the open item, a file also when it is read-only. The name is free at once, also while a program
+/// has the file open. FAT and network shares do not know the request.
+pub(super) fn remove_open(item: &impl AsRawHandle) -> io::Result<()> {
+    let removal = FILE_DISPOSITION_INFO_EX {
+        Flags: FILE_DISPOSITION_FLAG_DELETE
+            | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS
+            | FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
+    };
+    set_information(item, FileDispositionInfoEx, &removal)
+}
+
 fn stats_at(path: &Path) -> Option<Stats> {
     Some(open_folder(path).ok()?.1)
 }
 
 /// Sets the information `class`, whose type is that of `value`.
-fn set_information<T>(
-    item: &OwnedHandle,
+pub(super) fn set_information<T>(
+    item: &impl AsRawHandle,
     class: FILE_INFO_BY_HANDLE_CLASS,
     value: &T,
 ) -> io::Result<()> {
@@ -256,7 +267,7 @@ fn set_information<T>(
     })
 }
 
-fn has_code(error: &io::Error, codes: &[u32]) -> bool {
+pub(super) fn has_code(error: &io::Error, codes: &[u32]) -> bool {
     let code = error.raw_os_error().map(i32::cast_unsigned);
     code.is_some_and(|code| codes.contains(&code))
 }

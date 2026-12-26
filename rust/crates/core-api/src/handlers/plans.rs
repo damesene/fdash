@@ -1,8 +1,10 @@
 //! Plans (brief 9), built and kept on the server and submitted by id; the client can only leave operations
 //! out.
 
+use std::collections::BTreeSet;
+
 use fdash_application::ports::StoredPlan;
-use fdash_application::use_cases::PlanRequest;
+use fdash_application::use_cases::{PlanChoices, PlanRequest};
 use fdash_contracts::{
     CreateFolderPlanRequest, CreateFoldersPlanRequest, DeletePlanRequest, IdParams,
     RenamePlanRequest, SubmitJobRequest, TransferPlanRequest, TransferPlanRequestKind,
@@ -87,9 +89,15 @@ pub(super) async fn discard(api: &Context, mut input: Input) -> Handled {
 pub(super) async fn submit(api: &Context, mut input: Input) -> Handled {
     let body: SubmitJobRequest = input.body()?;
     let id = PlanId::parse(&body.plan_id)?;
-    let excluded = body.excluded_operations.unwrap_or_default();
-    let excluded: Vec<_> = excluded.into_iter().map(count_from_dto).collect();
+    let indexes = |indexes: Option<Vec<u64>>| -> BTreeSet<usize> {
+        let indexes = indexes.unwrap_or_default().into_iter();
+        indexes.map(count_from_dto).collect()
+    };
+    let choices = PlanChoices {
+        excluded: indexes(body.excluded_operations),
+        separate_links: indexes(body.separate_hard_links),
+    };
     let plans = &api.use_cases.submit_plan;
-    let job = plans.execute(input.caller()?, &id, &excluded).await?;
+    let job = plans.execute(input.caller()?, &id, &choices).await?;
     Ok(Reply::new(view_to_job_dto(&job)))
 }

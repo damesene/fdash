@@ -7,7 +7,7 @@ use fdash_contracts::{
     self as dto, SupervisorToWorker, SupervisorToWorkerStart, WorkerJob, WorkerJobPlan,
     WorkerRecordedStep, WorkerRoot, WorkerRootProvider,
 };
-use fdash_core_api::wire::plan_to_dto;
+use fdash_core_api::wire::{file_edits_to_dto, plan_to_dto};
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobKind, Plan, RootId};
 
 use super::compiled_forms::CompiledForms;
@@ -160,6 +160,7 @@ pub(super) fn plan_job(
         attempt: request.job.attempt,
         plan: plan_to_dto(plan, None),
         write_file_streams,
+        file_edits: file_edits_to_dto(plan),
         roots: roots.to_vec(),
         plugins: launch.map_or_else(Vec::new, |(launch, _)| plugin_code(launch, compiled)),
         sandbox: launch.map(|(_, options)| sandbox(options)),

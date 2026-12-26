@@ -53,6 +53,8 @@ pub(crate) struct RunOptions<'a> {
     pub(crate) cancel: CancelSource,
     /// Called with each question, while the job waits for its answer.
     pub(crate) on_asked: &'a (dyn Fn() + Send + Sync),
+    /// Whether the store takes what is recorded before a step.
+    pub(crate) records_steps: bool,
     /// Called before steps begin.
     pub(crate) on_intended: GoesOn<'a, [IntendedStep]>,
     /// Called after each reported step, before the report is stored.
@@ -70,6 +72,7 @@ impl Default for RunOptions<'_> {
             verify_checksum: false,
             cancel: CancelSource::new(),
             on_asked: &|| (),
+            records_steps: true,
             on_intended: &always,
             on_ended: &always,
             plugins: None,
@@ -196,9 +199,9 @@ impl ExecutionReporter for Reporter<'_> {
         }
     }
 
-    fn steps_intended(&self, steps: &[IntendedStep], _: WhenCancelled) {
-        if self.is_cut() {
-            return;
+    fn steps_intended(&self, steps: &[IntendedStep], _: WhenCancelled) -> bool {
+        if self.is_cut() || !self.options.records_steps {
+            return false;
         }
         for step in steps {
             self.intended.push(step.clone());
@@ -208,6 +211,7 @@ impl ExecutionReporter for Reporter<'_> {
         if !(self.options.on_intended)(steps) {
             self.cut();
         }
+        true
     }
 
     fn ask(&self, question: Question) -> Option<ConflictAnswer> {

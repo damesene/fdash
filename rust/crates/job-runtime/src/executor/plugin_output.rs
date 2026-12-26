@@ -43,7 +43,7 @@ enum Placement {
 /// What the written file is for.
 #[derive(Debug, Clone)]
 enum Aim {
-    Place(Place),
+    Place(Box<Place>),
     /// An earlier attempt was about to put the output in place and could not report that: this item
     /// stands there and looks like it. When it holds what the plugin writes again, the step is done;
     /// otherwise it is an existing item for the policy.
@@ -91,7 +91,7 @@ pub(super) fn begin_output<'o, 's, 'a>(
     let aim = match claimed(state, &output.step_ref) {
         Some(claimed) => Aim::Claimed(claimed),
         None => match place(state, &output)? {
-            Placement::Into(place) => Aim::Place(*place),
+            Placement::Into(place) => Aim::Place(place),
             Placement::Skip(reason) => {
                 let started = start(state, &output, None);
                 skip(state, &started, &output.to, reason);
@@ -131,7 +131,10 @@ fn place(state: &mut ExecutionState<'_>, output: &NewOutput) -> Result<Placement
     let file = new_file(&target, None, output.mtime_ms);
     let decision = state.decide(&file, &target, Taking::Content)?;
     Ok(match decision {
-        Decision::Write(destination) => Placement::Into(Box::new(Place { file, destination })),
+        Decision::Write(destination) => Placement::Into(Box::new(Place {
+            file,
+            destination: *destination,
+        })),
         Decision::Skip(reason) => Placement::Skip(reason),
     })
 }
@@ -181,7 +184,7 @@ impl PluginOutput<'_, '_, '_> {
     /// Where the written file goes now that its content is known; `None` when it is there already.
     fn placement(&self, partial: &VfsPath, size: u64) -> Result<Option<Placement>, DomainError> {
         let claimed = match &self.aim {
-            Aim::Place(place) => return Ok(Some(Placement::Into(Box::new(place.clone())))),
+            Aim::Place(place) => return Ok(Some(Placement::Into(place.clone()))),
             Aim::Claimed(claimed) => claimed,
         };
         let written = new_file(partial, Some(size), self.output.mtime_ms);

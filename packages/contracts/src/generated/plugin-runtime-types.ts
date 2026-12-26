@@ -1,11 +1,16 @@
 // Generated from packages/contracts/wit by tooling/wit-codegen (ADR-0023). Do not edit:
 // change the WIT and run `pnpm gen:plugin-runtime`.
 
-/**
- * JSON text. On the JSON-RPC transport and for JavaScript plugins it is an embedded JSON value;
- * a WebAssembly component receives and returns the text.
- */
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+import type {
+  ConflictPolicy,
+  JsonValue,
+  PathSegment,
+  Plan,
+  TimeMs,
+  VfsPath,
+} from "./plugin-runtime-plan-types.ts";
+
+export type * from "./plugin-runtime-plan-types.ts";
 
 /**
  * A binary stream on the process link (ADR-0014). File content never travels in a message: a
@@ -18,9 +23,6 @@ export type CallId = number;
 
 /** A mounted file (an archive opened as a folder), numbered by the host. */
 export type MountId = number;
-
-/** Milliseconds since the Unix epoch; negative before 1970. */
-export type TimeMs = number;
 
 /**
  * Why a call failed. Expected failures are values: every request returns `result<_, plugin-error>`.
@@ -64,32 +66,6 @@ export interface CallInfo {
   caller: Caller;
 }
 
-/**
- * One name. Text when the name is valid UTF-8, otherwise the raw bytes in base64 (ADR-0004).
- * Names are never normalised and compared exactly.
- */
-export type PathSegment = { tag: "text"; val: string } | { tag: "bytes"; val: string };
-
-/**
- * A file opened as a folder on the way to a path: the file, relative to the previous step (the
- * root for the first step), and the provider that opened it (`<plugin-id>.<provider-id>`).
- */
-export interface MountStep {
-  source: PathSegment[];
-  providerId: string;
-}
-
-/**
- * A location in fdash: a configured root, the chain of opened files leading into it (empty
- * outside archives) and the names below the last one. The flat form of the core `VfsPath`
- * (WIT types cannot nest); plugins never see OS paths and never join names into strings.
- */
-export interface VfsPath {
-  rootId: string;
-  mounts: MountStep[];
-  segments: PathSegment[];
-}
-
 export type EntryKind = "file" | "directory" | "symlink" | "other";
 
 export interface Entry {
@@ -112,54 +88,6 @@ export interface Listing {
   entries: Entry[];
   cursor?: string | undefined;
 }
-
-export type ConflictPolicy = "ask" | "overwrite" | "skip" | "rename" | "overwriteIfNewer";
-
-export interface MkdirOp {
-  path: VfsPath;
-}
-
-export interface TransferOp {
-  from: VfsPath;
-  to: VfsPath;
-}
-
-export interface RenameOp {
-  path: VfsPath;
-  newName: PathSegment;
-}
-
-export interface DeleteOp {
-  path: VfsPath;
-}
-
-/** Small file content inside a plan (at most 1 MiB, such as an `.nfo`). */
-export type FileContent = { tag: "text"; val: string } | { tag: "base64"; val: string };
-
-export interface WriteFileOp {
-  path: VfsPath;
-  content: FileContent;
-}
-
-/**
- * A step that runs this plugin's operation (manifest `contributes.operations`) in a job. The
- * plugin writes only `declared-outputs`, through streams the core opens and finalises.
- */
-export interface PluginOperationOp {
-  operationId: string;
-  input: JsonValue;
-  inputs: VfsPath[];
-  declaredOutputs: VfsPath[];
-}
-
-export type Operation =
-  | { tag: "mkdir"; val: MkdirOp }
-  | { tag: "copy"; val: TransferOp }
-  | { tag: "move"; val: TransferOp }
-  | { tag: "rename"; val: RenameOp }
-  | { tag: "delete"; val: DeleteOp }
-  | { tag: "writeFile"; val: WriteFileOp }
-  | { tag: "pluginOperation"; val: PluginOperationOp };
 
 /**
  * A path below the folder chosen when a waiting job starts (`plan-template`); no segments: that
@@ -188,13 +116,6 @@ export interface TemplateOperation {
 export interface PlanTemplate {
   title: string;
   operations: TemplateOperation[];
-  conflictPolicy: ConflictPolicy;
-}
-
-/** A plan proposed by a plugin. The core validates it and always shows the preview. */
-export interface Plan {
-  title: string;
-  operations: Operation[];
   conflictPolicy: ConflictPolicy;
 }
 

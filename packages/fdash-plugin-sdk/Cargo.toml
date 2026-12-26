@@ -9,6 +9,9 @@ publish = false
 workspace = "../../plugins"
 
 [dependencies]
+# The edit of a file: new bytes travel as base64, the parts that were read as digests.
+base64.workspace = true
+sha2.workspace = true
 wit-bindgen = { workspace = true, features = ["async-spawn"] }
 
 [lints]

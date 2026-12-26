@@ -21,6 +21,8 @@ pub(super) struct Node {
     pub(super) born: AtomicU64,
     /// When it was changed after it was made, on the scale of `born`; 0: never.
     changed: AtomicU64,
+    /// Names of a file. The tree has no hard links; a test says that there are some.
+    pub(super) links: AtomicU64,
     pub(super) kind: NodeKind,
 }
 
@@ -74,6 +76,7 @@ impl Node {
             identity: Mutex::new(format!("memory:{born}")),
             born: AtomicU64::new(born),
             changed: AtomicU64::new(0),
+            links: AtomicU64::new(1),
             kind,
         })
     }
@@ -84,6 +87,7 @@ impl Node {
             identity: Mutex::new(lock(&self.identity).clone()),
             born: AtomicU64::new(self.born.load(Ordering::Relaxed)),
             changed: AtomicU64::new(next_event()),
+            links: AtomicU64::new(self.links.load(Ordering::Relaxed)),
             kind,
         })
     }
@@ -131,6 +135,7 @@ impl Node {
             identity: None,
             born: None,
             born_uncertain: false,
+            links: None,
         };
         match &self.kind {
             NodeKind::File {

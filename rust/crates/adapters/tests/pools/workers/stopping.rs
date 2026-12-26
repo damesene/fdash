@@ -54,7 +54,7 @@ async fn a_stopping_worker_still_records_what_it_is_about_to_do() {
         worker.events().await.last(),
         WorkerEvent::StepsIntended { batch: 7, steps } if steps.len() == 1
     );
-    worker.started.handle.intents_recorded(7);
+    worker.started.handle.intents_recorded(7, true);
     settle().await;
     assert_eq!(
         worker.process.messages(),

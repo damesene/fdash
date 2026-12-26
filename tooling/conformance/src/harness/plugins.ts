@@ -24,7 +24,7 @@ export const PLUGIN_RUNTIMES = ["js", "wasm"] as const;
 /** What both forms of the plugin do: commands, and tasks that a command starts. */
 const TWIN_COMMANDS = [
   ...["echo", "crash", "hang"],
-  ...["sizes", "plan", "ask", "crash", "hang"].map((task) => `start-${task}`),
+  ...["sizes", "plan", "retag", "ask", "crash", "hang"].map((task) => `start-${task}`),
 ];
 
 interface AddedPlugin {

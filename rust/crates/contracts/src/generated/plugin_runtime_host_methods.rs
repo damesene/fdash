@@ -4,7 +4,7 @@
 use crate::plugins::RuntimeMethod;
 use crate::schema::{Bound, Field, NumberCheck, OtherFields, Schema};
 use fdash_json::WireText;
-use super::plugin_runtime_schemas;
+use super::{plugin_runtime_plan_schemas, plugin_runtime_schemas};
 
 pub static HOST_METHODS: &[RuntimeMethod] = &[
     RuntimeMethod { name: "log.write", params: &LOG_WRITE_PARAMS_SCHEMA, result: None },
@@ -12,7 +12,7 @@ pub static HOST_METHODS: &[RuntimeMethod] = &[
     RuntimeMethod { name: "kv.set", params: &KV_SET_PARAMS_SCHEMA, result: Some(&KV_SET_RESULT_SCHEMA) },
     RuntimeMethod { name: "kv.delete", params: &KV_DELETE_PARAMS_SCHEMA, result: Some(&KV_DELETE_RESULT_SCHEMA) },
     RuntimeMethod { name: "kv.list", params: &KV_LIST_PARAMS_SCHEMA, result: Some(&KV_LIST_RESULT_SCHEMA) },
-    RuntimeMethod { name: "settings.get", params: &SETTINGS_GET_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::JSON_VALUE_SCHEMA) },
+    RuntimeMethod { name: "settings.get", params: &SETTINGS_GET_PARAMS_SCHEMA, result: Some(&plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA) },
     RuntimeMethod { name: "source.read", params: &SOURCE_READ_PARAMS_SCHEMA, result: Some(&FILES_READ_RESULT_SCHEMA) },
     RuntimeMethod { name: "files.stat", params: &FILES_STAT_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::ENTRY_SCHEMA) },
     RuntimeMethod { name: "files.listDir", params: &FILES_LIST_DIR_PARAMS_SCHEMA, result: Some(&FILES_LIST_DIR_RESULT_SCHEMA) },
@@ -30,7 +30,7 @@ pub static HOST_METHODS: &[RuntimeMethod] = &[
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilesListDirParams {
     pub call: plugin_runtime_schemas::CallId,
-    pub path: plugin_runtime_schemas::VfsPath,
+    pub path: plugin_runtime_plan_schemas::VfsPath,
     pub cursor: Option<WireText>,
 }
 
@@ -42,7 +42,7 @@ wire_object!(FilesListDirParams = FILES_LIST_DIR_PARAMS_SCHEMA, [], {
 
 pub static FILES_LIST_DIR_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
-    Field { name: "path", required: true, schema: &plugin_runtime_schemas::VFS_PATH_SCHEMA },
+    Field { name: "path", required: true, schema: &plugin_runtime_plan_schemas::VFS_PATH_SCHEMA },
     Field { name: "cursor", required: false, schema: &Schema::Text { format: None, checks: &[] } },
 ] };
 
@@ -67,7 +67,7 @@ pub static FILES_LIST_DIR_RESULT_SCHEMA: Schema = Schema::Object { others: Other
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilesReadParams {
     pub call: plugin_runtime_schemas::CallId,
-    pub path: plugin_runtime_schemas::VfsPath,
+    pub path: plugin_runtime_plan_schemas::VfsPath,
     pub offset: Option<u64>,
     pub length: Option<u64>,
 }
@@ -81,7 +81,7 @@ wire_object!(FilesReadParams = FILES_READ_PARAMS_SCHEMA, [], {
 
 pub static FILES_READ_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
-    Field { name: "path", required: true, schema: &plugin_runtime_schemas::VFS_PATH_SCHEMA },
+    Field { name: "path", required: true, schema: &plugin_runtime_plan_schemas::VFS_PATH_SCHEMA },
     Field { name: "offset", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "length", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
 ] };
@@ -95,7 +95,7 @@ pub static FILES_READ_RESULT_SCHEMA: Schema = Schema::Number { whole: true, chec
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilesStatParams {
     pub call: plugin_runtime_schemas::CallId,
-    pub path: plugin_runtime_schemas::VfsPath,
+    pub path: plugin_runtime_plan_schemas::VfsPath,
 }
 
 wire_object!(FilesStatParams = FILES_STAT_PARAMS_SCHEMA, [], {
@@ -105,7 +105,7 @@ wire_object!(FilesStatParams = FILES_STAT_PARAMS_SCHEMA, [], {
 
 pub static FILES_STAT_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
-    Field { name: "path", required: true, schema: &plugin_runtime_schemas::VFS_PATH_SCHEMA },
+    Field { name: "path", required: true, schema: &plugin_runtime_plan_schemas::VFS_PATH_SCHEMA },
 ] };
 
 /// `HttpFetchParamsSchema`.
@@ -225,9 +225,9 @@ pub static KV_GET_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::
 ] };
 
 /// `KvGetResultSchema`.
-pub type KvGetResult = Option<plugin_runtime_schemas::JsonValue>;
+pub type KvGetResult = Option<plugin_runtime_plan_schemas::JsonValue>;
 
-pub static KV_GET_RESULT_SCHEMA: Schema = Schema::Nullable(&plugin_runtime_schemas::JSON_VALUE_SCHEMA);
+pub static KV_GET_RESULT_SCHEMA: Schema = Schema::Nullable(&plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA);
 
 /// `KvListParamsSchema`.
 #[derive(Debug, Clone, PartialEq)]
@@ -260,7 +260,7 @@ pub struct KvSetParams {
     pub call: plugin_runtime_schemas::CallId,
     pub scope: plugin_runtime_schemas::KvScope,
     pub key: WireText,
-    pub value: plugin_runtime_schemas::JsonValue,
+    pub value: plugin_runtime_plan_schemas::JsonValue,
 }
 
 wire_object!(KvSetParams = KV_SET_PARAMS_SCHEMA, [], {
@@ -274,7 +274,7 @@ pub static KV_SET_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
     Field { name: "scope", required: true, schema: &plugin_runtime_schemas::KV_SCOPE_SCHEMA },
     Field { name: "key", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "value", required: true, schema: &plugin_runtime_schemas::JSON_VALUE_SCHEMA },
+    Field { name: "value", required: true, schema: &plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA },
 ] };
 
 /// `KvSetResultSchema`.
@@ -287,7 +287,7 @@ pub static KV_SET_RESULT_SCHEMA: Schema = Schema::Null;
 pub struct LogWriteParams {
     pub level: plugin_runtime_schemas::LogLevel,
     pub message: WireText,
-    pub fields: Option<plugin_runtime_schemas::JsonValue>,
+    pub fields: Option<plugin_runtime_plan_schemas::JsonValue>,
 }
 
 wire_object!(LogWriteParams = LOG_WRITE_PARAMS_SCHEMA, [], {
@@ -299,16 +299,16 @@ wire_object!(LogWriteParams = LOG_WRITE_PARAMS_SCHEMA, [], {
 pub static LOG_WRITE_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "level", required: true, schema: &plugin_runtime_schemas::LOG_LEVEL_SCHEMA },
     Field { name: "message", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "fields", required: false, schema: &plugin_runtime_schemas::JSON_VALUE_SCHEMA },
+    Field { name: "fields", required: false, schema: &plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA },
 ] };
 
 /// `OutputsBeginParamsSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputsBeginParams {
     pub call: plugin_runtime_schemas::CallId,
-    pub path: plugin_runtime_schemas::VfsPath,
+    pub path: plugin_runtime_plan_schemas::VfsPath,
     pub stream: FilesReadResult,
-    pub mtime_ms: Option<plugin_runtime_schemas::TimeMs>,
+    pub mtime_ms: Option<plugin_runtime_plan_schemas::TimeMs>,
 }
 
 wire_object!(OutputsBeginParams = OUTPUTS_BEGIN_PARAMS_SCHEMA, [], {
@@ -320,16 +320,16 @@ wire_object!(OutputsBeginParams = OUTPUTS_BEGIN_PARAMS_SCHEMA, [], {
 
 pub static OUTPUTS_BEGIN_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
-    Field { name: "path", required: true, schema: &plugin_runtime_schemas::VFS_PATH_SCHEMA },
+    Field { name: "path", required: true, schema: &plugin_runtime_plan_schemas::VFS_PATH_SCHEMA },
     Field { name: "stream", required: true, schema: &FILES_READ_RESULT_SCHEMA },
-    Field { name: "mtimeMs", required: false, schema: &plugin_runtime_schemas::TIME_MS_SCHEMA },
+    Field { name: "mtimeMs", required: false, schema: &plugin_runtime_plan_schemas::TIME_MS_SCHEMA },
 ] };
 
 /// `OutputsMkdirParamsSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputsMkdirParams {
     pub call: plugin_runtime_schemas::CallId,
-    pub path: plugin_runtime_schemas::VfsPath,
+    pub path: plugin_runtime_plan_schemas::VfsPath,
 }
 
 wire_object!(OutputsMkdirParams = OUTPUTS_MKDIR_PARAMS_SCHEMA, [], {
@@ -339,7 +339,7 @@ wire_object!(OutputsMkdirParams = OUTPUTS_MKDIR_PARAMS_SCHEMA, [], {
 
 pub static OUTPUTS_MKDIR_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
-    Field { name: "path", required: true, schema: &plugin_runtime_schemas::VFS_PATH_SCHEMA },
+    Field { name: "path", required: true, schema: &plugin_runtime_plan_schemas::VFS_PATH_SCHEMA },
 ] };
 
 /// `OutputsMkdirResultSchema`.
@@ -365,15 +365,15 @@ pub static SCREEN_NEXT_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFie
 ] };
 
 /// `ScreenNextResultSchema`.
-pub type ScreenNextResult = Vec<plugin_runtime_schemas::JsonValue>;
+pub type ScreenNextResult = Vec<plugin_runtime_plan_schemas::JsonValue>;
 
-pub static SCREEN_NEXT_RESULT_SCHEMA: Schema = Schema::List { item: &plugin_runtime_schemas::JSON_VALUE_SCHEMA, checks: &[] };
+pub static SCREEN_NEXT_RESULT_SCHEMA: Schema = Schema::List { item: &plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA, checks: &[] };
 
 /// `ScreenUpdateParamsSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScreenUpdateParams {
     pub call: plugin_runtime_schemas::CallId,
-    pub update: plugin_runtime_schemas::JsonValue,
+    pub update: plugin_runtime_plan_schemas::JsonValue,
 }
 
 wire_object!(ScreenUpdateParams = SCREEN_UPDATE_PARAMS_SCHEMA, [], {
@@ -383,7 +383,7 @@ wire_object!(ScreenUpdateParams = SCREEN_UPDATE_PARAMS_SCHEMA, [], {
 
 pub static SCREEN_UPDATE_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
-    Field { name: "update", required: true, schema: &plugin_runtime_schemas::JSON_VALUE_SCHEMA },
+    Field { name: "update", required: true, schema: &plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA },
 ] };
 
 /// `SettingsGetParamsSchema`.
@@ -439,9 +439,9 @@ pub type OutputsBeginResult = plugin_runtime_schemas::OutputDecision;
 pub static OUTPUTS_BEGIN_RESULT_SCHEMA: &Schema = &plugin_runtime_schemas::OUTPUT_DECISION_SCHEMA;
 
 /// `SettingsGetResultSchema`.
-pub type SettingsGetResult = plugin_runtime_schemas::JsonValue;
+pub type SettingsGetResult = plugin_runtime_plan_schemas::JsonValue;
 
-pub static SETTINGS_GET_RESULT_SCHEMA: &Schema = &plugin_runtime_schemas::JSON_VALUE_SCHEMA;
+pub static SETTINGS_GET_RESULT_SCHEMA: &Schema = &plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA;
 
 /// `SourceReadResultSchema`.
 pub type SourceReadResult = FilesReadResult;

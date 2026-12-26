@@ -153,6 +153,8 @@ dependencies = [
 name = "fdash-plugin-sdk"
 version = "0.6.1"
 dependencies = [
+ "base64",
+ "sha2",
  "wit-bindgen",
 ]
 

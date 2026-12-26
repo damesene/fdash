@@ -48,7 +48,7 @@ fn output_kind(plugin_id: &str, operation_id: &str) -> Option<OutputKind> {
 pub(crate) struct Issue {
     operation: String,
     pub(crate) code: String,
-    message: String,
+    pub(crate) message: String,
 }
 
 pub(crate) fn issues(operations: Vec<Operation>) -> Vec<Issue> {

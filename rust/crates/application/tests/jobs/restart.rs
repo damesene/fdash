@@ -114,6 +114,7 @@ fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
             emptied: false,
             copied: true,
             proof: Proof::Strong,
+            edit: None,
         },
     };
     let done = |index: usize| JobStep {
@@ -133,7 +134,7 @@ fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
     }
     test.run(test.coordinator.interrupt_running());
     assert!(!worker.is_killed());
-    assert_eq!(worker.recorded_batches.all(), [7]);
+    assert_eq!(worker.recorded_batches.all(), [(7, true)]);
     let ended = |index: usize| RecordedOutcome::Done {
         target: Some(step(index).target),
         intent: None,

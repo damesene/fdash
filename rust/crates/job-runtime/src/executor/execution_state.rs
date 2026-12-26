@@ -16,6 +16,7 @@ use super::folder_markers::FolderMarkers;
 use super::folder_views::FolderViews;
 use super::kept_sources::KeptSources;
 use super::progress_tracker::ProgressTracker;
+use super::replace_file::LostParts;
 use super::step_window::StepWindow;
 use super::target_names::NameAnswers;
 use super::types::{ConflictAnswer, ExecutionInput, WhenCancelled};
@@ -41,6 +42,8 @@ pub(super) struct ExecutionState<'a> {
     /// Steps recorded as done whose result is gone.
     pub(super) repeated: HashSet<StepRef>,
     pub(super) warnings: Vec<WireText>,
+    /// Told at the end, once for each kind.
+    pub(super) lost_parts: LostParts,
     /// Operations whose folder could not be checked against its target in the scan phase.
     pub(super) unmarked: HashSet<usize>,
     pub(super) items_skipped: u64,
@@ -51,7 +54,7 @@ pub(super) struct ExecutionState<'a> {
 #[derive(Debug, Clone)]
 pub(super) struct StartedStep {
     seq: u64,
-    operation_index: usize,
+    pub(super) operation_index: usize,
     step_ref: StepRef,
     /// The temporary file of a step that writes; `None` also when its target is a root.
     pub(super) partial: Option<VfsPath>,
@@ -95,6 +98,7 @@ impl<'a> ExecutionState<'a> {
             kept: KeptSources::new(input),
             repeated: HashSet::new(),
             warnings: Vec::new(),
+            lost_parts: LostParts::default(),
             unmarked: HashSet::new(),
             items_skipped: 0,
             seq: 0,
@@ -130,10 +134,23 @@ impl<'a> ExecutionState<'a> {
     /// Records steps before they begin (brief 7.4). `CANCELLED` when the job was cancelled meanwhile:
     /// then they may not begin.
     pub(super) fn intend(&self, steps: &[IntendedStep]) -> Result<(), DomainError> {
-        self.input
-            .reporter
-            .steps_intended(steps, WhenCancelled::GiveUp);
+        // Without the record a resumed job finds the files as they are and judges by those.
+        let reporter = self.input.reporter;
+        let _is_recorded = reporter.steps_intended(steps, WhenCancelled::GiveUp);
         self.check_cancelled()
+    }
+
+    /// Records a step that must not begin without its record: a resumed job could do it a second time.
+    pub(super) fn intend_for_certain(&self, step: IntendedStep) -> Result<(), DomainError> {
+        let reporter = self.input.reporter;
+        let is_recorded = reporter.steps_intended(&[step], WhenCancelled::GiveUp);
+        self.check_cancelled()?;
+        if is_recorded {
+            return Ok(());
+        }
+        let message = "What the job is about to do could not be stored, so it did not do it";
+        let error = DomainError::new(DomainErrorCode::IoError, message);
+        Err(error.with_details([("reason", "notRecorded".into())]))
     }
 
     /// Asks the user, after the steps decided before ran: the answer may take long.

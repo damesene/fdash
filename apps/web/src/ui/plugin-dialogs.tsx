@@ -1,22 +1,27 @@
 import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash-app/contracts";
 import { Button, Checkbox, DataTable, FormError, LongList, Modal } from "@fdash-app/ui-kit";
-import { type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
+import { editedBytes, editOf, linkedEdits, type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { Formatters } from "../features/panel/format.ts";
 import type { ShownPlan } from "../features/plugins/use-plan-preview.ts";
 import type { ShownReport } from "../features/plugins/use-plugins.ts";
 import type { useShellContext } from "../features/shell/use-shell-context.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { OpenWithDialog } from "./open-with-dialog.tsx";
+import { PlanEditDetails } from "./plan-edit-details.tsx";
 import { PluginFormDialog } from "./plugin-form-dialog.tsx";
 
 /** One operation of a plan in words, paths in their text form. */
 function operationText(t: TFunction, operation: PlanDto["operations"][number]): string {
   switch (operation.type) {
+    case "writeFile":
+      return t(operation.edit === undefined ? "plugins.operation.writeFile" : "plugins.operation.editFile", {
+        path: formatPathText(operation.path),
+      });
     case "mkdir":
     case "delete":
-    case "writeFile":
       return t(`plugins.operation.${operation.type}`, { path: formatPathText(operation.path) });
     case "copy":
     case "move":
@@ -57,6 +62,7 @@ function usePause(unasked: boolean): { readonly paused: boolean; readonly press:
 
 export interface PlanPreviewDialogProps {
   readonly shown: ShownPlan;
+  readonly formats: Pick<Formatters, "size">;
   /**
    * `true`: run the plan as a job without the operations at the indexes `excluded` (the core
    * validates the rest again); `false`: discard it.
@@ -65,17 +71,19 @@ export interface PlanPreviewDialogProps {
 }
 
 /**
- * A plan a plugin proposed (brief 8.5, 8.6): every operation listed with a checkbox, all ticked;
+ * A plan a plugin proposed (brief 8.5, 8.6): every operation listed with a checkbox, all ticked except the edits
+ * of files with other names (hard links), which such an edit would separate;
  * the user unticks wrong ones (a bad match of the movie organizer) and nothing changes until Run,
  * which needs at least one ticked operation. The dialog stays while the core answers Run and when it refuses
  * the plan, with the reason, so the user can tick again what the rest needs. One that opened by itself
  * (`unasked`) must be read first: neither a key nor a click that was on its way runs it.
  */
-export function PlanPreviewDialog({ shown, onDecide }: PlanPreviewDialogProps) {
+export function PlanPreviewDialog({ shown, formats, onDecide }: PlanPreviewDialogProps) {
   const { t } = useTranslation();
   const { plan, sending, refusal } = shown;
   const { paused, press } = usePause(shown.unasked === true);
-  const [excluded, setExcluded] = useState<ReadonlySet<number>>(new Set());
+  const [excluded, setExcluded] = useState<ReadonlySet<number>>(() => new Set(linkedEdits(plan)));
+  const written = editedBytes(plan, excluded);
   const origin = plan.origin.kind === "plugin" ? plan.origin.pluginId : "fdash";
   const total = plan.operations.length;
   const chosen = total - excluded.size;
@@ -116,14 +124,23 @@ export function PlanPreviewDialog({ shown, onDecide }: PlanPreviewDialogProps) {
       }
     >
       <p className="m-0">{t("plugins.planBy", { plugin: origin })}</p>
+      {written === 0 ? null : (
+        <p className="m-0">{t("plugins.planWrites", { size: formats.size(written) })}</p>
+      )}
       <LongList
         label={t("plugins.planOperations", { count: total })}
         count={total}
         renderItem={(index) => {
           const operation = plan.operations[index];
+          const edit = editOf(operation);
           return operation === undefined ? null : (
             <Checkbox
               label={operationText(t, operation)}
+              {...(operation.type === "writeFile" && edit !== undefined
+                ? {
+                    description: <PlanEditDetails edit={edit} newSize={operation.size} formats={formats} />,
+                  }
+                : {})}
               checked={!excluded.has(index)}
               // The core has the ticks already.
               disabled={sending}
@@ -200,6 +217,7 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
 export interface PluginDialogsProps {
   readonly shell: Pick<ReturnType<typeof useShellContext>, "plugins" | "viewers">;
   readonly platform: Pick<Platform, "copyText">;
+  readonly formats: Pick<Formatters, "size">;
   readonly onNotice: PostMessage;
 }
 
@@ -207,7 +225,7 @@ export interface PluginDialogsProps {
  * What plugins ask and tell: the "Open with…" question, and above it the form, the plan preview or
  * the report of plugin commands and tasks (of the last two at most one is open).
  */
-export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps) {
+export function PluginDialogs({ shell, platform, formats, onNotice }: PluginDialogsProps) {
   const { plugins, viewers } = shell;
   return (
     <>
@@ -229,7 +247,12 @@ export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps)
         />
       ) : null}
       {plugins.preview !== null ? (
-        <PlanPreviewDialog key={plugins.preview.plan.id} shown={plugins.preview} onDecide={plugins.decide} />
+        <PlanPreviewDialog
+          key={plugins.preview.plan.id}
+          shown={plugins.preview}
+          formats={formats}
+          onDecide={plugins.decide}
+        />
       ) : null}
       {plugins.preview === null && plugins.report !== null ? (
         <ReportDialog

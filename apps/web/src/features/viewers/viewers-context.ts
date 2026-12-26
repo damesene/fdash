@@ -34,6 +34,18 @@ export function useViewersView(): ViewersView {
   return view;
 }
 
+/** The view for the shell's plugins and viewers, with the commands of `commandsOnTab`. */
+export function viewersViewOf(
+  shell: {
+    readonly plugins: Pick<ViewersView, "loaded">;
+    readonly viewers: Pick<ViewersView, "viewerOf" | "pageOf">;
+  },
+  onTab: Pick<ViewersView, "run" | "commandOn">,
+): ViewersView {
+  const { viewerOf, pageOf } = shell.viewers;
+  return { ...onTab, loaded: shell.plugins.loaded, viewerOf, pageOf };
+}
+
 /** Commands for a tab that may not be the active one: the other panel shows a viewer too. */
 export function commandsOnTab<Context extends BrowseContext>(options: {
   readonly store: WorkspaceStore;

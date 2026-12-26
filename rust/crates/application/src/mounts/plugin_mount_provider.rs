@@ -66,6 +66,7 @@ impl PluginMountProvider {
             identity: None,
             born: None,
             born_uncertain: false,
+            links: None,
         }
     }
 
@@ -137,6 +138,7 @@ impl VfsProvider for PluginMountProvider {
             identity: None,
             born: None,
             born_uncertain: false,
+            links: None,
         })
     }
 

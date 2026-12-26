@@ -24,7 +24,8 @@ pub struct FakeWorker {
     pub request: WorkerStartRequest,
     pub cancel_reasons: Recording<String>,
     pub answers: Recording<JobAnswer>,
-    pub recorded_batches: Recording<u64>,
+    /// With whether they were stored.
+    pub recorded_batches: Recording<(u64, bool)>,
     /// What the worker still reports when it is stopped, before it exits. It waits until its begun steps
     /// are recorded, and is killed when they are not.
     pub last_events: Recording<WorkerEvent>,
@@ -70,7 +71,12 @@ impl FakeWorker {
     async fn is_answered(&self, batch: Option<u64>) -> bool {
         let Some(batch) = batch else { return true };
         for _ in 0..100 {
-            if self.recorded_batches.all().contains(&batch) {
+            if self
+                .recorded_batches
+                .all()
+                .iter()
+                .any(|(answered, _)| *answered == batch)
+            {
                 return true;
             }
             others_first().await;
@@ -97,8 +103,8 @@ impl WorkerHandle for FakeWorker {
         self.answers.push(answer);
     }
 
-    fn intents_recorded(&self, batch: u64) {
-        self.recorded_batches.push(batch);
+    fn intents_recorded(&self, batch: u64, stored: bool) {
+        self.recorded_batches.push((batch, stored));
     }
 
     async fn stop(&self) -> bool {

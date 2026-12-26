@@ -106,6 +106,41 @@ describe("generated zod schemas", () => {
   });
 });
 
+describe("a model with plans", () => {
+  const source = `package t:p@1.2.3;
+interface types {
+  record plugin-error { message: string }
+  record place { name: string }
+  enum level { low, high }
+  record step { at: place }
+  record plan { steps: list<step> }
+  record report { level: level, plan: option<plan>, at: place }
+}
+world base {}
+world plugin { include base; }
+`;
+  const files = new Map(
+    generatePluginRuntime([{ name: "a.wit", source }]).map(({ path, content }) => [
+      path.slice(path.lastIndexOf("/") + 1),
+      content,
+    ]),
+  );
+  const declared = (file: string) =>
+    [...(files.get(file) ?? "").matchAll(/^export (?:const|type|interface) (\w+)/gm)].map(([, name]) => name);
+
+  it("has a plan and what it consists of in files of their own, exported by the main ones", () => {
+    expect(declared("plugin-runtime-plan-types.ts")).toEqual(["Place", "Step", "Plan"]);
+    expect(declared("plugin-runtime-types.ts")).toEqual(["PluginError", "Level", "Report"]);
+    expect(declared("plugin-runtime-plan-schemas.ts")).toEqual(["PlaceSchema", "StepSchema", "PlanSchema"]);
+    expect(files.get("plugin-runtime-schemas.ts")).toContain(
+      'import { PlaceSchema, PlanSchema } from "./plugin-runtime-plan-schemas.ts";',
+    );
+    expect(files.get("plugin-runtime-schemas.ts")).toContain(
+      'export * from "./plugin-runtime-plan-schemas.ts";',
+    );
+  });
+});
+
 describe("generated methods", () => {
   const methods = generated(
     "plugin-runtime-methods.ts",

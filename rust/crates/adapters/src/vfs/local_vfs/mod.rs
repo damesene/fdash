@@ -3,10 +3,12 @@
 mod child_counts;
 mod listing;
 mod new_file;
+mod new_part;
 mod place;
 mod reading;
 mod relation;
 mod renaming;
+mod replacing;
 mod syncing;
 mod writing;
 
@@ -14,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, Clock, FileWriter, ListOptions, OpenedContent, ReadOptions,
-    RenameOptions, WriteOptions,
+    BlockingVfs, ByteReader, Clock, FileReplacement, FileWriter, ListOptions, OpenedContent,
+    ReadOptions, RenameOptions, WriteOptions,
 };
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
 use fdash_os::fs::{Folder, Stats};
@@ -153,6 +155,10 @@ impl BlockingVfs for LocalVfs {
         options: &WriteOptions,
     ) -> Result<Box<dyn FileWriter>, DomainError> {
         Ok(Box::new(self.new_file(path, options)?))
+    }
+
+    fn open_to_replace(&self, path: &VfsPath) -> Result<Box<dyn FileReplacement>, DomainError> {
+        self.open_replacement(path)
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

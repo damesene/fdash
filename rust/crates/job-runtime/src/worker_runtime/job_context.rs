@@ -136,8 +136,8 @@ impl ExecutionReporter for JobContext {
         self.steps.ended(step);
     }
 
-    fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) {
-        self.steps.intended(steps, when_cancelled);
+    fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) -> bool {
+        self.steps.intended(steps, when_cancelled)
     }
 
     fn ask(&self, question: Question) -> Option<ConflictAnswer> {

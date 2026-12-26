@@ -22,6 +22,7 @@ pub fn execute_plan(input: &ExecutionInput<'_>) -> ExecutionOutcome {
     let mut state = ExecutionState::new(input);
     state.progress.flush();
     let ran = run_all(&mut state);
+    state.tell_lost_parts();
     state.progress.flush();
     let result = JobResult {
         items_skipped: (state.items_skipped > 0).then_some(state.items_skipped),
@@ -81,6 +82,7 @@ fn run_operations(state: &mut ExecutionState<'_>) -> Result<(), DomainError> {
             Operation::WriteFile { path, content } => {
                 state.write_small_file(index, path, content)?;
             }
+            Operation::EditFile(edit) => state.edit_file(index, edit)?,
             Operation::Plugin(operation) => run_plugin_operation(state, index, operation)?,
             Operation::Delete { path } => {
                 // Recording it stored what the steps before reported.
@@ -114,16 +116,16 @@ fn free_space_for(
 /// for copies and for moves across devices, when the provider can tell.
 fn check_free_space(state: &ExecutionState<'_>, totals: &PlanTotals) -> Result<(), DomainError> {
     let number = |bytes: u64| Json::Number(from_integer(i64::try_from(bytes).unwrap_or(i64::MAX)));
-    for (target, needed) in &totals.incoming {
+    for (target, needed) in totals.space_needed() {
         let free = free_space_for(state, target)?;
         if let Some(free) = free
-            && free < *needed
+            && free < needed
         {
             let message = "Not enough free space in the target";
             return Err(
                 DomainError::new(DomainErrorCode::NoSpace, message).with_details([
                     ("path", target.to_string().into()),
-                    ("neededBytes", number(*needed)),
+                    ("neededBytes", number(needed)),
                     ("freeBytes", number(free)),
                 ]),
             );

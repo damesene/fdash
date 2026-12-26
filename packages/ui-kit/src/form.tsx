@@ -77,21 +77,34 @@ export interface CheckboxProps {
   readonly checked: boolean;
   readonly onCheckedChange: (checked: boolean) => void;
   readonly disabled?: boolean;
+  /** More about the choice, below the label and its text. */
+  readonly description?: ReactNode;
 }
 
 /** A checkbox with its label; the whole label is the target. */
-export function Checkbox({ label, checked, onCheckedChange, disabled }: CheckboxProps) {
-  return (
+export function Checkbox({ label, checked, onCheckedChange, disabled, description }: CheckboxProps) {
+  const descriptionId = useId();
+  const control = (
     <label className="flex min-h-control items-center gap-2 coarse:min-h-hit">
       <input
         type="checkbox"
         checked={checked}
         disabled={disabled}
+        aria-describedby={description === undefined ? undefined : descriptionId}
         onChange={(event) => onCheckedChange(event.target.checked)}
         className="size-4 shrink-0 accent-accent coarse:size-5"
       />
       {label}
     </label>
+  );
+  if (description === undefined) return control;
+  return (
+    <div>
+      {control}
+      <div id={descriptionId} className="pl-6 coarse:pl-7">
+        {description}
+      </div>
+    </div>
   );
 }
 
