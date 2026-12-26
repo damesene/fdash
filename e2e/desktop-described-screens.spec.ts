@@ -149,7 +149,9 @@ test("it leads to the settings of its plugin and follows what is changed there",
   await values.showFor("Phone");
   await plugins.chooseSetting(PLUGIN, "Size of covers", "Large");
   await app.settings.expectSaved();
+  await app.settings.close();
   await covers.expectText("The covers are small.");
+  await covers.button("Settings").click();
   await values.showFor("Everywhere");
   await plugins.chooseSetting(PLUGIN, "Size of covers", "Large");
   await app.settings.expectSaved();
