@@ -31,6 +31,13 @@ Its stderr is the log. Job workers, plugin hosts, the plugin sandboxes of a work
 - **Node's thread pool.** `connectToParent` uses stdin and stdout as sockets of the event loop, so a plugin that keeps the pool
   busy is still reached and heard.
 - **Printing in a child.** After `parent_link` or `connectToParent` its stdin is empty and its stdout is its stderr.
+- **Tied to the parent.** On Windows a child is created inside a job object of its own (`PROC_THREAD_ATTRIBUTE_JOB_LIST`), never
+  put there afterwards, and the system ends the job with the last handle to it, which only the parent has. So there is no
+  moment in which a parent that ends leaves a child, whatever job the parent itself is in (Electron, cargo and CI have theirs).
+  Linux has no such tie: a child is never stopped there, so it runs, reads the end of its link and ends, also when the
+  parent is gone before it reads. What cannot read, a JavaScript plugin in an endless loop, waits for the next start of the
+  server ([plugin hosts](plugin-hosts.md)). `PR_SET_PDEATHSIG` is not used: it follows the thread that started the child, not the
+  process. `fdash-os/tests/killed_parent.rs` kills a parent while it starts children.
 - **The end.** Closing sends what was sent before, then a `close` frame, then ends the pipe. A child ends with its link.
 - **Measuring.** `cargo run --release -p fdash-adapters --example link_speed -- <link_peer>` shows start time, message
   times and throughput; by hand only, on a quiet machine. The timing tests (`tests/link/timing.rs`) hold 1 GiB
