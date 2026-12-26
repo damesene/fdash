@@ -1,8 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { FdashApp } from "./fdash-app.ts";
+import { waitFrames } from "./frames.ts";
 import { pointOn } from "./mouse.ts";
 
 type Key = Parameters<Locator["press"]>[0];
+
+interface Measured {
+  readonly textContent: string | null;
+  getBoundingClientRect(): { readonly right: number; readonly width: number };
+}
 
 /** A described screen of the plugin `tooling/sample-screens` in its tab (ADR-0050). */
 export class DescribedScreen {
@@ -18,21 +24,33 @@ export class DescribedScreen {
     return this.#page.getByRole("group", { name: this.#name, exact: true });
   }
 
-  /** How wide each column of a table is that has a place of its own, by its title, and what is left between the last one and the end. */
+  /**
+   * How wide each column of a table is that has a place of its own, by its title, and what is left between the last one and the end.
+   * All of it is read in one moment: a column that goes away between two questions would be waited for in vain.
+   */
   async columns(
     table: string,
   ): Promise<{ readonly widths: Readonly<Record<string, number>>; readonly room: number }> {
-    const headers = await this.table(table).getByRole("columnheader").all();
-    const all = await Promise.all(
-      headers.map(async (header) => ({ title: await header.innerText(), box: await header.boundingBox() })),
-    );
-    const outer = await this.table(table).boundingBox();
-    const end = Math.max(...all.map(({ box }) => (box === null ? 0 : box.x + box.width)));
-    const titled = all.filter(({ title }) => title !== "");
+    const outer = this.table(table);
+    const [whole, ...headers] = await outer
+      .or(outer.getByRole("columnheader"))
+      .evaluateAll((elements: Measured[]) =>
+        elements.map((element) => {
+          const { right, width } = element.getBoundingClientRect();
+          return { title: element.textContent ?? "", right, width };
+        }),
+      );
+    const titled = headers.filter(({ title }) => title !== "");
     return {
-      widths: Object.fromEntries(titled.map(({ title, box }) => [title, Math.ceil(box?.width ?? 0)])),
-      room: outer === null ? -1 : outer.x + outer.width - end,
+      widths: Object.fromEntries(titled.map(({ title, width }) => [title, Math.ceil(width)])),
+      room: (whole?.right ?? 0) - Math.max(...headers.map(({ right }) => right)),
     };
+  }
+
+  /** Makes the window this wide, and lets the screen draw itself for it. */
+  async inWindow(width: number): Promise<void> {
+    await this.#page.setViewportSize({ width, height: 900 });
+    await waitFrames(this.#page, 2);
   }
 
   /** Opens it from the menu of the file that `writeScreensFile` made. */
