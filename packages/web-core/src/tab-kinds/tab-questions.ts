@@ -3,6 +3,7 @@
  * the strips and the shell use these and know neither the kinds nor what a kind keeps in a tab.
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
+import { isRecord } from "../workspace/is-record.ts";
 import type { TabLocation } from "../workspace/tab-location.ts";
 import { kindOf, TAB_KINDS } from "./registry.ts";
 import type { DecodeContext, KindTab, TabIcon, TabNames, TabPlace } from "./tab-kind.ts";
@@ -73,6 +74,23 @@ export function mergedKind(tab: KindTab, reported: KindTab): KindTab | null {
   const { detached } = kindOf(tab);
   if (detached === null || reported.kindId !== tab.kindId) return null;
   return { kindId: tab.kindId, kindData: detached.merge(tab.kindData, reported.kindData) };
+}
+
+/** The tab for another window: as it is stored, with what matters only while the app runs. */
+export function kindForWindow(tab: KindTab, placeOf: (tabId: string) => TabPlace | null): StoredKind {
+  const stored = encodeKind(tab, placeOf);
+  const extra = kindOf(tab).detached?.extra?.encode(tab.kindData);
+  return extra === undefined || !isRecord(stored.data)
+    ? stored
+    : { ...stored, data: { ...stored.data, ...extra } };
+}
+
+/** Reads {@link kindForWindow} back. */
+export function kindFromWindow(sent: Record<string, unknown>, context: DecodeContext): KindTab | undefined {
+  const tab = decodeKind(sent, context);
+  const extra = tab === undefined ? undefined : kindOf(tab).detached?.extra;
+  if (tab === undefined || extra === undefined || !isRecord(sent.data)) return tab;
+  return { kindId: tab.kindId, kindData: extra.decode(tab.kindData, sent.data) };
 }
 
 /** What the tab's kind keeps of it in the stored workspace. */

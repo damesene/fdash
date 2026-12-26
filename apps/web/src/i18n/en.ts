@@ -197,6 +197,8 @@ export const EN = {
     windowBlocked: "The browser blocked the new window. Allow pop-ups for this site and try again.",
     windowClosed: "The new window was closed before it showed the tab. The tab stayed here.",
     windowSilent: "The new window did not load. The tab stayed here.",
+    windowBusy:
+      "The plugin is still working on something, or is not reached. The tab stayed here. Try again in a moment.",
     windowRefused:
       "The new window cannot show this tab. The tab stayed here. Load fdash again and try once more.",
     leftPanel: "left panel",
@@ -318,8 +320,9 @@ export const EN = {
     pageName: "{{file}}, {{viewer}}",
     /** In a window of its own: why the tab did not go back, and what a page is told of a refused call. */
     attachFull: "The panel of this tab is full. Close a tab there and try again.",
-    windowEmpty: "This window has no tab any more. Look for the file among the tabs of fdash's main window.",
-    attachAlone: "The main window does not answer. Open fdash again: this file is among its tabs.",
+    windowEmpty: "This window has no tab any more. Look for it among the tabs of fdash's main window.",
+    attachAlone: "The main window does not answer. Open fdash again: this tab is among its tabs.",
+    attachBusy: "The plugin is still working on something, or is not reached. Try again in a moment.",
     needsMainWindow: "This does not work in a window of its own. Attach the tab back to use this.",
     missing:
       "The viewer of this file cannot be shown: its plugin is not there or disabled, or it does not work with touch.",

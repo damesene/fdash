@@ -1,6 +1,7 @@
 import {
   checkViewState,
   type EntryDto,
+  ScreenFileSchema,
   type VfsPathDto,
   VfsPathSchema,
   type ViewState,
@@ -61,6 +62,8 @@ const PAGE_CODEC: TabDataCodec<PageData> = {
   },
 };
 
+const FilesSchema = ScreenFileSchema.array().nullable();
+
 /** A tab that shows a page of a plugin's own (ADR-0038). */
 export const PAGE_KIND: TabKind<PageData> = {
   id: "page",
@@ -74,7 +77,14 @@ export const PAGE_KIND: TabKind<PageData> = {
   openedFromTab: true,
   opener: ({ opener }) => opener,
   leaveCommand: "page.back",
-  detached: null,
+  detached: {
+    merge: ({ opener }, reported) => ({ ...reported, opener }),
+    // The other window opens the page as this one would: until it has saved a state, with its files.
+    extra: {
+      encode: ({ files }) => ({ files }),
+      decode: (data, { files }) => ({ ...data, files: FilesSchema.safeParse(files).data ?? null }),
+    },
+  },
   // Escape is the page's: it closes the page's own details and dialogs.
   keys: () => new Map(),
   // The state may name what only one page may write to (a session), so a copy starts without it.

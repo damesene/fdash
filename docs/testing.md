@@ -424,6 +424,8 @@ A screen that a plugin describes (ADR-0050, [Described screens](architecture/des
 | `apps/web/src/ui/screens/screen-drawing.test.tsx`             | Focus, dialogs, notices and an error while drawing                                                                                         |
 | `tooling/conformance/src/cases/plugin-screens.conformance.ts` | A session over HTTP and WebSocket with a plugin in JavaScript and one in WebAssembly                                                       |
 | `e2e/desktop-described-screens.spec.ts`, `mobile-...`         | The drawing, with the plugin of `tooling/sample-screens`                                                                                   |
+| `packages/web-core/src/screens/screen-hand-over.test.ts`      | A session goes on in another window with what was typed; one that is busy or not reached stays                                             |
+| `e2e/desktop-plugin-window.spec.ts`                           | A plugin's tab in a window of its own: a plan, a job and its question there, the way back, closing, loading again                          |
 | `e2e/desktop-described-screens-typing.spec.ts`                | Typing in a browser with a fast and a slow connection, by keys, by Tab and as a password manager fills; closing the tab and loading again  |
 
 `tooling/sample-screens` holds the screens to look at a change with; `pnpm preview:screens tooling/sample-screens/src/samples.preview.ts` shows them without a core.
@@ -554,7 +556,7 @@ Windows (the job `desktop`, docs/progress/windows-support.md), so run it
 locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs a plugin's
 command, uploads files and installs a plugin with a restart of the core; `desktop-thumbnails.spec.ts` and
 `desktop-folder-download.spec.ts` do the same for those modules and go with them.
-`desktop-detached-viewer.spec.ts` moves a viewer to a window of its own and back.
+`desktop-detached-viewer.spec.ts` moves a viewer to a window of its own and back, `desktop-plugin-window.spec.ts` a described screen, whose plan runs there.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: a plugin in JavaScript
 runs on the Node it brings, a plugin of fdash starts none, and its own executable does not act as Node when asked to.

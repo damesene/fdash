@@ -4,10 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
 import type { ShownPlan } from "../features/plugins/use-plan-preview.ts";
-import type { ShownReport } from "../features/plugins/use-plugins.ts";
-import type { useShellContext } from "../features/shell/use-shell-context.ts";
+import type { PluginOutcomes, ShownReport } from "../features/plugins/use-plugin-outcomes.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
-import { OpenWithDialog } from "./open-with-dialog.tsx";
 import { PlanOperationList } from "./plan-operation-list.tsx";
 import { PluginFormDialog } from "./plugin-form-dialog.tsx";
 
@@ -168,28 +166,19 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
 }
 
 export interface PluginDialogsProps {
-  readonly shell: Pick<ReturnType<typeof useShellContext>, "plugins" | "viewers">;
+  readonly plugins: Pick<
+    PluginOutcomes,
+    "form" | "formAnswered" | "formFailed" | "closeForm" | "preview" | "decide" | "report" | "closeReport"
+  >;
   readonly platform: Pick<Platform, "copyText">;
   readonly formats: Pick<Formatters, "size">;
   readonly onNotice: PostMessage;
 }
 
-/**
- * What plugins ask and tell: the "Open with…" question, and above it the form, the plan preview or
- * the report of plugin commands and tasks (of the last two at most one is open).
- */
-export function PluginDialogs({ shell, platform, formats, onNotice }: PluginDialogsProps) {
-  const { plugins, viewers } = shell;
+/** What plugins ask and tell: a form, and above it the plan preview or the report of a command or task (at most one of these two). */
+export function PluginDialogs({ plugins, platform, formats, onNotice }: PluginDialogsProps) {
   return (
     <>
-      {viewers.question === null ? null : (
-        <OpenWithDialog
-          question={viewers.question}
-          onChoose={viewers.choose}
-          onDownload={viewers.download}
-          onClose={viewers.dismissQuestion}
-        />
-      )}
       {plugins.form !== null ? (
         <PluginFormDialog
           key={plugins.form.form.id}

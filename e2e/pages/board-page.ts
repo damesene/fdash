@@ -95,15 +95,22 @@ export class BoardPage {
     await expect(this.#content.getByLabel("Escapes")).toHaveText(String(count));
   }
 
-  /** The page's name in its header, outside the page; the header has nothing else. */
+  /** The page's name in its header, outside the page. */
   get heading(): Locator {
     return this.region.getByRole("heading", { name: "Board", exact: true });
   }
 
-  /** The header has no button: the page is closed with the X of its tab. */
-  async expectNoHeaderButtons(): Promise<void> {
+  /** Where Tab leads past the page's last control: the button in its header. */
+  get headerEnd(): Locator {
+    return this.region.getByRole("button", { name: "Move to a new window", exact: true });
+  }
+
+  /** The header has these buttons and none that closes the page: that is the X of its tab. */
+  async expectHeaderButtons(labels: readonly string[]): Promise<void> {
     await expect(this.heading).toBeVisible();
-    await expect(this.region.getByRole("button")).toHaveCount(0);
+    await expect(this.region.getByRole("button")).toHaveCount(labels.length);
+    for (const name of labels)
+      await expect(this.region.getByRole("button", { name, exact: true })).toBeVisible();
   }
 
   /** Closes the page with the X of its tab, which only the strip has. */

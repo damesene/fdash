@@ -3,38 +3,58 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, WireText};
+use super::tab_luggage;
 
 /// `AppToDetachedSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AppToDetached {
+    Soon(AppToDetachedSoon),
     Tab(AppToDetachedTab),
     Full(AppToDetachedFull),
     Close(AppToDetachedClose),
 }
 
-wire_tagged!(AppToDetached = APP_TO_DETACHED_SCHEMA, "type", [], [Tab: [Literal::Text("tab")], Full: [Literal::Text("full")], Close: [Literal::Text("close")]]);
+wire_tagged!(AppToDetached = APP_TO_DETACHED_SCHEMA, "type", [], [Soon: [Literal::Text("soon")], Tab: [Literal::Text("tab")], Full: [Literal::Text("full")], Close: [Literal::Text("close")]]);
 
 pub static APP_TO_DETACHED_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
+    TaggedOption { values: &[Literal::Text("soon")], schema: &APP_TO_DETACHED_SOON_SCHEMA },
     TaggedOption { values: &[Literal::Text("tab")], schema: &APP_TO_DETACHED_TAB_SCHEMA },
     TaggedOption { values: &[Literal::Text("full")], schema: &APP_TO_DETACHED_FULL_SCHEMA },
     TaggedOption { values: &[Literal::Text("close")], schema: &APP_TO_DETACHED_CLOSE_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct AppToDetachedSoon {
+    pub window_id: WireText,
+}
+
+wire_object!(AppToDetachedSoon = APP_TO_DETACHED_SOON_SCHEMA, ["type" = Literal::Text("soon")], {
+    required window_id "windowId",
+});
+
+pub static APP_TO_DETACHED_SOON_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("soon")]) },
+    Field { name: "windowId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct AppToDetachedTab {
     pub window_id: WireText,
     pub tab: DetachedTab,
+    pub luggage: tab_luggage::TabLuggage,
 }
 
 wire_object!(AppToDetachedTab = APP_TO_DETACHED_TAB_SCHEMA, ["type" = Literal::Text("tab")], {
     required window_id "windowId",
     required tab "tab",
+    required luggage "luggage",
 });
 
 pub static APP_TO_DETACHED_TAB_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("tab")]) },
     Field { name: "windowId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] } },
     Field { name: "tab", required: true, schema: &DETACHED_TAB_SCHEMA },
+    Field { name: "luggage", required: true, schema: &tab_luggage::TAB_LUGGAGE_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -91,15 +111,17 @@ pub enum DetachedToApp {
     Ready(DetachedToAppReady),
     Shown(DetachedToAppShown),
     Changed(DetachedToAppChanged),
+    Jobs(DetachedToAppJobs),
     Attach(DetachedToAppAttach),
 }
 
-wire_tagged!(DetachedToApp = DETACHED_TO_APP_SCHEMA, "type", [], [Ready: [Literal::Text("ready")], Shown: [Literal::Text("shown")], Changed: [Literal::Text("changed")], Attach: [Literal::Text("attach")]]);
+wire_tagged!(DetachedToApp = DETACHED_TO_APP_SCHEMA, "type", [], [Ready: [Literal::Text("ready")], Shown: [Literal::Text("shown")], Changed: [Literal::Text("changed")], Jobs: [Literal::Text("jobs")], Attach: [Literal::Text("attach")]]);
 
 pub static DETACHED_TO_APP_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("ready")], schema: &DETACHED_TO_APP_READY_SCHEMA },
     TaggedOption { values: &[Literal::Text("shown")], schema: &DETACHED_TO_APP_SHOWN_SCHEMA },
     TaggedOption { values: &[Literal::Text("changed")], schema: &DETACHED_TO_APP_CHANGED_SCHEMA },
+    TaggedOption { values: &[Literal::Text("jobs")], schema: &DETACHED_TO_APP_JOBS_SCHEMA },
     TaggedOption { values: &[Literal::Text("attach")], schema: &DETACHED_TO_APP_ATTACH_SCHEMA },
 ] };
 
@@ -149,18 +171,38 @@ pub static DETACHED_TO_APP_CHANGED_SCHEMA: Schema = Schema::Object { others: Oth
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct DetachedToAppJobs {
+    pub window_id: WireText,
+    pub jobs: Vec<tab_luggage::CarriedJob>,
+}
+
+wire_object!(DetachedToAppJobs = DETACHED_TO_APP_JOBS_SCHEMA, ["type" = Literal::Text("jobs")], {
+    required window_id "windowId",
+    required jobs "jobs",
+});
+
+pub static DETACHED_TO_APP_JOBS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("jobs")]) },
+    Field { name: "windowId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] } },
+    Field { name: "jobs", required: true, schema: &Schema::List { item: &tab_luggage::CARRIED_JOB_SCHEMA, checks: &[] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct DetachedToAppAttach {
     pub window_id: WireText,
     pub tab: DetachedTab,
+    pub luggage: tab_luggage::TabLuggage,
 }
 
 wire_object!(DetachedToAppAttach = DETACHED_TO_APP_ATTACH_SCHEMA, ["type" = Literal::Text("attach")], {
     required window_id "windowId",
     required tab "tab",
+    required luggage "luggage",
 });
 
 pub static DETACHED_TO_APP_ATTACH_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("attach")]) },
     Field { name: "windowId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] } },
     Field { name: "tab", required: true, schema: &DETACHED_TAB_SCHEMA },
+    Field { name: "luggage", required: true, schema: &tab_luggage::TAB_LUGGAGE_SCHEMA },
 ] };

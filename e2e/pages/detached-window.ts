@@ -3,19 +3,20 @@ import { FdashApp } from "./fdash-app.ts";
 import type { Viewers } from "./viewers.ts";
 
 /**
- * A viewer in a window of its own (ADR-0038): "Move to a new window" in the tab menu or its header opens it, "Attach
- * back" in its header gives the tab back. It has the viewer and a line for messages, nothing else.
+ * A viewer or the tab of a plugin in a window of its own (ADR-0038): "Move to a new window" in the tab menu or its header
+ * opens it, "Attach back" in its header gives the tab back. Of the shell it has the dialogs, the messages and the tab's jobs.
  */
 export class DetachedWindow {
   /** The page of the window. */
   readonly page: Page;
   readonly viewers: Viewers;
-  readonly #app: FdashApp;
+  /** The parts of the shell that the window has: `plugins`, `jobs`, `messages`. */
+  readonly app: FdashApp;
 
   private constructor(page: Page) {
     this.page = page;
-    this.#app = new FdashApp(page);
-    this.viewers = this.#app.viewers;
+    this.app = new FdashApp(page);
+    this.viewers = this.app.viewers;
   }
 
   /** Moves the shown tab `name` of the right panel, where a viewer of the left one's list opens, to a window. */
@@ -49,6 +50,12 @@ export class DetachedWindow {
     await this.viewers.viewer(fileName).getByRole("button", { name: "Attach back", exact: true }).click();
   }
 
+  /** The user closes the window, as with the system's button. */
+  async close(): Promise<void> {
+    await this.page.close({ runBeforeUnload: true });
+    await this.expectClosed();
+  }
+
   /** Escape closes the window, often before the press is over: Playwright then reports a page that is gone. */
   async closeWithEscape(fileName: string): Promise<void> {
     await this.viewers.pressInHeader(fileName, "Escape").catch((error: unknown) => {
@@ -72,7 +79,7 @@ export class DetachedWindow {
   }
 
   async expectMessage(text: string): Promise<void> {
-    await expect(this.#app.messages.region).toContainText(text);
+    await expect(this.app.messages.region).toContainText(text);
   }
 
   async expectClosed(): Promise<void> {

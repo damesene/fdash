@@ -30,7 +30,7 @@ export class Outbox {
   readonly #onRefused: (message: ScreenMessage) => void;
   readonly #onSent: () => void;
   #waiting: ScreenMessage[] = [];
-  #n = 0;
+  #n: number;
   /** How many messages go at once; fewer while the core refuses some, until it is known which one. */
   #atOnce = MOST_AT_ONCE;
   #isSending = false;
@@ -40,14 +40,16 @@ export class Outbox {
   #isClosed = false;
   #cancelTimer: () => void = () => undefined;
 
-  /** `onLost`: the core does not know the session any more. `onRefused`: it does not take this message, whenever it is sent. `onSent`: it has taken some. */
+  /** `onLost`: the core does not know the session any more. `onRefused`: it does not take this message, whenever it is sent. `onSent`: it has taken some. `said`: the last number of the window that had the session before. */
   constructor(
     send: (messages: readonly ScreenMessage[], isLast?: boolean) => Promise<ClientResult<unknown>>,
     schedule: Schedule,
     onLost: () => void,
     onRefused: (message: ScreenMessage) => void,
     onSent: () => void = () => undefined,
+    said = 0,
   ) {
+    this.#n = said;
     this.#send = send;
     this.#schedule = schedule;
     this.#onLost = onLost;
@@ -61,6 +63,11 @@ export class Outbox {
     this.#isOpen = true;
     this.#later(ALIVE_MS);
     void this.#go();
+  }
+
+  /** The number of the last message. */
+  get said(): number {
+    return this.#n;
   }
 
   /** Something waits because the core cannot be reached. */

@@ -8,14 +8,15 @@ const FOLDER: VfsPathDto = { rootId: "work", segments: [] };
 
 function hostOf(isAttended: boolean) {
   const done: string[] = [];
+  const note = (what: string) => {
+    done.push(what);
+    return null;
+  };
   const shell: Partial<ScreenShell> = {
     isAttended: () => isAttended,
-    openPluginSettings: () => void done.push("settings"),
-    showFile: () => {
-      done.push("show");
-      return true;
-    },
-    viewFile: () => void done.push("view"),
+    openPluginSettings: () => note("settings"),
+    showFile: () => note("show"),
+    viewFile: () => note("view"),
     pickFolder: async () => {
       done.push("choose");
       return FOLDER;

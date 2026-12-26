@@ -226,7 +226,7 @@ touch input over CDP.
 - [The text viewer](architecture/text-viewer.md): How the built-in viewer shows a text file of any size: the window, its bar, encodings, selection.
 - [Scans of text files (ADR-0051)](architecture/text-scans.md): Line numbers and search in a large text file for a plugin page: a process for each scan, the line index, the token and the two streaming routes.
 - [Plugin pages and viewers (M5, layer 5)](architecture/plugin-pages.md): Plugin pages and viewers in sandboxed frames: asset serving, the frame host and its calls, capability URLs and the viewer rules (brief 8.7).
-- [Tabs in windows of their own](architecture/detached-windows.md): Moving a viewer's tab to its own window and back: who owns the tab, the messages, `window.html` and Electron (ADR-0038).
+- [Tabs in windows of their own](architecture/detached-windows.md): Moving the tab of a viewer or a plugin to its own window and back: who owns the tab, what goes along, the messages, `window.html` and Electron (ADR-0038).
 - [Described screens](architecture/described-screens.md): Screens of plugins that fdash draws from a description, without a web page (ADR-0050): the parts, the messages, the layer that knows no framework, the drawing, and what a drawing in another framework has to do. [How the notation was chosen](architecture/described-screens-notation.md).
 - [Plugin runtime interface (M5)](architecture/plugin-runtime.md): The plugin runtime interface defined once in WIT (`packages/contracts/wit`, ADR-0023) and the generated types and schemas.
 - [WebAssembly plugins (M5, layer 8)](architecture/wasm-plugins.md): Plugins built as WebAssembly components, run by the same plugin host (ADR-0037).

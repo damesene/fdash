@@ -61,7 +61,7 @@ export const browserPlatform: Platform = {
     };
     const hide = () => {
       // What is typed into a cell counts when its field is left.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      leaveField();
       leave();
     };
     window.addEventListener("beforeunload", ask);
@@ -71,6 +71,8 @@ export const browserPlatform: Platform = {
       window.removeEventListener("pagehide", hide);
     };
   },
+
+  leaveField,
 
   coarsePointer() {
     return window.matchMedia(COARSE_POINTER).matches;
@@ -159,4 +161,8 @@ function focusOf(target: EventTarget | null): KeyEventLike["focus"] {
   }
   if (isWalked(target)) return "buttons";
   return target.closest("[role=listbox]") === null ? "control" : "list";
+}
+
+function leaveField(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }

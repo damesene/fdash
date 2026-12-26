@@ -54,6 +54,9 @@ export function blocksOf(
   return blocks;
 }
 
+export const idsOfBlocks = (blocks: readonly Block[]): readonly string[] =>
+  blocks.flatMap((block) => (block.kind === "one" ? [block.id] : block.ids));
+
 /** A text of several lines wants the whole width. */
 const isLong = (element: ScreenElement) => element.type === "textField" && element.multiline === true;
 

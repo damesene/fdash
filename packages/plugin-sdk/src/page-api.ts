@@ -90,8 +90,8 @@ export interface FramePage {
    */
   readonly files: readonly HandedFile[] | undefined;
   /**
-   * The page is in a window of its own (plugin API 0.6), where fdash refuses `invokeCommand` and `openPath` with
-   * `UNSUPPORTED` and a message for the user: hide what needs them. It never changes while the page lives.
+   * The page is in a window of its own (plugin API 0.6), where fdash refuses `openPath`, and commands that open a page or a
+   * screen, with `UNSUPPORTED` and tells the user: hide what needs them. It never changes while the page lives.
    */
   readonly detached: boolean;
   /**
@@ -169,7 +169,7 @@ export interface FramePage {
    * without one). What becomes of it comes to {@link onJob}. A plan the task answers opens its preview at
    * once while the user is on this page; the task's result reaches the page only through the plugin's store.
    * The job is no part of fdash's list of finished jobs unless it failed. Rejects with
-   * {@link FrameCallError}: `UNSUPPORTED` in a window of its own and on an fdash that does not offer it.
+   * {@link FrameCallError}: `UNSUPPORTED` on an fdash that does not offer it.
    */
   startTask(taskId: string, input: Params<"task.start">["input"], title?: string): Promise<string>;
   /** Asks a task of this plugin to stop; {@link onJob} says when it did. */

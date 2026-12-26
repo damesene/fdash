@@ -156,6 +156,16 @@ export class PluginDialogs {
     await this.runPlan(title);
   }
 
+  /** The same in a page with the browser's own clock: presses Run until it takes the press. */
+  async runOpenedPlanInTime(title: string): Promise<void> {
+    await expect(this.plan(title)).toBeFocused();
+    const run = this.plan(title).getByRole("button", { name: "Run", exact: true });
+    await expect(async () => {
+      if (await run.isVisible()) await run.click({ timeout: 500 });
+      await expect(this.plan(title)).toBeHidden({ timeout: 100 });
+    }).toPass();
+  }
+
   /** Runs such a plan with an Enter on Run that is held down until the preview is gone. */
   async runOpenedPlanHoldingEnter(title: string): Promise<void> {
     await expect(this.plan(title)).toBeFocused();

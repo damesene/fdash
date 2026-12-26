@@ -16,6 +16,7 @@ import { pathRowEndWithHome } from "./go-home-button.tsx";
 import { jobsModel } from "./job-items.ts";
 import { JobQuestions } from "./job-questions.tsx";
 import { LAYOUTS } from "./layouts/layouts.ts";
+import { OpenWithQuestion } from "./open-with-question.tsx";
 import { PluginDialogs } from "./plugin-dialogs.tsx";
 import { RestartOverlay } from "./restart-overlay.tsx";
 import { ShellDialogs } from "./shell-dialogs.tsx";
@@ -50,6 +51,7 @@ export function AppShell({
   const { desk, isAttended } = useFrameDesk(store);
   const onTab = commandsOnTab({ store, registry, context: shell.context, run });
   const pageTasks = usePageTasks({
+    tabJobs: shellState.tabJobs,
     jobs: data.knownJobs,
     isAttended,
     plugins: shell.plugins,
@@ -68,6 +70,7 @@ export function AppShell({
     runOnTab: onTab.run,
     shell: {
       ...shell,
+      noPanels: null,
       isAttended,
       rowsOfTab: shellState.rowsOfTab,
       startTask: pageTasks.start,
@@ -181,6 +184,7 @@ export function AppShell({
             <FrameCovers drawer={surface.shown !== null} floating={corner.open && !corner.pinned} />
             <JobQuestions
               jobs={jobs}
+              elsewhere={shellState.jobsElsewhere}
               loaded={data.jobsLoaded}
               roots={roots}
               formats={formatters}
@@ -188,8 +192,9 @@ export function AppShell({
               onQuestions={shellState.setQuestions}
               onNotice={notices.setNotice}
             />
+            <OpenWithQuestion viewers={shell.viewers} />
             <PluginDialogs
-              shell={shell}
+              plugins={shell.plugins}
               platform={platform}
               formats={formatters}
               onNotice={notices.setNotice}

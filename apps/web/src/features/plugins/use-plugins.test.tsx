@@ -38,7 +38,14 @@ function setup() {
   } as unknown as Partial<CoreClient>;
   const setNotice = vi.fn();
   const registry = new CommandRegistry<AppContext>();
-  const deps = { t, registry, setNotice, openFolder: () => undefined, pointer: "fine" };
+  const deps = {
+    t,
+    registry,
+    setNotice,
+    openFolder: () => undefined,
+    pointer: "fine",
+    onJobStarted: () => undefined,
+  };
   const { result } = renderHookWithApp(() => usePlugins(deps), client);
   return { result, discardPlan, setNotice };
 }
@@ -83,8 +90,6 @@ const FORM: PluginCommandResultDto = {
   },
 };
 
-const viewers = { question: null } as Parameters<typeof PluginDialogs>[0]["shell"]["viewers"];
-
 function Shell({ deps, inPage }: { readonly deps: PluginDeps; readonly inPage: () => boolean }) {
   const plugins = usePlugins(deps);
   return (
@@ -92,7 +97,7 @@ function Shell({ deps, inPage }: { readonly deps: PluginDeps; readonly inPage: (
       <Button onClick={() => plugins.invoke(call)}>By the user</Button>
       <Button onClick={() => plugins.invokeForPage(call, inPage)}>By a page</Button>
       <PluginDialogs
-        shell={{ plugins, viewers }}
+        plugins={plugins}
         platform={{ copyText: async () => true }}
         formats={{ size: String }}
         onNotice={() => undefined}
@@ -117,6 +122,7 @@ function showDialogs(result: PluginCommandResultDto, inPage = () => true) {
     setNotice,
     openFolder: () => undefined,
     pointer: "fine",
+    onJobStarted: () => undefined,
   };
   renderWithApp(<Shell deps={deps} inPage={inPage} />, client as unknown as Partial<CoreClient>);
   const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));

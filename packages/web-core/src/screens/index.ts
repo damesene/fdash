@@ -6,6 +6,7 @@ export {
   blocksOf,
   buttonOfEnter,
   footerParts,
+  idsOfBlocks,
   isCovered,
   isPressable,
   numberedCards,
@@ -22,17 +23,15 @@ export {
   textProblem,
 } from "./drafts.ts";
 export { drawnName } from "./field-places.ts";
+export type { HandedOver } from "./leaving.ts";
 export type { ScreenNews, ScreenNotice } from "./notices.ts";
 export { OpenScreens, type ScreenPreview, type ScreenTab } from "./open-screens.ts";
 export { detailsBorder, fitting, standBeside } from "./room.ts";
-export {
-  ScreenClient,
-  type ScreenClientDeps,
-  type ScreenPhase,
-  type ScreenSnapshot,
-} from "./screen-client.ts";
+export { ScreenClient, type ScreenClientDeps } from "./screen-client.ts";
 export type { ScreenHost } from "./screen-host.ts";
-export { ScreenSession, type ScreenView, type UserAction } from "./screen-session.ts";
+export type { ScreenPhase, ScreenSnapshot } from "./screen-phase.ts";
+export { ScreenSession } from "./screen-session.ts";
+export type { ScreenView } from "./screen-view.ts";
 export { buttonOfShortcut, type ScreenShortcut, shortcutOf } from "./shortcuts.ts";
 export { type KeyTaken, type TableAround, TableHands } from "./table-hands.ts";
 export {
@@ -46,3 +45,4 @@ export { type ColumnAway, isFitColumn, type TableRoom, tableRoom } from "./table
 export { pastedCells, type RowClick, rowClick } from "./table-selection.ts";
 export type { TableView } from "./table-view.ts";
 export type { TypedAt } from "./typed-ahead.ts";
+export type { UserAction } from "./user-action.ts";

@@ -35,6 +35,18 @@ export function questionToAsk(jobs: readonly JobDto[], state: QuestionState): Jo
     .sort((a, b) => a.createdAt - b.createdAt)[0];
 }
 
+/**
+ * The jobs this window asks about: not those that belong to a window of their own, unless the user chose here to answer one
+ * (ADR-0038, amendment of 2026-12-26).
+ */
+export function jobsAskedHere(
+  jobs: readonly JobDto[],
+  elsewhere: ReadonlySet<string>,
+  { chosenJobId }: Pick<QuestionState, "chosenJobId">,
+): readonly JobDto[] {
+  return elsewhere.size === 0 ? jobs : jobs.filter(({ id }) => id === chosenJobId || !elsewhere.has(id));
+}
+
 /** The user pressed "Answer" on a job: ask its question even when closed before. */
 export function chooseQuestion(state: QuestionState, job: JobDto): QuestionState {
   const dismissed = new Set(state.dismissed);

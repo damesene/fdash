@@ -31,6 +31,8 @@ export interface Platform {
    * Returns a function that stops it.
    */
   onLeaving(page: { readonly isUnsent: () => boolean; readonly leave: () => void }): () => void;
+  /** Takes the focus out of the field the user is in: what stands in it counts as entered. */
+  leaveField(): void;
   /** Whether the primary pointer is coarse (a finger), for the input policy (brief 11.3). */
   coarsePointer(): boolean;
   /**

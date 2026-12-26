@@ -142,6 +142,16 @@ export function runPluginCommand(
   return opened ? null : PANEL_FULL;
 }
 
+/** Whether a plugin's command opens a tab, which needs the panels ({@link runPluginCommand}). */
+export function opensTab(
+  plugins: readonly PluginDto[],
+  { pluginId, commandId }: Pick<PluginCall, "pluginId" | "commandId">,
+): boolean {
+  const plugin = plugins.find((each) => each.id === pluginId);
+  const command = plugin?.commands.find((each) => each.id === commandId);
+  return plugin !== undefined && ownPage(plugin, command?.page) !== undefined;
+}
+
 /** What a command opens in a tab: a page, or a screen, which fdash draws for every input. */
 function ownPage(
   { pages = [], screens = [] }: PluginDto,

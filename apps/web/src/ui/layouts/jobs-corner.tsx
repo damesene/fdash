@@ -1,12 +1,12 @@
 import { cn, Icon, IconButton, JobCards } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { JobsBarSlot } from "../jobs-bar-slot.tsx";
-import { JobsListPanel } from "../jobs-list-panel.tsx";
-import type { JobsModel } from "../layout-props.ts";
+import { JobsBarSlot } from "./jobs-bar-slot.tsx";
+import { JobsListPanel } from "./jobs-list-panel.tsx";
+import type { JobsModel } from "./layout-props.ts";
 
 /**
- * The jobs of the dual layout (owner decisions 2026-12-21): the jobs row across both panels while
+ * The jobs in a window for a mouse (owner decisions 2026-12-21): the jobs row across its width while
  * something is pending or just finished, over the status lines (`children`); the jobs panel rises
  * from the top of the two (the row's top, else the status lines'), so it never covers a status
  * line (pinnable, with "Clear finished"; opened by All jobs, a chip's label or the jobs key); the

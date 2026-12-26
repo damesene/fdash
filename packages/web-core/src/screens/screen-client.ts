@@ -1,38 +1,29 @@
 import {
+  type CarriedScreen,
   type ErrorBody,
   type FrameJob,
-  type ScreenCall,
   type ScreenFile,
   type ScreenMessage,
   ScreenUpdateSchema,
   type WsServerMessage,
 } from "@fdash-app/contracts";
-import { FrameJobs } from "../plugins/frame-jobs.ts";
 import type { CoreClient, CoreSignal } from "../ports/core-client.ts";
-import { Outbox, type Schedule } from "./outbox.ts";
-import { answerTo, type ScreenHost } from "./screen-host.ts";
-import { ScreenSession, type ScreenView } from "./screen-session.ts";
+import { type Left, leftOf } from "./carried.ts";
+import { errorBody, notStored } from "./last-words.ts";
+import { type HandedOver, Leaving } from "./leaving.ts";
+import { isOpeningSettled, newOpening, type Opening, stopOpening, takeCalls } from "./opening.ts";
+import type { Schedule } from "./outbox.ts";
+import type { ScreenHost } from "./screen-host.ts";
+import type { ScreenSnapshot } from "./screen-phase.ts";
+import { ScreenSession } from "./screen-session.ts";
 
 /** Openings in a row that ended with an error before fdash stops and asks the user. */
 const MOST_ATTEMPTS = 4;
 const AGAIN_MS = 500;
-/** A tab that was closed waits so long for the answer to what was typed in it. */
+/** A tab that was closed or moves to another window waits so long for the answer to what was done in it. */
 const CLOSING_MS = 10_000;
 /** One that lasted so long counts as well opened: what ends it later is a new failure. */
 const LASTED_MS = 30_000;
-
-export type ScreenPhase =
-  /** Before the first drawing, or on the way back after its process ended: what was drawn stays, but nothing reaches the plugin. */
-  | { readonly kind: "opening" }
-  | { readonly kind: "open" }
-  /** It could not go on. `mayBeginAnew`: it had saved a state, which may be what is wrong. */
-  | { readonly kind: "ended"; readonly error: ErrorBody | undefined; readonly mayBeginAnew: boolean };
-
-export interface ScreenSnapshot {
-  readonly phase: ScreenPhase;
-  /** The last drawing; `undefined` before the first. */
-  readonly view: ScreenView | undefined;
-}
 
 export interface ScreenClientDeps {
   readonly client: Pick<
@@ -48,16 +39,6 @@ export interface ScreenClientDeps {
 
 type Screened = Extract<WsServerMessage, { type: "screen.changed" }>["payload"];
 
-/** One opening of the screen: the session of the core with what belongs to it. */
-interface Opening {
-  readonly id: string;
-  readonly session: ScreenSession;
-  readonly outbox: Outbox;
-  readonly jobs: FrameJobs;
-  /** The calls of the plugin that were taken: after something was lost it sends all again that it has no answer to. */
-  readonly calls: Set<number>;
-}
-
 /**
  * Keeps a described screen open for its tab: opens it, hands on what happens, and opens it again with what it saved when the
  * plugin or the server was restarted.
@@ -70,7 +51,8 @@ export class ScreenClient {
   #jobs: readonly FrameJob[] = [];
   #attempts = 0;
   /** The session before this one, as long as what was typed in it has no other. */
-  #left: ScreenSession | undefined;
+  #left: Left | undefined;
+  readonly #leaving: Leaving;
   #isClosed = false;
   /** The last notice that the user could read before the tab was closed. */
   #noticesSeen = 0;
@@ -79,6 +61,7 @@ export class ScreenClient {
 
   constructor(deps: ScreenClientDeps) {
     this.#deps = deps;
+    this.#leaving = new Leaving(deps.schedule, CLOSING_MS);
   }
 
   /** What to act on; `undefined` while the plugin hears nothing. */
@@ -98,7 +81,8 @@ export class ScreenClient {
    * next one with the rest.
    */
   get typing(): ScreenSession | undefined {
-    return this.session ?? (this.#snapshot.phase.kind === "opening" ? this.#left : undefined);
+    const left = this.#left instanceof ScreenSession ? this.#left : undefined;
+    return this.session ?? (this.#snapshot.phase.kind === "opening" ? left : undefined);
   }
 
   /** Its tab was closed, and nothing of the user waits any more. */
@@ -122,21 +106,51 @@ export class ScreenClient {
     this.#now?.outbox.sendLast();
   }
 
-  start(): void {
+  /** `carried`: goes on with the session that another window handed over. */
+  start(carried?: CarriedScreen): void {
     this.#unsubscribe = this.#deps.client.subscribe((signal) => this.#hear(signal));
-    void this.#open();
+    if (carried === undefined) void this.#open();
+    else this.#goOnWith(carried);
+  }
+
+  /**
+   * Lets the plugin answer everything, stops and answers what the other window needs to go on (ADR-0038, amendment of 2026-12-26).
+   * `undefined`: the plugin was not reached or still works on something, and nothing has changed.
+   */
+  handOver(leaveFields: () => void): Promise<HandedOver | undefined> {
+    if (this.#snapshot.phase.kind === "ended") return Promise.resolve({});
+    const left = this.#leaving.wait(leaveFields);
+    this.#goOnIfSettled();
+    return left;
+  }
+
+  /** It was handed over, but the other window did not take it. */
+  stay(): void {
+    const carried = this.#leaving.take();
+    if (carried !== undefined) this.start(carried);
+  }
+
+  /** The other window has the screen: this one forgets it. */
+  release(): void {
+    this.#isClosed = true;
+    this.#leaving.take();
+    this.#leave();
+    this.#unsubscribe();
   }
 
   /** Ends the session once the plugin has answered what the user did in it, or will not. */
   close(): void {
     if (this.#isClosed) return;
     this.#isClosed = true;
+    this.#leaving.giveUp();
+    const carried = this.#leaving.take();
+    if (carried !== undefined) this.#closeInCore(carried.session);
     this.#noticesSeen = this.session?.view.notices.at(-1)?.n ?? 0;
     if (this.session === undefined) this.#finish();
     else {
       this.#cancelTimer();
       this.#cancelTimer = this.#deps.schedule(CLOSING_MS, () => this.#finish());
-      this.#finishIfSettled();
+      this.#goOnIfSettled();
     }
   }
 
@@ -170,30 +184,53 @@ export class ScreenClient {
     this.#now?.outbox.add({ type: "plan", planId, state });
   }
 
-  #finishIfSettled(): void {
-    const opening = this.#now;
-    if (this.#isClosed && opening?.session.isSettled === true && opening.outbox.isEmpty) this.#finish();
+  /** What waited for the plugin to answer everything. */
+  #goOnIfSettled(): void {
+    if (!this.#isClosed)
+      this.#leaving.goIfSettled(
+        () => this.#isSettled,
+        () => this.#cut(),
+      );
+    else if (this.#isSettled) this.#finish();
+  }
+
+  get #isSettled(): boolean {
+    return this.session !== undefined && this.#now !== undefined && isOpeningSettled(this.#now);
+  }
+
+  /** Ends the session in this window only. */
+  #cut(): CarriedScreen | undefined {
+    const opening = this.#stop();
+    this.#unsubscribe();
+    this.#tell({ ...this.#snapshot, phase: { kind: "moving" } });
+    return opening?.session.carried(opening.id, opening.outbox.said);
+  }
+
+  /** The session that another window handed over. */
+  #goOnWith(carried: CarriedScreen): void {
+    this.#left = leftOf(carried);
+    const opening = this.#opening(carried);
+    this.#now = opening;
+    this.#tell({ ...this.#snapshot, phase: { kind: "moving" } });
+    opening.outbox.open();
+    opening.session.repeat();
+    opening.jobs.start();
   }
 
   /** Nobody sees the screen any more: what was not stored is told by fdash. */
   #finish(): void {
     this.#unsubscribe();
-    const { session } = this.#now ?? {};
+    const unseen = this.#now?.session.view.notices.filter(({ n }) => n > this.#noticesSeen) ?? [];
     this.#leave();
-    const left = this.#left?.unstored() ?? [];
+    for (const news of [...unseen, ...notStored(this.#left)]) this.#deps.host.tell(news);
     this.#left = undefined;
-    const { host } = this.#deps;
-    for (const notice of session?.view.notices ?? []) if (notice.n > this.#noticesSeen) host.tell(notice);
-    for (const { label, draft, isWaiting } of left)
-      if (isWaiting && draft.problem === undefined)
-        host.tell({ kind: "notStored", label, text: String(draft.value) });
   }
 
   async #open(): Promise<void> {
     this.#leave();
     if (this.#isClosed) return;
     const { client, pluginId, screenId, host, newId } = this.#deps;
-    const opening = this.#opening(newId());
+    const opening = this.#opening({ session: newId() });
     this.#now = opening;
     this.#tell({ ...this.#snapshot, phase: { kind: "opening" } });
     const params = { id: pluginId, screenId };
@@ -206,53 +243,41 @@ export class ScreenClient {
       opening.outbox.open();
       opening.jobs.start();
     } else if (opened.error.kind === "network") this.#again(undefined);
-    else {
-      const { message } = opened.error;
-      this.#ended(
-        opened.error.kind === "api" ? { ...opened.error, message } : { code: "PROTOCOL_ERROR", message },
-      );
-    }
+    else this.#ended(errorBody(opened.error));
   }
 
-  #opening(id: string): Opening {
-    const { client, pluginId, screenId, host, schedule } = this.#deps;
-    const params = { id: pluginId, screenId };
-    const outbox = new Outbox(
-      (messages, outlivesPage = false) =>
-        client.sendScreenMessages(
-          { params, body: { session: id, messages: [...messages] } },
-          { outlivesPage },
-        ),
-      schedule,
-      () => this.#again(undefined),
-      (refused) => session.refused(refused),
-      () => this.#finishIfSettled(),
-    );
-    const session: ScreenSession = new ScreenSession(
-      (message) => outbox.add(message),
-      () => this.#drawn(session),
-    );
-    const jobs = new FrameJobs(
-      (job) => outbox.add({ type: "job", job }),
-      (jobId) => host.findJob(jobId),
-    );
-    jobs.changed(this.#jobs);
-    return { id, session, outbox, jobs, calls: new Set() };
+  #opening(from: CarriedScreen | { readonly session: string }): Opening {
+    return newOpening({
+      ...this.#deps,
+      from,
+      knownJobs: this.#jobs,
+      onLost: () => this.#again(undefined),
+      onSent: () => this.#goOnIfSettled(),
+      onChange: (session) => this.#drawn(session),
+    });
   }
 
   /** Ends the running session here and in the core. */
   #leave(): void {
-    this.#cancelTimer();
-    const opening = this.#now;
-    this.#now = undefined;
+    const opening = this.#stop();
     if (opening === undefined) return;
     // One that was never drawn has nothing of the user, and what was left before it still waits.
     if (opening.session.view.screen.version > 0) this.#left = opening.session;
-    opening.outbox.close();
-    opening.jobs.close();
+    this.#closeInCore(opening.id);
+  }
+
+  /** Says and hears nothing more in the running session. */
+  #stop(): Opening | undefined {
+    this.#cancelTimer();
+    const opening = this.#now;
+    this.#now = undefined;
+    if (opening !== undefined) stopOpening(opening);
+    return opening;
+  }
+
+  #closeInCore(session: string): void {
     const { client, pluginId, screenId } = this.#deps;
-    const params = { id: pluginId, screenId };
-    void client.closePluginScreen({ params, query: { session: opening.id } });
+    void client.closePluginScreen({ params: { id: pluginId, screenId }, query: { session } });
   }
 
   #hear(signal: CoreSignal): void {
@@ -282,12 +307,9 @@ export class ScreenClient {
         this.#isWrong(taken.problem);
         return;
       }
-      this.#left = undefined;
-      for (const call of taken.calls) {
-        if (opening.calls.has(call.id)) continue;
-        opening.calls.add(call.id);
-        void this.#answer(call, opening);
-      }
+      // Something from before a hand-over is no drawing yet.
+      if (opening.session.view.screen.version > 0) this.#left = undefined;
+      takeCalls(opening, taken.calls, this.#deps.host, this.#deps.schedule);
     }
     if (ended === undefined || this.#now !== opening) return;
     // The core closed it without an error: nobody was heard of for long, as the computer slept.
@@ -297,18 +319,6 @@ export class ScreenClient {
 
   #isWrong(problem: string): void {
     this.#ended({ code: "PLUGIN_ERROR", message: `The plugin describes its screen wrongly: ${problem}` });
-  }
-
-  async #answer(call: ScreenCall, opening: Opening): Promise<void> {
-    const wait = (ms: number) => new Promise<void>((resolve) => void this.#deps.schedule(ms, resolve));
-    const answer = await answerTo(call, this.#deps.host, wait);
-    if (this.#now !== opening) return;
-    if ("error" in answer) {
-      opening.outbox.add({ type: "answer", call: call.id, error: answer.error });
-      return;
-    }
-    opening.outbox.add({ type: "answer", call: call.id, result: answer.result });
-    if (answer.job !== undefined) opening.jobs.known(answer.job);
   }
 
   #drawn(session: ScreenSession): void {
@@ -321,12 +331,13 @@ export class ScreenClient {
         this.#attempts = 0;
       });
     this.#tell({ phase: { kind: "open" }, view });
-    this.#finishIfSettled();
+    this.#goOnIfSettled();
   }
 
   #failed(error: ErrorBody): void {
     const retryAfter = error.details?.retryAfterMs;
-    const isDrawn = this.#snapshot.phase.kind === "open";
+    const { kind } = this.#snapshot.phase;
+    const isDrawn = kind === "open" || kind === "moving";
     // What the plugin did wrong may come again with the same press, so the user has to know of it.
     if (isDrawn && error.details?.tooMany !== undefined)
       this.#now?.session.tell({ kind: "openedAgain", reason: error.message });

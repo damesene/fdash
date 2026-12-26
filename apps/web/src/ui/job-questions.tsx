@@ -10,6 +10,7 @@ import {
   dismissQuestion,
   jobEndings,
   jobStatuses,
+  jobsAskedHere,
   pathLabel,
   type QuestionState,
   questionToAsk,
@@ -19,7 +20,6 @@ import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import { jobName } from "../features/jobs/job-label-text.ts";
 import { useJobActions } from "../features/jobs/use-jobs.ts";
-
 import type { Formatters } from "../features/panel/format.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { ChoiceDialog } from "./choice-dialog.tsx";
@@ -29,6 +29,8 @@ import { endedText } from "./job-status.ts";
 
 export interface JobQuestionsProps {
   readonly jobs: readonly JobDto[];
+  /** Those that belong to other windows, which ask and tell about them (`jobsAskedHere`). */
+  readonly elsewhere: ReadonlySet<string>;
   /** Whether the job list has loaded (endings are announced only from then on). */
   readonly loaded: boolean;
   readonly roots: readonly RootDto[];
@@ -47,7 +49,7 @@ export interface JobQuestionsProps {
  * and the list shows which.
  */
 export function JobQuestions(props: JobQuestionsProps) {
-  const { jobs, roots, questions, onQuestions, onNotice } = props;
+  const { jobs, elsewhere, roots, questions, onQuestions, onNotice } = props;
   const { t } = useTranslation();
   const { answer, run } = useJobActions();
   // The state of an answer belongs to its question: a new question starts without an error (W-8).
@@ -57,7 +59,7 @@ export function JobQuestions(props: JobQuestionsProps) {
     readonly busy: boolean;
     readonly error: string | null;
   } | null>(null);
-  const waiting = questionToAsk(jobs, questions);
+  const waiting = questionToAsk(jobsAskedHere(jobs, elsewhere, questions), questions);
   const question = waiting?.question;
   const answerState =
     answering !== null && answering.jobId === waiting?.id && answering.questionId === question?.questionId
@@ -70,14 +72,14 @@ export function JobQuestions(props: JobQuestionsProps) {
   const statuses = useRef<ReadonlyMap<string, JobStatusDto> | undefined>(undefined);
   useEffect(() => {
     if (!props.loaded) return;
-    const ended = jobEndings(statuses.current, jobs);
+    const ended = jobEndings(statuses.current, jobs).filter(({ id }) => !elsewhere.has(id));
     statuses.current = jobStatuses(jobs);
     if (ended.length === 0) return;
     onNotice(
       ended.map((job) => endedText(t, job)).join(" "),
       ended.some((job) => job.status === "failed") ? "error" : "info",
     );
-  }, [jobs, props.loaded, onNotice, t]);
+  }, [jobs, elsewhere, props.loaded, onNotice, t]);
 
   if (waiting === undefined || question === undefined) return null;
   const close = () => {

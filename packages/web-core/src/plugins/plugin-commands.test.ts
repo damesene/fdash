@@ -15,6 +15,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import {
+  opensTab,
   type PluginCall,
   type PluginCommandContext,
   pluginCommands,
@@ -35,6 +36,24 @@ const plugin = (id: string, status: PluginDto["status"] = "enabled"): PluginDto 
     { id: `${id}.run`, title: `Run ${id}`, placements: ["contextMenu", "palette"], keys: [] },
     { id: `${id}.palette`, title: "Only in the palette", placements: ["palette"], keys: [] },
   ],
+});
+
+it("knows which commands open a tab: those of a page or a screen that is there", () => {
+  const command = (id: string, page?: string) => ({
+    id,
+    title: id,
+    placements: [],
+    keys: [],
+    ...(page === undefined ? {} : { page }),
+  });
+  const shelve: PluginDto = {
+    ...plugin("shelve"),
+    commands: [command("open", "main"), command("look"), command("lost", "gone")],
+    screens: [{ id: "main", title: "Shelve" }],
+  };
+  const opens = (commandId: string) => opensTab([shelve], { pluginId: "shelve", commandId });
+  expect(["open", "look", "lost", "unknown"].map(opens)).toEqual([true, false, false, false]);
+  expect(opensTab([], { pluginId: "shelve", commandId: "open" })).toBe(false);
 });
 
 function entry(name: string): EntryDto {

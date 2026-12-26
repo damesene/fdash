@@ -89,7 +89,11 @@ export interface TabKind<Data> {
    * What the app keeps of a tab shown in a window of its own when that window reports what it shows;
    * the window knows no other tabs. `null`: tabs of this kind cannot have a window of their own.
    */
-  readonly detached: { merge(kept: Data, reported: Data): Data } | null;
+  readonly detached: {
+    merge(kept: Data, reported: Data): Data;
+    /** What the other window needs and the stored tab leaves out: added to what the codec encodes, and read back from it. */
+    readonly extra?: { encode(data: Data): object; decode(data: Data, value: Record<string, unknown>): Data };
+  } | null;
   /** What a copy of the tab in the other panel starts with. */
   copy(data: Data): Data;
 }
