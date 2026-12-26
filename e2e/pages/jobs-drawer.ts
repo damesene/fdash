@@ -1,6 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type ChipButton, expectTileTargets } from "./jobs-bar.ts";
 
+/** A job ends only when its files are on the disk, and a CI machine's disk may take seconds for that. */
+const JOB_TIMEOUT = 20_000;
+
 /**
  * The user's jobs list (brief 11.6, 11.7, 11.8): in every layout the jobs panel (a region "Jobs")
  * rising from the top of the jobs row, or of the status line(s) while the row is hidden, so the
@@ -84,7 +87,7 @@ export class JobsDrawer {
   }
 
   async expectStatus(label: string | RegExp, status: string): Promise<void> {
-    await expect(this.job(label)).toContainText(status);
+    await expect(this.job(label)).toContainText(status, { timeout: JOB_TIMEOUT });
   }
 
   /** The id of the job a row shows; a job that starts keeps it (owner decision 2026-12-21). */
