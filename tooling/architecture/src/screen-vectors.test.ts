@@ -1,5 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { type ScreenMessage, type ScreenUpdate, ScreenUpdateSchema } from "@fdash-app/contracts";
+import {
+  type ScreenColumn,
+  type ScreenMessage,
+  type ScreenUpdate,
+  ScreenUpdateSchema,
+} from "@fdash-app/contracts";
 import {
   afterEdit,
   arranged,
@@ -10,8 +15,8 @@ import {
   detailsBorder,
   fitting,
   footerParts,
+  type InputMode,
   isCovered,
-  type MouseSelection,
   numberedCards,
   pastedCells,
   rowClick,
@@ -23,6 +28,7 @@ import {
   type TablePress,
   type TableShape,
   type TypedAt,
+  tableRoom,
   tableStep,
   type UserAction,
 } from "@fdash-app/web-core";
@@ -87,9 +93,10 @@ describe.each(readdirSync(FOLDER))("%s", (file) => {
       },
       () => undefined,
     );
+    const room = { isNarrow: false, away: new Map() };
     const hands = new Map<string, TableHands>();
     const handsOn = (table: string) => {
-      const around = () => ({ view: session.view, session, isNarrow: false, mouse: "standard" as const });
+      const around = () => ({ view: session.view, session, room, input: "fine" as const });
       const known = hands.get(table) ?? new TableHands(table, around, () => undefined);
       hands.set(table, known);
       return known;
@@ -211,9 +218,9 @@ describe("what keys and clicks do", () => {
 
   test("a click on a row", () => {
     const { cases } = decisions<{
-      cases: { mouse: MouseSelection; keys: { ctrl: boolean; shift: boolean }; click: string }[];
+      cases: { input: InputMode; keys: { ctrl: boolean; shift: boolean }; click: string }[];
     }>("clicks.json");
-    for (const { mouse, keys: held, click } of cases) expect(rowClick(mouse, held)).toBe(click);
+    for (const { input, keys: held, click } of cases) expect(rowClick(input, held)).toBe(click);
   });
 
   test("shortcuts of a screen", () => {
@@ -244,6 +251,33 @@ test("which buttons stand in a bar", () => {
   }>("fitting.json");
   for (const { what, widths, room, always, shown } of cases)
     expect([...fitting(widths, { room, gap, menu, always: new Set(always) })], what).toEqual(shown);
+});
+
+describe("the columns of a table", () => {
+  const NOTHING = { ticks: false, actions: false, pictures: false };
+  const { columns, cases } = decisions<{
+    columns: ScreenColumn[];
+    cases: { what: string; width: number; away: Record<string, string> }[];
+  }>("columns.json");
+
+  test.each(cases)("$what", ({ width, away }) => {
+    expect(Object.fromEntries(tableRoom(columns, width, NOTHING).away)).toEqual(away);
+  });
+
+  test("each has its least width from 320 to 1,600 px, and none comes back with less room", () => {
+    const ALL = { ticks: true, actions: true, pictures: true };
+    let before = 0;
+    for (let px = 320; px <= 1_600; px += 10) {
+      const { least, away } = tableRoom(columns, px / 16, ALL);
+      const sum = [...least.values()].reduce((total, one) => total + one, 0);
+      expect(least.size + away.size).toBe(columns.length);
+      expect(least.has("artist")).toBe(true);
+      if (least.size > 1) expect(sum, `${px} px`).toBeLessThanOrEqual(px / 16 - 11.75);
+      expect(least.size, `${px} px`).toBeGreaterThanOrEqual(before);
+      before = least.size;
+    }
+    expect(before).toBe(columns.length);
+  });
 });
 
 test("where the border to the details stands", () => {

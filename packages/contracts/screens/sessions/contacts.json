@@ -257,6 +257,7 @@
                 "1.main.0"
               ],
               "details": {
+                "record": "[\"b\",\"c\",\"d\"]",
                 "title": "3 selected",
                 "children": [
                   "1.details[\"b\",\"c\",\"d\"].0"
@@ -615,6 +616,7 @@
                 "1.main.0"
               ],
               "details": {
+                "record": "[\"d\",\"e\"]",
                 "title": "2 selected",
                 "children": [
                   "1.details[\"d\",\"e\"].0"
@@ -831,6 +833,7 @@
                 "1.main.0"
               ],
               "details": {
+                "record": "[\"a\",\"b\",\"c\",\"d\",\"e\"]",
                 "title": "5 selected",
                 "children": [
                   "1.details[\"a\",\"b\",\"c\",\"d\",\"e\"].0"

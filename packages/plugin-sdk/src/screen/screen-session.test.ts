@@ -207,6 +207,63 @@ describe("a view that throws", () => {
   });
 });
 
+describe("more than a screen can take", () => {
+  const long = "ž".repeat(900);
+
+  it("leaves the screen as it was, tells the user why, and the log how much it was", async () => {
+    let isAll = false;
+    const files = Array.from({ length: 700 }, (_, at) => `${at} ${long}`);
+    const test = await opened(
+      screen(() => () => [
+        ui.button("Move", () => {
+          isAll = !isAll;
+        }),
+        ui.text("Music"),
+        ...(isAll ? files.map((file) => ui.text(file)) : []),
+      ]),
+    );
+    const [answer] = await test.say([press("0")]);
+    expect(answer?.answers).toBe(1);
+    expect(textOf(test, "problem")).toBe(
+      "The screen could not be drawn again: What changed is 1263 KiB, and a screen can take 512 KiB at once",
+    );
+    expect(shown(test.updates).get("1")).toMatchObject({ text: "Music" });
+    await test.say([{ type: "settings" }]);
+    expect(test.log.filter((line) => line.includes("1263 KiB"))).toHaveLength(1);
+    await test.say([press("0")]);
+    expect(textOf(test, "problem")).toBeUndefined();
+  });
+
+  it("ends with the reason when there is nothing to leave", async () => {
+    const texts = Array.from({ length: 700 }, (_, at) => ui.text(`${at} ${long}`));
+    const test = new TestSession(
+      screen(() => () => texts),
+      {},
+      {},
+    );
+    await expect(test.session.failed).rejects.toThrow("a screen can take 512 KiB at once");
+  });
+
+  it("says at the button that the input of a task is too long, and sends the others one by one", async () => {
+    const input = (count: number) => Array.from({ length: count }, (_, at) => `${at} ${long}`);
+    const test = await opened(
+      screen(({ startTask }) => () => [
+        ui.button("Move all", async () => void (await startTask("move", input(400)))),
+        ui.button("Move some", () => {
+          for (const _ of [1, 2, 3]) void startTask("move", input(150));
+        }),
+      ]),
+    );
+    await test.say([press("0")]);
+    expect(shown(test.updates).get("0")).toMatchObject({
+      error: "The input of the task is 706 KiB, and a screen can take 512 KiB at once",
+    });
+    const before = test.updates.length;
+    await test.say([press("1")]);
+    expect(test.updates.slice(before).map(({ calls = [] }) => calls.length)).toEqual([1, 1, 1]);
+  });
+});
+
 it("a savedState that is too large is told until it fits again", async () => {
   const test = await opened(
     screen(({ savedState }) => {

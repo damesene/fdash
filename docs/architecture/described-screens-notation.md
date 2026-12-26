@@ -1060,21 +1060,32 @@ Nobody refuses a letter because the network or the plugin is slow.
 
 1. **The user interface owns it from the key press on.** It has an address: the id of its element, which in the details of a split holds the `key`
    of their record. It shows in the field at once. An element outside the details never waits for anything but its own last text.
+   The address is of the field that stood there at the key press: with another type, or with another label and no `key` of the author (`keyed`), the
+   same id is another field. So the message names the drawing of the key press (`seen`), however long the text was kept back.
 2. **In the details a text belongs to the record the user went to.** A step that may lead to another record is a press, a choice or a move of the
-   cursor. While the plugin has not answered the last one, the details still show the record before it. What is typed there meanwhile is kept as what
+   cursor. A move and a choice name their row, so what is typed next is for that one. A press names none: what is typed next is for the
+   record that shows, and when the press leads to another one (`details.record`) it is told, not stored there, as nobody can have meant a record
+   they had not seen. After a press on the way to a row it is unclear for whom, so it is told too. While the plugin has not answered the last one, the details still show the record before it. What is typed there meanwhile is kept as what
    was done to the text (this put in at the end, all of it replaced), and is done to the same field of the record that the answer shows: the field
-   with the same type and label. What the user does after it waits behind it, so the plugin hears of everything in the order it was done.
+   with the same type and label, inside sections with the same titles. An undo that brings back what stood there before takes the whole text out of the
+   line: it was the text of another record, and an undo of what was typed for that one does nothing to this one. Typing the same text again is no undo and
+   counts. Enter in a field (`submits`) belongs to its record too, and what is typed after it is for that record if it stays. What the user does after it waits behind it, so the plugin hears of everything in the order it was done.
 3. **The plugin owns it with the message.** The SDK gives it to the element with that id. When that is gone, or is another one by now, it says so with
    the text (the banner `failure`).
-4. **Until the answer the user interface keeps a copy.** The answer settles it: the value of the plugin counts, or the text stays with the reason
+4. **Until the answer the user interface keeps a copy.** Answered means that the handler has run up to its first `await`, and that the drawing after
+   that came with the answer. A handler of a row that changes the details only later is a mistake of the author, and the log of the plugin says so. The answer settles it: the value of the plugin counts, or the text stays with the reason
    (`refused`). When the session ends without an answer (a crash, a restart, a computer that slept), the text goes back into the same field of the
    next session, once; if that field is not there, it is told.
 5. **Lost is only what has no place any more**: the plugin took the record or the field away, the row that the user went to is gone, or the core did not take the
    message. Then fdash says so with the text (`view.notices`, or a message of fdash when the tab is closed), and it stays there until it is put away.
 6. **Closing gives it away first.** A tab that closes ends its session only after the plugin has answered what was typed, or after ten seconds. A page that goes away
-   sends what is left at once, and asks the user before it goes while a text still waits for its record.
+   sends what is left at once, and asks the user before it goes while a text still waits for its record or the core cannot be reached.
 
-This is written down in `typed-texts.ts` (1, 4), `steps-ahead.ts` (2) and `screen-client.ts` (4, 6) of web-core, and in `screen-session.ts` of the SDK (3).
+**Known, and left so:** somebody who types on while a button such as "Done" or "Next" leads to another record is told what came before that record
+shows, and what they type after it shows goes into it, as for anybody who types into what they see. The caret is in the same field all the time, so the
+end of a word can land in the next record. Taking the focus away would lose the keys of those who mean the next record.
+
+This is written down in `typed-texts.ts` (1, 4), `steps-ahead.ts` and `entered-field.ts` (2) and `screen-client.ts` (4, 6) of web-core, and in `screen-session.ts` of the SDK (3).
 `tooling/screen-preview/src/typed-for-one-record.test.ts` types through everything with random steps and delays, and
 `typing-on-a-slow-line.test.ts` beside it at the speed of people. A browser does the same in `e2e/desktop-described-screens-typing.spec.ts`.
 

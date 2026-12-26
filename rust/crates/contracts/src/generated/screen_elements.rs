@@ -250,6 +250,7 @@ pub static SCREEN_ELEMENT_SPLIT_SCHEMA: Schema = Schema::Object { others: OtherF
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScreenElementSplitDetails {
+    pub record: ScreenElementId,
     pub title: WireText,
     pub children: Vec<ScreenElementId>,
     pub actions: Option<Vec<ScreenElementId>>,
@@ -257,6 +258,7 @@ pub struct ScreenElementSplitDetails {
 }
 
 wire_object!(ScreenElementSplitDetails = SCREEN_ELEMENT_SPLIT_DETAILS_SCHEMA, [], {
+    required record "record",
     required title "title",
     required children "children",
     optional actions "actions",
@@ -264,6 +266,7 @@ wire_object!(ScreenElementSplitDetails = SCREEN_ELEMENT_SPLIT_DETAILS_SCHEMA, []
 });
 
 pub static SCREEN_ELEMENT_SPLIT_DETAILS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "record", required: true, schema: &SCREEN_ELEMENT_ID_SCHEMA },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "children", required: true, schema: &Schema::List { item: &SCREEN_ELEMENT_ID_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 1_000, message: None }] } },
     Field { name: "actions", required: false, schema: &Schema::List { item: &SCREEN_ELEMENT_ID_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 1_000, message: None }] } },
@@ -490,6 +493,7 @@ pub static SCREEN_ELEMENT_LINK_SCHEMA: Schema = Schema::Object { others: OtherFi
 pub struct ScreenElementTextField {
     pub id: ScreenElementId,
     pub label: WireText,
+    pub keyed: bool,
     pub info: Option<WireText>,
     pub error: Option<WireText>,
     pub refused: bool,
@@ -512,6 +516,7 @@ pub struct ScreenElementTextField {
 wire_object!(ScreenElementTextField = SCREEN_ELEMENT_TEXT_FIELD_SCHEMA, ["type" = Literal::Text("textField")], {
     required id "id",
     required label "label",
+    flag keyed "keyed" (Literal::Bool(true)),
     optional info "info",
     optional error "error",
     flag refused "refused" (Literal::Bool(true)),
@@ -535,6 +540,7 @@ pub static SCREEN_ELEMENT_TEXT_FIELD_SCHEMA: Schema = Schema::Object { others: O
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("textField")]) },
     Field { name: "id", required: true, schema: &SCREEN_ELEMENT_ID_SCHEMA },
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
+    Field { name: "keyed", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "info", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "error", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "refused", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
@@ -583,6 +589,7 @@ pub static SCREEN_ELEMENT_TEXT_FIELD_SNIPPETS_SCHEMA: Schema = Schema::Object { 
 pub struct ScreenElementCheckbox {
     pub id: ScreenElementId,
     pub label: WireText,
+    pub keyed: bool,
     pub info: Option<WireText>,
     pub error: Option<WireText>,
     pub refused: bool,
@@ -593,6 +600,7 @@ pub struct ScreenElementCheckbox {
 wire_object!(ScreenElementCheckbox = SCREEN_ELEMENT_CHECKBOX_SCHEMA, ["type" = Literal::Text("checkbox")], {
     required id "id",
     required label "label",
+    flag keyed "keyed" (Literal::Bool(true)),
     optional info "info",
     optional error "error",
     flag refused "refused" (Literal::Bool(true)),
@@ -604,6 +612,7 @@ pub static SCREEN_ELEMENT_CHECKBOX_SCHEMA: Schema = Schema::Object { others: Oth
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("checkbox")]) },
     Field { name: "id", required: true, schema: &SCREEN_ELEMENT_ID_SCHEMA },
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
+    Field { name: "keyed", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "info", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "error", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "refused", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
@@ -615,6 +624,7 @@ pub static SCREEN_ELEMENT_CHECKBOX_SCHEMA: Schema = Schema::Object { others: Oth
 pub struct ScreenElementSelect {
     pub id: ScreenElementId,
     pub label: WireText,
+    pub keyed: bool,
     pub info: Option<WireText>,
     pub error: Option<WireText>,
     pub refused: bool,
@@ -626,6 +636,7 @@ pub struct ScreenElementSelect {
 wire_object!(ScreenElementSelect = SCREEN_ELEMENT_SELECT_SCHEMA, ["type" = Literal::Text("select")], {
     required id "id",
     required label "label",
+    flag keyed "keyed" (Literal::Bool(true)),
     optional info "info",
     optional error "error",
     flag refused "refused" (Literal::Bool(true)),
@@ -638,6 +649,7 @@ pub static SCREEN_ELEMENT_SELECT_SCHEMA: Schema = Schema::Object { others: Other
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("select")]) },
     Field { name: "id", required: true, schema: &SCREEN_ELEMENT_ID_SCHEMA },
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
+    Field { name: "keyed", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "info", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "error", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
     Field { name: "refused", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
@@ -666,6 +678,7 @@ pub static SCREEN_ELEMENT_SELECT_OPTIONS_ITEM_SCHEMA: Schema = Schema::Object { 
 pub struct ScreenElementFilter {
     pub id: ScreenElementId,
     pub label: WireText,
+    pub keyed: bool,
     pub value: WireText,
     pub options: Vec<ScreenElementFilterOptionsItem>,
     pub disabled: bool,
@@ -674,6 +687,7 @@ pub struct ScreenElementFilter {
 wire_object!(ScreenElementFilter = SCREEN_ELEMENT_FILTER_SCHEMA, ["type" = Literal::Text("filter")], {
     required id "id",
     required label "label",
+    flag keyed "keyed" (Literal::Bool(true)),
     required value "value",
     required options "options",
     flag disabled "disabled" (Literal::Bool(true)),
@@ -683,6 +697,7 @@ pub static SCREEN_ELEMENT_FILTER_SCHEMA: Schema = Schema::Object { others: Other
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("filter")]) },
     Field { name: "id", required: true, schema: &SCREEN_ELEMENT_ID_SCHEMA },
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] } },
+    Field { name: "keyed", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "value", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 8_000, message: None })] } },
     Field { name: "options", required: true, schema: &Schema::List { item: &SCREEN_ELEMENT_FILTER_OPTIONS_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }, LengthCheck { bound: Bound::Max, limit: 7, message: None }] } },
     Field { name: "disabled", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },

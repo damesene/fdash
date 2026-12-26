@@ -112,7 +112,7 @@ impl<S: 'static> Ui<S> {
             }) = details
             {
                 let children = place(parts, &format!("{id}.details{}", json!(key)), to);
-                split["details"] = json!({ "title": title, "children": children });
+                split["details"] = json!({ "record": json!(key).to_string(), "title": title, "children": children });
                 if open {
                     split["details"]["open"] = json!(true);
                 }

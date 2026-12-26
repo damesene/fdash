@@ -13,6 +13,7 @@ const SCREENS = {
   "hard-cases": "Hard cases",
   covers: "Covers",
   notes: "Notes",
+  albums: "Albums",
 };
 
 /** `when`: where the menu offers its commands; without it everywhere. */

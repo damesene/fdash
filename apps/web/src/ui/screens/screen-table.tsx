@@ -1,6 +1,6 @@
 import type { ScreenElementOf, ScreenRow } from "@fdash-app/contracts";
 import { cn, type MenuAnchor, RecordTable, useWidthInRem } from "@fdash-app/ui-kit";
-import { elementOf, isNarrowTable } from "@fdash-app/web-core";
+import { elementOf, tableRoom } from "@fdash-app/web-core";
 import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useListPlaces } from "../../features/panel/list-places-context.tsx";
@@ -28,11 +28,13 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
   const [menu, setMenu] = useState<{ readonly row: ScreenRow; readonly anchor: MenuAnchor } | null>(null);
 
   const rows = view.screen.rows.get(id) ?? NO_ROWS;
-  const isNarrow = width !== undefined && isNarrowTable(width);
+  const parts = recordParts(element, rows.values());
+  const { ticks, actions, pictures } = parts;
+  const room = tableRoom(element.columns, width, { ticks, actions, pictures: pictures !== undefined });
   const { hands, cursor, editor, onKey, openMenu } = useTableHands({
     table: element,
     rows,
-    isNarrow,
+    room,
     anchorOf: (index) => box.current?.querySelector(`[aria-rowindex="${index + 2}"]`) ?? null,
     onMenu: (row, anchor) => setMenu({ row, anchor }),
   });
@@ -58,16 +60,15 @@ export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills:
       ) : (
         <RecordTable
           label={element.label}
-          columns={recordColumns(element)}
+          columns={recordColumns(element, room)}
           rowCount={rowCount}
           rowAt={(index) => {
             const row = rows.get(index);
             return row === undefined ? undefined : recordRow(row, drawing);
           }}
-          parts={recordParts(element, rows.values())}
+          parts={parts}
           selectsRows={element.selection === "rows"}
           tall={view.tables.get(id)?.isTall === true}
-          narrow={isNarrow}
           mostRows={fills ? undefined : MOST_AMONG_OTHERS}
           cursor={cursor}
           sort={

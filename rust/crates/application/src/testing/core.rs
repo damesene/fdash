@@ -113,6 +113,7 @@ impl TestCore {
             events: events.clone(),
             clock: clock.clone(),
             tasks: Arc::new(tasks.clone()),
+            logger: logger.clone(),
         });
         Self {
             screens,

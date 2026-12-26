@@ -1,9 +1,9 @@
-import type { ScreenMessage, ScreenOpening, ScreenUpdate, ScreenUserMessage } from "@fdash-app/contracts";
+import type { ScreenMessage, ScreenOpening, ScreenUserMessage } from "@fdash-app/contracts";
 import { AuthorAdvice } from "./author-advice.ts";
-import { changesOf } from "./changes.ts";
+import { Closing } from "./closing.ts";
 import { Description, type Known, type TopBanner } from "./description.ts";
 import { ElementAges } from "./element-ages.ts";
-import { HandlerRuns, isPromise, messageOf } from "./handler-runs.ts";
+import { HandlerRuns, messageOf } from "./handler-runs.ts";
 import { KeyNames } from "./key-names.ts";
 import { IS_INPUT, notDrawn, placeOf, typedIn } from "./message-places.ts";
 import type { AtCell, Handled } from "./part.ts";
@@ -13,6 +13,7 @@ import { itemOf, type ScreenHost, screenContext } from "./screen-context.ts";
 import { ScreenTasks } from "./screen-tasks.ts";
 import { TableStates } from "./table-states.ts";
 import { Timers } from "./timers.ts";
+import { ToldScreen } from "./told-screen.ts";
 import { UiCalls } from "./ui-calls.ts";
 
 const SLOW_VIEW_MS = 100;
@@ -38,21 +39,19 @@ export class ScreenSession {
   readonly #ages = new ElementAges();
   readonly #names = new KeyNames();
   /** Dialogs whose `onClose` is at work. */
-  readonly #closing = new Set<string>();
+  readonly #closing = new Closing();
   readonly #advice = new AuthorAdvice((advice) => this.#host.log.write("warn", advice));
   /** The last view threw, so its state is no good to begin with. */
   #isViewBroken = false;
   #fail: (error: unknown) => void = () => undefined;
   #view: View | undefined;
-  /** The newest drawing, and the one the user interface was told. */
+  /** The newest drawing. */
   #drawn: Description | undefined;
-  #told: Description | undefined;
+  readonly #told: ToldScreen;
   #isStale = true;
   /** The user interface lost something and wants all of it. */
   #isAsked = false;
-  #version = 0;
   #heard = 0;
-  #answered = 0;
   #locale: string;
   /** Why the savedState is not saved, as long as that is so. */
   #stateProblem: string | undefined;
@@ -67,6 +66,12 @@ export class ScreenSession {
       () => this.redrawSoon(),
       (error) => this.#log("warn", "A handler of the screen failed", error),
     );
+    this.#told = new ToldScreen({
+      update: (update) => host.update(update),
+      calls: this.#calls,
+      ages: this.#ages,
+      onTooMuch: (problem) => this.#log("error", "The screen could not be shown", problem),
+    });
     this.failed = new Promise((_, reject) => {
       this.#fail = (error) => {
         this.close();
@@ -114,9 +119,9 @@ export class ScreenSession {
       this.#handle(message);
       this.#isStale = true;
     }
-    const before = this.#told;
+    const before = this.#told.drawing;
     this.#draw();
-    this.#advice.typed(messages, before, this.#told);
+    this.#advice.typed(messages, before, this.#told.drawing);
   }
 
   redrawSoon(): void {
@@ -182,9 +187,10 @@ export class ScreenSession {
    * element at its place.
    */
   #byUser(message: ScreenUserMessage): void {
+    this.#advice.done(message);
     const drawing = this.#newest();
     if (drawing === undefined) return;
-    const told = this.#told;
+    const told = this.#told.drawing;
     if (this.#ages.isAnother(message, told, drawing)) {
       if (!IS_INPUT.has(message.type) || this.#ages.isRepeated(message)) return;
       const place = placeOf(message, drawing);
@@ -211,18 +217,20 @@ export class ScreenSession {
     const { id } = message;
     const atCell: AtCell = (row, column, handler) =>
       this.#runs.runAside(handler, { id, row, inRow: column, isButton: false });
-    const handler = () => listener(atCell);
+    const handler = () => this.#advice.watched(message.type, listener(atCell), this.#look);
     const isClose = message.type === "dismiss";
-    this.#runs.run(isClose ? () => this.#closed(id, handler()) : handler, placeOf(message, drawing));
-    if (message.type === "press" || message.type === "open") this.#ages.pressed(message, this.#version);
+    this.#runs.run(isClose ? () => this.#closing.until(id, handler()) : handler, placeOf(message, drawing));
+    if (message.type === "press" || message.type === "open") this.#ages.pressed(message, this.#told.version);
   }
 
-  /** What was closed counts as closing until the author is done with it. */
-  #closed(id: string, handled: Handled): Handled {
-    if (!isPromise(handled)) return handled;
-    this.#closing.add(id);
-    return Promise.resolve(handled).finally(() => this.#closing.delete(id));
-  }
+  /** What the user was told last, and how everything is now. */
+  readonly #look = () => ({
+    told: this.#told.drawing,
+    now: () => {
+      this.#isStale = true;
+      return this.#newest();
+    },
+  });
 
   /** The drawing of how everything is now; `undefined` while the screen opens or when it failed. */
   #newest(): Description | undefined {
@@ -255,32 +263,18 @@ export class ScreenSession {
     const next = this.#newest();
     if (this.#isClosed) return;
     if (next === undefined) {
-      this.#tell({});
+      this.#told.tell(this.#heard);
       return;
     }
-    const known = this.#isAsked ? undefined : this.#told;
-    const isWhole = known === undefined;
-    const changes = changesOf(known, next);
+    const drawing = this.#told.draw(next, this.#heard, this.#isAsked);
+    if (drawing instanceof Error) {
+      this.#fail(drawing);
+      return;
+    }
+    if (drawing !== next) this.#drawn = drawing;
     this.#isAsked = false;
-    this.#told = next;
-    this.#forgetGone(next);
+    this.#forgetGone(drawing);
     this.#timers.once("save", SAVE_AFTER_MS, () => this.#save());
-    this.#tell({ ...(isWhole ? { whole: true } : {}), ...changes });
-  }
-
-  #tell(changes: Omit<ScreenUpdate, "version" | "answers" | "calls">): void {
-    const calls = this.#calls.take(changes.whole === true);
-    const isNews = Object.keys(changes).length > 0 || calls.length > 0 || this.#answered < this.#heard;
-    if (!isNews) return;
-    this.#version += 1;
-    this.#answered = this.#heard;
-    if (this.#told !== undefined) this.#ages.told(this.#told, this.#version);
-    this.#host.update({
-      version: this.#version,
-      answers: this.#heard,
-      ...changes,
-      ...(calls.length === 0 ? {} : { calls }),
-    });
   }
 
   /** What comes back after it was gone is a new one. */

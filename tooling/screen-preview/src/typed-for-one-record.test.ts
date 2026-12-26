@@ -1,5 +1,5 @@
 import type { ScreenMessage, ScreenUpdate } from "@fdash-app/contracts";
-import { screen, ui } from "@fdash-app/plugin-sdk/screen";
+import { type ScreenDefinition, screen, ui } from "@fdash-app/plugin-sdk/screen";
 import { ScreenSession } from "@fdash-app/web-core";
 import * as fc from "fast-check";
 import { expect, it } from "vitest";
@@ -13,6 +13,9 @@ interface Song {
 
 /** What the plugin does by itself. */
 type ByItself = "delete" | "reverse" | "jump" | "rename";
+
+/** Buttons: one does nothing to the records, the others lead to another one without a word. */
+const PRESSES = ["count", "delete", "jump"] as const;
 
 /** Songs in a table that is worked in like a spreadsheet, with details that show the selected ones or the one under the cursor. */
 function library(stored: (songs: readonly Song[], text: string) => void) {
@@ -29,7 +32,7 @@ function library(stored: (songs: readonly Song[], text: string) => void) {
     for (const song of chosen) song.name = typed;
     stored(chosen, typed);
   };
-  const definition = screen((context) => {
+  const definition: ScreenDefinition = screen((context) => {
     redraw = context.redraw;
     return () => [
       ui.split(
@@ -69,6 +72,7 @@ function library(stored: (songs: readonly Song[], text: string) => void) {
           ],
         },
       ),
+      ...PRESSES.map((what) => ui.button(what, () => (what === "count" ? undefined : byItself(what)))),
     ];
   });
   const byItself = (what: ByItself) => {
@@ -93,6 +97,7 @@ type Step =
   | { readonly do: "cell"; readonly at: number }
   | { readonly do: "cursor"; readonly at: number }
   | { readonly do: "select"; readonly at: number }
+  | { readonly do: "press"; readonly what: (typeof PRESSES)[number] }
   | { readonly do: "plugin"; readonly what: ByItself }
   | { readonly do: "toPlugin" | "toUser"; readonly count: number };
 
@@ -109,6 +114,7 @@ const steps: fc.Arbitrary<Step> = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: fc.constant("cursor" as const), at }) },
   fc.record({ do: fc.constant("cell" as const), at }),
   fc.record({ do: fc.constant("select" as const), at }),
+  fc.record({ do: fc.constant("press" as const), what: fc.constantFrom(...PRESSES) }),
   fc.record({
     do: fc.constant("plugin" as const),
     what: fc.constantFrom<ByItself>("delete", "reverse", "jump", "rename"),
@@ -127,6 +133,8 @@ interface Typed {
   readonly text: string;
   readonly selected: readonly string[];
   readonly cursor: string;
+  /** The records that the details showed then. */
+  readonly shown: string;
   readonly place: string;
   /** It took the place of all that stood there. */
   readonly isOver: boolean;
@@ -195,6 +203,12 @@ class Both {
       this.#library.byItself(step.what);
       await this.#plugin.pass(40);
     } else if (step.do === "cursor") this.#user.cursorTo(table.id, step.at);
+    else if (step.do === "press") {
+      const button = [...view.screen.elements.values()].find(
+        (one) => one.type === "button" && one.label === step.what,
+      );
+      if (button !== undefined) this.#user.act({ type: "press", id: button.id });
+    }
     // Each letter is one that stands nowhere else.
     else if (step.do === "letter") this.#type("Name", (old) => (step.isOver ? "" : old), letter(number));
     else if (step.do === "year") this.#type("Year", () => "", `${step.isWrong ? "x" : ""}${1_000 + number}`);
@@ -211,6 +225,7 @@ class Both {
         this.typed.push({
           selected: [row.key],
           cursor: row.key,
+          shown: "",
           place: `cell ${row.key}`,
           text,
           isOver: true,
@@ -225,22 +240,34 @@ class Both {
     const { elements } = this.#user.view.screen;
     const field = [...elements.values()].find((one) => one.type === "textField" && one.label === label);
     if (field?.type !== "textField") return;
-    const shown = () => String(this.#user.view.drafts.get(field.id)?.value ?? field.value);
-    const old = shown();
+    const standing = () => String(this.#user.view.drafts.get(field.id)?.value ?? field.value);
+    const old = standing();
     const left = leave(old);
     const value = left + text;
     this.#user.change(field.id, value, { from: left === old ? old.length : 0, caret: value.length });
     // Whatever is on its way, no letter is refused.
-    expect(shown()).toBe(value);
-    const [cursor = ""] = [...this.#user.view.tables.values()].map((one) => one.cursor.row);
-    this.typed.push({ selected: [...this.#selected], cursor, place: label, text, isOver: left === "" });
+    expect(standing()).toBe(value);
+    const [under = ""] = [...this.#user.view.tables.values()].map((one) => one.cursor.row);
+    // What waits for nothing is for the record that shows, wherever a press of the plugin's led.
+    const [split] = [...elements.values()].filter((one) => one.type === "split");
+    const [shownOne = under] = JSON.parse(split?.details?.record ?? "[]") as string[];
+    const cursor = this.#user.isAhead ? under : shownOne;
+    const shown = split?.details?.record ?? "";
+    this.typed.push({
+      selected: [...this.#selected],
+      cursor,
+      shown,
+      place: label,
+      text,
+      isOver: left === "",
+    });
   }
 
   /** Whether the one may have taken the place of the other: they were typed for the same rows. */
   isSame(one: Typed, other: Typed): boolean {
     const whom = ({ selected, cursor }: Typed) =>
       selected.every((id) => this.#library.deleted.has(id)) ? [...selected, cursor] : selected;
-    return whom(one).some((id) => whom(other).includes(id));
+    return one.shown === other.shown || whom(one).some((id) => whom(other).includes(id));
   }
 
   /** Whether these are the selected rows, else the one under the cursor; some may be deleted by now, or were when it came. */
@@ -271,7 +298,8 @@ it("stores every letter in the record it was typed for, or tells that it is lost
           .slice(index + 1)
           .some((one) => one.isOver && one.place === place && both.isSame(one, typed));
         // By itself nothing is lost but what was no number.
-        const isKept = all.some((step) => step.do === "plugin") || text.startsWith("x");
+        const isKept =
+          all.some((step) => step.do === "plugin" || step.do === "press") || text.startsWith("x");
         if (!isTypedOver) expect(isKept, `${text} was not stored`).toBe(true);
         if (!isTypedOver) expect([...both.told, both.standing].join("\n"), text).toContain(text);
       }

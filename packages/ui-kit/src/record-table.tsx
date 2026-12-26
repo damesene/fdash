@@ -30,8 +30,6 @@ export interface RecordTableProps {
   readonly selectsRows: boolean;
   /** Rows have a second line. */
   readonly tall: boolean;
-  /** There is little width: columns stand below the first one, or not at all (`RecordColumn.narrow`). */
-  readonly narrow: boolean;
   /** As high as its rows, up to so many; else it fills the place it stands in. */
   readonly mostRows?: number | undefined;
   /** The row under the cursor, -1 for none, and the column where it moves from cell to cell. */
@@ -69,11 +67,12 @@ export interface RecordTableProps {
  * on itself and names the row or cell under the cursor (`aria-activedescendant`). All rows are equally high.
  */
 export function RecordTable(props: RecordTableProps) {
-  const { columns, rowCount, rowAt, narrow, cursor, place, editor, strings } = props;
+  const { columns, rowCount, rowAt, cursor, place, editor, strings } = props;
   const input = useInputDensity();
   const parts = { ...props.parts, ticks: props.parts.ticks && (!props.selectsRows || input === "coarse") };
   const metrics = listMetrics(input, useDensity());
-  const lineHeight = props.tall || narrow ? metrics.twoLineRowHeight : metrics.rowHeight;
+  const hasBelow = columns.some(({ away }) => away === "below");
+  const lineHeight = props.tall || hasBelow ? metrics.twoLineRowHeight : metrics.rowHeight;
   const rowHeight = parts.pictures === undefined ? lineHeight : PICTURE_ROW_HEIGHT_PX;
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
@@ -103,7 +102,7 @@ export function RecordTable(props: RecordTableProps) {
     if (!isFirst || focusIsFree(element)) element.focus({ preventScroll: true });
   }, [focusToken]);
 
-  const shown = columns.filter((column, at) => at === 0 || !narrow || column.narrow === undefined);
+  const shown = columns.filter(({ away }) => away === undefined);
   const rows = list.rendered.map((index) => [index, rowAt(index)] as const);
   const widths = useFitWidths(shown, columns, rows);
   const field = useRecordEditor(editor, viewport);
@@ -170,7 +169,7 @@ export function RecordTable(props: RecordTableProps) {
         parts={parts}
         columns={shown}
         // One column that nothing sorts needs no title above it.
-        isHidden={narrow && shown.length === 1 && shown[0]?.sortable !== true}
+        isHidden={shown.length < columns.length && shown.length === 1 && shown[0]?.sortable !== true}
       />
       <div className="relative h-(--list-height)">
         {rows.map(([index, row]) =>
@@ -182,7 +181,6 @@ export function RecordTable(props: RecordTableProps) {
               index={index}
               top={index * rowHeight}
               columns={columns}
-              narrow={narrow}
               belowFrom={Math.max(
                 0,
                 shown.findIndex((column) => column.numeric !== true),
@@ -282,7 +280,7 @@ function useFitWidths(
   const known = useRef<ReadonlyMap<string, number>>(new Map());
   const next = new Map<string, number>();
   for (const column of shown) {
-    if (!isFit(column)) continue;
+    if (column.width !== "fit") continue;
     const at = columns.indexOf(column);
     const texts = rows.map(([, row]) => (row === undefined || row.heading ? 0 : lettersOf(row, at)));
     const least = Math.max(known.current.get(column.id) ?? 0, column.title.length + 2);
@@ -302,9 +300,7 @@ function lettersOf(row: RecordRow, at: number): number {
   return Math.max(cell.text.length + before + (hasSign ? 3 : 0), cell.info?.length ?? 0);
 }
 
-const isFit = ({ width, numeric }: RecordColumn) =>
-  width === "fit" || (width === undefined && numeric === true);
-
+/** What does not fit is taken from the `fit` columns first, down to their least width; then the app takes columns away. */
 function template(
   columns: readonly RecordColumn[],
   { ticks, actions }: RecordParts,
@@ -312,11 +308,17 @@ function template(
 ): string {
   const own = columns.map((column) => {
     const letters = widths.get(column.id);
-    if (letters !== undefined) return `calc(${letters}ch + var(--fd-space) * 3)`;
-    return column.width === "wide" ? "minmax(0, 3fr)" : "minmax(0, 1fr)";
+    // Alone it takes whatever there is.
+    const least = columns.length === 1 ? "0" : `${column.least}rem`;
+    if (letters !== undefined) return `minmax(${least}, calc(${letters}ch + var(--fd-space) * 3))`;
+    return `minmax(${least}, ${column.width === "wide" ? 3 : 1}fr)`;
   });
   // One that takes what is left, or a table of short columns would leave the end empty.
-  const all = widths.size === columns.length ? ["minmax(0, 1fr)", ...own.slice(1)] : own;
+  const [first] = columns;
+  const all =
+    widths.size === columns.length
+      ? [`minmax(${columns.length === 1 ? 0 : (first?.least ?? 0)}rem, 1fr)`, ...own.slice(1)]
+      : own;
   return [ticks ? "var(--fd-row-height)" : "", ...all, actions ? "var(--fd-row-icon-hit)" : ""]
     .join(" ")
     .trim();

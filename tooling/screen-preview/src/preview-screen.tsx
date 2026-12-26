@@ -37,7 +37,7 @@ export function PreviewScreen(props: {
     () => ({
       screenOf: () => SCREEN,
       open: new OpenScreens(() => screen),
-      mouse: "standard" as const,
+      input: "fine" as const,
       splits: {
         shares,
         onMoved: (key: string, share: number | undefined) =>

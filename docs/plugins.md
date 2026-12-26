@@ -1040,14 +1040,18 @@ ui.table("Contacts", contacts, {
 - **Edit** with `onEdit`: Enter, F2 or typing begins, Tab goes to the next cell, and what is pasted from a spreadsheet goes into several.
   `editable(row)` leaves cells out. `onEdited(rows)` runs once after each step of the user: the place to save, or to keep a step to undo.
 - **Select** with `selected(row)` and `onSelect(rows, isSelected)`. Rows have boxes to tick; `selection: "rows"` selects as in a file list, and
-  `menu` has the buttons for the selected rows. `selected` answers `undefined` for a row that cannot be selected.
+  `menu` has the buttons for the selected rows. There a plain click selects its row alone, Ctrl and Shift take more, and a finger ticks boxes. `selected` answers `undefined` for a row that cannot be selected.
+- **Widths**: `width: "wide"` for the column that matters most, `"fit"` for short ones. Every column keeps a width it can be read in. When they do not fit, texts in
+  `fit` columns are cut first, then columns go: those with `narrow: "hide"`, then those with `narrow: "below"` (they stand on a second line), then the others, which stand
+  below too. The last one goes first, and the first column always stays, so put what names the row there.
 - **Groups**: `{ groups: [{ key, title, info, rows, collapsed, onCollapse, actions }] }` in place of the rows. A heading selects its whole group. Sorting stays
   within a group.
 - **Details of a row**: put the table into `ui.split([table], current && { key: current.id, title, parts, open, onClose })` and set `current` in `onCursor`. Set `open` only in
   `onOpen`, and back to `false` in `onClose`: with little room the details cover the list, and moving the cursor should not do that.
 - **`key` says which record the details are of**: the key of the row, or the keys of all rows they are of (`chosen.map(({ id }) => id)`, in any order). What
   is typed before the details of the next row are here goes into that row once they are; what comes too late for its own record never goes into
-  another one, and fdash says so with the text. Set what `key` is made of at once in `onCursor` and `onSelect`, before any `await`.
+  another one, and fdash says so with the text. Set what `key` is made of at once in `onCursor` and `onSelect`, before any `await`; the log of the plugin warns otherwise.
+  What is typed in the moment after a button that leads to another record by itself is told as not stored, because nobody knows whom it was meant for.
 - **`key` must not contain what is edited.** A file whose name the user types keeps its path as it was read, not as it will be: with a new `key` after each letter
   the fields are those of another record, so the user is thrown out of them. The log of the plugin warns when typing changes `key`. The same goes for `rowKey`.
 - Fields of a record in a dialog or in the screen itself need the same: put them into `ui.step(record.id, parts)` when the record can change under the user.
@@ -1068,6 +1072,23 @@ A screen changes no files. It starts a [task](#tasks), which may propose a plan,
 - `files` are the marked ones, as for a page. `chooseFiles()` lets the user choose a folder, `showFile(path)` puts the cursor on a file in the other panel, and
   `onFilesDropped` hears of files dragged onto the screen. `chooseFiles`, `showFile` and `openSettings` take the user elsewhere, so they are refused with an
   error while the user is not in the screen.
+
+### Limits
+
+| What                                                                               | At most                    |
+| ---------------------------------------------------------------------------------- | -------------------------- |
+| What changes on the screen in one step, and the input of a task (as JSON in UTF-8) | 512 KiB                    |
+| Changes within a second                                                            | 200 (the SDK gathers them) |
+| Elements of a screen, inside each other                                            | 2,000, 12 deep             |
+| Items of cards, facts, snippets, options of a `select`; choices of a `filter`      | 1,000; 7                   |
+| Rows and columns of a table                                                        | 1,000,000 and 24           |
+| Rows of one paste                                                                  | 2,000                      |
+| Letters of a label, a title or a cell; of a field or a long text; of a key         | 1,000; 20,000; 8,000       |
+| `savedState`                                                                       | 16 KiB                     |
+
+Only the rows in view are sent, so a long table is no matter; a long list of texts is, and so is a task that gets thousands of paths. Let the task find them itself, or
+put them into `kv` and give it the key. When a step shows too much, the screen stays as it was with the reason above it, a button whose task got too much says so,
+and the log of the plugin has the size and the limit.
 
 ### Dialogs
 

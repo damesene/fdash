@@ -9,7 +9,7 @@ use futures_util::FutureExt as _;
 
 use super::ScreenLink;
 use crate::plugins::{PluginCaller, PluginHosts};
-use crate::ports::{Clock, EventPublisher, RunScreen, TaskSpawner};
+use crate::ports::{Clock, EventPublisher, Logger, RunScreen, TaskSpawner};
 use crate::{CoreEvent, ScreenChange};
 
 /// Most bytes of an update as JSON text (`SCREEN_LIMITS.updateBytes` of the contracts; `screen-limits.test.ts`
@@ -29,6 +29,7 @@ pub struct PluginScreensDeps {
     pub events: Arc<dyn EventPublisher>,
     pub clock: Arc<dyn Clock>,
     pub tasks: Arc<dyn TaskSpawner>,
+    pub logger: Arc<dyn Logger>,
 }
 
 /// A screen to open.
@@ -82,7 +83,7 @@ impl PluginScreens {
             screen_id,
             opening,
         } = new;
-        let link = Arc::new(self.link(&caller.identity, &session));
+        let link = Arc::new(self.link(&caller.identity, &session, (&plugin_id, &screen_id)));
         {
             let mut sessions = self.0.sessions();
             if sessions.contains_key(&session) {
@@ -160,11 +161,20 @@ impl PluginScreens {
         }
     }
 
-    /// A link whose updates become events; one that says too much is closed.
-    fn link(&self, caller: &UserIdentity, session: &str) -> ScreenLink {
+    /// A link whose updates become events; one that says too much is closed. The SDK sends nothing too large, so this is for
+    /// plugins made without it.
+    fn link(
+        &self,
+        caller: &UserIdentity,
+        session: &str,
+        (plugin_id, screen_id): (&str, &str),
+    ) -> ScreenLink {
         let shared: Weak<Shared> = Arc::downgrade(&self.0);
         let (owner, session) = (caller.id.clone(), session.to_owned());
         let rate = Mutex::new(Rate::default());
+        let fields = [("pluginId", plugin_id), ("screenId", screen_id)];
+        let fields = fields.map(|(name, id)| (name.to_owned(), id.into()));
+        let logger = self.0.deps.logger.child(fields.into_iter().collect());
         ScreenLink::new(move |update| {
             let Some(shared) = shared.upgrade() else {
                 return;
@@ -174,9 +184,8 @@ impl PluginScreens {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .flows(now);
-            if is_flood || update.to_text().len() > MAX_SCREEN_UPDATE_BYTES {
-                let message = "The plugin tells more than a screen can show";
-                let error = DomainError::new(DomainErrorCode::PluginError, message);
+            if let Some(error) = too_much(is_flood, update.to_text().len()) {
+                logger.error(&error.message, []);
                 shared.tell(&owner, &session, ScreenChange::Ended(Some(error)));
                 if let Some(open) = shared.sessions().get(&session) {
                     open.link.close();
@@ -186,6 +195,26 @@ impl PluginScreens {
             shared.tell(&owner, &session, ScreenChange::Update(update));
         })
     }
+}
+
+/// Why an update of so many bytes cannot be told. `details.tooMany` says that the screen itself was at fault.
+fn too_much(is_flood: bool, bytes: usize) -> Option<DomainError> {
+    let kib = |bytes: usize| bytes.div_ceil(1024);
+    let (what, message) = if is_flood {
+        let message =
+            format!("The plugin changed its screen more than {MOST_UPDATES} times within a second");
+        ("updates", message)
+    } else if bytes > MAX_SCREEN_UPDATE_BYTES {
+        let (told, most) = (kib(bytes), kib(MAX_SCREEN_UPDATE_BYTES));
+        let message = format!(
+            "The plugin told {told} KiB of its screen, and a screen can take {most} KiB at once"
+        );
+        ("bytes", message)
+    } else {
+        return None;
+    };
+    let error = DomainError::new(DomainErrorCode::PluginError, message);
+    Some(error.with_details([("tooMany", what.into())]))
 }
 
 impl Session {

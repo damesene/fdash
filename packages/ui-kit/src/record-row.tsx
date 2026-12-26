@@ -17,8 +17,7 @@ export interface RecordRowProps {
   readonly index: number;
   readonly top: number;
   readonly columns: readonly RecordColumn[];
-  readonly narrow: boolean;
-  /** The place of the column under which the second line of a narrow table begins. */
+  /** The place of the column under which the second line begins. */
   readonly belowFrom: number;
   readonly parts: RecordParts;
   readonly isTree: boolean;
@@ -44,9 +43,9 @@ export function RecordTableRow(props: RecordRowProps) {
   const isCell =
     cursorColumn !== undefined &&
     !row.heading &&
-    columns.some((column, at) => at > 0 && !(props.narrow && column.narrow !== undefined));
+    columns.some(({ away }, at) => at > 0 && away === undefined);
   const isSelected = !parts.ticks && row.ticked === true;
-  const below = props.narrow && !row.heading ? belowOf(columns, row.cells) : [];
+  const below = !row.heading ? belowOf(columns, row.cells) : [];
   return (
     <div
       id={id}
@@ -160,7 +159,7 @@ function Heading({ row, strings, columns, onFold }: RecordRowProps) {
 
 const ASPECT = { portrait: 2 / 3, square: 1, landscape: 16 / 9 } as const;
 
-/** The second line of a narrow table: over all columns from the first one with texts, under the line of the values. */
+/** The columns without a place: over all columns from the first one with texts, under the line of the values. */
 function Below({
   row,
   parts,
@@ -199,10 +198,10 @@ interface CellProps extends RecordRowProps {
 }
 
 function Cell(props: CellProps) {
-  const { row, column, at, hasBelow, isAtCursor, narrow, parts, strings, editor, id, cursor } = props;
+  const { row, column, at, hasBelow, isAtCursor, parts, strings, editor, id, cursor } = props;
   const isFirst = at === 0;
   const cell = row.cells[props.columns.indexOf(column)] ?? EMPTY;
-  if (narrow && !isFirst && column.narrow !== undefined) return null;
+  if (column.away !== undefined) return null;
   const isEdited = editor?.column === column.id;
   return (
     <span

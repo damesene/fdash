@@ -46,27 +46,28 @@ function PathText({ text }: { readonly text: string }) {
   );
 }
 
-type NamedCell = readonly [RecordColumn, RecordCell];
+type NamedCell = readonly [Pick<RecordColumn, "id" | "title" | "path" | "numeric">, RecordCell];
 
-/** What stands on the second line of a narrow table: the second lines of the columns that stay, then those without a place. */
+/** What stands on the second line where a column is below: the second lines of the columns that stay, then those without a place. */
 export function belowOf(
   columns: readonly RecordColumn[],
   cells: readonly RecordCell[],
 ): readonly NamedCell[] {
-  if (!columns.some(({ narrow }, at) => at > 0 && narrow === "below")) return [];
-  const named = columns.map((column, at): NamedCell => [column, cells[at] ?? { text: "" }]);
-  const infos = named.flatMap(([{ id, title, narrow }, { info }], at): readonly NamedCell[] =>
-    info === undefined || (at > 0 && narrow !== undefined)
-      ? []
-      : [[{ id: `${id} info`, title }, { text: info }]],
+  if (!columns.some(({ away }) => away === "below")) return [];
+  const named = columns.map((column, at): readonly [RecordColumn, RecordCell] => [
+    column,
+    cells[at] ?? { text: "" },
+  ]);
+  const infos = named.flatMap(([{ id, title, away }, { info }]): readonly NamedCell[] =>
+    info === undefined || away !== undefined ? [] : [[{ id: `${id} info`, title }, { text: info }]],
   );
   const below = named.filter(
-    ([{ narrow }, { text, was }], at) => at > 0 && narrow === "below" && (text !== "" || was !== undefined),
+    ([{ away }, { text, was }]) => away === "below" && (text !== "" || was !== undefined),
   );
   return [...infos, ...below];
 }
 
-/** The second line of a narrow table. A number or a path alone says little, so its column is named. */
+/** The second line of a row. A number or a path alone says little, so its column is named. */
 export function RecordBelow({
   cells,
   was,

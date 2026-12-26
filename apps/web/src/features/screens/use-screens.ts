@@ -1,7 +1,7 @@
 import type { JobDto } from "@fdash-app/contracts";
 import {
   allTabs,
-  type MouseSelection,
+  type InputMode,
   OpenScreens,
   type Platform,
   pageData,
@@ -34,7 +34,7 @@ export interface ScreensDeps {
   readonly preview: ShownPlan | null;
   readonly shell: ScreenShell;
   readonly platform: Pick<Platform, "newId" | "onLeaving">;
-  readonly mouse: MouseSelection;
+  readonly input: InputMode;
   readonly splits: ScreenSplits;
 }
 
@@ -43,7 +43,7 @@ export interface ScreensDeps {
  * ask of it is done by the shell as it is then.
  */
 export function useScreens(deps: ScreensDeps): ScreensView {
-  const { workspace, shown, screenOf, jobs, preview, mouse, splits } = deps;
+  const { workspace, shown, screenOf, jobs, preview, input, splits } = deps;
   const { locale } = deps.shell;
   const client = useCoreClient();
   const latest = useRef(deps);
@@ -89,5 +89,5 @@ export function useScreens(deps: ScreensDeps): ScreensView {
       open.previewChanged(preview === null ? null : { planId: preview.plan.id, isSending: preview.sending }),
     [open, preview],
   );
-  return useMemo(() => ({ screenOf, open, mouse, splits }), [screenOf, open, mouse, splits]);
+  return useMemo(() => ({ screenOf, open, input, splits }), [screenOf, open, input, splits]);
 }

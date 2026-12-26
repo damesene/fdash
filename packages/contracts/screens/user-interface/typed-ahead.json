@@ -48,6 +48,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"a\"",
               "title": "Film",
               "children": ["0.details\"a\".0", "0.details\"a\".1"],
               "open": true
@@ -257,6 +258,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"b\"",
               "title": "Film",
               "children": ["0.details\"b\".0", "0.details\"b\".1"],
               "open": true
@@ -282,7 +284,7 @@
         {
           "type": "change",
           "id": "1",
-          "seen": 2,
+          "seen": 1,
           "value": "fi",
           "n": 5
         },
@@ -351,6 +353,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"c\"",
               "title": "Film",
               "children": ["0.details\"c\".0", "0.details\"c\".1"],
               "open": true
@@ -466,6 +469,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"a\"",
               "title": "Film",
               "children": ["0.details\"a\".0", "0.details\"a\".1"],
               "open": true
@@ -633,6 +637,7 @@
             "id": "0",
             "main": ["0.main.0"],
             "details": {
+              "record": "\"c\"",
               "title": "Film",
               "children": ["0.details\"c\".0", "0.details\"c\".1"],
               "open": true

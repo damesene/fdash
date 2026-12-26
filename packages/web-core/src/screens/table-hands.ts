@@ -1,5 +1,5 @@
 import type { ScreenElementOf, ScreenRow } from "@fdash-app/contracts";
-import type { MouseSelection } from "../listing/pointer-policy.ts";
+import type { InputMode } from "../layout/layout-policy.ts";
 import {
   type CellEdit,
   type CellEditor,
@@ -20,6 +20,7 @@ import {
   type TableStep,
   tableStep,
 } from "./table-keys.ts";
+import type { TableRoom } from "./table-room.ts";
 import { linesPasted, pastedCells, rowClick } from "./table-selection.ts";
 
 /** What the hands work on, as it is now. */
@@ -27,9 +28,9 @@ export interface TableAround {
   readonly view: ScreenView;
   /** `undefined` while the plugin hears nothing. */
   readonly session: ScreenSession | undefined;
-  /** Little width: below the first column nothing is edited; the details are for that. */
-  readonly isNarrow: boolean;
-  readonly mouse: MouseSelection;
+  /** Nothing is edited in a column that is away; the details are for that. */
+  readonly room: Pick<TableRoom, "isNarrow" | "away">;
+  readonly input: InputMode;
 }
 
 /**
@@ -112,7 +113,7 @@ export class TableHands {
     const to = { at: index, column: this.#placeOf(column) };
     const row = this.#rows.get(index);
     const isSelected = this.#table?.selection === "rows" && row?.selected !== undefined;
-    const click = isSelected ? rowClick(this.#around().mouse, keys) : "nothing";
+    const click = isSelected ? rowClick(this.#around().input, keys) : "nothing";
     if (click === "range") {
       this.#selectTo(index);
       this.#moveTo(to);
@@ -129,7 +130,8 @@ export class TableHands {
     if (row === undefined || table === undefined) return;
     const cursor = { at: index, column: this.#placeOf(column) };
     const isEditable = canEdit({ ...this.#shapeAt(table, index), cursor });
-    if (isEditable && !(this.#around().isNarrow && row.opens === true)) this.#beginEdit(index, cursor.column);
+    if (isEditable && !(this.#around().room.isNarrow && row.opens === true))
+      this.#beginEdit(index, cursor.column);
     else if (row.opens === true) this.#act({ type: "open", id: this.#id, row: row.key });
     else if (row.heading === true && row.collapsed !== undefined) this.fold(index, !row.collapsed);
   }
@@ -218,11 +220,10 @@ export class TableHands {
 
   #shapeAt({ columns, rowCount, selection }: Table, at: number, pageRows = 1): TableShape {
     const rows = this.#rows;
+    const { away } = this.#around().room;
     return {
       rowCount,
-      columns: this.#around().isNarrow
-        ? columns.map((one, i) => (i > 0 && one.narrow ? { key: one.key } : one))
-        : columns,
+      columns: columns.map((one) => (away.has(one.key) ? { key: one.key } : one)),
       pageRows,
       cursor: { at, column: this.#column },
       row: rows.get(at),

@@ -182,7 +182,7 @@ export const ui = {
         actions: actions && to.children(`${id}.actions`, actions, about),
         open: flag(open),
       };
-      to.add({ type: "split", id, ...own, details: { title, children, ...defined(more) } });
+      to.add({ type: "split", id, ...own, details: { record: about, title, children, ...defined(more) } });
       to.listen(id, "dismiss", onClose);
     },
   }),

@@ -109,6 +109,7 @@
             "id": "s",
             "main": ["1"],
             "details": {
+              "record": "\"one\"",
               "title": "Song",
               "children": ["d0", "d1"]
             }

@@ -75,9 +75,9 @@ export class TablesTold {
   }
 
   /** The same place after the plugin put the cursor elsewhere, which the user sees now. */
-  withCursorNow(goneTo: RowGoneTo | undefined): RowGoneTo | undefined {
-    const now = goneTo === undefined ? undefined : this.#views.get(goneTo.table)?.cursor.row;
-    if (goneTo?.cursor === undefined || now === undefined || now === goneTo.cursor) return goneTo;
+  withCursorNow(goneTo: RowGoneTo): RowGoneTo {
+    const now = this.#views.get(goneTo.table)?.cursor.row;
+    if (goneTo.cursor === undefined || now === undefined || now === goneTo.cursor) return goneTo;
     return { ...goneTo, row: goneTo.row === goneTo.cursor ? now : goneTo.row, cursor: now };
   }
 

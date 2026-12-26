@@ -20,7 +20,7 @@ export interface ShellScreensDeps {
 /** The described screens of the tabs, with the shell as what is around them. */
 export function useShellScreens(deps: ShellScreensDeps): ScreensView {
   const { shellState, shown, startTask, isAttended, platform } = deps;
-  const { store, workspace, shell, data, settings } = shellState;
+  const { store, workspace, shell, data } = shellState;
   const { state, saveState } = shellState.shape;
   const splits = useMemo(
     () => ({
@@ -38,7 +38,7 @@ export function useShellScreens(deps: ShellScreensDeps): ScreensView {
     jobs: data.knownJobs,
     preview: shell.plugins.preview,
     platform,
-    mouse: settings.mouseSelection,
+    input: shellState.shape.input,
     splits,
     shell: screenShell({ shellState, startTask, isAttended }),
   });

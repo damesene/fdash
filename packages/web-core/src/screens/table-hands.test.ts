@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import { ScreenSession } from "./screen-session.ts";
 import { TableHands } from "./table-hands.ts";
 
+const ROOM = { isNarrow: false, away: new Map() };
+
 /** The keys and what they lead to are shared cases: packages/contracts/screens/user-interface/table-hands.json. */
 function songs() {
   const said: ScreenMessage[] = [];
@@ -23,7 +25,7 @@ function songs() {
     ],
     rows: [{ table: "0", from: 0, rows }],
   });
-  const around = () => ({ view: session.view, session, isNarrow: false, mouse: "standard" as const });
+  const around = () => ({ view: session.view, session, room: ROOM, input: "fine" as const });
   return { said, session, hands: new TableHands("0", around, () => undefined) };
 }
 

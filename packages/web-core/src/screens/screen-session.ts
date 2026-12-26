@@ -10,17 +10,26 @@ import {
 } from "./description.ts";
 import { type ClosedDialogs, stillClosed, unaskedDialogs, withoutClosed } from "./dialogs.ts";
 import type { Draft, DraftValue, ScreenCellPlace } from "./drafts.ts";
+import { EnteredField } from "./entered-field.ts";
 import { detailsPlaces } from "./field-places.ts";
 import { type ScreenNews, type ScreenNotice, withNews } from "./notices.ts";
 import type { Unnumbered } from "./outbox.ts";
+import { Pastes, pastedText } from "./pastes.ts";
 import { SessionBefore } from "./session-before.ts";
-import { type Ahead, placeOfTyped, StepsAhead, shownIn, textOf } from "./steps-ahead.ts";
+import {
+  type Ahead,
+  isThereStill,
+  placeOfTyped,
+  StepsAhead,
+  type TypedElsewhere,
+  textOf,
+} from "./steps-ahead.ts";
 import { structureProblem } from "./structure.ts";
 import type { TableView } from "./table-view.ts";
 import { TablesTold } from "./tables-told.ts";
-import { editOf, type TypedAt } from "./typed-ahead.ts";
+import type { TypedAt } from "./typed-ahead.ts";
 import { TypedTexts } from "./typed-texts.ts";
-import type { RowGoneTo, Unstored } from "./unstored.ts";
+import { type GoneTo, isRowGoneTo, type Unstored } from "./unstored.ts";
 
 /** What a user interface draws. A new object for every change, so a drawing may compare. */
 export interface ScreenView {
@@ -40,15 +49,6 @@ export interface ScreenView {
 export type UpdateResult =
   | { readonly ok: true; readonly calls: readonly ScreenCall[] }
   | { readonly ok: false; readonly problem: string };
-
-interface Paste {
-  readonly id: string;
-  readonly text: string;
-  /** Of the message, once it was said. */
-  n: number;
-}
-
-const linesOf = (lines: readonly (readonly string[])[]) => lines.map((cells) => cells.join("\t")).join("\n");
 
 type Without<M, K extends PropertyKey> = M extends unknown ? Omit<M, K> : never;
 /** What the user did, without the numbers that the session adds. */
@@ -86,11 +86,10 @@ export class ScreenSession {
   #notices = 0;
   readonly #texts: TypedTexts;
   readonly #ahead = new StepsAhead();
-  #goneTo: RowGoneTo | undefined;
+  #goneTo: GoneTo;
   readonly #before: SessionBefore;
   readonly #tables: TablesTold;
-  /** Pasted cells, until they are answered. */
-  #pastes: readonly Paste[] = [];
+  readonly #pastes = new Pastes();
   #isRepeating = false;
 
   /** `say` sends a message and answers its number. */
@@ -140,10 +139,10 @@ export class ScreenSession {
       this.#goneTo = pushed;
       if (pushed !== undefined && this.isAhead) this.#moved(pushed.table, pushed.row);
     }
-    this.#goneTo = this.#tables.withCursorNow(this.#goneTo);
+    if (isRowGoneTo(this.#goneTo)) this.#goneTo = this.#tables.withCursorNow(this.#goneTo);
     this.#described = screen;
     this.#answers = answers;
-    this.#pastes = this.#pastes.filter(({ n }) => n > answers);
+    this.#pastes.answered(answers);
     this.#closed = stillClosed(this.#closed, screen, { pressed: this.#pressed, answers });
     this.#view = {
       ...this.#view,
@@ -178,17 +177,12 @@ export class ScreenSession {
   /** What was typed or pasted and has no answer. */
   unstored(): readonly Unstored[] {
     const { screen } = this.#view;
-    const pasted = this.#pastes.map(({ id, text }) => {
-      const element = screen.elements.get(id);
-      const label = labelOf(element);
-      return { id, type: "table", label, draft: { value: text }, mayReturn: false, isWaiting: true };
-    });
-    return [...this.#texts.unstored(screen), ...this.#ahead.unstored(screen), ...pasted];
+    return [...this.#texts.unstored(screen), ...this.#ahead.unstored(), ...this.#pastes.unstored(screen)];
   }
 
   /** Says what is kept back, as no answer can be waited for any more. */
   flush(): void {
-    this.#texts.sendHeld(this.#view.screen);
+    this.#texts.sendHeld();
   }
 
   /** Tells the user something above the screen. */
@@ -202,7 +196,7 @@ export class ScreenSession {
     const isTyped = message.type === "change" || message.type === "edit";
     if (!isTyped && message.type !== "paste") return;
     const label = labelOf(this.#described.elements.get(message.id));
-    const text = message.type === "paste" ? linesOf(message.lines) : String(message.value);
+    const text = message.type === "paste" ? pastedText(message.lines) : String(message.value);
     this.tell({ kind: "notStored", label, text });
   }
 
@@ -220,9 +214,8 @@ export class ScreenSession {
     this.#before.isOver();
     const place = detailsPlaces(screen).placeOf.get(id);
     if (place !== undefined && (this.isAhead || this.#isUnderWay)) {
-      const isText = element.type === "textField" && typeof value === "string";
-      const typed = isText ? [editOf(String(shownIn(screen, drafts, id)), value, at)] : { value };
-      this.#ahead.add({ kind: "typed", place, label: labelOf(element), typed, goneTo: this.#goneTo });
+      this.#ahead.type(screen, drafts, { element, place, value, at, goneTo: this.#goneTo });
+      this.#goOn();
     } else this.#type(id, value);
     this.#changed();
   }
@@ -241,24 +234,23 @@ export class ScreenSession {
     this.#before.isOver();
     const isRow = (type === "select" || type === "open") && screen.elements.get(id)?.type === "table";
     const row = !isRow ? undefined : type === "select" ? (action.to ?? action.row) : action.row;
+    const place = type === "submit" ? detailsPlaces(screen).placeOf.get(id) : undefined;
+    const entered =
+      place !== undefined && this.#isUnderWay ? new EnteredField(screen, place, this.#goneTo) : undefined;
+    const isOnTheWay = (this.isAhead || this.#isUnderWay) && this.#goneTo !== "anywhere";
+    const elsewhere = entered?.next ?? (isOnTheWay ? "unclear" : "anywhere");
     this.#goneTo =
-      row === undefined ? undefined : { table: id, row, cursor: this.#tables.views.get(id)?.cursor.row };
+      row === undefined ? elsewhere : { table: id, row, cursor: this.#tables.views.get(id)?.cursor.row };
     const isDialog = type === "dismiss" && elementOf(screen, id, "dialog") !== undefined;
     if (isDialog) this.#close(id, Number.POSITIVE_INFINITY);
-    // Enter in a field of the details is for the record they will show.
-    const place = type === "submit" ? detailsPlaces(screen).placeOf.get(id) : undefined;
-    const waits = place !== undefined && this.#isUnderWay;
-    const now = (): UserAction => {
-      const there = place === undefined ? undefined : detailsPlaces(this.#view.screen).idAt.get(place);
-      return !waits || there === undefined ? action : { type: "submit", id: there };
-    };
-    const paste: Paste | undefined =
-      action.type === "paste" ? { id, text: linesOf(action.lines), n: Number.POSITIVE_INFINITY } : undefined;
-    if (paste !== undefined) this.#pastes = [...this.#pastes, paste];
-    this.#step(waits, () => {
-      const known = now();
-      const seen = known === action ? screen.version : this.#view.screen.version;
-      const n = this.#sayStep({ ...known, seen });
+    const paste = action.type === "paste" ? this.#pastes.add(id, action.lines) : undefined;
+    this.#step(entered !== undefined, () => {
+      const field = entered?.arrived(this.#view.screen);
+      const n = this.#sayStep(
+        field === undefined
+          ? { ...action, seen: screen.version }
+          : { type: "submit", id: field, seen: this.#view.screen.version },
+      );
       if (type === "press" || type === "open" || type === "submit") this.#pressed = n;
       if (paste !== undefined) paste.n = n;
       if (isDialog && this.#closed.has(id)) this.#close(id, n);
@@ -296,14 +288,18 @@ export class ScreenSession {
   }
 
   #type(at: string | ScreenCellPlace, value: DraftValue): void {
-    if (this.isAhead) this.#ahead.add({ kind: "text", at, value });
-    else this.#typeNow(at, value);
+    const { screen } = this.#view;
+    const element = screen.elements.get(typeof at === "string" ? at : at.table);
+    if (element === undefined) return;
+    const typed: TypedElsewhere = { at, value, element, seen: screen.version };
+    if (this.isAhead) this.#ahead.add({ kind: "text", ...typed });
+    else this.#typeNow(typed);
   }
 
-  #typeNow(at: string | ScreenCellPlace, value: DraftValue): void {
+  #typeNow({ at, value, seen }: TypedElsewhere): void {
     const { screen } = this.#view;
-    if (typeof at === "string") this.#texts.typeInField(screen, at, value);
-    else this.#texts.typeInCell(screen, at, String(value));
+    if (typeof at === "string") this.#texts.typeInField(screen, at, value, { seen });
+    else this.#texts.typeInCell(screen, at, String(value), seen);
   }
 
   /** The cursor of a table went to a row: the plugin hears of it. */
@@ -318,7 +314,7 @@ export class ScreenSession {
   }
 
   #sayStep(message: Unnumbered): number {
-    this.#texts.sendHeld(this.#view.screen);
+    this.#texts.sendHeld();
     this.#steppedAt = this.#say(message);
     return this.#steppedAt;
   }
@@ -339,12 +335,13 @@ export class ScreenSession {
 
   #doNow(next: Ahead): void {
     if (next.kind === "step") next.run();
-    else if (next.kind === "text") this.#typeNow(next.at, next.value);
-    else {
+    else if (next.kind === "text") {
+      if (isThereStill(next, this.#view.screen)) this.#typeNow(next);
+      else this.#note({ kind: "notStored", label: labelOf(next.element), text: String(next.value) });
+    } else {
       const { screen } = this.#view;
       const found = placeOfTyped(next, screen, this.#texts.drafts);
-      if (found !== undefined)
-        this.#texts.typeInField(screen, found.id, found.draft.value, found.draft.caret);
+      if (found !== undefined) this.#texts.typeInField(screen, found.id, found.draft.value, found.draft);
       else if (textOf(next) !== "") this.#note({ kind: "notStored", label: next.label, text: textOf(next) });
     }
   }

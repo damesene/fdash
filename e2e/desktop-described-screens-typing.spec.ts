@@ -51,7 +51,7 @@ for (const latency of [0, 400]) {
       await library.typeOver("Title", "Great song");
       await expect(library.details("Great song")).toBeVisible();
       await library.expectInDetails("Great song", "Title", "Great song");
-      await library.expectText("1 changed, 0 ticked");
+      await library.expectText("1 changed, 1 ticked");
       await expect(library.cell(TRACKS, "Track 3")).toBeHidden();
       await expect(library.cell(TRACKS, "Track 0")).toBeVisible();
     });
@@ -76,6 +76,22 @@ for (const latency of [0, 400]) {
         for (const [field, text] of Object.entries(TEXTS))
           await library.expectInDetails("Track 2", field, text);
       });
+
+    test("what is undone before the next row shows leaves that row as it is", async ({ page }) => {
+      const app = new FdashApp(page);
+      const library = new DescribedScreen(page, "Library");
+      await app.open();
+      await library.openFromList(app);
+      await library.cell(TRACKS, "Track 0").click();
+      await expect(library.details("Track 0")).toBeVisible();
+      await new CoreTraffic(page).slowDown(latency);
+      await library.press(TRACKS, "ArrowDown");
+      await library.typeOver("Title", "x");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(library.details("Track 1")).toBeVisible();
+      await expect(library.field("Title")).toHaveValue("Track 1");
+      await expect(library.cell(TRACKS, "Track 1")).toBeVisible();
+    });
 
     test("the last letters are stored when the tab is closed", async ({ page }) => {
       const app = new FdashApp(page);
@@ -124,7 +140,7 @@ test("what is typed while nothing reaches the plugin arrives later, in its rows"
   await expect(library.field("Genre")).toHaveValue("Folk");
   await held.expectHeld();
   await held.release();
-  await library.expectText("3 changed, 0 ticked");
+  await library.expectText("3 changed, 1 ticked");
   await library.expectInDetails("Track 2", "Genre", "Folk");
   await library.press(TRACKS, "ArrowUp");
   await library.expectInDetails("Track 1", "Genre", "Blues");

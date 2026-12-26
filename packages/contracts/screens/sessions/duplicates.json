@@ -504,6 +504,7 @@
               ],
               "empty": "Choose a file to see its copies.",
               "details": {
+                "record": "\"g1\"",
                 "title": "2 copies, 3 MB",
                 "children": [
                   "1.details\"g1\".0",
@@ -537,6 +538,7 @@
               ],
               "empty": "Choose a file to see its copies.",
               "details": {
+                "record": "\"g1\"",
                 "title": "2 copies, 3 MB",
                 "children": [
                   "1.details\"g1\".0",
@@ -612,6 +614,7 @@
               ],
               "empty": "Choose a file to see its copies.",
               "details": {
+                "record": "\"g1\"",
                 "title": "2 copies, 3 MB",
                 "children": [
                   "1.details\"g1\".0",

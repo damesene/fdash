@@ -1,4 +1,5 @@
 import type { ScreenCall, ScreenMessage } from "@fdash-app/contracts";
+import { tooMuch } from "./update-size.ts";
 
 type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
 type Answer = Extract<ScreenMessage, { type: "answer" }>;
@@ -21,6 +22,8 @@ export class UiCalls {
   }
 
   call(call: WithoutId<ScreenCall>): Promise<unknown> {
+    const problem = tooMuch(call.name === "startTask" ? "The input of the task" : "What was asked for", call);
+    if (problem !== undefined) return Promise.reject(problem);
     this.#next += 1;
     const id = this.#next;
     const answered = new Promise<unknown>((resolve, reject) => {
