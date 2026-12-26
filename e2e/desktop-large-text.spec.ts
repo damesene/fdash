@@ -215,3 +215,55 @@ test("a large file that was changed says so, and Retry shows it at the same plac
   await expect(app.viewers.textOf(HUGE)).toContainText("another text");
   await expect(app.viewers.noteOf(HUGE)).toBeHidden();
 });
+
+test("line numbers are right after a jump, for wrapped lines too, and are not copied", async ({ page }) => {
+  writeWideText();
+  const app = new FdashApp(page);
+  const text = await view(app, page, WIDE);
+  await app.viewers.pressInPage(WIDE, "Text viewer", "Alt+n");
+  await text.expectPressed("Line numbers", true);
+  await text.expectNumbered();
+  await text.dragBar(0.6);
+  await text.drop();
+  await text.expectPosition(50, 70);
+  await text.expectNumbered();
+  for (let step = 0; step < 5; step += 1) await app.mouse.wheelOver(text.text, -2500);
+  await text.expectNumbered();
+  await text.button("Wrap").click();
+  await text.expectNumbered();
+  await app.viewers.pressInPage(WIDE, "Text viewer", "End");
+  await text.expectPosition(100);
+  await text.expectNumbered();
+  await app.viewers.pressInPage(WIDE, "Text viewer", "Control+a");
+  await expect(text.selected).toHaveText(/^Only the loaded part/);
+  expect(await text.copied()).toMatch(/^Line \d{6} of a huge file and words/);
+});
+
+test("Go to line goes there, says how many lines there are, and Escape closes only it", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  const panel = text.panel("Go to line");
+  await app.viewers.pressInPage(HUGE, "Text viewer", "Control+g");
+  await expect(panel.field).toBeFocused();
+  await panel.field.fill("120 000");
+  await panel.field.press("Enter");
+  await expect(panel.row).toBeHidden();
+  await text.expectFirstLine(120_000);
+  await expect(text.text).toBeFocused();
+
+  await text.button("Go to line").click();
+  await panel.field.fill("999999");
+  await panel.field.press("Enter");
+  await expect(panel.outcome).toHaveText(/^The file has 150,00[01] lines\.$/);
+  await text.expectPosition(100);
+  await panel.field.fill("two");
+  await panel.field.press("Enter");
+  await expect(panel.outcome).toHaveText("Type the number of a line.");
+  await panel.field.press("Escape");
+  await expect(panel.row).toBeHidden();
+  await expect(text.text).toBeFocused();
+  await app.viewers.expectOpen(HUGE, "Text viewer");
+  await app.viewers.pressInPage(HUGE, "Text viewer", "Escape");
+  await app.viewers.expectClosed(HUGE);
+});

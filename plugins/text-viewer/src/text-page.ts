@@ -44,6 +44,8 @@ export class TextPage {
   readonly #listeners: (() => void)[] = [];
   /** Where the first paint will be. */
   #first: Target;
+  /** What else is said of the place in the header. */
+  detail: () => string | undefined = () => undefined;
   /** Called when the file is another one; answers whether that is taken care of. */
   onReplaced: () => boolean = () => false;
   #isShown = false;
@@ -208,11 +210,12 @@ export class TextPage {
     const { isSmall, start, end } = this.file;
     const seen = { top: this.view.place.byte, bottom: this.view.byteAt(scroller.clientHeight), start, end };
     this.#bars.show(isSmall ? undefined : positionOf(seen));
-    place.hidden = isSmall;
-    place.textContent = isSmall ? "" : this.#nameOf(positionOf(seen));
+    for (const listener of this.#listeners) listener();
+    const parts = [isSmall ? undefined : this.#nameOf(positionOf(seen)), this.detail()];
+    place.textContent = parts.filter((part) => part !== undefined).join(" · ");
+    place.hidden = place.textContent === "";
     this.#chrome.status(this.#status());
     this.#note();
-    for (const listener of this.#listeners) listener();
   }
 
   #note(): void {

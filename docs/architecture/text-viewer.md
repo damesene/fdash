@@ -21,12 +21,17 @@ measured for it: [plan](../progress/large-text-viewer-plan.md).
   `f * size` at `f` of the view's height, the same formula backwards. The thumb follows the pointer while it is held, else the text.
 - **Across** (`text-bars.ts`): without word wrap the browser scrolls the lines sideways and a second bar stands for the width of what is loaded. That width never shrinks while
   the file is open, or the text would jump when a wide line is let go.
-- **Options** (`view-options.ts`): "Word wrap" is a setting of the plugin that a button in the viewer switches (`page.saveSettings`, ADR-0052): at once, back with a note
+- **Options** (`view-options.ts`): "Word wrap" and "Line numbers" are settings of the plugin that buttons in the viewer switch (`page.saveSettings`, ADR-0052): at once, back with a note
   when it cannot be saved. All open viewers follow. The options are known before the first paint. The row at the top stays, as its place is a byte.
 - **A file that changes.** One that grew goes on, its last line drawn again when it went on. Any answer that does not fit what is known (shorter, or other bytes at a place
   that is compared) drops everything: "The file has changed." with Retry, which reads the same place. Another time with the same bytes is no change, but what is kept is read again.
 - **Follow** (`follow.ts`, a button, Alt+O): while the end is in view and the page can be seen, it asks once a second for the bytes from 1 KiB before the known end on, and stays at
   the end. Scrolled up it pauses and asks nothing. A new file under the old name is shown from its end with a note; one that is missing is asked for ten times.
+- **Line numbers** (`line-numbers.ts`): one for each line of the file, not for each row. The page counts on from a block whose first line it knows: the first of the
+  file, or the answer of fdash (`page.text().lines`, [text-scans.md](text-scans.md)), which it asks when the reader stays at a place for 150 ms. Until then the column has dots and the
+  header says how far counting is. `line-column.ts` draws them as CSS counters, so they are in no selection and no copy, and a screen reader does not read them; the header says the number of the line at the top.
+- **Go to line** (`go-to-line.ts`, Ctrl+G) in a row under the header (`tool-panel.ts`). Escape closes the row and not the viewer: its listener is there before the SDK's. A sandboxed page
+  may not submit a form, so the field listens for Enter.
 - **Selection** (`text-selection.ts`): "Select all" takes what is loaded and a note under the text (`role="status"`) says so, with the sizes. Selected blocks stay loaded up to 4 MiB.
   Copy takes the text of the file, without the breaks of long lines.
 - **The place** saved for a reload (`page.saveState`) is the byte at the top. The first paint is there, never at the beginning.

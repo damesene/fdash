@@ -1,4 +1,5 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { Touch } from "./touch.ts";
 import { Viewers } from "./viewers.ts";
 
 interface Box {
@@ -13,6 +14,15 @@ interface Scroller {
   readonly ownerDocument: {
     elementFromPoint(x: number, y: number): { readonly textContent: string | null } | null;
   };
+}
+
+/** A row under the header of the viewer. */
+interface PanelRow {
+  readonly row: Locator;
+  readonly field: Locator;
+  /** What came of it. */
+  readonly outcome: Locator;
+  readonly button: (label: string) => Locator;
 }
 
 /** The text viewer on a file it does not load whole: what is seen of it, and the bar that stands for all of it. */
@@ -49,6 +59,22 @@ export class LargeText {
 
   async expectPressed(name: string, isPressed: boolean): Promise<void> {
     await expect(this.button(name)).toHaveAttribute("aria-pressed", String(isPressed));
+  }
+
+  /** The number of the line at the top, as the header says it, is the one the line says of itself. */
+  async expectNumbered(): Promise<void> {
+    await expect(async () => {
+      const line = (await this.firstLine()).toLocaleString("en-US");
+      const place = this.#frame.getByTestId("text-place");
+      await expect(place).toHaveText(new RegExp(`Line ${line}$`), { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+  }
+
+  /** The row under the header with this name ("Go to line"), its field and what came of it. */
+  panel(name: string): PanelRow {
+    const row = this.#frame.getByRole("region", { name, exact: true });
+    const button = (label: string) => row.getByRole("button", { name: label, exact: true });
+    return { row, field: row.getByRole("textbox"), outcome: row.getByRole("status"), button };
   }
 
   /** What is selected, said under the text. */
@@ -102,6 +128,14 @@ export class LargeText {
     await this.#page.mouse.move(x, y);
     await this.#page.mouse.down();
     await this.#page.mouse.move(x, y + part * box.height, { steps: options.steps ?? 1 });
+  }
+
+  /** Drags the thumb from the top by a part of the bar's length, with a finger that comes down beside it. */
+  async dragBarByFinger(part: number): Promise<void> {
+    const box = await this.bar.boundingBox();
+    if (box === null) throw new Error("The bar is not shown");
+    const from = { x: box.x - 20, y: box.y + 16 };
+    await new Touch(this.#page).swipe(from, { x: from.x, y: from.y + part * box.height });
   }
 
   async drop(): Promise<void> {

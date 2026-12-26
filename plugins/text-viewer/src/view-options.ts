@@ -6,7 +6,7 @@
 import type { FramePage } from "@fdash-app/plugin-sdk/web";
 
 /** The fields of `contributes.settings` in the manifest, with their defaults. */
-const DEFAULTS = { wordWrap: true } as const;
+const DEFAULTS = { wordWrap: true, lineNumbers: false } as const;
 
 export type OptionName = keyof typeof DEFAULTS;
 

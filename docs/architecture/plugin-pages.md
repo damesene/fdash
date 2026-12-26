@@ -140,8 +140,8 @@ Web side:
   (`CHECKED_JSON_MAX_DEPTH`) and at the size, so nothing a page sends can make it fail. A stored tab whose state
   is refused keeps the tab. `ViewerData.state` holds it, `saveViewState` sets it, and a change of the file or of
   the viewer drops it (`viewer-tabs.ts`). A frame made for the tab hands it over as `init.state`; a page that
-  lives on is told nothing. The built-in viewers save: text the number of characters above the first line
-  (`text-place.ts`, which reads on up to that place, at most 16 MiB), pdf the page and the zoom, image a chosen
+  lives on is told nothing. The built-in viewers save: text the byte at the top of the view
+  ([text-viewer.md](text-viewer.md)), pdf the page and the zoom, image a chosen
   scale of the image's own size.
 - **Tasks of a page** (ADR-0045, capability `frame.tasks`): the frame call `task.start` reaches the shell
   (`usePageTasks`), which posts `startPluginTask` and remembers the tab that asked. The core's use case
