@@ -21,8 +21,8 @@ const TIME: i64 = 500;
 #[derive(Debug, Clone)]
 enum Added {
     New(String),
-    Zeros(u64),
-    Cover(u64, u64),
+    Zeros(usize),
+    Cover(usize, usize),
 }
 
 #[derive(Debug, Clone)]
@@ -36,8 +36,8 @@ fn added() -> impl Strategy<Value = Option<Added>> {
     // The same few bytes everywhere, so that the new file often looks like the old one.
     let some = prop_oneof![
         "[\0ab]{1,3}".prop_map(Added::New),
-        (1..=3_u64).prop_map(Added::Zeros),
-        (0..=1_u64, 1..=2_u64).prop_map(|(from, length)| Added::Cover(from, length)),
+        (1..=3_usize).prop_map(Added::Zeros),
+        (0..=1_usize, 1..=2_usize).prop_map(|(from, length)| Added::Cover(from, length)),
     ];
     prop_oneof![4 => Just(None), 1 => some.prop_map(Some)]
 }
@@ -62,13 +62,15 @@ fn any_change() -> impl Strategy<Value = Change> {
                         (EditPiece::New { length }, text)
                     }
                     Some(Added::Zeros(length)) => {
-                        (EditPiece::Zeros { length }, "\0".repeat(length as usize))
+                        let text = "\0".repeat(length);
+                        let length = length as u64;
+                        (EditPiece::Zeros { length }, text)
                     }
                     Some(Added::Cover(from, length)) => {
-                        let text = &COVER[from as usize..(from + length) as usize];
+                        let text: String = COVER.chars().skip(from).take(length).collect();
                         let path = test_path("/backup/cover");
-                        let part = part_of(from, text);
-                        (EditPiece::File { path, part }, text.to_owned())
+                        let part = part_of(from as u64, &text);
+                        (EditPiece::File { path, part }, text)
                     }
                 };
                 pieces.push(piece);
@@ -84,7 +86,7 @@ fn any_change() -> impl Strategy<Value = Change> {
                 new.push(byte);
                 match pieces.last_mut() {
                     Some(EditPiece::Old { offset, length }) if *offset + *length == at => {
-                        *length += 1
+                        *length += 1;
                     }
                     _ => pieces.push(EditPiece::Old {
                         offset: at,

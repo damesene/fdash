@@ -208,7 +208,7 @@ mod tests {
             }
             // With all rights, the list is taken over.
             if !is_same {
-                assert!(folder.new_version(new, &held).unwrap().lost.is_empty());
+                assert_eq!(folder.new_version(new, &held).unwrap().lost, Vec::new());
             }
         }
     }
