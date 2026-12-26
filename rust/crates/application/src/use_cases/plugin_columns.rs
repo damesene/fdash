@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{DomainError, DomainErrorCode, UserId, UserIdentity, VfsPath};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode, UserId, VfsPath};
 use fdash_json::{Json, WireText};
 
 use super::UseCaseDeps;
 use crate::bounded_cache::BoundedCache;
-use crate::plugins::ColumnType;
+use crate::plugins::{ColumnType, PluginCaller};
 use crate::ports::{AccessAction, ComputeColumn, PluginColumnEntry};
 
 /// The most entries one request computes (a screen of rows and a margin).
@@ -38,6 +38,7 @@ struct CellKey {
 #[derive(Debug, PartialEq, Eq, Hash)]
 struct ColumnKey {
     caller: UserId,
+    device: Option<DeviceKind>,
     plugin_id: String,
     version: String,
     column_id: String,
@@ -48,7 +49,8 @@ struct ColumnKey {
 /// Each path is read-checked and stated; values are cached by caller, plugin version, column, path,
 /// size and modification time, so only new or changed entries reach the plugin, in one call within
 /// the plugin call timeout. The caller is part of the key because the plugin computes as the caller
-/// (its `user` store, the caller's settings): one user's value is never shown to another (M5-30). A
+/// (its `user` store, the caller's settings): one user's value is never shown to another (M5-30), and the kind
+/// of device is, because the settings may differ there (ADR-0053). A
 /// value that does not fit the column's type is shown as none.
 #[derive(Debug)]
 pub struct ComputePluginColumn {
@@ -64,12 +66,12 @@ impl ComputePluginColumn {
 
     pub async fn execute(
         &self,
-        identity: &UserIdentity,
+        caller: &PluginCaller,
         plugin_id: &str,
         column_id: &str,
         paths: &[VfsPath],
     ) -> Result<Vec<PluginColumnValue>, DomainError> {
-        let deps = &self.deps;
+        let (deps, identity) = (&self.deps, &caller.identity);
         deps.check_plugin(identity, AccessAction::Control, plugin_id)
             .await?;
         if paths.len() > MAX_COLUMN_BATCH {
@@ -92,6 +94,7 @@ impl ComputePluginColumn {
         }
         let key = Arc::new(ColumnKey {
             caller: identity.id.clone(),
+            device: caller.device,
             plugin_id: plugin_id.to_owned(),
             version: plugin.plugin.version.clone(),
             column_id: column_id.to_owned(),
@@ -128,7 +131,7 @@ impl ComputePluginColumn {
                 entries,
             };
             let hosts = &deps.plugin_hosts;
-            let answers = hosts.call(plugin_id, compute, identity).await?;
+            let answers = hosts.call(plugin_id, compute, caller).await?;
             if answers.len() != expected {
                 let given = answers.len();
                 let message =

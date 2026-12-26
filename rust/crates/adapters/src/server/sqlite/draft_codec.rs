@@ -16,7 +16,7 @@ use super::plan_codec::{PATHS, tagged};
 use crate::server::storage::stored::{Named, StoredName, TEXT, list, object, required, with_field};
 use crate::server::storage::versioned_format::{Migration, VersionedFormat};
 
-stored_names!(ClipboardMode);
+stored_names!(ClipboardMode, ConflictPolicy);
 
 stored_object! {
     struct StoredTransfer ["kind" = "transfer"] {

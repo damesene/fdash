@@ -20,6 +20,7 @@ function httpApiShape(): ApiShape {
     "header of a change": `${contracts.CSRF_HEADER}: ${contracts.CSRF_HEADER_VALUE}`,
     "header of a repeated change": `${contracts.IDEMPOTENCY_KEY_HEADER}: ${contracts.IDEMPOTENCY_KEY_PATTERN.source}`,
     "header of a revision": `if-match: ${contracts.revisionTag(7)}`,
+    "header of the kind of device": `${contracts.DEVICE_KIND_HEADER}: ${contracts.DEVICE_KIND_PATTERN.source}`,
     "headers of versions": `${contracts.API_VERSION_HEADER}, ${contracts.BUILD_VERSION_HEADER}`,
   };
   const takes: Record<string, JsonSchema> = {};

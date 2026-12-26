@@ -21,5 +21,5 @@ pub(crate) use plugin_dto::{change_to_dto, plugin_to_dto, staged_to_dto};
 pub(crate) use plugin_outcome_dto::command_result_to_dto;
 pub(crate) use plugin_repository_dto::repository_to_dto;
 pub(crate) use restart_dto::restart_to_dto;
-pub(crate) use settings_dto::{not_stored, to_settings_patch, to_settings_response};
+pub(crate) use settings_dto::{settings_set, to_settings_change, to_settings_response};
 pub(crate) use values::{map_values, timestamp};

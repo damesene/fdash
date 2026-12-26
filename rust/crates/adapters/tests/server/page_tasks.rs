@@ -25,6 +25,7 @@ fn task(id: &str, owner: &str, is_quiet: bool, status: JobStatus, at: i64) -> Jo
         input: Json::parse(r#"{"quiet":true}"#).unwrap(),
         plugin_version: "1.0.0".to_owned(),
         is_quiet,
+        device: None,
     };
     let label = JobLabel::Text {
         text: "Scan".into(),

@@ -3,26 +3,25 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use fdash_application::Revisioned;
-use fdash_application::ports::{
-    PluginSettingsChange, PluginSettingsRepository, PluginSettingsValues,
-};
+use fdash_application::ports::PluginSettingsRepository;
+use fdash_application::{Revisioned, SettingsDocument};
 use fdash_contracts::{Contract, Schema};
 use fdash_domain::{DomainError, DomainErrorCode, PluginId};
-use fdash_json::JsonObject;
+use fdash_json::{Json, JsonObject, Record};
 
 use super::revision_conflict;
 use super::state_file::{StateFile, StateFiles};
-use super::stored::{TEXT, WHOLE, with_field};
+use super::stored::{STORED_VALUES, TEXT, WHOLE, with_field};
 use super::versioned_format::{Migration, VersionedFormat};
 
 stored_object! {
-    /// The stored shape of `plugin-data/<id>/settings.json` (brief 10.2, ADR-0018, ADR-0019).
+    /// The stored shape of `plugin-data/<id>/settings.json` (brief 10.2, ADR-0018, ADR-0019, ADR-0053).
     struct StoredSettings {
         required revision "revision": u64 = &WHOLE,
-        required values "values": JsonObject = &Schema::Record {
+        required values "values": JsonObject = &STORED_VALUES,
+        required sets "sets": Record<JsonObject> = &Schema::Record {
             key: &TEXT,
-            value: &Schema::Json,
+            value: &STORED_VALUES,
         },
     }
 }
@@ -30,15 +29,22 @@ stored_object! {
 static FORMAT: VersionedFormat = VersionedFormat {
     name: "plugin settings",
     schema: StoredSettings::SCHEMA,
-    current_version: 2,
-    migrations: &[Migration {
-        // Version 2 adds the revision (settings edited in the UI, M5-3); a version 1 file is revision 1.
-        from: 1,
-        migrate: |document| with_field(document, "revision", 1.into()),
-    }],
+    current_version: 3,
+    migrations: &[
+        Migration {
+            // Version 2 adds the revision (settings edited in the UI, M5-3); a version 1 file is revision 1.
+            from: 1,
+            migrate: |document| with_field(document, "revision", 1.into()),
+        },
+        Migration {
+            // Version 3 adds sets (ADR-0053): every value was one for all devices.
+            from: 2,
+            migrate: |document| with_field(document, "sets", Json::Object(JsonObject::default())),
+        },
+    ],
 };
 
-type Settings = Revisioned<PluginSettingsValues>;
+type Settings = Revisioned<SettingsDocument>;
 
 /// Settings of each plugin as a JSON file (`<config>/plugin-data/<id>/settings.json`), written
 /// atomically by the server only (principle 5), with a revision (ADR-0019). Updates run one after
@@ -72,10 +78,10 @@ impl PluginSettingsRepository for JsonPluginSettingsRepository {
         self.files.read(path, move |file| load(file, &id)).await
     }
 
-    async fn update(
+    async fn save(
         &self,
         plugin_id: &str,
-        change: PluginSettingsChange,
+        settings: SettingsDocument,
         base_revision: u64,
     ) -> Result<Settings, DomainError> {
         let id = PluginId::parse(plugin_id)?;
@@ -86,14 +92,10 @@ impl PluginSettingsRepository for JsonPluginSettingsRepository {
                 let message = "The plugin settings changed meanwhile";
                 return Err(revision_conflict(message, current.revision));
             }
-            let merged = current.value.into_iter().chain(change.set);
-            let merged: JsonObject = merged.collect();
-            let kept = merged
-                .into_iter()
-                .filter(|(key, _)| !change.remove.contains(key));
             let stored = StoredSettings {
                 revision: current.revision + 1,
-                values: kept.collect(),
+                values: settings.values,
+                sets: settings.sets,
             };
             file.write(&FORMAT.encode(&stored)).map_err(|reason| {
                 let message = "The plugin settings could not be saved";
@@ -124,7 +126,10 @@ fn load(file: &StateFile, id: &PluginId) -> Result<Settings, DomainError> {
 
 fn from_stored(stored: StoredSettings) -> Settings {
     Revisioned {
-        value: stored.values,
+        value: SettingsDocument {
+            values: stored.values,
+            sets: stored.sets,
+        },
         revision: stored.revision,
     }
 }

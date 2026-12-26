@@ -3,7 +3,7 @@
 use std::fmt;
 
 use fdash_application::ports::{ByteSource, RequestMeta, byte_source};
-use fdash_contracts::{IDEMPOTENCY_KEY_HEADER, parse_revision_tag};
+use fdash_contracts::{DEVICE_KIND_HEADER, IDEMPOTENCY_KEY_HEADER, parse_revision_tag};
 use fdash_domain::DomainError;
 use fdash_json::{Json, JsonObject, MAX_SAFE_INTEGER};
 
@@ -61,7 +61,7 @@ pub(super) fn header(meta: &RequestMeta, name: &str) -> Option<String> {
 }
 
 impl ApiRequest {
-    /// The parts that come in the headers: the `If-Match` revision and the idempotency key.
+    /// The parts that come in the headers: the `If-Match` revision, the idempotency key and the kind of device.
     pub fn from_headers(meta: &RequestMeta, params: JsonObject, query: JsonObject) -> Self {
         let revision = header(meta, "if-match").map(|tag| {
             parse_revision_tag(&tag).map_or(BaseRevision::Unreadable, BaseRevision::Revision)
@@ -72,6 +72,7 @@ impl ApiRequest {
             body: None,
             base_revision: revision,
             idempotency_key: header(meta, IDEMPOTENCY_KEY_HEADER),
+            device: header(meta, DEVICE_KIND_HEADER),
         }
     }
 }

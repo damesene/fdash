@@ -8,16 +8,16 @@ use fdash_domain::{DomainError, PluginId, PluginSource};
 use fdash_json::{Json, WireText};
 
 use super::recording::lock;
-use super::settings::changed_elsewhere;
-use crate::Revisioned;
+use super::settings::{SettingsMap, changed_elsewhere};
 use crate::plugins::{
     PluginCapabilities, PluginContributions, PluginEntry, PluginFileAccess, PluginManifestInfo,
     PluginPermissions, PluginRuntime,
 };
 use crate::ports::{
-    DiscoveredPlugin, PluginDiscovery, PluginKvScope, PluginKvStore, PluginSettingsChange,
-    PluginSettingsRepository, PluginSettingsValues, PluginStateRecord, PluginStateRepository,
+    DiscoveredPlugin, PluginDiscovery, PluginKvScope, PluginKvStore, PluginSettingsRepository,
+    PluginStateRecord, PluginStateRepository,
 };
+use crate::{Revisioned, SettingsDocument};
 
 /// A valid manifest with nothing contributed.
 ///
@@ -191,35 +191,22 @@ impl PluginKvStore for InMemoryPluginKvStore {
     }
 }
 
-/// Plugin settings in memory, with revisions like the JSON files (ADR-0019).
+/// Plugin settings in memory.
 #[derive(Debug, Default)]
-pub struct InMemoryPluginSettingsRepository(
-    Mutex<HashMap<String, Revisioned<PluginSettingsValues>>>,
-);
+pub struct InMemoryPluginSettingsRepository(SettingsMap<String>);
 
 #[async_trait]
 impl PluginSettingsRepository for InMemoryPluginSettingsRepository {
-    async fn get(&self, plugin_id: &str) -> Result<Revisioned<PluginSettingsValues>, DomainError> {
-        Ok(lock(&self.0).get(plugin_id).cloned().unwrap_or_default())
+    async fn get(&self, plugin_id: &str) -> Result<Revisioned<SettingsDocument>, DomainError> {
+        Ok(self.0.get(&plugin_id.to_owned()))
     }
 
-    async fn update(
+    async fn save(
         &self,
         plugin_id: &str,
-        change: PluginSettingsChange,
+        settings: SettingsDocument,
         base_revision: u64,
-    ) -> Result<Revisioned<PluginSettingsValues>, DomainError> {
-        let mut settings = lock(&self.0);
-        let stored = settings.entry(plugin_id.to_owned()).or_default();
-        if stored.revision != base_revision {
-            return Err(changed_elsewhere(stored.revision));
-        }
-        let values = std::mem::take(&mut stored.value).into_iter();
-        stored.value = values
-            .chain(change.set)
-            .filter(|(key, _)| !change.remove.contains(key))
-            .collect();
-        stored.revision += 1;
-        Ok(stored.clone())
+    ) -> Result<Revisioned<SettingsDocument>, DomainError> {
+        self.0.save(&plugin_id.to_owned(), settings, base_revision)
     }
 }

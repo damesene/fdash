@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use fdash_application::SettingsDocument;
 use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::Json;
 use tempfile::TempDir;
@@ -53,6 +54,17 @@ impl ConfigFolder {
 
 pub(crate) fn json(text: &str) -> Json {
     Json::parse(text).unwrap()
+}
+
+/// Settings with values for Everywhere and for the phone, each a JSON object; an empty one is no set.
+pub(crate) fn settings(values: &str, phone: &str) -> SettingsDocument {
+    let object = |text| json(text).as_object().unwrap().clone();
+    let phone = Some(object(phone)).filter(|phone| !phone.is_empty());
+    let sets = phone.into_iter().map(|phone| ("phone", phone)).collect();
+    SettingsDocument {
+        values: object(values),
+        sets,
+    }
 }
 
 /// The code an operation failed with.

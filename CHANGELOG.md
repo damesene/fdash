@@ -13,6 +13,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - A phone can have values of its own: what you change on a phone holds on phones only, what you change elsewhere holds everywhere the phone has no value of its own.
 - The image viewer has one setting "Image size" instead of one for small and one for large screens. If you changed either of them, choose the size again; the old values are not taken over. "Auto" limits the size on a phone only, no longer in a small panel on a computer.
 - A plugin's settings changed in one window or on one device now reach its open pages everywhere at once.
+- **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
 
 ## 0.10.0 - 2026-12-25
 

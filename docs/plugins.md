@@ -250,7 +250,9 @@ the form from the schema, checks every change against it (`PATCH /plugins/:id/se
 revision) and stores the values in `<config>/plugin-data/<id>/settings.json`. A `secret` string
 (an API key) is write-only: the browser only learns whether one is stored, and the settings page
 can replace or remove it. The plugin reads its stored values, secrets included, with
-`ctx.settings()`; a field never saved is absent, so the plugin applies its own default.
+`ctx.settings()`; a field never saved is absent, so the plugin applies its own default. The user may choose other values
+for the phone, except of secrets, and each call gets those of the device it comes from (a task those of the device that
+started it). So read them in every call and never keep them from one call for the next.
 
 A page reads its plugin's settings with `page.settings()` (capability `frame.settings` in
 `capabilities.uses`): the values of the fields that are not secret, as the settings page shows them
@@ -266,9 +268,8 @@ of the plugin, also in other windows and on other devices.
 
 **One value for every device, and one for the phone.** The user can give any setting that is not secret another value on phones.
 You declare one field and do nothing more: a page gets the values for the device it is on, what it saves on a phone holds
-on phones and what it saves elsewhere holds everywhere the phone has no value of its own, and `ctx.settings()` has the
-values for the device a call came from. So read the settings in each call and do not keep them from one call for the next. Do not
-declare a second field for small screens.
+on phones and what it saves elsewhere holds everywhere the phone has no value of its own. Do not declare a second field
+for small screens.
 
 ### When clauses
 

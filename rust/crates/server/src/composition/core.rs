@@ -23,6 +23,7 @@ use fdash_application::{
     CoreEvent, InstanceConfig, MountsClosedReason, RestartCoordinator, RestartCoordinatorDeps,
 };
 use fdash_contracts::{USER_DATA_DEFINITIONS, UserDataDefinition};
+use fdash_core_api::wire::default_settings;
 use fdash_domain::{DomainError, RenditionLimits, UserIdentity};
 
 use super::plugin_adapters::PluginAdapters;
@@ -137,6 +138,7 @@ impl Core {
             roots: deps.roots,
             resolver: mounts.clone(),
             settings: deps.settings,
+            settings_defaults: default_settings(),
             user_data: deps.user_data,
             user_data_keys: user_data_keys(),
             plans: deps.plans,

@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use fdash_application::plugins::{
-    PluginAdmin as _, PluginHostOffer, PluginManager, PluginManagerDeps, PluginManifestInfo,
+    PluginAdmin as _, PluginCaller, PluginHostOffer, PluginManager, PluginManagerDeps,
+    PluginManifestInfo,
 };
 use fdash_application::ports::{ByteSource, DiscoveredPlugin, PluginGuestAnswer, PluginGuestCall};
 use fdash_application::testing::{
@@ -63,7 +64,7 @@ impl PluginCore {
     /// Plugin code answers calls with `answer`.
     pub(crate) fn answer_with(
         &self,
-        answer: impl Fn(&PluginGuestCall, &UserIdentity) -> Result<PluginGuestAnswer, DomainError>
+        answer: impl Fn(&PluginGuestCall, &PluginCaller) -> Result<PluginGuestAnswer, DomainError>
         + Send
         + Sync
         + 'static,

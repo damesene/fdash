@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use fdash_domain::RenditionLimits;
+use fdash_json::{Json, JsonObject};
 
 use super::{
     FakeArchiveFactory, FakeClock, FakeJobScheduler, FakePluginAdmin, FakePluginHosts,
@@ -55,6 +56,14 @@ pub struct TestCore {
     pub plugin_kv: Arc<InMemoryPluginKvStore>,
     pub plugin_assets: Arc<InMemoryPluginAssetReader>,
     pub rendition_cache: Arc<InMemoryRenditionCache>,
+}
+
+/// Two settings: a text and a record.
+fn settings_defaults() -> JsonObject {
+    let keymap = Json::Object(JsonObject::default());
+    [("theme", "system".into()), ("keymap", keymap)]
+        .into_iter()
+        .collect()
 }
 
 fn user_data_keys() -> Vec<UserDataKey> {
@@ -149,6 +158,7 @@ impl TestCore {
             roots,
             resolver,
             settings: self.settings.clone(),
+            settings_defaults: settings_defaults(),
             user_data: self.user_data.clone(),
             user_data_keys: user_data_keys(),
             plans: self.plans.clone(),

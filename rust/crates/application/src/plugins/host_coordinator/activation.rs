@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::{Json, WireText, from_integer};
 use futures_util::FutureExt as _;
 
 use super::slots::{Activation, Phase, SlotId};
 use super::{End, Hosts, stopped};
-use crate::plugins::incompatibility;
+use crate::plugins::{PluginCaller, incompatibility};
 use crate::ports::{Activate, HOST_UNAVAILABLE, PluginGuestCall, PluginHostSpec};
 
 impl Hosts {
@@ -17,7 +17,7 @@ impl Hosts {
         self: &Arc<Self>,
         plugin_id: &str,
         call: &PluginGuestCall,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
     ) -> Result<Option<Activation>, DomainError> {
         let mut slots = self.slots();
         match slots.get(plugin_id).map(|slot| &slot.phase) {
@@ -50,7 +50,7 @@ impl Hosts {
     async fn activate(
         self: Arc<Self>,
         spec: PluginHostSpec,
-        caller: UserIdentity,
+        caller: PluginCaller,
         event: String,
         slot: SlotId,
     ) -> Result<(), DomainError> {

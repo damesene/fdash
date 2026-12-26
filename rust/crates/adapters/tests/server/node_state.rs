@@ -9,12 +9,11 @@ use fdash_adapters::server::{
     JsonPluginSettingsRepository, JsonPluginStateRepository, JsonUserSettingsRepository,
     SqliteDatabase, SqliteJobRepository, SqlitePluginKvStore,
 };
-use fdash_application::HomeFolderChange;
-use fdash_application::UserSettingsPatch;
+
 use fdash_application::ports::{
     JobListFilter, JobOwner, JobRepository, NewUserDataItem, PluginKvScope, PluginKvStore,
-    PluginSettingsChange, PluginSettingsRepository, PluginStateRepository, RecordedStepPageRequest,
-    UserDataStore, UserSettingsRepository,
+    PluginSettingsRepository, PluginStateRepository, RecordedStepPageRequest, UserDataStore,
+    UserSettingsRepository,
 };
 use fdash_application::testing::RecordingLogger;
 use fdash_domain::{IntendedStep, JobId, RecordedOutcome, UserId};
@@ -30,6 +29,51 @@ use crate::user_data::store_in;
 const STATE: &str = include_str!("node_state.snap");
 const VERSION_1: &str = r#""schemaVersion": 1"#;
 const VERSION_2: &str = r#""schemaVersion": 2"#;
+
+/// The settings of the snapshot without the defaults.
+const CHOSEN_BY_ALICE: &str = r#"{
+  "schemaVersion": 4,
+  "revision": 1,
+  "values": {
+    "theme": "light",
+    "keymap": {
+      "view.refresh": [
+        "F9"
+      ]
+    },
+    "showHidden": true,
+    "actionBar": {
+      "browsing": [
+        "view.refresh"
+      ],
+      "selection": [
+        "entry.delete"
+      ]
+    },
+    "homeFolder": {
+      "rootId": "media",
+      "segments": [
+        "Movies",
+        {
+          "bytes": "Yv8="
+        }
+      ]
+    }
+  },
+  "sets": {}
+}
+"#;
+
+const CHECKSUM_SETTINGS: &str = r#"{
+  "schemaVersion": 3,
+  "revision": 1,
+  "values": {
+    "algorithm": "sha256",
+    "limit": 1.5
+  },
+  "sets": {}
+}
+"#;
 
 fn part(name: &str) -> Json {
     json(STATE).as_object().unwrap().get(name).unwrap().clone()
@@ -237,16 +281,8 @@ fn reads_the_files_of_the_node_core_and_writes_them_the_same_way() {
     run(async {
         let settings = JsonUserSettingsRepository::new(node.path());
         let settings = settings.get(&user).await.unwrap().value;
-        let patch = UserSettingsPatch {
-            theme: Some(settings.theme),
-            keymap: Some(settings.keymap),
-            show_hidden: Some(settings.show_hidden),
-            home_folder: HomeFolderChange::Set(settings.home_folder.unwrap()),
-            action_bar: Some(settings.action_bar),
-            ..UserSettingsPatch::default()
-        };
         let target = JsonUserSettingsRepository::new(own.path());
-        target.update(&user, &patch, 0).await.unwrap();
+        target.save(&user, settings, 0).await.unwrap();
 
         let (from, to) = (store_in(&node), store_in(&own));
         let notes = from.get_document(&user, "notes").await.unwrap().value;
@@ -261,12 +297,9 @@ fn reads_the_files_of_the_node_core_and_writes_them_the_same_way() {
         }
 
         let plugin = JsonPluginSettingsRepository::new(node.path());
-        let change = PluginSettingsChange {
-            set: plugin.get("checksum").await.unwrap().value,
-            remove: Vec::new(),
-        };
+        let settings = plugin.get("checksum").await.unwrap().value;
         let target = JsonPluginSettingsRepository::new(own.path());
-        target.update("checksum", change, 0).await.unwrap();
+        target.save("checksum", settings, 0).await.unwrap();
 
         let state = JsonPluginStateRepository::new(node.path());
         let records = state.load().await.unwrap().value;
@@ -278,6 +311,9 @@ fn reads_the_files_of_the_node_core_and_writes_them_the_same_way() {
         // Version 2 of this one also says where a plugin came from (ADR-0047); none of these came from a repository.
         let expected = match name {
             "plugins/state.json" => text(content).replacen(VERSION_1, VERSION_2, 1),
+            // These two have sets since, and that of a user only what was chosen (ADR-0053).
+            "users/alice/settings.json" => CHOSEN_BY_ALICE.to_owned(),
+            "plugin-data/checksum/settings.json" => CHECKSUM_SETTINGS.to_owned(),
             _ => text(content).to_owned(),
         };
         assert_eq!(own.read(name), expected, "{name}");
