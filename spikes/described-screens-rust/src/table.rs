@@ -7,9 +7,9 @@ use std::{
 use serde_json::{Value, json};
 
 use crate::{
-    Cx, Error, Result, Work,
+    Cx, Result, Work,
     cells::{Cell, Shown},
-    session::SCREEN_CHANGED,
+    session::screen_changed,
     ui::{Button, Describer, IntoWork, Listener, Part, Ui, merge, place},
 };
 
@@ -271,7 +271,7 @@ impl<'a, S: 'static, Row> Table<'a, S, Row> {
             let on_edit = on_edits.get(message["column"].as_str().unwrap_or_default());
             match (row, on_edit, message["value"].as_str()) {
                 (Some(row), Some(on_edit), Some(typed)) => on_edit(this, row, typed, cx),
-                _ => Err(Error(SCREEN_CHANGED.to_owned())),
+                (_, _, typed) => Err(screen_changed(typed.unwrap_or_default())),
             }
         };
         to.listen(id, "edit", Rc::new(edit));
@@ -279,7 +279,7 @@ impl<'a, S: 'static, Row> Table<'a, S, Row> {
             let text = |name: &str| message[name].as_str().unwrap_or_default().to_owned();
             match presses.get(&(text("row"), text("action"))) {
                 Some(on_press) => on_press(this, message, cx),
-                None => Err(Error(SCREEN_CHANGED.to_owned())),
+                None => Err(screen_changed("")),
             }
         };
         to.listen(id, "press", Rc::new(press));

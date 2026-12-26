@@ -4,8 +4,8 @@ use std::rc::Rc;
 use serde_json::{Value, json};
 
 use crate::{
-    Cx, Error, Part, Ui,
-    session::SCREEN_CHANGED,
+    Cx, Part, Ui,
+    session::screen_changed,
     ui::{Describer, IntoWork, Listener, place},
 };
 
@@ -30,6 +30,8 @@ impl Choice {
 
 /// The details of what was chosen in a list.
 pub struct Details<'a, S> {
+    /// Which record it is: with another one the fields are other fields.
+    pub key: String,
     pub title: String,
     pub parts: Vec<Part<'a, S>>,
     /// Where there is no room for both, whether they cover the list.
@@ -102,8 +104,14 @@ impl<S: 'static> Ui<S> {
         Part::new(move |id, to| {
             let main = place(main, &format!("{id}.main"), to);
             let mut split = json!({ "type": "split", "id": id, "main": main, "empty": empty });
-            if let Some(Details { title, parts, open }) = details {
-                let children = place(parts, &format!("{id}.details"), to);
+            if let Some(Details {
+                key,
+                title,
+                parts,
+                open,
+            }) = details
+            {
+                let children = place(parts, &format!("{id}.details{}", json!(key)), to);
                 split["details"] = json!({ "title": title, "children": children });
                 if open {
                     split["details"]["open"] = json!(true);
@@ -141,7 +149,7 @@ impl<S: 'static> Ui<S> {
                 .find(|card| card.says["key"] == message["row"])
             {
                 Some(card) => (card.on_open)(this, message, cx),
-                None => Err(Error(SCREEN_CHANGED.to_owned())),
+                None => Err(screen_changed("")),
             };
             to.listen(id, "open", Rc::new(open));
         })

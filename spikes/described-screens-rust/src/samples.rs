@@ -493,8 +493,9 @@ impl Duplicates {
             .into(),
         ];
         Details {
+            key: group.id.clone(),
             title: format!("{} copies, {}", group.copies.len(), group.size),
-            parts: ui.step(&group.id, parts),
+            parts,
             open: self.is_open,
         }
     }
