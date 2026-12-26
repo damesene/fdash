@@ -1,10 +1,12 @@
 //! Follows a folder's listing over all its pages.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use fdash_domain::{DomainError, DomainErrorCode, Entry, VfsPath};
+use futures_util::{StreamExt as _, stream};
 
-use crate::ports::{BlockingVfs, ListOptions, VfsProvider};
+use crate::ports::{BlockingVfs, EntryParts, ListOptions, VfsProvider};
 
 /// Follows a folder's listing from page to page. Every caller that needs more than one page asks it for
 /// the next one: a provider that hands out a cursor a second time (a plugin's mistake) would be read
@@ -31,6 +33,31 @@ impl PageCursors {
         }
         Ok(next)
     }
+}
+
+/// Every entry of a folder in parts, each read when it is asked for.
+pub(crate) fn entry_parts(
+    provider: Arc<dyn VfsProvider>,
+    dir: VfsPath,
+    options: ListOptions,
+) -> EntryParts {
+    if let Some(parts) = provider.list_in_parts(&dir, options.clone()) {
+        return parts;
+    }
+    let start = Some((options, PageCursors::default()));
+    stream::try_unfold(start, move |state| {
+        let (provider, dir) = (Arc::clone(&provider), dir.clone());
+        async move {
+            let Some((mut options, mut cursors)) = state else {
+                return Ok(None);
+            };
+            let page = provider.list(&dir, options.clone()).await?;
+            options.cursor = cursors.follow(&dir, options.cursor, page.cursor)?;
+            let next = options.cursor.is_some().then_some((options, cursors));
+            Ok(Some((page.entries, next)))
+        }
+    })
+    .boxed()
 }
 
 /// Every entry of a folder, over all pages of its listing.

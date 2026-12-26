@@ -803,6 +803,7 @@ dependencies = [
  "fdash-os",
  "fdash-plugin-repositories",
  "fdash-wasm-host",
+ "flate2",
  "futures-util",
  "httpdate",
  "hyper",

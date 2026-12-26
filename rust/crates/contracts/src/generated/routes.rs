@@ -4,7 +4,7 @@
 use crate::http::{HttpMethod, RevisionRule, Route, Streaming};
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TextCheck};
 use fdash_json::WireText;
-use super::{common, device_kind, entries, jobs, plans, plugin_dto, plugin_repository_dto, plugin_settings_dto, rendition_routes, route, settings, system, text_scans, user_data_wire};
+use super::{common, device_kind, entries, jobs, listing_parts, plans, plugin_dto, plugin_repository_dto, plugin_settings_dto, rendition_routes, route, settings, system, text_scans, user_data_wire};
 
 text_enum!(
 /// The name of a route.
@@ -22,6 +22,7 @@ RouteName {
     OpenMount = "openMount",
     GetRoot = "getRoot",
     ListDirectory = "listDirectory",
+    ListDirectoryParts = "listDirectoryParts",
     Stat = "stat",
     ParsePath = "parsePath",
     Content = "content",
@@ -268,6 +269,20 @@ pub static ROUTES: &[Route] = &[
         body: None,
         response: Some(&entries::DIRECTORY_LISTING_SCHEMA),
         streaming: None,
+        mutating: false,
+        needs_identity: true,
+        revision: None,
+        body_limit_bytes: None,
+    },
+    Route {
+        name: RouteName::ListDirectoryParts,
+        method: HttpMethod::Get,
+        path: "/fs/list/parts",
+        params: None,
+        query: Some(&LIST_DIRECTORY_PARTS_QUERY),
+        body: None,
+        response: None,
+        streaming: Some(Streaming::Response),
         mutating: false,
         needs_identity: true,
         revision: None,
@@ -1355,6 +1370,34 @@ ListDirectoryQueryHidden = LIST_DIRECTORY_QUERY_HIDDEN_SCHEMA {
 });
 
 pub static LIST_DIRECTORY_QUERY_HIDDEN_SCHEMA: Schema = Schema::Values(&[Literal::Text("true"), Literal::Text("false")]);
+
+/// `ListDirectoryPartsQuery`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListDirectoryPartsQuery {
+    pub path: common::VfsPathText,
+    pub hidden: Option<ListDirectoryPartsQueryHidden>,
+    pub known: Option<listing_parts::ListingTag>,
+}
+
+wire_object!(ListDirectoryPartsQuery = LIST_DIRECTORY_PARTS_QUERY, [], {
+    required path "path",
+    optional hidden "hidden",
+    optional known "known",
+});
+
+pub static LIST_DIRECTORY_PARTS_QUERY: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "path", required: true, schema: &common::VFS_PATH_TEXT_SCHEMA },
+    Field { name: "hidden", required: false, schema: &LIST_DIRECTORY_PARTS_QUERY_HIDDEN_SCHEMA },
+    Field { name: "known", required: false, schema: &listing_parts::LISTING_TAG_SCHEMA },
+] };
+
+wire_values!(
+ListDirectoryPartsQueryHidden = LIST_DIRECTORY_PARTS_QUERY_HIDDEN_SCHEMA {
+    True = "true",
+    False = "false",
+});
+
+pub static LIST_DIRECTORY_PARTS_QUERY_HIDDEN_SCHEMA: Schema = Schema::Values(&[Literal::Text("true"), Literal::Text("false")]);
 
 /// `StatQuery`.
 #[derive(Debug, Clone, PartialEq)]

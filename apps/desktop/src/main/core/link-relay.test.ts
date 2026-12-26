@@ -142,6 +142,19 @@ describe("LinkRelay: requests of the scheme", () => {
     core.die();
   });
 
+  it("asks for a folder at once although all places are taken by pictures and downloads", async () => {
+    const { core, relay } = connected();
+    const pictures = Array.from({ length: MAX_OPEN_SCHEME_REQUESTS + 1 });
+    for (const _ of pictures) void relay.fetch(new Request(PAGE));
+    const listing = relay.fetch(new Request(`${PAGE}api/v1/fs/list/parts?path=%2Fmedia`));
+    await settle();
+    const sent = core.ofType("scheme.request");
+    expect(sent).toHaveLength(MAX_OPEN_SCHEME_REQUESTS + 1);
+    expect(sent.at(-1)).toMatchObject({ url: `${PAGE}api/v1/fs/list/parts?path=%2Fmedia` });
+    core.die();
+    expect((await listing).status).toBe(502);
+  });
+
   it("lets a request over the limit wait until the page is done with another one", async () => {
     const { core, relay } = connected();
     const ids = Array.from({ length: MAX_OPEN_SCHEME_REQUESTS }, (_, index) => index + 1);

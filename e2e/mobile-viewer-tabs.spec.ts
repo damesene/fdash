@@ -51,7 +51,7 @@ test("the list is where it was scrolled to and is not loaded again when Back clo
   const before = await app.single.listScrollTop();
   expect(before).toBeGreaterThan(0);
   const { name } = await app.single.shownRow(3);
-  const listings = await app.traffic.countRequests("/fs/list");
+  const listings = await app.traffic.countRequests("/fs/list/parts");
   await app.single.tapRow(name);
   await app.viewers.expectOpen(name, TEXT_VIEWER);
   await page.goBack();

@@ -10,9 +10,11 @@ import {
 } from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { answerListing, listingItems } from "../../test-support/listing.ts";
 import { renderHookWithApp } from "../../test-support/render.tsx";
 import { useWorkspace, WorkspaceStore } from "../workspace/workspace-store.ts";
-import { listingsQueryKey, usePanelViews } from "./use-panel-view.ts";
+import { listingsQueryKey } from "./listing-queries.ts";
+import { usePanelViews } from "./use-panel-view.ts";
 
 afterEach(cleanup);
 
@@ -34,9 +36,9 @@ async function shownFolder(layout: Layout) {
   const disk = { names: ["a.txt"], listings: 0 };
   const client: Partial<CoreClient> = {
     listRoots: async () => ({ ok: true, value: { roots: [] } }),
-    listDirectory: async () => {
+    readListing: async ({ known }, onItem) => {
       disk.listings += 1;
-      return { ok: true, value: { path: docs, entries: disk.names.map(entry), complete: true } };
+      return answerListing(listingItems(docs, disk.names.map(entry)), known, onItem);
     },
   };
   const store = new WorkspaceStore();

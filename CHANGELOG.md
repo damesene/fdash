@@ -18,7 +18,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ### Fixed
 
-- Large folders open faster and take less memory in the browser. The scrollbar reaches the last file also in folders of several hundred thousand files, and other touch sizes keep your place in the list.
+- Large folders open faster and take less memory, in the browser and on the server: the list comes in parts, and the status line counts what has arrived. Over the network it is compressed, and a folder in which nothing changed is not sent again. The scrollbar reaches the last file also in folders of several hundred thousand files, and other touch sizes keep your place in the list.
 
 ## 0.11.0 - 2026-12-26
 

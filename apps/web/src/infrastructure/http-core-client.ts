@@ -44,7 +44,7 @@ export interface HttpCoreClientOptions {
  * client with an IPC route transport and event stream (`desktop/desktop-core-client.ts`), its URLs
  * served by the `fdash:` scheme. Every JSON route is a call derived from the `routes` table
  * (`routeCalls`, B7) through a {@link RouteCaller}, which validates the response against the same
- * contract the server uses; written here are only what is not a JSON call (URLs, raw uploads,
+ * contract the server uses; written here are only what is not a JSON call (URLs, raw uploads, listings in parts,
  * events) and the hand-written `pluginFileUrl` and `pluginTextUrl`.
  */
 export function createHttpCoreClient(options: HttpCoreClientOptions = {}): CoreClient {
@@ -94,6 +94,8 @@ export function createHttpCoreClient(options: HttpCoreClientOptions = {}): CoreC
     },
     subscribe: (listener) => events?.subscribe(listener) ?? (() => undefined),
     reportMountsInUse: (paths) => events?.reportMountsInUse(paths),
+    readListing: (query, onItem, { signal } = {}) =>
+      caller.read(routes.listDirectoryParts, { query, signal }, onItem),
     contentUrl: (path, disposition) =>
       `${baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`,
     // Absolute like `pluginFileUrl`: a viewer page (an opaque origin) reads it too (ADR-0034).

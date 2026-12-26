@@ -6,8 +6,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, ByteSource, CancelSignal, FileWriter, ListOptions, OpenedContent,
-    ReadOptions, RenameOptions, VfsProvider, WriteOptions,
+    BlockingVfs, ByteReader, ByteSource, CancelSignal, EntryParts, FileWriter, ListOptions,
+    OpenedContent, ReadOptions, RenameOptions, VfsProvider, WriteOptions,
 };
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, VfsPath,
@@ -16,6 +16,7 @@ use futures_util::{FutureExt as _, StreamExt as _, future, stream};
 use tokio::runtime::Handle;
 
 use super::file_threads::FileThreads;
+use super::pooled_listing::listing_parts;
 
 /// Bytes read at a time.
 const CHUNK: usize = 256 * 1024;
@@ -91,6 +92,11 @@ impl VfsProvider for PooledVfs {
     ) -> Result<DirectoryListing, DomainError> {
         let dir = dir.clone();
         self.run(move |vfs| vfs.list(&dir, &options)).await
+    }
+
+    fn list_in_parts(&self, dir: &VfsPath, options: ListOptions) -> Option<EntryParts> {
+        let (vfs, threads) = (Arc::clone(&self.vfs), Arc::clone(&self.threads));
+        Some(listing_parts(vfs, threads, dir.clone(), options))
     }
 
     async fn stat(&self, path: &VfsPath) -> Result<Entry, DomainError> {

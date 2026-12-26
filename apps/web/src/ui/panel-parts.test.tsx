@@ -11,7 +11,7 @@ import {
 } from "../features/panel/row-decorations-context.tsx";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 import { renderWithApp } from "../test-support/render.tsx";
-import { TabList } from "./panel-parts.tsx";
+import { PanelCount, TabList } from "./panel-parts.tsx";
 
 afterEach(cleanup);
 
@@ -173,4 +173,24 @@ describe("TabList in a large folder", () => {
     expect(decorated).toBeLessThanOrEqual(2 * 5 * DRAWN_AT_MOST);
     expect(list.blocks.size).toBeLessThanOrEqual(2);
   });
+});
+
+it("counts a folder that loads for the eye only, so no part of it is read out", () => {
+  const count = (total: number) => (
+    <PanelCount
+      folder={FOLDER}
+      view={{ ...VIEW, status: "loading", rows: [], total }}
+      formats={{ dateFormat: "iso", sizeFormat: "binary" }}
+      label="Left panel"
+      message={null}
+    />
+  );
+  const { rerender } = renderWithApp(<section aria-label="Line">{count(0)}</section>, {});
+  const status = screen.getByRole("status", { name: "Left panel" });
+  expect(status.textContent).toBe("Loading…");
+  for (const total of [409, 819]) {
+    rerender(<section aria-label="Line">{count(total)}</section>);
+    expect(status.textContent).toBe("Loading…");
+    expect(screen.getByRole("region", { name: "Line" }).textContent).toContain(`Loading… ${total} items`);
+  }
 });

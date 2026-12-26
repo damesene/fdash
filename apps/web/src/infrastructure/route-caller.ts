@@ -1,6 +1,6 @@
-import { ApiErrorSchema, type RouteContract } from "@fdash-app/contracts";
-import type { CallSignal, ClientResult, ServerVersions } from "@fdash-app/web-core";
-import type { RouteTransport } from "./route-transport.ts";
+import { ApiErrorSchema, type RouteContract, type RouteItem } from "@fdash-app/contracts";
+import type { CallSignal, ClientResult, CoreClientError, ServerVersions } from "@fdash-app/web-core";
+import type { RouteTransport, TransportReply } from "./route-transport.ts";
 
 export interface CallRequest {
   readonly params?: Readonly<Record<string, string>>;
@@ -45,21 +45,38 @@ export class RouteCaller {
     contract: C,
     request: CallRequest = {},
   ): Promise<ClientResult<ResponseOf<C>>> {
-    const { signal } = request;
-    if (signal?.aborted === true) return ABORTED;
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    signal?.addEventListener("abort", abort);
-    try {
+    return unlessAborted(request.signal, async (signal) => {
       const key = contract.mutating ? this.#options.newKey() : undefined;
-      const first = await this.#send(contract, request, key, controller.signal);
-      if (controller.signal.aborted) return ABORTED;
-      if (first.reached || key === undefined) return first.result;
-      const second = await this.#send(contract, request, key, controller.signal);
-      return controller.signal.aborted ? ABORTED : second.result;
-    } finally {
-      signal?.removeEventListener("abort", abort);
-    }
+      const first = await this.#send(contract, request, key, signal);
+      if (first.reached || key === undefined || signal.aborted) return first.result;
+      return (await this.#send(contract, request, key, signal)).result;
+    });
+  }
+
+  /**
+   * One request of a route that answers JSON values as they come (`items`): each is checked and given to `onItem`. The
+   * result says whether the answer was read to its end; what the last item means is the caller's.
+   */
+  async read<C extends RouteContract>(
+    contract: C,
+    request: CallRequest,
+    onItem: (item: RouteItem<C>) => void,
+  ): Promise<ClientResult<null>> {
+    return unlessAborted(request.signal, async (signal) => {
+      const answer = await this.#answer(contract, request, undefined, signal);
+      if (answer.failure !== undefined) return answer.failure;
+      try {
+        for await (const value of answer.reply.items?.() ?? []) {
+          const item = contract.items?.safeParse(value);
+          if (item?.success !== true)
+            return failure("protocol", `An item of ${contract.path} does not match the contract`);
+          onItem(item.data as RouteItem<C>);
+        }
+      } catch (error) {
+        return failure(error instanceof SyntaxError ? "protocol" : "network", String(error));
+      }
+      return { ok: true, value: null };
+    });
   }
 
   async #send<C extends RouteContract>(
@@ -68,9 +85,34 @@ export class RouteCaller {
     key: string | undefined,
     signal: AbortSignal,
   ): Promise<{ readonly reached: boolean; readonly result: ClientResult<ResponseOf<C>> }> {
+    const answer = await this.#answer(contract, request, key, signal);
     const reached = (result: ClientResult<ResponseOf<C>>) => ({ reached: true, result });
-    const failed = (kind: "network" | "protocol", message: string) =>
-      reached({ ok: false, error: { kind, message } });
+    if (answer.failure !== undefined) return { reached: answer.reached, result: answer.failure };
+    if (contract.response === null) return reached({ ok: true, value: null as ResponseOf<C> });
+    let json: unknown;
+    try {
+      json = await answer.reply.json();
+    } catch {
+      return reached(failure("protocol", `Unreadable response (HTTP ${answer.reply.status})`));
+    }
+    const parsed = contract.response.safeParse(json);
+    return reached(
+      parsed.success
+        ? { ok: true, value: parsed.data as ResponseOf<C> }
+        : failure("protocol", `Response of ${contract.path} does not match the contract`),
+    );
+  }
+
+  /** The answer of the core when it is not a failure; its body is not read yet. */
+  async #answer(
+    contract: RouteContract,
+    request: CallRequest,
+    key: string | undefined,
+    signal: AbortSignal,
+  ): Promise<
+    | { readonly failure?: undefined; readonly reply: Extract<TransportReply, { readonly reached: true }> }
+    | { readonly failure: Failure; readonly reached: boolean }
+  > {
     const reply = await this.#options.transport.send(
       {
         contract,
@@ -84,33 +126,43 @@ export class RouteCaller {
       },
       signal,
     );
-    if (!reply.reached) {
-      return { reached: false, result: { ok: false, error: { kind: "network", message: reply.message } } };
-    }
+    if (!reply.reached) return { reached: false, failure: failure("network", reply.message) };
     if (reply.versions !== undefined) this.#options.onVersions(reply.versions);
-    if (reply.ok && contract.response === null) {
-      return reached({ ok: true, value: null as ResponseOf<C> });
-    }
+    if (reply.ok) return { reply };
+    const failed = (message: string) => ({ reached: true, failure: failure("network", message) });
     let json: unknown;
     try {
       json = await reply.json();
     } catch {
-      return failed(reply.ok ? "protocol" : "network", `Unreadable response (HTTP ${reply.status})`);
+      return failed(`Unreadable response (HTTP ${reply.status})`);
     }
-    if (!reply.ok) {
-      const parsed = ApiErrorSchema.safeParse(json);
-      if (!parsed.success) return failed("network", `HTTP ${reply.status} without an fdash error body`);
-      const { code, message, details } = parsed.data.error;
-      return reached({
-        ok: false,
-        error: { kind: "api", code, message, ...(details === undefined ? {} : { details }) },
-      });
-    }
-    const parsed = contract.response?.safeParse(json);
-    if (parsed?.success !== true) {
-      return failed("protocol", `Response of ${contract.path} does not match the contract`);
-    }
-    return reached({ ok: true, value: parsed.data as ResponseOf<C> });
+    const parsed = ApiErrorSchema.safeParse(json);
+    if (!parsed.success) return failed(`HTTP ${reply.status} without an fdash error body`);
+    return { reached: true, failure: { ok: false, error: { kind: "api", ...parsed.data.error } } };
+  }
+}
+
+type Failure = { readonly ok: false; readonly error: CoreClientError };
+
+const failure = (kind: "network" | "protocol", message: string): Failure => ({
+  ok: false,
+  error: { kind, message },
+});
+
+/** What `run` answers, or that its caller gave up through `given`; `run` gets a signal of its own. */
+async function unlessAborted<T>(
+  given: CallSignal | undefined,
+  run: (signal: AbortSignal) => Promise<ClientResult<T>>,
+): Promise<ClientResult<T>> {
+  if (given?.aborted === true) return ABORTED;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  given?.addEventListener("abort", abort);
+  try {
+    const result = await run(controller.signal);
+    return controller.signal.aborted ? ABORTED : result;
+  } finally {
+    given?.removeEventListener("abort", abort);
   }
 }
 

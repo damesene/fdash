@@ -14,6 +14,7 @@ use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::JsonObject;
 use futures_util::StreamExt as _;
 
+use super::gzip::compressed;
 use super::incoming_body::IncomingBody;
 use super::json_body::{DEFAULT_BODY_LIMIT, Malformed, read_json};
 use super::origin_guard::OriginGuard;
@@ -43,11 +44,12 @@ pub(super) async fn answer(
     if parts.uri.path() == EVENTS_PATH && matches!(parts.method, Method::GET | Method::HEAD) {
         return match transport.upgrade(parts, &meta).await {
             Ok(upgraded) => upgraded,
-            Err(refused) => transport.send(StreamResponse::error(&refused)),
+            Err(refused) => transport.send(StreamResponse::error(&refused), &meta),
         };
     }
-    let answered = transport.serve(&parts, meta, body).await;
-    transport.send(answered.unwrap_or_else(|error| transport.refuse(&error)))
+    let answered = transport.serve(&parts, meta.clone(), body).await;
+    let answer = answered.unwrap_or_else(|error| transport.refuse(&error));
+    transport.send(answer, &meta)
 }
 
 const EVENTS_PATH: &str = "/api/v1/events";
@@ -55,8 +57,11 @@ const EVENTS_PATH: &str = "/api/v1/events";
 pub(crate) const CAPABILITY_PATH: &str = "/api/v1/fs/cap";
 
 impl Transport {
-    fn send(&self, answer: StreamResponse) -> Response {
-        to_http(answer.with_versions(self.api.version()))
+    fn send(&self, answer: StreamResponse, request: &RequestMeta) -> Response {
+        to_http(compressed(
+            answer.with_versions(self.api.version()),
+            request,
+        ))
     }
 
     fn refuse(&self, error: &DomainError) -> StreamResponse {

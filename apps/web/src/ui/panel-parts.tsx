@@ -255,43 +255,66 @@ export function PanelCount({ folder, view, label, message, ...props }: PanelCoun
   const formats = useFormatters(props.formats);
   const summary = selectionSummary(view.rows, folder?.selection ?? []);
   if (folder === undefined) {
+    return <CountLine label={label}>{message}</CountLine>;
+  }
+  if (view.status === "loading") {
+    const { total } = view;
+    const counted = t("panel.loadingItems", { count: total, formatted: formats.count(total) });
     return (
-      <p className="m-0 truncate" role="status" aria-label={label}>
-        {message}
-      </p>
+      <CountLine label={label} seen={total > 0 ? counted : undefined}>
+        {t("panel.loading")}
+      </CountLine>
     );
   }
   // The parent row is not an item of the folder.
   const items = itemCount(view.rows);
   return (
-    <p className="m-0 truncate" role="status" aria-label={label}>
-      {view.status === "loading"
-        ? t("panel.loading")
-        : message !== null
-          ? message
-          : summary.count > 0
-            ? t("panel.selection", {
-                count: summary.count,
-                selected: formats.count(summary.count),
-                total: formats.count(items),
-                size: formats.size(summary.bytes),
-              })
-            : view.narrowed !== null
-              ? view.narrowed.of === null
-                ? t("panel.matching", { count: items, formatted: formats.count(items) })
-                : t("panel.itemsOf", {
-                    count: view.narrowed.of,
-                    shown: formats.count(items),
-                    formatted: formats.count(view.narrowed.of),
-                  })
-              : items === 0 && view.status === "ready"
-                ? folder.location === null
-                  ? t("panel.noRoots")
-                  : t("panel.empty")
-                : t("panel.items", {
-                    count: items,
-                    formatted: formats.count(items),
-                  })}
+    <CountLine label={label}>
+      {message !== null
+        ? message
+        : summary.count > 0
+          ? t("panel.selection", {
+              count: summary.count,
+              selected: formats.count(summary.count),
+              total: formats.count(items),
+              size: formats.size(summary.bytes),
+            })
+          : view.narrowed !== null
+            ? view.narrowed.of === null
+              ? t("panel.matching", { count: items, formatted: formats.count(items) })
+              : t("panel.itemsOf", {
+                  count: view.narrowed.of,
+                  shown: formats.count(items),
+                  formatted: formats.count(view.narrowed.of),
+                })
+            : items === 0 && view.status === "ready"
+              ? folder.location === null
+                ? t("panel.noRoots")
+                : t("panel.empty")
+              : t("panel.items", {
+                  count: items,
+                  formatted: formats.count(items),
+                })}
+    </CountLine>
+  );
+}
+
+/**
+ * The text of a {@link PanelCount} in its live region. `seen` takes its place on the screen only: a number that changes
+ * with every part of a folder would be read out each time.
+ */
+function CountLine(props: {
+  readonly label: string;
+  readonly seen?: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const { label, seen, children } = props;
+  return (
+    <p className="m-0 truncate">
+      <span role="status" aria-label={label} className={seen === undefined ? undefined : "sr-only"}>
+        {children}
+      </span>
+      {seen === undefined ? null : <span aria-hidden="true">{seen}</span>}
     </p>
   );
 }

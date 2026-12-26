@@ -49,6 +49,7 @@ impl BlockingVfs for InMemoryVfs {
             entry.child_count = entry.child_count.filter(|_| options.child_counts);
             entry.size = entry.size.filter(|_| self.tells_sizes);
         }
+        self.listing_signals.push(options.signal.clone());
         let Some(page_size) = self.page_size else {
             let cursor = None;
             return Ok(DirectoryListing { entries, cursor });

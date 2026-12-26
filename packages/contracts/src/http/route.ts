@@ -94,6 +94,9 @@ export type RouteResponse<C extends RouteContract> = C["response"] extends z.Zod
   ? z.output<C["response"]>
   : null;
 
+/** One JSON value of the answer of a route that has `items`, as the client receives it after validation. */
+export type RouteItem<C extends RouteContract> = C["items"] extends z.ZodType ? z.output<C["items"]> : never;
+
 /**
  * Optional header of mutating requests (B3): a client-chosen key, unique per user action. A repeat
  * with the same key and request returns the original result for a limited time instead of acting

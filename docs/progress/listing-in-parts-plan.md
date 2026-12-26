@@ -174,8 +174,8 @@ Its core process loses its peak too. The link code already reads streams for the
 - **Ends.** The last line is `end` with the number of entries, or `error`. An answer without either has failed: the rows
   shown before stay, as for any failed reload. A failure before the first part is a normal error answer.
 - **Giving up.** Closing the answer stops the reading (leaving the folder does it).
-- **Slow readers.** The reading never waits for the client, or a slow phone would hold one of the threads for disk
-  calls. What waits is the compact text, 5.2 MB at 100,000 entries.
+- **Slow readers.** (Built better than planned.) The next part is read when the client took the one before. No thread for
+  disk calls is held in between, and what waits is one part and the names.
 - **The JSON route stays** for plugins, the folder picker, small tools and the `filter` option.
 
 ## 6. Steps
@@ -213,7 +213,7 @@ Steps 1 and 4 do not depend on the others. Nothing here has to be in HTTP 6.3.0 
 | A proxy collects the stream                                                   | It then behaves as today, one answer. `x-accel-buffering: no` as for the text scans                                       |
 | Small folders in Electron get slower through the scheme than through the port | Not known; measure 100 and 1,000 files before switching. If so, the desktop client asks the JSON route for the first load |
 | Many children counts or links make parts slow                                 | The same time budget as now, for the whole listing                                                                        |
-| Memory of the trial does not carry over                                       | Repeat the table of section 1 after step 3 and put it into `docs/benchmarks.md`                                           |
+| Memory of the trial does not carry over                                       | Repeated after step 3: section 10                                                                                         |
 
 ## 9. Questions for the owner
 
@@ -260,3 +260,32 @@ thumb. Tried again in Chromium at 1, 3, 5 and 8 device pixels to one and Firefox
 the middle, twelve notches of the wheel at the end (each of 120 px in Chromium), wheel events while the page was too busy to
 draw; in Chromium also the thumb dragged with the mouse after a wheel, and the ratio changed while the list was open. In
 headless Firefox the thumb could not be pressed.
+
+**Steps 2, 3, 4 and 6**, on `feat/listing-in-parts` on top of it ([listings](../architecture/listings.md)). Release core, headless
+Chromium, medians. 100,000 files: three alternating rounds of three starts; the others: two.
+
+|                                   | Before        | Step 1        | All          |
+| --------------------------------- | ------------- | ------------- | ------------ |
+| 100,000 files: first rows         | 1,846 ms      | 1,289 ms      | 709 ms       |
+| Private memory of the page (peak) | 230 (296) MB  | 189 (257) MB  | 148 (167) MB |
+| JavaScript heap, after a sweep    | 71 MB         | 53 MB         | 40 MB        |
+| Core, peak                        | 109 MB        | 109 MB        | 34 MB        |
+| 10,000 files: first rows          | 215 to 251 ms | 156 to 157 ms | 91 to 101 ms |
+| 1,000 files: first rows           | 52 to 73 ms   | 53 to 62 ms   | 50 to 62 ms  |
+
+The empty page alone took 66 MB with the last build and 82 with the two before; why was not looked into, so up to 16 MB of its
+gain may not come from the listing. The core peaks at 34 MB, not at the 14 of the trial.
+
+After the review thumbnails read only the rows in view. 100,000 other files, before and after, medians of three alternating
+rounds of three starts: heap after a sweep 40 and 22 MB, private memory of the page 148 (peak 162) and 138 (138) MB, first
+rows 399 and 393 ms, the core's peak 34 MB both times.
+
+| 100,000 files, a client on the same machine | First bytes | All    | Bytes   |
+| ------------------------------------------- | ----------- | ------ | ------- |
+| `GET /fs/list`                              | 561 ms      | 580 ms | 19.8 MB |
+| The same in gzip                            | 505 ms      | 516 ms | 1.29 MB |
+| `GET /fs/list/parts`                        | 66 ms       | 394 ms | 5.26 MB |
+| The same in gzip                            | 71 ms       | 405 ms | 0.83 MB |
+| With `known`, unchanged                     | 401 ms      | 401 ms | 57 B    |
+
+Open: the Electron app before and after, small folders above all (`tooling/startup/measure-desktop.mjs`, section 8), and step 5.

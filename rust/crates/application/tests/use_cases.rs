@@ -15,6 +15,7 @@ mod use_cases {
     pub(crate) mod draft_races;
     pub(crate) mod drafts;
     pub(crate) mod jobs;
+    pub(crate) mod listing_parts;
     pub(crate) mod plans;
     pub(crate) mod plugin_columns;
     pub(crate) mod plugin_commands;

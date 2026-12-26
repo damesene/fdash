@@ -98,7 +98,8 @@ What each crate and package contains in detail: [architecture/packages.md](archi
    never leave the adapter.
 5. A listing (`GET /fs/list?path=<encodeQuery of the text form, /media/a/b>`) is parsed strictly
    (canonical text form only), then `ListDirectory` asks the `AccessPolicy`,
-   resolves the provider through `RootResolver` and `LocalVfs` lists the open folder. File
+   resolves the provider through `RootResolver` and `LocalVfs` lists the open folder. The app itself takes
+   the same entries in parts ([listings](architecture/listings.md)). File
    content is the only response that is not JSON: it streams from the provider straight into the
    HTTP response, opened only when the body is read.
 
@@ -232,6 +233,7 @@ touch input over CDP.
 - [Mounted roots and plugin operations](architecture/mounted-roots.md): Archives opened as folders (mounted roots in structured paths, ADR-0004), VFS providers in plugins and plugin operations that produce plans.
 - [Downloads of folders and selections (ADR-0033)](architecture/folder-downloads.md): Folders and selections downloaded as one file a plugin operation packs while the browser receives it (ADR-0033).
 - [Renditions and the content probe (ADR-0034, phase 1)](architecture/renditions.md): `POST /fs/hints`: the content probe and renditions (thumbnails, ThumbHash), the rendition cache and signed rendition URLs (ADR-0034).
+- [Listings of folders (ADR-0057)](architecture/listings.md): How a folder of any size reaches the app in parts, how an unchanged one is told, and compression over HTTP.
 - [The text viewer](architecture/text-viewer.md): How the built-in viewer shows a text file of any size: the window, its bar, encodings, selection.
 - [Scans of text files (ADR-0051)](architecture/text-scans.md): Line numbers and search in a large text file for a plugin page: a process for each scan, the line index, the token and the two streaming routes.
 - [Plugin pages and viewers (M5, layer 5)](architecture/plugin-pages.md): Plugin pages and viewers in sandboxed frames: asset serving, the frame host and its calls, capability URLs and the viewer rules (brief 8.7).

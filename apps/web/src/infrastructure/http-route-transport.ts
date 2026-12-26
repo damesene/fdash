@@ -10,6 +10,7 @@ import {
   revisionTag,
   type SettingsSet,
 } from "@fdash-app/contracts";
+import { jsonLines } from "./json-lines.ts";
 import type { RouteExchange, RouteTransport, TransportReply } from "./route-transport.ts";
 
 /** Letters of the body of a request that outlives its page; the limit is 64 KiB for all of them together. */
@@ -67,6 +68,7 @@ export class HttpRouteTransport implements RouteTransport {
     } catch (error) {
       return { reached: false, message: String(error) };
     }
+    const { body: answer } = response;
     const apiVersion = response.headers.get(API_VERSION_HEADER);
     const build = response.headers.get(BUILD_VERSION_HEADER);
     return {
@@ -75,6 +77,7 @@ export class HttpRouteTransport implements RouteTransport {
       status: response.status,
       versions: apiVersion !== null && build !== null ? { apiVersion, build } : undefined,
       json: () => response.json() as Promise<unknown>,
+      items: answer === null ? undefined : () => jsonLines(answer),
     };
   }
 }

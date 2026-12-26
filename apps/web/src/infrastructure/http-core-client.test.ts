@@ -84,6 +84,50 @@ describe("HttpCoreClient", () => {
     );
   });
 
+  it("reads a listing in parts, each line checked", async () => {
+    const lines = [
+      { type: "start", path: { rootId: "media", segments: [] } },
+      { type: "part", names: ["a"], kinds: "f", sizes: [1], times: [0] },
+      { type: "end", count: 1, tag: "t1" },
+    ];
+    const text = lines.map((line) => `${JSON.stringify(line)}\n`);
+    const server = respond(200, text.join(""));
+    const client = createHttpCoreClient({ fetch: server.fetch });
+    const items: unknown[] = [];
+    const read = await client.readListing({ path: "/media", hidden: "true", known: "t0" }, (item) =>
+      items.push(item),
+    );
+    expect(read).toEqual({ ok: true, value: null });
+    expect(items).toEqual(lines);
+    expect(server.calls[0]?.url).toBe("/api/v1/fs/list/parts?path=%2Fmedia&hidden=true&known=t0");
+
+    const strange = createHttpCoreClient({ fetch: respond(200, `${text[0]}{"type":"news"}\n`).fetch });
+    const failed = await strange.readListing({ path: "/media" }, () => undefined);
+    expect(failed).toMatchObject({ ok: false, error: { kind: "protocol" } });
+    const error = { error: { code: "NOT_FOUND", message: "No such folder" } };
+    const missing = createHttpCoreClient({ fetch: respond(404, error).fetch });
+    expect(await missing.readListing({ path: "/media/x" }, () => undefined)).toEqual({
+      ok: false,
+      error: { kind: "api", ...error.error },
+    });
+  });
+
+  it("ends a listing in parts that its reader gives up on", async () => {
+    const start = '{"type":"start","path":{"rootId":"media","segments":[]}}\n';
+    const fetch: FetchFunction = (_url, { signal }) => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(start));
+          signal?.addEventListener("abort", () => controller.error(new Error("aborted")));
+        },
+      });
+      return Promise.resolve(new Response(body));
+    };
+    const given = new AbortController();
+    const read = createHttpCoreClient({ fetch }).readListing({ path: "/media" }, () => given.abort(), given);
+    expect(await read).toMatchObject({ ok: false, error: { kind: "network" } });
+  });
+
   it("reports a contract mismatch as a protocol error", async () => {
     const result = await createHttpCoreClient({
       fetch: respond(200, { roots: [{ id: "media" }] }).fetch,

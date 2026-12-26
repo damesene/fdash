@@ -44,7 +44,7 @@ mod worker_pool;
 
 pub use access_policy::{AccessAction, AccessPolicy, AccessResource};
 pub use application_lifecycle::ApplicationLifecycle;
-pub use blocking_vfs::{BlockingRoots, BlockingVfs};
+pub use blocking_vfs::{BlockingRoots, BlockingVfs, ListingReader};
 pub use byte_source::{ByteReader, ByteSource, BytesReader, FileWriter, byte_source};
 pub use cancellation::{CancelOnDrop, CancelSignal, CancelSource};
 pub use clock::Clock;
@@ -106,8 +106,8 @@ pub use user_data_store::{
 };
 pub use user_settings_repository::UserSettingsRepository;
 pub use vfs_provider::{
-    ByteRange, ListOptions, OpenedContent, OpenedFile, ReadOptions, RenameOptions, VfsProvider,
-    WriteOptions,
+    ByteRange, EntryParts, ListOptions, OpenedContent, OpenedFile, ReadOptions, RenameOptions,
+    VfsProvider, WriteOptions,
 };
 pub use waiting_lines::WaitingLines;
 pub use worker_pool::{

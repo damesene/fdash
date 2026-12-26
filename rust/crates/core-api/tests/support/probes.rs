@@ -179,7 +179,7 @@ pub(crate) fn probe(name: RouteName) -> Probe {
         RouteName::ListMountProviders => probe.query(&format!(r#"{{"source":"{FILE}"}}"#)),
         RouteName::OpenMount => probe.body(r#"{"source":{file}}"#),
         RouteName::GetRoot | RouteName::Stat | RouteName::Content => probe.path_query(),
-        RouteName::ListDirectory => probe.query(r#"{"path":"/media"}"#),
+        RouteName::ListDirectory | RouteName::ListDirectoryParts => probe.query(r#"{"path":"/media"}"#),
         RouteName::Upload => probe
             .query(r#"{"dir":"/media/out","name":"u.txt"}"#)
             .bytes("u"),

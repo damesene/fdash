@@ -2,6 +2,7 @@
 //! rules, the size of a body.
 
 mod connection;
+mod gzip;
 mod incoming_body;
 mod json_body;
 mod origin_guard;

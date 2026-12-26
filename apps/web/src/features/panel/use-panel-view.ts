@@ -1,8 +1,7 @@
-import { type EntryDto, formatPathText, type RootDto } from "@fdash-app/contracts";
+import { formatPathText, type RootDto } from "@fdash-app/contracts";
 import {
   activeTab,
   allTabs,
-  type CoreClient,
   entryRows,
   type FolderData,
   findTab,
@@ -20,10 +19,16 @@ import {
   type WorkspaceState,
   withParentRow,
 } from "@fdash-app/web-core";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
+import {
+  fetchMatching,
+  filteredListingQueryKey,
+  folderListingQuery,
+  listingCountQueryKey,
+} from "./listing-queries.ts";
 
 export interface PanelView {
   readonly status: "loading" | "error" | "ready";
@@ -33,7 +38,7 @@ export interface PanelView {
    * empty while loading.
    */
   readonly rows: readonly Row[];
-  /** Entries in the folder, hidden ones included. */
+  /** Entries in the folder, hidden ones included; while it loads, those that have arrived. */
   readonly total: number;
   /** A request for the listing is running (also a refresh of a shown one). */
   readonly fetching: boolean;
@@ -61,12 +66,6 @@ const NOTHING_LISTED: PanelView = {
 const NO_NARROWING: NarrowingOf = () => null;
 
 export const rootsQueryKey = ["roots"] as const;
-/** Every folder listing, whatever folder and filter. */
-export const listingsQueryKey = ["listing"] as const;
-export const listingQueryKey = (text: string) => [...listingsQueryKey, text] as const;
-/** A listing narrowed by the core (`filter`); under `listingQueryKey`, so live events refresh it. */
-const filteredListingQueryKey = (text: string, filter: string) =>
-  [...listingQueryKey(text), "filter", filter] as const;
 
 export function useRoots() {
   const client = useCoreClient();
@@ -77,45 +76,9 @@ export function useRoots() {
 }
 
 /**
- * A whole folder listing (`text` form), hidden entries included; pages are joined. With `filter`
- * only the entries whose names match it (the core filters before paging). A cursor that comes a second
- * time (a plugin's mistake) fails it: the core sees one page at a time and cannot tell a longer circle.
- */
-export async function fetchListing(
-  client: CoreClient,
-  text: string,
-  filter?: string,
-): Promise<readonly EntryDto[]> {
-  const entries: EntryDto[] = [];
-  const seen = new Set<string>();
-  let cursor: string | undefined;
-  for (;;) {
-    const page = await callValue(
-      client.listDirectory({
-        query: {
-          path: text,
-          hidden: "true",
-          ...(cursor === undefined ? {} : { cursor }),
-          ...(filter === undefined ? {} : { filter }),
-        },
-      }),
-    );
-    // One push per entry: spreading a page as arguments overflows the stack above about 120,000.
-    for (const entry of page.entries) entries.push(entry);
-    if (page.complete || page.cursor === undefined) return entries;
-    cursor = page.cursor;
-    if (seen.has(cursor)) {
-      const message = "The listing of this folder repeats itself";
-      throw new CoreCallError({ kind: "api", code: "PLUGIN_ERROR", message });
-    }
-    seen.add(cursor);
-  }
-}
-
-/**
  * What a tab lists: the roots overview, or a folder's entries; a tab without a folder of its own
  * (`undefined`) lists nothing and fetches no listing. Hidden entries are always fetched and
- * filtered here, so toggling them needs no request; pages of a large listing are joined.
+ * filtered here, so toggling them needs no request. A large listing comes in parts and is shown when it is whole.
  *
  * A narrowed tab (type to filter) filters the listing here while the client holds all of it; until
  * then the core filters (`GET /fs/list?filter=`), so a folder still loading shows its matches. Live
@@ -131,28 +94,32 @@ export function usePanelView(
   { beside = false }: { readonly beside?: boolean } = {},
 ): PanelView {
   const client = useCoreClient();
+  const queryClient = useQueryClient();
   const roots = useRoots();
   const folder = shown?.location ?? null;
   const text = folder === null ? null : formatPathText(folder);
   const listing = useQuery({
-    queryKey: listingQueryKey(text ?? ""),
-    enabled: text !== null,
-    queryFn: () => (text === null ? Promise.resolve([]) : fetchListing(client, text)),
+    ...folderListingQuery(client, queryClient, folder),
     // Its own observer counts too by then.
     refetchOnMount: (query) => !beside || query.getObserversCount() <= 1,
   });
+  const arrived = useQuery<number>({ queryKey: listingCountQueryKey(text ?? ""), queryFn: skipToken });
   const serverFilter = narrowing?.serverFilter ?? "";
   const filtered = useQuery({
     queryKey: filteredListingQueryKey(text ?? "", serverFilter),
     enabled: text !== null && narrowing !== null && listing.data === undefined,
-    queryFn: () => (text === null ? Promise.resolve([]) : fetchListing(client, text, serverFilter)),
+    queryFn: () => (text === null ? Promise.resolve([]) : fetchMatching(client, text, serverFilter)),
   });
   // The core's filtered listing stands in only while the whole one has not arrived.
   const byCore = narrowing !== null && listing.data === undefined && filtered.data !== undefined;
   const source = folder === null ? roots : byCore ? filtered : listing;
   const all = useMemo(
     () =>
-      folder === null ? rootRows(roots.data ?? []) : entryRows((byCore ? filtered.data : listing.data) ?? []),
+      folder === null
+        ? rootRows(roots.data ?? [])
+        : byCore
+          ? entryRows(filtered.data)
+          : (listing.data?.rows ?? NO_ROWS),
     [folder, roots.data, listing.data, filtered.data, byCore],
   );
   const sort = shown?.sort;
@@ -175,7 +142,7 @@ export function usePanelView(
       ? (error ?? new CoreCallError({ kind: "network", message: String(source.error) }))
       : undefined,
     rows,
-    total: all.length,
+    total: source.isPending && folder !== null ? (arrived.data ?? 0) : all.length,
     fetching: source.isFetching,
     narrowed: narrowing === null ? null : { of: byCore ? null : itemCount(whole) },
   };

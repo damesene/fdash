@@ -47,7 +47,7 @@ const PLACES: readonly (readonly [Domain, RegExp])[] = [
   ],
   [
     "files",
-    /^adapters\/src\/vfs|^domain\/src\/(content_probe|entry|file_content|mount|name_|path_|root|vfs_path)|application\/src\/(mounts|listing_pages)|ports\/(blocking_vfs|drives|file_replacement|root_registry|vfs_provider|waiting_lines|platform)|use_cases\/(get_root|list_|mounts|read_content|read_access|stat_entry|file_capability)|handlers\/files|mapping\/(entry_dto|path_query)|streams\/(content_|http_range)|wire\/path_dto/,
+    /^adapters\/src\/vfs|^domain\/src\/(content_probe|entry|file_content|mount|name_|path_|root|vfs_path)|application\/src\/(mounts|listing_pages)|ports\/(blocking_vfs|drives|file_replacement|root_registry|vfs_provider|waiting_lines|platform)|use_cases\/(get_root|list_|mounts|read_content|read_access|stat_entry|file_capability)|handlers\/files|mapping\/(entry_dto|listing_part|path_query)|streams\/(content_|http_range|listing_parts)|wire\/path_dto/,
   ],
   ["settings", /settings|user_data|user_folders|device_kind/],
   ["server", /^server\//],

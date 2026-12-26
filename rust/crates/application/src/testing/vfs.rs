@@ -8,7 +8,7 @@ use fdash_domain::{DomainError, DomainErrorCode, EntryName, RootCapabilities, Ro
 use super::Recording;
 use super::recording::lock;
 use super::tree::{CreationTimes, Node, NodeKind};
-use crate::ports::Clock;
+use crate::ports::{CancelSignal, Clock};
 
 mod blocking;
 mod contents;
@@ -54,6 +54,8 @@ pub struct InMemoryVfs {
     pub(super) is_mount: bool,
     /// Paths given to `sync`, in order (nothing to wait for in memory).
     pub synced: Recording<VfsPath>,
+    /// What each listing was given to stop it, in order.
+    pub listing_signals: Recording<Option<CancelSignal>>,
     disposed: Recording<RootKey>,
 }
 
@@ -80,6 +82,7 @@ impl InMemoryVfs {
             device: root.root_key().as_str().to_owned(),
             is_mount: false,
             synced: Recording::default(),
+            listing_signals: Recording::default(),
             disposed: Recording::default(),
         }
     }

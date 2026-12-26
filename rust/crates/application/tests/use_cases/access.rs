@@ -29,6 +29,7 @@ probes! {
     list_mount_providers,
     open_mount,
     list_directory,
+    list_directory_parts,
     stat_entry,
     read_content,
     get_settings,

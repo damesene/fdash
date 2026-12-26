@@ -1,4 +1,4 @@
-import type { DesktopLinkCoreMessage } from "@fdash-app/contracts";
+import { API_PREFIX, type DesktopLinkCoreMessage, type RouteContract, routes } from "@fdash-app/contracts";
 import type { ChannelPort } from "../../shared/channel-port.ts";
 import type { CoreLink } from "../../shared/core-link/core-link.ts";
 import type { OutgoingLinkStream } from "../../shared/core-link/outgoing-stream.ts";
@@ -9,6 +9,16 @@ import { Slots } from "./slots.ts";
  * (1 MiB) in this process while the page does not read, and one that waits holds nothing.
  */
 export const MAX_OPEN_SCHEME_REQUESTS = 64;
+/**
+ * The answers that come in parts (the listing of a folder, ADR-0057) have places of their own, so entering a folder
+ * never waits for pictures, media or downloads.
+ */
+const MAX_OPEN_LISTINGS = 64;
+const LISTING_PATHS = new Set(
+  Object.values<RouteContract>(routes)
+    .filter((route) => route.items !== undefined)
+    .map((route) => `${API_PREFIX}${route.path}`),
+);
 
 type SchemeHead = Extract<DesktopLinkCoreMessage, { type: "scheme.head" }>;
 
@@ -22,6 +32,7 @@ export class LinkRelay {
   readonly #ports = new Set<ChannelPort>();
   readonly #requests = new Map<number, (head: SchemeHead | undefined) => void>();
   readonly #slots = new Slots(MAX_OPEN_SCHEME_REQUESTS);
+  readonly #listings = new Slots(MAX_OPEN_LISTINGS);
   #nextRequest = 1;
   #closed = false;
 
@@ -47,10 +58,11 @@ export class LinkRelay {
 
   /** The body of the answer is read from the link only as fast as the page takes it. */
   async fetch(request: Request): Promise<Response> {
-    await this.#slots.take();
+    const slots = LISTING_PATHS.has(new URL(request.url).pathname) ? this.#listings : this.#slots;
+    await slots.take();
     let holds = true;
     const free = (): void => {
-      if (holds) this.#slots.free();
+      if (holds) slots.free();
       holds = false;
     };
     try {
