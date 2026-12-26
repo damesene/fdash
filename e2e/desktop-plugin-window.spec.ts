@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures/test.ts";
 import { writeScreensFile, writeViewerFiles } from "./fixtures/work-root.ts";
 import { BoardPage } from "./pages/board-page.ts";
+import { CoreTraffic } from "./pages/core-traffic.ts";
 import { DescribedScreen } from "./pages/described-screen.ts";
 import { DetachedWindow } from "./pages/detached-window.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -13,6 +14,7 @@ import { ViewerPlace } from "./pages/viewer-place.ts";
  * ways, and what the plugin leads to (previews, questions, jobs, messages) shows in the window.
  */
 const TRACKS = "Tracks";
+const MESSAGES = "/plugins/sample-screens/screens/sample-screens.library/messages";
 const COPYING = "Copy to other.screens";
 
 // The app's window looks at times whether the other one is still there.
@@ -69,6 +71,39 @@ test("a described screen moves with its changes, its cursor and a refused text, 
   await expect(screen.details("Track 3")).toBeVisible();
   await screen.expectText("1 changed, 1 ticked");
   await screen.expectProblem(TRACKS, "Not this one.");
+});
+
+test("an undo brings no text of another record back, in the window or after a move that failed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+  const app = new FdashApp(page);
+  const library = new DescribedScreen(page, "Library");
+  await app.open();
+  await library.openFromList(app);
+  await library.cell(TRACKS, "Track 0").click();
+  await expect(library.details("Track 0")).toBeVisible();
+  // Typed over the title of the row before, whose text the browser would bring back.
+  const held = await new CoreTraffic(page).holdRequests(MESSAGES);
+  await library.press(TRACKS, "ArrowDown");
+  await library.typeOver("Title", "x");
+  await held.expectHeld();
+  await held.release();
+  await expect(library.details("x")).toBeVisible();
+
+  await DetachedWindow.closedTooEarly(app, page, "Library");
+  await library.undoIn("Title");
+  await library.expectInDetails("x", "Title", "x");
+  await library.expectText("1 changed, 1 ticked");
+
+  const window = await DetachedWindow.openFromHeader(app, page, "Library");
+  const inWindow = new DescribedScreen(window.page, "Library");
+  await expect(inWindow.details("x")).toBeVisible();
+  await inWindow.undoIn("Title");
+  await inWindow.expectInDetails("x", "Title", "x");
+  await inWindow.typeOver("Title", "y");
+  await inWindow.undoIn("Title");
+  await inWindow.expectInDetails("x", "Title", "x");
 });
 
 test("a text still being typed comes back with the tab", async ({ page }) => {

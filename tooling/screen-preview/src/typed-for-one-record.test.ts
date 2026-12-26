@@ -1,9 +1,15 @@
-import type { ScreenMessage, ScreenUpdate } from "@fdash-app/contracts";
+import {
+  type CarriedScreen,
+  CarriedScreenSchema,
+  type ScreenMessage,
+  type ScreenUpdate,
+} from "@fdash-app/contracts";
 import { type ScreenDefinition, screen, ui } from "@fdash-app/plugin-sdk/screen";
 import { ScreenSession } from "@fdash-app/web-core";
 import * as fc from "fast-check";
 import { expect, it } from "vitest";
 import { TestSession } from "../../../packages/plugin-sdk/src/testing/test-session.ts";
+import { leftOf } from "../../../packages/web-core/src/screens/carried.ts";
 
 interface Song {
   readonly id: string;
@@ -100,7 +106,9 @@ type Step =
   | { readonly do: "select"; readonly at: number }
   | { readonly do: "press"; readonly what: (typeof PRESSES)[number] }
   | { readonly do: "plugin"; readonly what: ByItself }
-  | { readonly do: "toPlugin" | "toUser"; readonly count: number };
+  | { readonly do: "toPlugin" | "toUser"; readonly count: number }
+  /** To a window of its own or back, or it was not taken there and goes on here. */
+  | { readonly do: "move" };
 
 const at = fc.nat(3);
 const steps: fc.Arbitrary<Step> = fc.oneof(
@@ -115,6 +123,7 @@ const steps: fc.Arbitrary<Step> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: fc.constant("year" as const), isWrong: fc.boolean() }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("cursor" as const), at }) },
   fc.record({ do: fc.constant("cell" as const), at }),
+  fc.record({ do: fc.constant("move" as const) }),
   fc.record({ do: fc.constant("select" as const), at }),
   fc.record({ do: fc.constant("press" as const), what: fc.constantFrom(...PRESSES) }),
   fc.record({
@@ -184,8 +193,8 @@ class Both {
   readonly typed: Typed[] = [];
   readonly #library = library((songs, text) => this.stored.push({ ids: songs.map(({ id }) => id), text }));
   readonly #plugin = new TestSession(this.#library.definition, {}, {});
-  readonly #user: ScreenSession;
-  readonly #name = new NameField();
+  #user: ScreenSession;
+  #name = new NameField();
   /** What the user has selected, also while it is not drawn yet. */
   readonly #selected = new Set<string>();
   /**
@@ -201,7 +210,11 @@ class Both {
   #n = 0;
 
   constructor() {
-    this.#user = new ScreenSession(
+    this.#user = this.#opened();
+  }
+
+  #opened(carried?: CarriedScreen): ScreenSession {
+    return new ScreenSession(
       (message) => {
         this.#n += 1;
         this.#toPlugin.push({ ...message, n: this.#n });
@@ -209,7 +222,21 @@ class Both {
         return this.#n;
       },
       () => undefined,
+      carried,
     );
+  }
+
+  /** The tab goes to another window once the plugin has answered everything. The field there has nothing to undo. */
+  async #move(): Promise<void> {
+    await this.settle();
+    // As JSON, which is how it goes from one window to the other.
+    const carried = CarriedScreenSchema.parse(JSON.parse(JSON.stringify(this.#user.carried("s", this.#n))));
+    this.#user = this.#opened(carried);
+    this.#user.goOnFrom(leftOf(carried));
+    this.#name = new NameField();
+    this.#user.repeat();
+    // Nobody types before it is drawn.
+    await this.settle();
   }
 
   async settle(): Promise<void> {
@@ -283,7 +310,8 @@ class Both {
     const { view } = this.#user;
     const [table] = [...view.screen.elements.values()].filter((one) => one.type === "table");
     if (table === undefined) return;
-    if (step.do === "toPlugin") await this.#say(step.count);
+    if (step.do === "move") await this.#move();
+    else if (step.do === "toPlugin") await this.#say(step.count);
     else if (step.do === "toUser") this.#draw(step.count);
     else if (step.do === "plugin") {
       this.#library.byItself(step.what);
@@ -471,6 +499,19 @@ it.each<{ readonly what: string; readonly all: readonly Step[] }>([
       { do: "cursor", at: 1 },
       { do: "toPlugin", count: 1 },
       { do: "toUser", count: 1 },
+      { do: "undo" },
+    ],
+  },
+  {
+    what: "typed before the tab moved to another window",
+    all: [
+      { do: "cursor", at: 1 },
+      { do: "letter", isOver: true },
+      { do: "toPlugin", count: 1 },
+      { do: "toUser", count: 1 },
+      { do: "move" },
+      { do: "undo" },
+      { do: "letter", isOver: true },
       { do: "undo" },
     ],
   },

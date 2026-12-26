@@ -1,4 +1,4 @@
-import type { Draft, TypedAt } from "@fdash-app/web-core";
+import type { Draft, ScreenSession, TypedAt } from "@fdash-app/web-core";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 type TextControl = HTMLInputElement | HTMLTextAreaElement;
@@ -15,8 +15,10 @@ export function useTypedAt(options: {
   readonly draft: Draft | undefined;
   /** The plugin's value. */
   readonly value: string;
+  /** Who hears of what is typed; `undefined`: nobody now. */
+  readonly typing: Pick<ScreenSession, "change"> | undefined;
 }) {
-  const { control, id, isMultiline, draft, value } = options;
+  const { control, id, isMultiline, draft, value, typing } = options;
   const from = useRef<{ readonly at: number; readonly isUndo: boolean } | null>(null);
   const isAll = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a field of several lines is another control.
@@ -46,6 +48,15 @@ export function useTypedAt(options: {
     if (caret !== undefined) field.setSelectionRange(caret, caret);
     else if (isAll.current) field.select();
   }, [control, id, caret]);
+  const heard = useRef(typing);
+  useLayoutEffect(() => {
+    const before = heard.current;
+    if (typing === undefined || typing === before) return;
+    heard.current = typing;
+    // Another session, after a crash or a move to a window that did not take the tab, does not know what came along.
+    own.current = undefined;
+    if (control.current !== null && before !== undefined) forgetUndo(control.current);
+  }, [control, typing]);
   return {
     onSelect: ({ currentTarget }: { readonly currentTarget: TextControl }) => {
       const { selectionStart, selectionEnd, value } = currentTarget;

@@ -2,6 +2,14 @@ import { expect, type Page } from "@playwright/test";
 import { FdashApp } from "./fdash-app.ts";
 import type { Viewers } from "./viewers.ts";
 
+/** A page in place of the window's own: asks for the tab and closes when it comes. */
+const CLOSES_WITH_ITS_TAB = `
+  const windowId = decodeURIComponent(location.hash.slice(1));
+  const channel = new BroadcastChannel("fdash.windows");
+  channel.onmessage = ({ data }) => { if (data.windowId === windowId && data.type === "tab") window.close(); };
+  channel.postMessage({ type: "ready", windowId });
+`;
+
 /**
  * A viewer or the tab of a plugin in a window of its own (ADR-0038): "Move to a new window" in the tab menu or its header
  * opens it, "Attach back" in its header gives the tab back. Of the shell it has the dialogs, the messages and the tab's jobs.
@@ -31,6 +39,18 @@ export class DetachedWindow {
     const opened = mainPage.waitForEvent("popup");
     await app.viewers.viewer(name).getByRole("button", { name: "Move to a new window", exact: true }).click();
     return new DetachedWindow(await opened);
+  }
+
+  /** Moves the shown tab `name` to a window that takes it and is closed before it shows it, so that the tab stays. */
+  static async closedTooEarly(app: FdashApp, mainPage: Page, name: string): Promise<void> {
+    const isWindow = (url: URL) => url.pathname === "/window.html";
+    const context = mainPage.context();
+    await context.route(isWindow, (route) =>
+      route.fulfill({ contentType: "text/html", body: `<script>${CLOSES_WITH_ITS_TAB}</script>` }),
+    );
+    await app.viewers.viewer(name).getByRole("button", { name: "Move to a new window", exact: true }).click();
+    await expect(app.messages.region).toContainText("The new window was closed before it showed the tab");
+    await context.unroute(isWindow);
   }
 
   /** The window's address opened by hand or by the browser's session restore: nobody has a tab for it. */

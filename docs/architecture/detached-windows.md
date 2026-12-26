@@ -55,6 +55,8 @@ The luggage (`TabLuggage`, contracts `windows/tab-luggage.ts`) is what the windo
   is opened anew with the texts.
 - **What was typed into a screen that has ended** (`screen.typed`): without a session its texts and notices travel alone. The next opening puts a
   text back where its place is still sure, and tells it in a notice otherwise.
+- **Nothing that could be undone.** The fields of the other window are new to the browser, so an undo there reaches back to the move only, and never to
+  the text of another record. When the tab stays after all, its fields forget the undo as well.
 - **The places in its lists** (`places`): cursor and scroll place, as `RecentPlaces` keeps them for a tab that was behind another one.
 - **Its jobs** (`jobs`): the tasks the tab started and the jobs of their plans (`TabJobs`), until the tab closes or the core lists the job no more. The window reports them with each change, so they come
   back also when it goes without a word.

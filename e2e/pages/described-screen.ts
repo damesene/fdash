@@ -191,6 +191,11 @@ export class DescribedScreen {
     await this.#page.keyboard.type(text);
   }
 
+  /** The browser's undo, with the focus in the field. */
+  async undoIn(field: string): Promise<void> {
+    await this.field(field).press("ControlOrMeta+z");
+  }
+
   async expectInDetails(title: string, field: string, value: string): Promise<void> {
     await expect(this.details(title).getByLabel(field, { exact: true })).toHaveValue(value);
   }
