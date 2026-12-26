@@ -309,6 +309,8 @@ resumed or retried. They need a second executable, so CI runs them in a job of t
   a start of the server runs beside the jobs, is never held at a call.
 - `killed-retries.conformance.ts` kills the worker of copies and moves before and after chosen files and expects that a
   retry with `ask` or `rename` ends like an undisturbed run: no second number, no second question.
+- `killed-edits.conformance.ts` kills the worker of two edits of files (ADR-0049) at every single file call, and its server at every
+  fifth. Each file is then the whole old or the whole new one, and the job goes on to the end without a warning.
 - `random-kills.conformance.ts` draws jobs (copy or move, policy, devices, files that are there already) and kills
   them up to three times at random file calls. Whatever happened, no original is lost or overwritten against
   the policy and no partial file stays. The name of each case has the seed: `FDASH_TEST_SEED=<seed>` repeats a run,
