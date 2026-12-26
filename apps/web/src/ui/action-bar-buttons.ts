@@ -1,5 +1,10 @@
 import type { ActionBarButton } from "@fdash-app/ui-kit";
-import { actionBarItems, type CommandRegistry, MENU_OPENING_COMMANDS } from "@fdash-app/web-core";
+import {
+  actionBarItems,
+  type CommandRegistry,
+  MENU_OPENING_COMMANDS,
+  menuCommandIds,
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { type AppContext, menuState } from "./app-shell-parts.ts";
@@ -16,7 +21,8 @@ export function actionBarButtons(
   hasDraft: boolean,
   actionBar: ActionBarState,
 ): readonly ActionBarButton[] {
-  return actionBarItems(menuState(registry, context, hasDraft, actionBar)).map((item): ActionBarButton => {
+  const state = menuState(registry, context, hasDraft, actionBar);
+  return actionBarItems(state).map((item): ActionBarButton => {
     if (item.kind === "command") {
       return {
         id: item.commandId,
@@ -29,7 +35,8 @@ export function actionBarButtons(
       id: "menu:more",
       label: t("menus.more"),
       icon: "more",
-      enabled: item.commandIds.length > 0,
+      // The menu also lists the plugins' commands, which are not among the bar's left over ones.
+      enabled: menuCommandIds("more", state).length > 0,
       menu: true,
     };
   });

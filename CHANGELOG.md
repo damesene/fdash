@@ -11,6 +11,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - The server starts its output with the name fdash in large letters and its version. It goes to the standard error; the log on the standard output stays JSON, one object per line.
 
+### Fixed
+
+- On a touch screen, "More actions" opens again when the bar has room for all of fdash's own actions and only actions of plugins are left for the menu.
+
 ## 0.10.0 - 2026-12-25
 
 ### Added
