@@ -318,6 +318,31 @@ fn a_resumed_job_knows_the_file_it_replaced() {
     assert_eq!(env.stat("/media/a.mp3").mtime_ms, 1_000);
 }
 
+/// The new file is there, but the folder could not be written to the disk, so the job failed.
+#[test]
+fn a_failed_job_that_replaced_the_file_does_not_do_it_again() {
+    let env = Env::new(1_000);
+    env.media.seed_file_at("/tagged", TAGGED, TIME);
+    let hooked = env.hooked(|moment| {
+        if moment.call == Call::Rename && moment.when == When::After {
+            let error = DomainError::new(DomainErrorCode::IoError, "Not confirmed");
+            return Err(error.with_details([("reason", "notSynced".into())]));
+        }
+        Ok(())
+    });
+    let [grown, _] = padded_edits("/media/tagged", "/media/moved", TIME);
+    let plan = || vec![grown.clone().into_operation()];
+    let first = run(&hooked, plan());
+    assert_eq!(first.failure(), Some(DomainErrorCode::IoError));
+    let options = RunOptions {
+        recorded: Some(first.recorded),
+        ..RunOptions::default()
+    };
+    let second = run_plan(&env, plan(), options);
+    assert_eq!(text(&env, "/tagged"), "TAG:newa\0\0\0\0\0\0\0music");
+    assert_eq!((second.skipped(), second.warnings.len()), (0, 0));
+}
+
 /// A program changes the new file so that it has the size, the time and the checked parts of the old one.
 #[test]
 fn a_resumed_job_leaves_a_new_file_that_was_changed_to_look_expected() {

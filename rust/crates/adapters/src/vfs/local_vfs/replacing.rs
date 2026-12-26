@@ -312,7 +312,11 @@ impl FileReplacement for LocalReplacement {
         } else {
             folder.sync()
         };
-        ignore_refusal(synced, &self.path)
+        // Not the error itself, which could read as if the file were the old one.
+        ignore_refusal(synced, &self.path).map_err(|_| {
+            let message = "The file was replaced, but the disk did not confirm that it keeps it";
+            io_error(message, &self.path, "notSynced")
+        })
     }
 }
 
