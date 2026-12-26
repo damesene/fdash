@@ -12,7 +12,7 @@ use super::temporary_file::make_temporary;
 pub(super) type LostParts = BTreeMap<NotCarried, (u64, VfsPath)>;
 
 impl ExecutionState<'_> {
-    /// Writes the new version of `path` to `partial` with `fill`, and lets it take the place of the old file
+    /// Writes the new version of `path` to `partial` with `write`, and lets it take the place of the old file
     /// once it is on the disk and compared. On a failure `partial` is removed and the old file is as it was.
     pub(super) fn replace_file(
         &mut self,
@@ -20,11 +20,11 @@ impl ExecutionState<'_> {
         path: &VfsPath,
         partial: &VfsPath,
         time: NewTime,
-        fill: impl FnOnce(&mut Self, &mut dyn FileReplacement) -> Result<(), DomainError>,
+        write: impl FnOnce(&mut Self, &mut dyn FileReplacement) -> Result<(), DomainError>,
     ) -> Result<(), DomainError> {
         let provider = self.provider(partial)?;
         make_temporary(&*provider, partial, || file.begin(partial))?;
-        fill(self, &mut *file)?;
+        write(self, &mut *file)?;
         let lost = file.seal(time, self.input.signal)?;
         self.check_cancelled()?;
         file.put_in_place()?;

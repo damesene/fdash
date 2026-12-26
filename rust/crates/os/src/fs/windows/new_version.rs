@@ -119,7 +119,6 @@ impl NewVersion {
     }
 
     /// Asks the system to forget what it holds of the content. Windows has no such request.
-    #[expect(clippy::unused_self, reason = "as on Linux")]
     pub fn forget_cached(&self) {}
 
     /// Renames it over the file `old_name` in the same folder.
@@ -130,12 +129,11 @@ impl NewVersion {
     /// Removes it again.
     pub fn remove(self, folder: &Folder, name: &OsStr) -> io::Result<()> {
         // By its handle, because the access list of the old file may not let this user delete it.
-        match remove_open(&self.handle()) {
-            Ok(()) => Ok(()),
-            Err(_) => {
-                drop(self);
-                folder.remove_file(name)
-            }
+        if let Ok(()) = remove_open(&self.handle()) {
+            Ok(())
+        } else {
+            drop(self);
+            folder.remove_file(name)
         }
     }
 }

@@ -76,7 +76,8 @@ fn keeps_the_time_to_the_last_digit_when_told() {
 #[test]
 fn moves_the_content_of_a_large_file() {
     let env = LocalEnv::new();
-    let music: String = (0..600_000).map(|n| format!("{n:06}")).collect();
+    let music: String =
+        (100_000..700_000).fold(String::new(), |text, n: u32| text + &n.to_string());
     let old = format!("tag{music}");
     env.put("media", "/a.mp3", &old, TIME);
     let mut edit = edit_of("/media/a.mp3", &old, TIME - 1, 3, "a longer tag");

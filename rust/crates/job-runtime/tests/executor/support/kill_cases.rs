@@ -34,6 +34,7 @@ impl KillCase {
 
 pub(crate) fn kill_cases() -> Vec<KillCase> {
     let mut cases = overwriting_cases();
+    cases.extend(edit_cases());
     cases.extend(other_cases());
     cases
 }
@@ -73,7 +74,7 @@ fn overwriting_cases() -> Vec<KillCase> {
     cases.map(overwriting).into()
 }
 
-fn other_cases() -> [KillCase; 13] {
+fn edit_cases() -> [KillCase; 2] {
     [
         KillCase::new(
             "an edited file that goes to another device",
@@ -92,6 +93,11 @@ fn other_cases() -> [KillCase; 13] {
                 delete("/media/two"),
             ],
         ),
+    ]
+}
+
+fn other_cases() -> [KillCase; 11] {
+    [
         KillCase::new(
             "a folder name taken over by another folder",
             vec![

@@ -91,13 +91,13 @@ fn an_edit_of_a_file_is_stored_whole() {
     );
     edit.links = Some(3);
     edit.may_separate_links = true;
-    let mut plain = edit.clone();
-    (plain.links, plain.may_separate_links, plain.keep_time) = (None, false, false);
+    let mut bare = edit.clone();
+    (bare.links, bare.may_separate_links, bare.keep_time) = (None, false, false);
     run(async {
         let db = JobDatabase::new();
         let mut job = plan_job("edit");
         let plan = Plan {
-            operations: [edit, plain]
+            operations: [edit, bare]
                 .map(|edit| Operation::EditFile(edit.into()))
                 .into(),
             ..(**job.plan.as_ref().unwrap()).clone()

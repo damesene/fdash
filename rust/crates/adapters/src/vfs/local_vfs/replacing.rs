@@ -178,7 +178,7 @@ impl LocalReplacement {
     }
 
     fn place_error(&self, error: &io::Error) -> DomainError {
-        let is_changed = error.get_ref().is_some_and(|error| error.is::<Changed>());
+        let is_changed = matches!(error.get_ref(), Some(inner) if inner.is::<Changed>());
         if is_changed || error.kind() == io::ErrorKind::NotFound {
             return self.changed();
         }

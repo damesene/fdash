@@ -35,10 +35,13 @@ fn edit_of(at: &str, parts: Vec<FilePart>, pieces: Vec<EditPiece>) -> FileEdit {
         parts,
     };
     let new = pieces.iter().map(|piece| match piece {
-        EditPiece::New { length } => *length as usize,
+        EditPiece::New { length } => *length,
         _ => 0,
     });
-    let content = FileContent::new(vec![b'x'; new.sum()]);
+    let content = FileContent::new(vec![
+        b'x';
+        usize::try_from(new.sum::<u64>()).unwrap_or(usize::MAX)
+    ]);
     FileEdit::new(path(at), expected, pieces, content, Vec::new(), false)
 }
 
@@ -50,6 +53,8 @@ fn operation(edit: FileEdit) -> Operation {
 fn good(at: &str) -> FileEdit {
     edit_of(at, vec![part(0, 10)], vec![new("tit"), old(10, 90)])
 }
+
+const NONE: [String; 0] = [];
 
 fn messages(operations: Vec<Operation>) -> Vec<String> {
     let issues = issues(operations).into_iter();
@@ -65,7 +70,7 @@ fn an_edit_says_what_the_whole_file_is() {
     let edit = good("/media/a");
     assert_eq!(edit.new_size(), 93);
     assert_eq!(edit.new_bytes(), 3);
-    assert!(messages(vec![operation(edit)]).is_empty());
+    assert_eq!(messages(vec![operation(edit)]), NONE);
     // Longer at the end, shorter, another order of nothing: all without a dropped byte unseen.
     assert_eq!(refusal(vec![], vec![old(0, SIZE), new("more")]), "");
     assert_eq!(refusal(vec![part(60, 40)], vec![old(0, 60)]), "");
@@ -150,7 +155,7 @@ fn an_edit_has_limits() {
     };
     let mut edit = good("/media/a");
     edit.changes = vec![change("é".repeat(MAX_EDIT_TEXT)); MAX_EDIT_CHANGES];
-    assert!(messages(vec![operation(edit.clone())]).is_empty());
+    assert_eq!(messages(vec![operation(edit.clone())]), NONE);
     edit.changes.push(change("é".repeat(MAX_EDIT_TEXT + 1)));
     assert_eq!(messages(vec![operation(edit)]).len(), 2);
 }
@@ -169,7 +174,7 @@ fn the_edits_of_a_plan_have_a_limit_together() {
         operation(edit)
     };
     // 600,003 bytes each.
-    assert!(messages((0..55).map(edit).collect()).is_empty());
+    assert_eq!(messages((0..55).map(edit).collect()), NONE);
     let refused = messages((0..58).map(edit).collect());
     assert_eq!(
         refused,
@@ -180,17 +185,20 @@ fn the_edits_of_a_plan_have_a_limit_together() {
 #[test]
 fn a_file_is_edited_once_and_before_nothing_wrote_it() {
     let edit = || operation(good("/media/a"));
-    assert!(messages(vec![edit(), rename("/media/a", "b")]).is_empty());
-    assert!(messages(vec![edit(), move_to("/media/a", "/media/x/a")]).is_empty());
-    assert!(messages(vec![mkdir("/media"), edit()]).len() == 1);
-    assert!(messages(vec![edit(), edit()]).len() == 2);
+    assert_eq!(messages(vec![edit(), rename("/media/a", "b")]), NONE);
+    assert_eq!(
+        messages(vec![edit(), move_to("/media/a", "/media/x/a")]),
+        NONE
+    );
+    assert_eq!(messages(vec![mkdir("/media"), edit()]).len(), 1);
+    assert_eq!(messages(vec![edit(), edit()]).len(), 2);
     let written = messages(vec![copy("/media/b", "/media/a"), edit()]);
     assert!(written.contains(&"'/media/a' is written by an earlier operation".to_owned()));
     let moved = messages(vec![move_to("/media/a", "/media/b"), edit()]);
     assert!(moved.contains(&"'/media/a' is removed by an earlier operation".to_owned()));
     // Names that differ in case are one file here.
     let other_case = vec![operation(good("/mac/a")), operation(good("/mac/A"))];
-    assert!(!messages(other_case).is_empty());
+    assert_ne!(messages(other_case), NONE);
 }
 
 #[test]
@@ -216,7 +224,7 @@ fn a_piece_of_another_file_is_a_source() {
     let edit = edit_of("/media/a", vec![], vec![old(0, SIZE), picture("/media/p")]);
     assert_eq!(edit.new_size(), 107);
     assert_eq!(edit.sources(), [path("/media/a"), path("/media/p")]);
-    assert!(messages(vec![operation(edit)]).is_empty());
+    assert_eq!(messages(vec![operation(edit)]), NONE);
     let itself = edit_of("/media/a", vec![], vec![old(0, SIZE), picture("/media/a")]);
     let refused = messages(vec![operation(itself)]);
     assert_eq!(refused, ["A piece of '/media/a' names the file itself"]);

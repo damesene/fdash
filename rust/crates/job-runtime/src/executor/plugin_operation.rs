@@ -206,7 +206,7 @@ impl<'s, 'a> OutputScope<'s, 'a> {
             None => Decision::Skip(SkipReason::Chosen),
         };
         let Destination { to, existing, .. } = match decision {
-            Decision::Write(destination) => destination,
+            Decision::Write(destination) => *destination,
             Decision::Skip(reason) => {
                 let started = state.start_step(self.index, &step_ref, Some(folder), None);
                 state.skip_step(&started, StepPaths::only_target(&asked), reason);

@@ -92,7 +92,7 @@ impl ExecutionState<'_> {
             }
         };
         let destination = match decision {
-            Decision::Write(destination) => destination,
+            Decision::Write(destination) => *destination,
             Decision::Skip(reason) => {
                 let started = self.start_step(index, &step_ref, Some(path), None);
                 self.skip_step(&started, paths, reason);
@@ -209,7 +209,7 @@ impl ExecutionState<'_> {
         // The time is set on the file too, so a resumed job recognises it.
         let file = new_file(path, Some(bytes), self.input.clock.now());
         let destination = match self.decide(&file, path, Taking::Content)? {
-            Decision::Write(destination) => destination,
+            Decision::Write(destination) => *destination,
             Decision::Skip(reason) => {
                 let started = self.start_step(index, &step_ref, Some(path), None);
                 self.skip_step(&started, StepPaths::only_target(path), reason);
