@@ -45,7 +45,7 @@ export function PlanEditDetails({ edit, newSize, formats }: PlanEditDetailsProps
       {(edit.hardLinks ?? 1) > 1 ? (
         <span className="text-fg">{t("plugins.edit.links", { count: edit.hardLinks })}</span>
       ) : null}
-      {edit.keepsTime ? <span>{t("plugins.edit.keepsTime")}</span> : null}
+      {edit.keepsTime ? <span className="text-fg">{t("plugins.edit.keepsTime")}</span> : null}
     </div>
   );
 }

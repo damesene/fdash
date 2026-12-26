@@ -57,6 +57,31 @@ export class PluginDialogs {
     await expect(list.getByRole("listitem")).toHaveText([...operations]);
   }
 
+  /** What the preview says of the change of a file (named by its text) contains each of `details`. */
+  async expectDetails(title: string, operation: string, details: readonly string[]): Promise<void> {
+    const box = this.plan(title).getByRole("checkbox", { name: operation, exact: true });
+    for (const text of details) await expect(box).toHaveAccessibleDescription(new RegExp(escapeRegExp(text)));
+  }
+
+  /** Which operations of the plan are ticked, by their texts. */
+  async expectTicked(title: string, ticked: Readonly<Record<string, boolean>>): Promise<void> {
+    for (const [name, checked] of Object.entries(ticked))
+      await expect(this.plan(title).getByRole("checkbox", { name, exact: true })).toBeChecked({ checked });
+  }
+
+  /** The preview never scrolls sideways: neither it nor its list holds anything wider than itself. */
+  async expectNoSidewaysScroll(title: string): Promise<void> {
+    for (const part of [this.plan(title), this.plan(title).getByRole("list")]) {
+      const { scroll, client } = await part.evaluate(
+        (element: { scrollWidth: number; clientWidth: number }) => ({
+          scroll: element.scrollWidth,
+          client: element.clientWidth,
+        }),
+      );
+      expect(scroll).toBeLessThanOrEqual(client);
+    }
+  }
+
   /** Unticks an operation of the plan (named by its text), so Run leaves it out. */
   async untick(title: string, operation: string): Promise<void> {
     await this.plan(title).getByRole("checkbox", { name: operation, exact: true }).uncheck();
@@ -120,4 +145,8 @@ export class PluginDialogs {
     await this.report(title).getByRole("button", { name: "Close", exact: true }).click();
     await expect(this.report(title)).toBeHidden();
   }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

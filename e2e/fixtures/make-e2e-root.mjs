@@ -4,6 +4,7 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { writePageApiPlugin } from "./page-api-plugin.ts";
 import { COLON_NAME, RAW_NAME } from "./special-names.ts";
+import { writeTagPlugin } from "./tag-plugin.ts";
 
 const [rootArg, configArg, workArg] = process.argv.slice(2);
 if (rootArg === undefined || configArg === undefined || workArg === undefined) {
@@ -403,3 +404,6 @@ post({ type: "ready", protocolVersion: 2 });
 
 // An installed plugin whose page makes the calls a test tells it (`<config>/plugins/e2e-api/1.0.0`).
 writePageApiPlugin(config);
+
+// An installed plugin that proposes edits of the invented songs a test writes (`<config>/plugins/e2e-tags/1.0.0`).
+writeTagPlugin(config);
