@@ -28,23 +28,21 @@ export function rawNames(folder: string): string[] {
     .sort();
 }
 
-/** Changes the stored settings over the API, as another device would. */
+/** Changes the stored settings over the API, as another device would: for every device, or for phones only. */
 export async function patchSettings(
   request: APIRequestContext,
   patch: Record<string, unknown>,
+  set?: "phone",
 ): Promise<void> {
   const current = await request.get("/api/v1/me/settings");
-  const response = await request.patch("/api/v1/me/settings", {
+  const response = await request.patch(`/api/v1/me/settings${set === undefined ? "" : `?set=${set}`}`, {
     headers: { "x-fdash": "1", "if-match": current.headers().etag ?? "" },
     data: patch,
   });
   if (response.status() !== 200) throw new Error(`Settings not changed: ${response.status()}`);
 }
 
-/**
- * The settings every test starts with: the server's defaults (`DEFAULT_USER_SETTINGS`), without a
- * home folder (`null` removes one a test set, API 5.2.0).
- */
+/** The settings every test starts with: the core's defaults, without a home folder (`null` removes it). */
 const DEFAULT_SETTINGS = {
   homeFolder: null,
   theme: "system",
@@ -58,11 +56,28 @@ const DEFAULT_SETTINGS = {
   showHidden: false,
   actionBar: { browsing: [], selection: [] },
   defaultViewers: {},
+  layout: "auto",
+  input: "auto",
+  density: "compact",
+  mouseSelection: "totalCommander",
+  rightButton: "marks",
+  newTabStart: "currentFolder",
+  touchDrop: "ask",
 };
 
-/** Puts the stored settings back to the defaults (a test may have changed them). */
+/** `null` for each of them, which puts it back. */
+const cleared = (values: object) => Object.fromEntries(Object.keys(values).map((key) => [key, null]));
+
+/** Puts the stored settings back to the defaults and empties what phones have of their own. */
 export async function resetSettings(request: APIRequestContext): Promise<void> {
-  await patchSettings(request, DEFAULT_SETTINGS);
+  const { settings, sets } = (await (await request.get("/api/v1/me/settings")).json()) as {
+    settings: { modules: object };
+    sets: { phone: { modules?: object } };
+  };
+  await patchSettings(request, { ...DEFAULT_SETTINGS, modules: cleared(settings.modules) });
+  const { modules, ...own } = sets.phone;
+  if (modules === undefined && Object.keys(own).length === 0) return;
+  await patchSettings(request, { ...cleared(own), modules: cleared(modules ?? {}) }, "phone");
 }
 
 /** The plugin whose settings the plugin settings specs change (`make-e2e-root.mjs`). */
