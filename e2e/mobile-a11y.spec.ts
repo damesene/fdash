@@ -1,7 +1,8 @@
-import { test } from "./fixtures/test.ts";
+import { expect, test } from "./fixtures/test.ts";
 import { writeZip } from "./fixtures/zip-file.ts";
 import { AccessibilityScan } from "./pages/accessibility-scan.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { PluginsPage } from "./pages/plugins-page.ts";
 
 /**
  * Automated accessibility scans of the single layout on a phone (m6-plan item 11, WCAG 2.2 AA):
@@ -41,6 +42,24 @@ for (const scheme of ["light", "dark"] as const) {
 
       await app.openPlaces();
       await scan.expectNoViolations("places drawer");
+    });
+
+    test("settings: the list, a page, the plugins and one of them", async ({ page }, info) => {
+      const app = new FdashApp(page);
+      const plugins = new PluginsPage(page);
+      const scan = new AccessibilityScan(page, info);
+      await app.openSingle();
+      await app.openSettings();
+      await scan.expectNoViolations("settings, the list");
+      await app.settings.show("Files and tabs");
+      await scan.expectNoViolations("settings, a page");
+      await app.settings.openShortcuts();
+      await scan.expectNoViolations("settings, shortcuts");
+      await app.settings.openPlugins();
+      await expect(plugins.plugin("E2E demo")).toBeVisible();
+      await scan.expectNoViolations("settings, plugins");
+      await plugins.openSettings("E2E demo");
+      await scan.expectNoViolations("settings, a plugin");
     });
   });
 }

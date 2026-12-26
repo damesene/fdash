@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type Ref, useState } from "react";
+import { type KeyboardEvent, type Ref, type UIEvent, useState } from "react";
 import { AttentionDot } from "./attention-dot.tsx";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
@@ -31,6 +31,7 @@ export interface SettingsNavProps {
   /** A search runs: categories without a result are dimmed and none is marked as the current one. */
   readonly searching: boolean;
   readonly onSelect: (id: string) => void;
+  readonly onScroll?: (event: UIEvent<HTMLElement>) => void;
   readonly ref?: Ref<HTMLElement>;
 }
 
@@ -56,6 +57,7 @@ export function SettingsNav({ ref, items, current, detailed, searching, ...props
   return (
     <nav
       ref={ref}
+      onScroll={props.onScroll}
       aria-label={props.label}
       className={cn("min-h-0 flex-1 overflow-auto", detailed ? "px-2 py-1" : "-m-1 p-1")}
       onKeyDown={walk}
@@ -64,17 +66,14 @@ export function SettingsNav({ ref, items, current, detailed, searching, ...props
         {items.map((item) => {
           const shown = item.id === current && !searching;
           const { found, attention } = item;
-          const about = [detailed ? item.hint : undefined, searching ? found?.label : attention]
-            .filter((part) => part !== undefined)
-            .join(". ");
+          const about = searching ? found?.label : attention;
           return (
             <li key={item.id} className={cn(item.separated === true && "mt-2 border-t border-border pt-2")}>
               <Button
                 variant="ghost"
                 aria-current={shown ? "page" : undefined}
                 tabIndex={item.id === stop ? 0 : -1}
-                aria-label={item.label}
-                {...(about === "" ? {} : { "aria-description": about })}
+                {...(about === undefined ? {} : { "aria-description": about })}
                 className={cn(
                   "h-(--fd-settings-nav-item-height) w-full justify-start gap-2.5 rounded-md text-left",
                   shown && "bg-selected-bg font-semibold hover:bg-selected-bg",

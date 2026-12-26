@@ -48,7 +48,7 @@ export class PluginRepositoriesPage {
   /** The category "Plugins" says how many updates there are, beside its name and to a screen reader. */
   async expectUpdates(count: number): Promise<void> {
     await expect(
-      this.plugins.dialog.getByRole("navigation").getByRole("button", { name: "Plugins", exact: true }),
+      this.plugins.dialog.getByRole("navigation").getByRole("button", { name: /^Plugins/ }),
     ).toHaveAccessibleDescription(new RegExp(`${count} updates?$`));
   }
 

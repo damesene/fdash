@@ -6,6 +6,7 @@ import { useFocusReturn } from "./focus-return.ts";
 import { FOCUS_RING } from "./focus-ring.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
+import { useKeptScroll, useScrollPlace } from "./kept-scroll.ts";
 import { type SettingsFrameItem, SettingsNav } from "./settings-nav.tsx";
 import { SettingsSearch, type SettingsSearchProps } from "./settings-search.tsx";
 import { useInputDensity, usePortalContainer } from "./ui-root.tsx";
@@ -14,9 +15,11 @@ export type { SettingsFrameItem } from "./settings-nav.tsx";
 
 /** Below this width of its own the frame shows the list and the page one after the other, not side by side. */
 const TWO_COLUMNS_PX = 600;
+/** The list of categories among what was scrolled; no page has this id. */
+const LIST = " list";
 
 export interface SettingsFramePage {
-  /** What the page is; another id starts at the top of the page. */
+  /** What the page is; another id starts at the top, a page come back to where it was left. */
   readonly id: string;
   /** The page's visible heading. */
   readonly title: string;
@@ -78,6 +81,20 @@ export function SettingsFrame(props: SettingsFrameProps) {
   const showsList = !narrow || (!pageOpen && !searching);
   const showsSearch = !narrow || !pageOpen || searching;
   const wantsSearch = useRef(false);
+  // A way back leads to where a page or the list was left, a way forward to the top.
+  const kept = useKeptScroll();
+  const pageBody = useRef<HTMLDivElement>(null);
+  const { forget } = kept;
+  const isDetail = page.back !== undefined;
+  useLayoutEffect(() => {
+    if (isDetail) forget(page.id);
+  }, [isDetail, page.id, forget]);
+  useScrollPlace(pageBody, showsPage ? page.id : null, kept.of);
+  useScrollPlace(nav, showsList ? LIST : null, kept.of);
+  const select = (id: string) => {
+    forget(id);
+    props.onSelect(id);
+  };
 
   // In one column the page and the list take each other's place, so the focus goes along.
   const onPage = narrow && pageOpen && !searching;
@@ -160,7 +177,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
               )}
             >
               {narrow ? (
-                <div className="flex h-(--fd-settings-header-height) shrink-0 items-center gap-1 border-b border-border pr-1 pl-4">
+                <div className="flex h-(--fd-settings-header-height) shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-4">
                   <RadixDialog.Title className="m-0 flex-1 text-lg font-semibold">
                     {props.title}
                   </RadixDialog.Title>
@@ -186,7 +203,8 @@ export function SettingsFrame(props: SettingsFrameProps) {
                   start={props.current}
                   detailed={narrow}
                   searching={searching}
-                  onSelect={props.onSelect}
+                  onSelect={select}
+                  onScroll={kept.onScroll(LIST)}
                 />
               ) : null}
             </div>
@@ -200,7 +218,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
                   <div
                     className={cn(
                       "flex items-center gap-2",
-                      narrow ? "pr-1 pl-4" : "pr-3 pl-5",
+                      narrow ? "pr-1.5 pl-4" : "pr-3 pl-5",
                       narrow && searching
                         ? "sr-only"
                         : "h-(--fd-settings-header-height) coarse:border-b coarse:border-border",
@@ -239,6 +257,8 @@ export function SettingsFrame(props: SettingsFrameProps) {
                 </div>
                 <div
                   key={page.id}
+                  ref={pageBody}
+                  onScroll={kept.onScroll(page.id)}
                   className={cn("min-h-0 flex-1 overflow-auto pb-4", narrow ? "px-4" : "px-5")}
                 >
                   {page.content}

@@ -85,7 +85,8 @@ function show(input: InputDensity, width: number) {
 }
 
 const field = () => screen.getByRole("searchbox", { name: "Search settings" });
-const category = (name: string) => screen.getByRole("button", { name });
+/** In one column its name goes on with what it holds. */
+const category = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
 const heading = (name: string) => screen.queryByRole("heading", { name, level: 2 });
 const focused = () => screen.getByRole("dialog").ownerDocument.activeElement;
 
