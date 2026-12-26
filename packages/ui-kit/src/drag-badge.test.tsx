@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DragBadge } from "./drag-badge.tsx";
 import { FileList, type FileListRow } from "./file-list.tsx";
 import { fileListRowAt, fileListViewportIn } from "./file-row.tsx";
+import { rowsOf } from "./test-support/rows-of.ts";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
@@ -71,7 +72,7 @@ describe("FileList while dragging", () => {
       <UiRoot input="fine" density="compact" theme="system">
         <FileList
           label="Files in work"
-          rows={[row("a"), row("b"), row("c")]}
+          {...rowsOf([row("a"), row("b"), row("c")])}
           cursorIndex={0}
           dropIndex={2}
           active

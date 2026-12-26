@@ -77,18 +77,17 @@ export function RecordTable(props: RecordTableProps) {
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const list = useRowWindow({ viewport, rowHeight, count: rowCount, cursorIndex: cursor.index });
-  const { height, pageRows, setScrollTop, scrollTop } = list;
+  const { height, pageRows, offset, scroll } = list;
   useListPlace({
-    viewport,
+    scroll,
     place,
     loaded: rowCount > 0,
     cursorIndex: cursor.index,
     height,
     rowHeight,
-    onScrolled: setScrollTop,
   });
   const { onVisibleRange, focusToken } = props;
-  const top = Math.floor(scrollTop / rowHeight);
+  const top = Math.floor(offset / rowHeight);
   useEffect(() => {
     if (height > 0) onVisibleRange(top, Math.min(rowCount, top + pageRows + 1));
   }, [top, pageRows, height, rowCount, onVisibleRange]);
@@ -127,7 +126,8 @@ export function RecordTable(props: RecordTableProps) {
       aria-activedescendant={activeId}
       {...(props.parts.ticks ? { "aria-multiselectable": true } : {})}
       tabIndex={0}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onScroll={list.onScroll}
+      onScrollEnd={list.onScrollEnd}
       className={cn(
         "group/list relative min-h-0 min-w-0 overflow-x-hidden overflow-y-auto bg-list-bg outline-none",
         props.mostRows === undefined ? "h-full overscroll-y-contain" : "max-h-(--most-height)",
@@ -136,7 +136,7 @@ export function RecordTable(props: RecordTableProps) {
         "--row-height": `${rowHeight}px`,
         // Half a row more says that there are others.
         "--most-height": `${((props.mostRows ?? 0) + 1.5) * rowHeight}px`,
-        "--list-height": `${rowCount * rowHeight}px`,
+        "--list-height": `${list.listHeight}px`,
         "--record-columns": template(shown, parts, widths),
         "--record-count": shown.length,
       }}
@@ -171,7 +171,7 @@ export function RecordTable(props: RecordTableProps) {
         // One column that nothing sorts needs no title above it.
         isHidden={shown.length < columns.length && shown.length === 1 && shown[0]?.sortable !== true}
       />
-      <div className="relative h-(--list-height)">
+      <div className={cn("relative h-(--list-height)", list.isScaled && "overflow-clip")}>
         {rows.map(([index, row]) =>
           row === undefined ? null : (
             <RecordTableRow
@@ -179,7 +179,7 @@ export function RecordTable(props: RecordTableProps) {
               id={rowId(index)}
               row={row}
               index={index}
-              top={index * rowHeight}
+              top={list.topOf(index)}
               columns={columns}
               belowFrom={Math.max(
                 0,

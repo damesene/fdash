@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ChoiceList } from "./choice-list.tsx";
 import { FileList } from "./file-list.tsx";
+import { rowsOf } from "./test-support/rows-of.ts";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
@@ -19,7 +20,7 @@ describe("a name with a secondary text", () => {
       <UiRoot input={variant === "details" ? "fine" : "coarse"} theme="light">
         <FileList
           label="Roots"
-          rows={[
+          {...rowsOf([
             {
               id: "d",
               name: "D:",
@@ -32,7 +33,7 @@ describe("a name with a secondary text", () => {
               selected: false,
               hidden: false,
             },
-          ]}
+          ])}
           cursorIndex={0}
           active
           columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}

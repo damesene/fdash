@@ -31,10 +31,21 @@ const ROWS = Array.from({ length: COUNT }, (_, index): Row => {
     path: { rootId: "work", segments: [name] },
   } as Row;
 });
+/** Rows whose time was read, which only formatting does. */
+const formatted = new Set<number>();
+const COUNTED_ROWS = ROWS.map(
+  (row, index): Row => ({
+    ...row,
+    get mtimeMs() {
+      formatted.add(index);
+      return 0;
+    },
+  }),
+);
 const VIEW: PanelView = {
   status: "ready",
   error: undefined,
-  rows: ROWS,
+  rows: COUNTED_ROWS,
   total: COUNT,
   fetching: false,
   narrowed: null,
@@ -122,6 +133,13 @@ function largeList() {
 const option = (index: number) => screen.getByRole("option", { name: nameOf(index) });
 
 describe("TabList in a large folder", () => {
+  it("formats only the drawn rows", () => {
+    formatted.clear();
+    largeList();
+    expect(formatted.size).toBeGreaterThan(0);
+    expect(formatted.size).toBeLessThanOrEqual(DRAWN_AT_MOST);
+  });
+
   it("decorates only the drawn rows when a decoration arrives", () => {
     const list = largeList();
     const decorated = list.decoratedBy(() => list.arrive(3));

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { FileHintDto, PluginDto, RouteBody, routes } from "@fdash-app/contracts";
-import type { CoreClient, Row } from "@fdash-app/web-core";
+import { COLUMN_BLOCK_ROWS, type CoreClient, type Row } from "@fdash-app/web-core";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -179,6 +179,32 @@ describe("useThumbnails (ADR-0034)", () => {
       ).toBe(true),
     );
     expect(hook.result.current).toBeUndefined();
+  });
+
+  it.each([
+    { shown: true, most: COLUMN_BLOCK_ROWS },
+    { shown: false, most: 0 },
+  ])("makes the path of no row out of view (thumbnails on: $shown)", async ({ shown, most }) => {
+    const read = new Set<string>();
+    const rows = Array.from({ length: 5000 }, (_, index): Row => {
+      const { path, ...rest } = row(`${index}.jpg`);
+      const get = () => {
+        read.add(rest.displayName);
+        return path;
+      };
+      return Object.defineProperty(rest, "path", { get }) as Row;
+    });
+    const core = client(() => []);
+    core.release();
+    const blocks = [3];
+    const setting = () => shown;
+    const hook = renderHookWithApp(
+      () => useThumbnails(core.fake as CoreClient, { rows, blocks, setting }),
+      core.fake,
+    );
+    await waitFor(() => expect(hook.queryClient.getQueryState(["plugins"])?.status).toBe("success"));
+    if (shown) await waitFor(() => expect(core.asked).toHaveLength(1));
+    expect(read.size).toBe(most);
   });
 
   it("asks nothing with the setting off", async () => {

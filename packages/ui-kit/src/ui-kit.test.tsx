@@ -10,6 +10,7 @@ import { IconButton } from "./icon-button.tsx";
 import { PathBar } from "./path-bar.tsx";
 import { StatusMessage } from "./status-message.tsx";
 import { TabStrip } from "./tab-strip.tsx";
+import { rowsOf } from "./test-support/rows-of.ts";
 import { type InputDensity, UiRoot } from "./ui-root.tsx";
 
 // Component tests find elements by role and accessible name only (docs/testing.md).
@@ -38,7 +39,7 @@ function fileList(
   const events: string[] = [];
   const props: FileListProps = {
     label: "Files in Movies",
-    rows: [row("a.mkv"), row("b.mkv", { selected: true }), row("c.mkv")],
+    ...rowsOf([row("a.mkv"), row("b.mkv", { selected: true }), row("c.mkv")]),
     cursorIndex: 0,
     active: true,
     columns: { name: "Name", ext: "Ext", size: "Size", mtime: "Modified" },
@@ -64,7 +65,7 @@ describe("FileList", () => {
   it("shows extra columns after the fixed ones and reports the rendered rows", () => {
     const ranges: string[] = [];
     fileList({
-      rows: [row("a.mkv", { extra: ["2001"] }), row("b.mkv", { extra: [""] })],
+      ...rowsOf([row("a.mkv", { extra: ["2001"] }), row("b.mkv", { extra: [""] })]),
       extraColumns: [{ id: "movies.year", label: "Year" }],
       onVisibleRange: (first, last) => ranges.push(`${first}-${last}`),
     });
@@ -77,7 +78,7 @@ describe("FileList", () => {
 
   it("leaves extra columns out of the two-line rows", () => {
     fileList({
-      rows: [row("a.mkv", { extra: ["2001"] })],
+      ...rowsOf([row("a.mkv", { extra: ["2001"] })]),
       extraColumns: [{ id: "movies.year", label: "Year" }],
       variant: "compact",
     });
@@ -107,14 +108,17 @@ describe("FileList", () => {
   });
 
   it("renders only a window of a huge listing", () => {
-    fileList({ rows: Array.from({ length: 10_000 }, (_, index) => row(`f${index}`)) });
+    fileList({ ...rowsOf(Array.from({ length: 10_000 }, (_, index) => row(`f${index}`))) });
     const rendered = screen.getAllByRole("option").length;
     expect(rendered).toBeGreaterThan(10);
     expect(rendered).toBeLessThan(200);
   });
 
   it("renders the cursor row even outside the window, with its position in the whole list", () => {
-    fileList({ rows: Array.from({ length: 10_000 }, (_, index) => row(`f${index}`)), cursorIndex: 9_999 });
+    fileList({
+      ...rowsOf(Array.from({ length: 10_000 }, (_, index) => row(`f${index}`))),
+      cursorIndex: 9_999,
+    });
     const list = screen.getByRole("listbox", { name: "Files in Movies" });
     const last = within(list).getByRole("option", { name: "f9999" });
     expect(list.getAttribute("aria-activedescendant")).toBe(last.id);
@@ -155,10 +159,10 @@ describe("FileList", () => {
   it("shows two-line rows with the date and size, a folder's child count, and an icon that toggles", () => {
     const events = fileList({
       variant: "compact",
-      rows: [
+      ...rowsOf([
         row("Docs", { kind: "directory", icon: "folder", size: "", modified: "2026-01-02", count: "12" }),
         row("a.mp3", { icon: "file", iconSvg: AUDIO_SVG, modified: "2026-01-03", size: "3 MiB" }),
-      ],
+      ]),
     });
     // A file type's own icon from its plugin is a CSS mask, never inline markup (OQ-7).
     const audio = screen.getByRole("option", { name: "a.mp3" });
@@ -209,12 +213,12 @@ describe("FileList", () => {
     render(<CornerLeftUp data-testid="file-type-icon" />);
     const upIcon = screen.getByTestId("file-type-icon").innerHTML;
     cleanup();
-    fileList({ rows: [parent, row("a.mkv")] });
+    fileList({ ...rowsOf([parent, row("a.mkv")]) });
     const option = screen.getByRole("option", { name: "Parent folder" });
     expect(option.textContent).toBe("..");
     expect(within(option).getByTestId("file-type-icon").innerHTML).toBe(upIcon);
     cleanup();
-    fileList({ rows: [parent, row("a.mkv")], variant: "compact" });
+    fileList({ ...rowsOf([parent, row("a.mkv")]), variant: "compact" });
     expect(screen.getByRole("option", { name: "Parent folder" }).textContent).toBe("..Parent folder");
   });
 

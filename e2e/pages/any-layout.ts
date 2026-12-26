@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import type { FilePanel } from "./file-panel.ts";
 import type { SingleLayout } from "./single-layout.ts";
 import type { TouchDrag } from "./touch-drag.ts";
@@ -61,6 +61,11 @@ export class AnyLayout {
       await this.#left.goTo(path);
       await this.#left.expectFolder(folder);
     }
+  }
+
+  /** The file list of the active tab. */
+  async list(): Promise<Locator> {
+    return (await this.#isSingle()) ? this.#single.list : this.#left.list;
   }
 
   /** Waits until the active tab shows `folder` ("Roots" for the roots overview). */

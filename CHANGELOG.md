@@ -16,6 +16,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 - A plugin's plan that is open for review in two windows is decided once: the other preview closes with a message, and fdash refuses to start the plan again with other choices.
 
+### Fixed
+
+- Large folders open faster and take less memory in the browser. The scrollbar reaches the last file also in folders of several hundred thousand files, and other touch sizes keep your place in the list.
+
 ## 0.11.0 - 2026-12-26
 
 ### Added

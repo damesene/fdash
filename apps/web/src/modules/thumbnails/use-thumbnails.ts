@@ -4,6 +4,8 @@ import {
   COLUMN_BLOCK_ROWS,
   type CoreClient,
   LIST_THUMBNAIL_EDGE,
+  type RenditionItem,
+  type Row,
   renditionItems,
   THUMBNAILS_SETTING,
 } from "@fdash-app/web-core";
@@ -16,6 +18,22 @@ import type { RowDecoratorProps, RowLeadingFor } from "../web-module.ts";
 import { placeholderImage } from "./placeholder-image.ts";
 
 const NO_PLUGINS: readonly PluginDto[] = [];
+
+/** Names the items of a block and the revision of each one's file. */
+function queryKeyOf(items: readonly RenditionItem[], rows: readonly Row[]) {
+  const asked = new Set(items.map((item) => item.path));
+  const revisions = new Map(
+    rows
+      .filter((row) => row.kind === "file" && asked.has(row.path))
+      .map((row) => [row.path, `${row.size ?? ""}\u0000${row.mtimeMs}`]),
+  );
+  return [
+    "thumbnails",
+    items.map(
+      (item) => `${formatPathText(item.path)}\u0000${revisions.get(item.path) ?? ""}\u0000${item.probe}`,
+    ),
+  ];
+}
 
 /**
  * The thumbnails of a list's rows (ADR-0034): with the setting on, the rendition state and
@@ -35,31 +53,13 @@ export function useThumbnails(
   const shown = setting(THUMBNAILS_SETTING);
   const plugins = usePluginList().data ?? NO_PLUGINS;
   const fileTypes = useFileTypes();
-  const asked = useMemo(
-    () =>
-      shown
-        ? blocks.map((block) =>
-            renditionItems(
-              rows.slice(block * COLUMN_BLOCK_ROWS, (block + 1) * COLUMN_BLOCK_ROWS),
-              plugins,
-              fileTypes,
-            ),
-          )
-        : [],
-    [shown, blocks, rows, plugins, fileTypes],
-  );
-  const revisions = useMemo(() => {
-    const byPath = new Map(rows.map((row) => [row.path, `${row.size ?? ""}\u0000${row.mtimeMs}`]));
-    return (path: (typeof rows)[number]["path"]) => byPath.get(path) ?? "";
-  }, [rows]);
-  const keys = useMemo(
-    () =>
-      asked.map((items) => [
-        "thumbnails",
-        items.map((item) => `${formatPathText(item.path)}\u0000${revisions(item.path)}\u0000${item.probe}`),
-      ]),
-    [asked, revisions],
-  );
+  const { asked, keys } = useMemo(() => {
+    const inView = (shown ? blocks : []).map((block) =>
+      rows.slice(block * COLUMN_BLOCK_ROWS, (block + 1) * COLUMN_BLOCK_ROWS),
+    );
+    const items = inView.map((block) => renditionItems(block, plugins, fileTypes));
+    return { asked: items, keys: items.map((ofBlock, index) => queryKeyOf(ofBlock, inView[index] ?? [])) };
+  }, [shown, blocks, rows, plugins, fileTypes]);
   const queryClient = useQueryClient();
   const answers = useQueries({
     queries: asked.map((items, block) => ({
