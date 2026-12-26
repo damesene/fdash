@@ -99,7 +99,8 @@ brief disagree, the brief wins and this file must be fixed.
     storage; the escaped text form only for display and URLs. Never join names into path strings,
     never normalise names, keep names with invalid UTF-8 reversible.
 17. **Access checks in every use case** (ADR-0016). Each use case calls `AccessPolicy`; a test of `fdash-core-api` asks
-    every route under a deny-all policy (`rust/crates/core-api/tests/api/dispatcher.rs`).
+    every route under a deny-all policy (`rust/crates/core-api/tests/api/dispatcher.rs`), and each
+    module asks its own with `route_problems`.
 18. **Evolvable formats.** Stored JSON carries `schemaVersion` with migrations (ADR-0018); user data
     carries revisions (ADR-0019); every contract schema converts losslessly to JSON Schema; API and
     WebSocket payloads are versioned (ADR-0015); the plugin API has a version, and what a host may lack is a capability (ADR-0020);
@@ -136,7 +137,7 @@ tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, archi
                    generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the
                    build and check of the plugins in Rust (`tooling/rust-plugins`), the check of the Rust
                    workspace (`tooling/rust`) and its code generation (`tooling/rust-codegen`)
-rust/              The core, one crate per layer in `rust/crates/` (see "Rust core"):
+rust/              The core, one crate per layer in `rust/crates/`, one per removable feature in `rust/modules/` (see "Rust core"):
   json/            JSON values, read and written as JavaScript does
   domain/          Entities, value objects, domain services, domain errors. No I/O.
   contracts/       Wire types and schema tables (generated), their checks, the frames of process links
@@ -150,6 +151,7 @@ rust/              The core, one crate per layer in `rust/crates/` (see "Rust co
   server/          The executable `fdash-server`: composition root, HTTP/WS transport, static web assets, the
                    desktop app's core, and the modes of a worker, a WebAssembly plugin, its compiler and the reader of
                    plugin repositories
+  modules/<name>/  A feature of the core that can be removed, whole: its rules, routes and I/O (ADR-0056)
 spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins, described screens in Rust); not built
                    by `pnpm check`
 deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
@@ -183,7 +185,7 @@ Additional rules:
   DTO mapping, response validation, error bodies, stream routes, the event protocol) lives in `fdash-core-api`
   (`CoreApi`). `fdash-server` keeps only what is HTTP: CSRF and Origin, body limits, connections,
   WebSocket frames, static files. A new route is a contract plus a handler in `core-api/src/handlers/` (or a stream
-  handler in `core-api/src/streams/`).
+  handler in `core-api/src/streams/`), or for a module a contract in its contracts folder plus a handler in its `api/`.
   The web client's call of a JSON route is derived from its contract (web-core `RouteCalls`), never
   written by hand (`derived-client.test.ts`).
 - Runtime interfaces that plugins program against are types in `contracts`; `plugin-sdk` re-exports
@@ -216,7 +218,10 @@ Additional rules:
   (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
   process `*.process.test.ts`.
 - `pnpm check:module-removal <name>`: proves a feature module can be removed (see "Features are
-  modules"); run it after changing a module or its extension points.
+  modules"); run it after changing a module or its extension points; for a module with a part
+  in the core it lints and tests the Rust workspace too.
+- `pnpm size:core`: what the release build of the core consists of, by crate; `--compare` shows what grew (Windows,
+  docs/releasing.md "When the core gets larger").
 - `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile);
   `pnpm test:e2e:parallel` runs it in parts side by side on a larger machine (docs/testing.md).
 - `pnpm test:e2e:desktop`: Playwright driving the Electron app (`xvfb-run -a` on Linux; with
@@ -274,7 +279,8 @@ CI (docs/testing.md "CI") leaves out what passed before with the same content; o
   i18n dictionaries are exempt, each exemption with its reason in `eslint.config.mjs`.
 - Expected failures are `Result` values; exceptions only for bugs.
 - zod only at boundaries: transport, IPC, plugin RPC, reading stored JSON in the browser.
-- Port interfaces of the core live in `rust/crates/application/src/ports/`. Implementations are named after their
+- Port interfaces of the core live in `rust/crates/application/src/ports/`; those only a module needs
+  live in its `rules/`. Implementations are named after their
   technology (`LocalVfs`, `SqliteJobRepository`, `ChildProcessLauncher`).
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
 - No synchronous calls (`readFileSync`, `existsSync`, `execSync`, `gzipSync`, `scryptSync`, ...) in the plugin host
@@ -307,9 +313,14 @@ The core in `rust/` ([plan](docs/progress/rust-plan.md), ADR-0021, ADR-0043) kee
 ports, contracts and process boundaries. The tests, the conformance suite (`tooling/conformance`) and the documents are
 the specification. A rule visible from outside gets a conformance case.
 
-- One crate per layer in `rust/crates/`; who may depend on what is `RUST_CRATES` in
-  `tooling/architecture/src/rust-workspace.ts`. Versions stand once, in `rust/Cargo.toml`. A new
+- One crate per layer in `rust/crates/` and one per removable feature in `rust/modules/<name>/` (ADR-0056), with the layers as
+  folders inside: `rules/` (no I/O), `wire.rs`, `api/`, `io/`, `worker/`. Only `fdash-server` depends on a module, no module on
+  another, and nothing else names one. Who may depend on what is `RUST_CRATES` and `RUST_MODULES` in
+  `tooling/architecture/src/rust-workspace.ts`, what a layer may name is `LAYERS` in `rust-layers.ts`. How to add one:
+  `docs/architecture/core-modules.md`. Versions stand once, in `rust/Cargo.toml`. A new
   dependency needs a reason in the plan and its own commit.
+- Every file in `rust/crates/` belongs to a domain (`rust-domains.ts`): files, settings, jobs, plugins or the shared base. A
+  domain uses only those before it. The known exceptions are listed in `rust-domains.test.ts`; that list may only get shorter.
 - One concept per file, named after it (`JobCoordinator`, `step_window.rs`), and the first line of every source file
   says what it is for (`//! ...`).
 - Expected failures are `Result` values. No `unwrap`, `expect`, `panic!`, indexing or slicing that can panic
@@ -383,8 +394,9 @@ lists the approved split.
 - One folder per side: `packages/web-core/src/modules/<name>/` (pure logic, commands, default keys,
   action bar entries) and `apps/web/src/modules/<name>/` (its state, UI and strings), plus
   `packages/contracts/src/modules/<name>/` when it keeps per-user data (its `defineUserData`
-  declaration for the core's generic store, ADR-0032). Nothing else holds feature code; the server
-  part, if any, stays small (a use case option and one function).
+  declaration for the core's generic store, ADR-0032). The core's part is one crate
+  `rust/modules/<name>/` with one entry in `MODULES` (`server/src/modules.rs`), and its routes and wire types are in the
+  contracts folder; a use case option and one function need no crate. Nothing else holds feature code.
 - Other code imports a module only through its `index.ts` (dependency-cruiser `module-entry-only`
   and `modules-isolated`).
 - It is wired in at one place per side: its line in `modules/registry.ts`, which in web-core also
@@ -392,8 +404,8 @@ lists the approved split.
   entries, UI or reaction to typing.
 - The shell and the layouts offer generic extension points (commands, typed text, a listing
   narrowing, a panel footer slot, strings), never props or branches for one feature.
-- Removing it is deleting its folders, its registry lines and its e2e specs
-  (`e2e/*-<name>.spec.ts`) and page objects (`e2e/pages/<name>-*.ts`);
+- Removing it is deleting its folders, its registry lines, its e2e specs (`e2e/*-<name>.spec.ts`) and page objects
+  (`e2e/pages/<name>-*.ts`), and its conformance cases and harness files (`<name>*.ts`);
   `pnpm check:module-removal <name>` proves the rest still builds and passes. Tests outside the
   module never name its commands or ids.
 
