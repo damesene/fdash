@@ -1,4 +1,4 @@
-import { USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
+import { MODULE_SETTINGS, USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { StoredUserSettings } from "../settings/stored-user-settings.ts";
 import { USER_SETTING_FIELDS } from "../settings/user-setting-fields.ts";
@@ -177,13 +177,18 @@ describe("settings a browser kept itself", () => {
 });
 
 describe("taking them over to the server", () => {
+  // Every switch a module declares, turned over; none when no module has any.
+  const modules = Object.fromEntries(
+    Object.entries(MODULE_SETTINGS).map(([name, setting]) => [name, !setting.default]),
+  );
+  const ofModules = Object.keys(modules).length === 0 ? {} : { modules };
   const old = {
     schemaVersion: 9,
     ...DEFAULT_OLD_SETTINGS,
     layout: "single",
     density: "comfortable",
     split: 30,
-    modules: { "thumbnails.shown": false, "gone.shown": true },
+    modules: { ...modules, "gone.shown": true },
   };
   const server = (
     settings: Partial<StoredUserSettings["settings"]> = {},
@@ -193,10 +198,9 @@ describe("taking them over to the server", () => {
     settings: { ...USER_SETTINGS_DEFAULTS, ...settings },
     sets: { phone },
   });
-  const modules = { "thumbnails.shown": false };
 
   it("sends what differs from the default, without the state and without modules nobody declares", () => {
-    const patch = { layout: "single", density: "comfortable", modules };
+    const patch = { layout: "single", density: "comfortable", ...ofModules };
     expect(settingsToTakeOver(old, server(), "everywhere")).toEqual(patch);
     expect(settingsToTakeOver(old, server(), "phone")).toEqual(patch);
   });
@@ -208,7 +212,7 @@ describe("taking them over to the server", () => {
     // A value for everywhere is none for the phone.
     expect(settingsToTakeOver(old, server({ layout: "dual" }, { density: "compact" }), "phone")).toEqual({
       layout: "single",
-      modules,
+      ...ofModules,
     });
   });
 
