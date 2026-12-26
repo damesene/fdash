@@ -9,7 +9,7 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 ### Breaking changes
 
-- The file with your folders is `core/fdash.toml` in the app's data folder now (on Windows `%APPDATA%\fdash\core`). The app writes a new one with your home folder at its next start and does not read the old `fdash.yaml` any more, but leaves it there: if you added folders or switched the drives off, write that into the new file and start the app again. A folder looked like `- id: media` with `path: 'D:\Media'` below; now it is
+- The file with your folders is `core/fdash.toml` in the app's data folder now (on Windows `%APPDATA%\fdash\core`). The app writes a new one with your home folder at its next start and does not read the old `fdash.yaml` any more, but leaves it there: if you added folders, made one read-only or switched the drives off, write that into the new file and start the app again. Until then the app shows your home folder and all drives, and all of them can be changed. A folder looked like `- id: media` with `path: 'D:\Media'` below; now it is
 
   ```toml
   [[roots]]
