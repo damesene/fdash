@@ -39,7 +39,8 @@ The examples are for undo (`undo-jobs-plan.md` and section 4 of `core-modules-pl
    and `pnpm api:update`: a new route is a new version of the API (ADR-0048).
 3. **The crate:** `rust/modules/undo/` with `Cargo.toml` and `src/lib.rs`, whose `MODULE` has the name, `process: None` and `connect`. Everything
    else is `pub(crate)`.
-4. **Wire it in:** `fdash-undo` in `rust/Cargo.toml` and `server/Cargo.toml`, `&fdash_undo::MODULE` in `MODULES`, and its line in `RUST_MODULES`.
+4. **Wire it in:** `fdash-undo` in `rust/Cargo.toml` and `server/Cargo.toml`, `&fdash_undo::MODULE` in `MODULES`, its line in `RUST_MODULES`, and the
+   crate among our own in `rust/deny.toml` (`licenses.test.ts` asks for it, CI checks the licences).
 5. **`rules/` first,** with its tests: use cases that take the caller and ask `AccessPolicy` before anything else, over ports of
    `fdash-application` or its own. Undo reads through `JobRepository` and the roots and answers a plan; it needs no `io/`.
 6. **What `connect` gets:** when `ModuleParts` lacks a port of the core, add a field there and where the server fills it

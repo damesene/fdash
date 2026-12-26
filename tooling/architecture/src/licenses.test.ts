@@ -83,7 +83,31 @@ function crateViolations(manifest: string, workspace: string): string[] {
   return [...wrong, ...local];
 }
 
+/** Our own crates in `rust/` that are AGPL and that `deny.toml` does not name: the licence check of CI would refuse them. */
+function unnamedCrates(crates: readonly string[], deny: string): string[] {
+  return crates.filter((name) => !deny.includes(`{ crate = "${name}", allow = ["AGPL-3.0-or-later"] }`));
+}
+
+function ownAgplCrates(): string[] {
+  return ["crates", "modules"].flatMap((group) =>
+    readdirSync(join(repo, "rust", group)).flatMap((folder) => {
+      const file = join(repo, "rust", group, folder, "Cargo.toml");
+      const manifest = existsSync(file) ? readFileSync(file, "utf8") : "";
+      const name = /^name = "([^"]+)"$/m.exec(manifest)?.[1];
+      return name === undefined || /^license = "Apache-2\.0"$/m.test(manifest) ? [] : [name];
+    }),
+  );
+}
+
 describe("licences (ADR-0030)", () => {
+  it("the licence check of the crates knows every crate of the core", () => {
+    const deny = readFileSync(join(repo, "rust/deny.toml"), "utf8");
+    const own = ownAgplCrates();
+    expect(own).toContain("fdash-server");
+    expect(unnamedCrates(own, deny)).toEqual([]);
+    expect(unnamedCrates(["fdash-forgotten"], deny)).toEqual(["fdash-forgotten"]);
+  });
+
   it("every package carries the licence the ADR gives it, and Apache packages use no AGPL code", () => {
     expect(licenseViolations(manifests())).toEqual([]);
   });
