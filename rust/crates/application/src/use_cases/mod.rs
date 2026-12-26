@@ -24,6 +24,7 @@ mod create_upload_job;
 mod deps;
 mod download_jobs;
 mod drafts;
+mod file_capability;
 mod file_hint_types;
 mod file_hints;
 mod get_root;
@@ -57,6 +58,7 @@ mod start_draft;
 mod stat_entry;
 mod submit_plan;
 mod template_drafts;
+mod text_scans;
 mod update_settings;
 mod upload_file;
 mod upload_target;
@@ -67,6 +69,7 @@ pub use create_upload_job::{CreateUploadJob, CreateUploadOutcome};
 pub use deps::{UseCaseDeps, UseCaseLimits};
 pub use download_jobs::{CreateDownloadJob, DownloadRequest, OpenDownload};
 pub use drafts::{AddToDraft, CreateDraft, PasteDraft};
+pub use file_capability::{FILE_URL_SECONDS, FileUrlGrant};
 pub use file_hint_types::{
     FileHint, FileHintError, FileHintRequest, ProbedType, RenditionFacts, RenditionHint,
     RenditionLink,
@@ -88,9 +91,7 @@ pub use plugin_forms::{CancelPluginForm, PluginFormView, SubmitPluginForm};
 pub use plugin_packages::{
     CancelPluginChange, ConfirmPluginInstall, PluginChange, RemovePlugin, StagePluginInstall,
 };
-pub use plugin_pages::{
-    CreateFileUrl, FILE_URL_SECONDS, FileUrlGrant, ReadContentByCapability, ReadPluginAsset,
-};
+pub use plugin_pages::{CreateFileUrl, ReadContentByCapability, ReadPluginAsset};
 pub use plugin_repositories::{
     DownloadPlugin, ListPluginRepositories, RefreshPluginRepository, RepositoryListing,
 };
@@ -109,6 +110,9 @@ pub use send_upload_file::SendUploadFile;
 pub use start_draft::StartDraft;
 pub use stat_entry::StatEntry;
 pub use submit_plan::{PlanChoices, SubmitPlan};
+pub use text_scans::{
+    CreateTextUrl, ReadTextLines, ReadTextMatches, TextFinding, TextLineFound, TextQuery,
+};
 pub use update_settings::UpdateSettings;
 pub use upload_file::{UploadConflict, UploadFile, UploadRequest};
 pub use user_data_store::{

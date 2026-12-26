@@ -67,7 +67,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
   }),
   crate("job-runtime", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "json", "os"],
-    thirdParty: ["sha2"],
+    thirdParty: ["memchr", "sha2"],
     // `proptest`: any edit of a file, cut off anywhere. `tokio`: a retry is the server's, and its roots do
     // their file calls on tokio's threads.
     development: ["proptest", "tempfile", "tokio"],

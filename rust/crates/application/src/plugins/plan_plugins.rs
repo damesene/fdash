@@ -2,7 +2,7 @@
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Job, Operation, OutputKind, Plan, ProviderId, UserIdentity,
-    mount_chain,
+    VfsPath, mount_chain,
 };
 
 use super::JobPluginDirectory;
@@ -19,27 +19,51 @@ pub(super) async fn plan_plugins_launch(
     let Some(plan) = &job.plan else {
         return Ok(None);
     };
-    let mut needed = operation_plugins_of(plan);
-    let providers = mount_providers_of(plan);
+    let needed = operation_plugins_of(plan);
+    let sources = plan.operations.iter().flat_map(|operation| {
+        let sources = operation.sources().iter().cloned();
+        sources.chain(operation.targets().into_owned())
+    });
+    launch_of(plugins, needed, &mount_providers_of(sources), owner_of(job)).await
+}
+
+/// The plugins that open the archives `path` lies in, for a process that reads it; `None` for a path in no archive.
+pub(crate) async fn mount_plugins_launch(
+    plugins: &dyn JobPluginDirectory,
+    path: &VfsPath,
+    caller: &UserIdentity,
+) -> Result<Option<PlanPluginsLaunch>, DomainError> {
+    let providers = mount_providers_of([path.clone()]);
+    launch_of(plugins, Vec::new(), &providers, caller.clone()).await
+}
+
+/// The plugins `needed` and those of the providers; `None` without any.
+async fn launch_of(
+    plugins: &dyn JobPluginDirectory,
+    needed: Vec<&str>,
+    providers: &[ProviderId],
+    caller: UserIdentity,
+) -> Result<Option<PlanPluginsLaunch>, DomainError> {
     if needed.is_empty() && providers.is_empty() {
         return Ok(None);
     }
+    let mut needed: Vec<String> = needed.into_iter().map(str::to_owned).collect();
     let declared_providers = plugins.vfs_providers().await?;
     let declared_operations = plugins.operations().await?;
-    for id in &providers {
+    for id in providers {
         let mut declared = declared_providers.iter();
         let found = declared.find(|provider| provider.provider_id == *id);
         let provider = found.ok_or_else(|| no_provider(id))?;
-        add(&mut needed, &provider.plugin_id);
+        add(&mut needed, provider.plugin_id.clone());
     }
-    let launch = needed.into_iter().map(|plugin_id| {
+    let launch = needed.iter().map(|plugin_id| {
         let spec = plugins.host_spec(plugin_id);
         let own_providers = declared_providers
             .iter()
-            .filter(|provider| provider.plugin_id == plugin_id);
+            .filter(|provider| provider.plugin_id == *plugin_id);
         let own_operations = declared_operations
             .iter()
-            .filter(|operation| operation.plugin_id == plugin_id);
+            .filter(|operation| operation.plugin_id == *plugin_id);
         Ok(PlanPlugin {
             plugin: spec.map_err(|error| unavailable(plugin_id, &error))?,
             providers: own_providers
@@ -56,7 +80,6 @@ pub(super) async fn plan_plugins_launch(
         })
     });
     let plugins = launch.collect::<Result<_, DomainError>>()?;
-    let caller = owner_of(job);
     Ok(Some(PlanPluginsLaunch { plugins, caller }))
 }
 
@@ -104,14 +127,12 @@ fn operation_plugins_of(plan: &Plan) -> Vec<&str> {
     plugins
 }
 
-/// Every provider a path of the plan is mounted through, each once.
-fn mount_providers_of(plan: &Plan) -> Vec<ProviderId> {
+/// Every provider one of the paths is mounted through, each once.
+fn mount_providers_of(paths: impl IntoIterator<Item = VfsPath>) -> Vec<ProviderId> {
     let mut providers = Vec::new();
-    for operation in &plan.operations {
-        for path in operation.sources().iter().chain(&*operation.targets()) {
-            for mount in mount_chain(path) {
-                add(&mut providers, mount.provider_id.clone());
-            }
+    for path in paths {
+        for mount in mount_chain(&path) {
+            add(&mut providers, mount.provider_id.clone());
         }
     }
     providers

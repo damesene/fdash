@@ -6,7 +6,7 @@ use std::sync::Arc;
 use fdash_domain::{DomainError, DomainErrorCode, EntryKind};
 
 use super::UseCaseDeps;
-use super::plugin_pages::identity_of;
+use super::file_capability::identity_of;
 use crate::ports::{ByteSource, CachedRendition, CancelSignal, RenditionInfo, byte_source};
 use crate::renditions::{
     RenditionRenderer, RenditionRequest, RenditionSource, read_rendition_token, rendition_key,

@@ -7,12 +7,12 @@ use fdash_json::{Json, JsonObject};
 
 use super::{
     FakeArchiveFactory, FakeClock, FakeJobScheduler, FakePluginAdmin, FakePluginHosts,
-    FakeRepositoryClient, FakeRestartControl, FakeUrlSigner, FakeWorkerPool, FixedAccessPolicy,
-    InMemoryJobRepository, InMemoryPlanStore, InMemoryPluginAssetReader, InMemoryPluginIndexStore,
-    InMemoryPluginKvStore, InMemoryPluginPackageManager, InMemoryPluginSettingsRepository,
-    InMemoryRenditionCache, InMemoryRootRegistry, InMemoryUserDataStore,
-    InMemoryUserSettingsRepository, InMemoryVfs, RecordingEventPublisher, RecordingLogger,
-    SequentialIds, TEST_REPOSITORY_URL, TestTasks, test_path,
+    FakeRepositoryClient, FakeRestartControl, FakeTextScanner, FakeUrlSigner, FakeWorkerPool,
+    FixedAccessPolicy, InMemoryJobRepository, InMemoryPlanStore, InMemoryPluginAssetReader,
+    InMemoryPluginIndexStore, InMemoryPluginKvStore, InMemoryPluginPackageManager,
+    InMemoryPluginSettingsRepository, InMemoryRenditionCache, InMemoryRootRegistry,
+    InMemoryUserDataStore, InMemoryUserSettingsRepository, InMemoryVfs, RecordingEventPublisher,
+    RecordingLogger, SequentialIds, TEST_REPOSITORY_URL, TestTasks, test_path,
 };
 use crate::jobs::{JobCoordinator, JobCoordinatorDeps, JobCoordinatorLimits};
 use crate::mounts::{RootResolver, RootResolverOptions};
@@ -58,6 +58,7 @@ pub struct TestCore {
     pub plugin_assets: Arc<InMemoryPluginAssetReader>,
     pub rendition_cache: Arc<InMemoryRenditionCache>,
     pub screens: PluginScreens,
+    pub text_scanner: Arc<FakeTextScanner>,
 }
 
 /// Two settings: a text and a record.
@@ -139,6 +140,7 @@ impl TestCore {
             plugin_kv: Arc::default(),
             plugin_assets: Arc::default(),
             rendition_cache: Arc::default(),
+            text_scanner: Arc::default(),
             jobs,
             clock,
         }
@@ -190,6 +192,8 @@ impl TestCore {
             plugin_assets: self.plugin_assets.clone(),
             url_signer: Arc::new(FakeUrlSigner::default()),
             rendition_cache: self.rendition_cache.clone(),
+            text_scanner: self.text_scanner.clone(),
+            job_plugins: self.plugins.clone(),
         }
     }
 

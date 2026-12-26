@@ -41,7 +41,7 @@ export async function workerOf(jobId: string): Promise<number> {
   return pid;
 }
 
-/** The processes that have this argument. */
+/** The processes with an argument that begins so. */
 export function processesWith(argument: string): Promise<number[]> {
   return process.platform === "win32" ? findOnWindows(argument) : findOnLinux(argument);
 }
@@ -52,7 +52,7 @@ async function findOnLinux(argument: string): Promise<number[]> {
     if (!/^\d+$/.test(name)) continue;
     // A process may end meanwhile.
     const commandLine = await readFile(`/proc/${name}/cmdline`, "utf8").catch(() => "");
-    if (commandLine.split("\0").includes(argument)) found.push(Number(name));
+    if (commandLine.split("\0").some((each) => each.startsWith(argument))) found.push(Number(name));
   }
   return found;
 }

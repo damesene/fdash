@@ -7,6 +7,7 @@ import { pluginRepositoryRoutes } from "./plugin-repository-routes.ts";
 import { pluginRoutes } from "./plugin-routes.ts";
 import { renditionRoutes } from "./rendition-routes.ts";
 import type { RouteContract } from "./route.ts";
+import { textRoutes } from "./text-routes.ts";
 import { userRoutes } from "./user-routes.ts";
 
 export const HealthResponseSchema = z.object({ status: z.literal("ok"), version: z.string() });
@@ -31,6 +32,7 @@ export const routes = {
   ...pluginRoutes,
   ...pluginRepositoryRoutes,
   ...renditionRoutes,
+  ...textRoutes,
 
   getRestartState: { method: "GET", path: "/system/restart", response: RestartStateSchema, mutating: false },
   requestRestart: {

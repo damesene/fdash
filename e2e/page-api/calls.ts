@@ -19,6 +19,16 @@ async function fileUrl({ api }: Opened): Promise<void> {
   expect(await api.read(url)).toMatchObject({ status: 200, text: "other" });
 }
 
+async function textUrl({ api }: Opened): Promise<void> {
+  const { url } = await api.call("text.url", { path: at("media", "other.api") });
+  const asked = `${url.replace("?", "/lines?")}&encoding=utf-8&line=2`;
+  const line = '{"type":"line","line":1,"byte":0,"lines":1}';
+  expect(await api.read(asked)).toMatchObject({ status: 200, text: `${line}\n{"type":"end","size":5}\n` });
+  const all = `${url.replace("?", "/matches?")}&encoding=utf-8&query=A&limit=0`;
+  expect(await api.read(all)).toMatchObject({ status: 200 });
+  expect(await api.read(url.replace("/fs/text?", "/fs/cap?"))).toMatchObject({ status: 403 });
+}
+
 async function invokeCommand({ app, api }: Opened): Promise<void> {
   await api.focus();
   expect(await api.call("invokeCommand", { commandId: "e2e-api.say" })).toBeNull();
@@ -122,6 +132,7 @@ export const CALLS: Readonly<Record<FrameRpcMethod, PageCase>> = {
   listDirectory: { slot: "viewer", run: listDirectory },
   stat: { slot: "viewer", run: stat },
   "file.url": { slot: "viewer", run: fileUrl },
+  "text.url": { slot: "viewer", run: textUrl },
   invokeCommand: { slot: "viewer", run: invokeCommand },
   openPath: { slot: "tab", run: openPath },
   showMessage: { slot: "viewer", run: showMessage },

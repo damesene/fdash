@@ -16,6 +16,7 @@ fdash-core-api.workspace = true
 fdash-domain.workspace = true
 fdash-json.workspace = true
 fdash-os.workspace = true
+memchr.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]

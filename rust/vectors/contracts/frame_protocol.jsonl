@@ -84,17 +84,17 @@
 ["FrameThemeSchema",{"--fd--6--v1rc9-p\udc80":"a/a"},null,[["--fd--6--v1rc9-p�","Invalid key in record"]]]
 ["FrameThemeSchema","",null,[["","Invalid input: expected record, received string"]]]
 ["FrameThemeSchema",{"--fd-23-":"😀","--fd-an-1-3a0r-78":"","":" ZZa"},null,[["","Invalid key in record"]]]
-["FrameToHostSchema",{"type":"rpc.call","token":"0--a-a/Z0 0a0/Z0/0//0 ","id":633134375424,"method":"task.cancel","params":{}}]
-["FrameToHostSchema",{"type":"rpc.call","token":"-Z- -0Z///0-aa a--a/ Z/0/-a/- 0/Z/Za / ZZ-/a0Za00Z a--Z Z-0 ZZ-//Z a-  aZ /a-/--0Z-Z-Z--Z//Za0ZZZa-- a0a  -/-Z--/0aa/aZ//aaaZZZ/","id":2148489062400,"method":"invokeCommand","params":-1}]
+["FrameToHostSchema",{"type":"rpc.call","token":"0--a-a/Z0 0a0/Z0/0//0 ","id":633134375424,"method":"task.start","params":{}}]
+["FrameToHostSchema",{"type":"rpc.call","token":"-Z- -0Z///0-aa a--a/ Z/0/-a/- 0/Z/Za / ZZ-/a0Za00Z a--Z Z-0 ZZ-//Z a-  aZ /a-/--0Z-Z-Z--Z//Za0ZZZa-- a0a  -/-Z--/0aa/aZ//aaaZZZ/","id":2148489062400,"method":"text.url","params":-1}]
 ["FrameToHostSchema",{"type":"ready","protocolVersion":2}]
 ["FrameToHostSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
 ["FrameToHostSchema",{"type":"focus.leave","token":"0 \n中\udc80é 😀\ud800a\\\n-\udcff\ud800\"\ud800//中é\udcff﻿"}]
 ["FrameToHostSchema",{"type":"rpc.call","id":0,"method":"kv.delete","params":[]},null,[["token","Invalid input: expected string, received undefined"]]]
 ["FrameToHostSchema",{"meta":true,"alt":false,"ctrl":true,"code":"0","token":0,"type":"key"},null,[["token","Invalid input: expected string, received number"],["shift","Invalid input: expected boolean, received undefined"]]]
 ["FrameToHostSchema",{"type":"ready"},null,[["protocolVersion","Invalid input: expected 2"]]]
-["FrameToHostSchema",{"params":"😀","method":"rendition.url","id":1,"token":"/éé中 😀-/\udcffé😀é\ud800﻿0 /0a0中a\udcff \u0000éé\"/é \u0000é-Z﻿é\"\\-\u0000 😀😀0ZéZZ﻿\\/ \udcff0-中\n/ \"a\udcff -\u0000\\0 \u0000aa\\é\udc80\n\n中Z\u0000\u0000﻿Z中0\n é 0é-\n\u0000-\udc80 ﻿0\u0000😀é0\ud8000中é\u0000\"中😀//\u0000  𐂀中\néZ","type":"rpc.call"},null,[["token","Too big: expected string to have <=128 characters"]]]
+["FrameToHostSchema",{"params":"😀","method":"viewer.showing","id":1,"token":"/éé中 😀-/\udcffé😀é\ud800﻿0 /0a0中a\udcff \u0000éé\"/é \u0000é-Z﻿é\"\\-\u0000 😀😀0ZéZZ﻿\\/ \udcff0-中\n/ \"a\udcff -\u0000\\0 \u0000aa\\é\udc80\n\n中Z\u0000\u0000﻿Z中0\n é 0é-\n\u0000-\udc80 ﻿0\u0000😀é0\ud8000中é\u0000\"中😀//\u0000  𐂀中\néZ","type":"rpc.call"},null,[["token","Too big: expected string to have <=128 characters"]]]
 ["FrameToHostSchema",{"type":"rpc.call","token":"Z\n-😀ééZ é中Z\n Z00\u0000Z 0 ﻿ a中\"\udc80","id":1340160077824,"method":"settings.get","params":-1}]
-["FrameToHostSchema",{"type":"rpc.call","token":"Z中\u0000a\"00\n-中a\n中😀\udc80a ﻿-é﻿0/","id":123290705,"method":"stat","params":false}]
+["FrameToHostSchema",{"type":"rpc.call","token":"Z中\u0000a\"00\n-中a\n中😀\udc80a ﻿-é﻿0/","id":123290705,"method":"file.url","params":false}]
 ["FrameToHostSchema",[],null,[["","Invalid input: expected object, received array"]]]
 ["FrameToHostSchema",{"type":"focus.leave","token":9007199254740992},null,[["token","Invalid input: expected string, received number"]]]
 ["FrameToHostSchema",{"meta":true,"shift":1.5,"alt":true,"ctrl":true,"code":"a-/ a ","token":"aaZ00 /Z Z -a/ 0ZZ-a-/","type":"key"},null,[["shift","Invalid input: expected boolean, received number"]]]

@@ -3,12 +3,14 @@ import { ApiErrorSchema, ERROR_CODES, VfsPathSchema } from "./common.ts";
 import { EntrySchema } from "./entries.ts";
 import { routes } from "./http/routes.ts";
 import {
-  announcedWorkerProtocolVersion,
-  incompatibleWorkerProtocolDetails,
   SupervisorToWorkerSchema,
   WORKER_PROTOCOL_VERSION,
   WorkerToSupervisorSchema,
 } from "./ipc/worker-protocol.ts";
+import {
+  announcedWorkerProtocolVersion,
+  incompatibleWorkerProtocolDetails,
+} from "./ipc/worker-protocol-version.ts";
 import { JobLabelSchema } from "./job-label.ts";
 import { JobSchema } from "./jobs.ts";
 import { USER_SETTINGS_DEFAULTS } from "./modules/index.ts";

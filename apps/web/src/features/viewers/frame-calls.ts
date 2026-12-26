@@ -79,6 +79,7 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
       ),
     stat: async (path) => answer(await client.stat({ query: { path: formatPathText(path) } })),
     fileUrl: async (path) => answer(await client.pluginFileUrl(pluginId, formatPathText(path))),
+    textUrl: async (path) => answer(await client.pluginTextUrl(pluginId, formatPathText(path))),
     invokeCommand: async (commandId) =>
       atOnce(({ runOnFile }) => runOnFile(pluginId, commandId, deps.file())),
     openPath: async (path) => atOnce(({ openFolder }) => openFolder(path)),

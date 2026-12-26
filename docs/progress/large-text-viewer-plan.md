@@ -1,6 +1,7 @@
 # Text viewer for large files: plan
 
-Plan, 2026-12-25, for work after release 0.10.0 (owner), with the owner's answers of the same day. Nothing of it is built. "Measured" means a throwaway page in
+Plan, 2026-12-25, for work after release 0.10.0 (owner), with the owner's answers of the same day. Being built since 2026-12-26 on
+`feat/large-text-viewer`; section 9 says what is done. "Measured" means a throwaway page in
 headless Chromium 161 on the Windows workstation, sandboxed and with the CSP of plugin pages, or a program run there,
 all while other work ran on the machine. "Estimate", "computed" and **(unverified)** mean what they say.
 
@@ -50,24 +51,23 @@ block starts behind a line break.
 - _A jump to byte b_ reads the 256 KiB around it, looks back up to 64 KiB for a line break and starts there. In UTF-8 a
   character boundary is found by skipping at most three bytes `10xxxxxx`; in UTF-16 at an even byte that is not the
   second half of a pair; in Windows-1252 every byte is one.
-- _A long line_ is cut into pieces of 16 KiB, at a character boundary, whatever the options are, so switching them cuts nothing anew. It shows a break
+- _A long line_ is cut into pieces of 2 KiB (16 KiB at first, see section 12), at a character boundary, whatever the options are, so switching them cuts nothing anew. It shows a break
   there that is not in the file; the piece that goes on has a mark instead of a number. Copying does not add the break.
 - _Unknown heights_ do not matter: nothing is computed from them. Only what is in the window has a height, and the
   browser knows it.
 
-**Moving.** With less than 8,000 px of text left on one side a block is added there, and those further than that from the view are dropped on the other. The window has at most
-4 MiB; only very long lines without wrap come near it, and one screen on each side goes before the 8,000 px. The
+**Moving.** With less than 8,000 px of text left on one side a block is added there, and those further than that from the view are dropped on the other. From 1 MiB on
+one screen on each side is enough; only very long lines without wrap come near it. Selected text may stay up to 4 MiB. The
 place stays because the block in view is measured before and after and `scrollTop` corrected, with `overflow-anchor: none`: one
 way for all browsers. While a finger or its momentum scrolls, blocks above are only touched when less than a screen is left, since setting `scrollTop` may end the momentum on iOS **(unverified)**.
 
-**Memory budget.** For a usual log about 450 KiB of text in the document, never more than 4 MiB, and 16 MiB of file parts (the least recently used go first).
-An estimate for the whole page is less than 40 MiB more than an empty one, whatever
-the size of the file. The numbers are options of the classes, so tests use small ones.
+**Memory budget.** For a usual log 130 to 450 KiB of text in the document (it depends on the width of the view), never more than 4 MiB, and 16 MiB of file parts (the least recently used go first).
+What the whole page takes is in section 12. The numbers are options of the classes, so tests use small ones.
 
 **Reading.** Ranges of 256 KiB through the SDK's `fileAccess`. A new jump aborts the reads of the last one.
 
-**Small files** keep one document, the native bar, native selection and "select all". They are read to the end at once after
-the first part, so the native bar is right soon. 20,000 lines cost about 280 ms of layout; a file with more goes to the window, whatever its size.
+**Small files** keep one document, the native bar, native selection and "select all". They are read whole before the first paint, with their
+parts asked for side by side, as all of the file decides the encoding. 20,000 lines cost about 280 ms of layout; a file with more goes to the window, whatever its size.
 
 ## 3. The scrollbar
 
@@ -100,11 +100,11 @@ core, and its manifest asks for the version of the API that has the call, so the
 - **First match.** Enter asks for one match from the place shown to the end, then from the beginning, and goes there. Next and
   previous do the same from the current match.
 - **Count.** Then the page asks for the counts of the whole file. "3,214 of 10,482" is the sum of the parts before and the
-  place in its part. In a part with more than 10,000 matches only the total shows.
-- **Highlighting** in the loaded text: the page asks for the places in the MiB on screen, once for each MiB, and draws them with the CSS Custom
-  Highlight API, which leaves the text nodes alone. The current match is selected as well, so it shows in a browser without it.
+  place in its part. When more than 10,000 matches lie before it in its part, only the total shows.
+- **Highlighting** in the loaded text: the page asks for the places in the four views around what is seen, again when they are left, and draws them with the CSS Custom
+  Highlight API, which leaves the text nodes alone. The current match is selected when the search is closed; while it is open the field has the focus.
 - **Case** is ignored by default, with a "Match case" button. Regular expressions are not in the first version, but the core's search
-  can take them later without the risk they have in a page.
+  could take them without the risk they have in a page, for about 1 MB more of the core.
 - **Progress and Stop.** "Searching, 34 %". A new query, Escape, Stop or closing the page ends the request, and with it the process.
 - **Typing** searches after a pause of 200 ms in small files; in large ones Enter starts.
 - **Keys.** Ctrl+F (Cmd+F on a Mac) opens the bar in the page's header, Enter and Shift+Enter are next and previous, Alt+C
@@ -126,7 +126,7 @@ core, and its manifest asks for the version of the API that has the call, so the
   a change of the same size within one second is not seen. Nothing is asked while nothing is read.
 - **Selection.** Blocks between its two ends stay in the document while the window has at most 4 MiB. Beyond that it is dropped with a note
   that names Download. Copy takes the text from the blocks, so neither line numbers nor breaks of long lines are in it.
-- **Select all** in a large file selects what is loaded (owner), about 450 KiB, and a bar below the text says so for as long as
+- **Select all** in a large file selects what is loaded (owner), 130 to 450 KiB, and a bar below the text says so for as long as
   that is selected: "Only the loaded part is selected: 448 KiB of 500 MB. Download the file to get all of it."
   - _When it shows:_ when the selection covers all loaded text while the window is not the whole file. So it also comes
     after "Select all" of the browser's menu or of a phone, not only after Ctrl+A.
@@ -163,14 +163,14 @@ core, and its manifest asks for the version of the API that has the call, so the
 
 **Word wrap** is on by default, as today. Off, a line is one row and the text scrolls sideways.
 
-- Blocks and pieces stay the same; the lines only get another style. A line over 16 KiB is several rows of that length.
+- Blocks and pieces stay the same; the lines only get another style. A line over 2 KiB is several rows of that length.
 - _Sideways_ the browser scrolls natively; the lower bar maps pixels, as only loaded text has a width. That width is the widest line met so far
   and never shrinks while the file is open, or the text would jump when a wide line is let go.
 - _The place_ at the top is a byte, so switching keeps the line at the top, in small files too. Switched back without scrolling it is the same row
   as before. A match or a line gone to is scrolled into view sideways as well.
 - _The vertical bar_ needs no change: it knows bytes, not rows.
 
-**Where they are switched:** two buttons in the viewer's header, "Wrap" and "Line numbers", with `aria-pressed`, a tooltip with the key, and
+**Where they are switched:** two buttons in the viewer's header, "Wrap" and "Numbers", with `aria-pressed`, a tooltip with the key, and
 finger-sized on a phone; Alt+Z and Alt+N. In two panels Tab leaves a viewer, so keys of their own are needed (docs/plugins.md). No menu: the
 SDK has none, and two buttons say their state at a glance.
 
@@ -196,16 +196,18 @@ A button "Follow" in the header; on, the view stays at the end as the file grows
 - **Scrolling up** pauses: nothing is asked and the text stands still. Reaching the end again, by End or scrolling, goes on.
 - **A hidden page** stops asking: `visibilitychange` tells it for the browser's tab or window, and the new field `shown` (ADR-0052) for a tab of fdash.
 - **Screen readers:** new lines are not announced, or a busy log would never let them speak.
-- **Not verified:** how soon Windows reports the new size of a file another program holds open.
+- **On Windows** lines of a program that keeps the file open were seen within 1.3 s (section 12).
 
 ## 9. Steps
 
-Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. They are guesses. The ADRs need the owner's yes before steps 1 and 4.
+Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. They are guesses.
+
+Done: steps 1 to 9, and of step 10 what can be measured in Chromium (section 12). Left by hand: Firefox, Safari on iOS, NVDA, TalkBack. Step 4 came with the new settings (ADR-0052, ADR-0053): "Word wrap" is one setting with the switch "Everywhere | Phone".
 
 | Step | Track    | What                                                                                                                                                       | Needs    | Size |
 | ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- |
 | 1    | Core     | Worker kind `textScan`, port `TextScanner`, its limits and end, the line index, `GET /fs/text/lines`, `text.url`, `page.text().lines()`                    | ADR-0051 | L    |
-| 2    | Core     | `GET /fs/text/matches`, `matches()`, files in archives, dependency `regex` in a commit of its own                                                          | 1        | M    |
+| 2    | Core     | `GET /fs/text/matches`, `matches()`, files in archives                                                                                                     | 1        | M    |
 | 3    | Page     | File parts (ranges, budget, abort, changed file), encoding of a part, cutting into blocks. Pure classes; large files are still read as today               |          | M    |
 | 4    | Settings | `settings.set`, the event, `shown`, `page.saveSettings()`                                                                                                  | ADR-0052 | M    |
 | 5    | Page     | The window for large files, its bar, Home and End, the place in bytes, selection and "select all". The first paint is the saved place, never the beginning | 3        | M    |
@@ -251,3 +253,37 @@ Sizes with tests: S under 300 changed lines, M 300 to 1,000, L 1,000 to 2,000. T
 plugin task, and speeds up "Go to line". Line numbers count lines of the file, not rows. Word wrap can be switched. Both options are switched in the viewer itself.
 ADR-0051 and ADR-0052 are accepted, a search is not in the list of jobs, and word wrap may differ on a phone (now by ADR-0053). How
 settings differ between devices in general is to be thought over (OQ-19).
+
+## 12. Measured as built, 2026-12-26
+
+The release build of the core on the Windows workstation, with files on its SSD that the system had read before (its file cache), headless Chromium 161 at 1400 x 900 with the viewer in one of two panels, while other work ran
+on the machine. Files: a log of 501 MiB with 3,540,000 lines, one JSON line of 17 MiB, and 15 MiB of UTF-16 LE with CRLF. "Blank" is a frame in which one of three points of the text area had no line, looked up in every
+`requestAnimationFrame`.
+
+| What                                                                    | Result                                                                                                                     |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| F3 until text is there, median of 5                                     | log 76 ms, one line 72 ms, UTF-16 85 ms                                                                                    |
+| Thumb dragged over the whole bar in 120 moves, about 2 s                | 0 blank frames, 121 different texts; median frame 17 ms, slowest 34 ms; with line numbers 95 % within 37 ms, slowest 49 ms |
+| 100 wheel steps of 1,200 px in the log; 40 of 2,500 px in the other two | 0 blank frames; slowest 18 ms, 19 ms and 31 ms                                                                             |
+| End, until the number of the last line is there (first count)           | 298 ms                                                                                                                     |
+| Go to line 1,000,000, 2,000,000 or 3,333,333 after that                 | 54 to 58 ms                                                                                                                |
+| Enter until the count is said, median of 5, from the start of the file: |                                                                                                                            |
+| the log, 3,034,286 matches; 58,227,967; one, near the end; none         | 240 ms; 803 ms; 322 ms; 151 ms                                                                                             |
+| 501 MiB of Czech, 4,500,000 matches typed in capitals; none             | 491 ms; 301 ms                                                                                                             |
+| 501 MiB of Greek, 3,760,000 matches typed in capitals; none             | 518 ms; 513 ms                                                                                                             |
+| the last match in the one line, and in UTF-16                           | 60 ms, 131 ms                                                                                                              |
+| Next, with 3,034,286 matches                                            | 16 to 19 ms                                                                                                                |
+| Follow, a program that keeps the file open and writes 8 lines           | Each seen after 26 ms to 1.3 s                                                                                             |
+| Private memory of the viewer's process, opened                          | 81 MB                                                                                                                      |
+| The same after 10, 20 and 30 drags over the whole bar                   | 409, 446 and 452 MB; after a garbage collection 103, 108 and 99 MB, of which 16 MB are the parts of the file it keeps      |
+
+- **Very long lines without word wrap** (measured after the review): a line of 29 MiB with Japanese and emoji, the thumb dragged over 60 % of the bar in 20 moves. With pieces of 16 KiB and 4 MiB
+  read ahead the page was busy for 30 s, once 1.4 s without a break; with 2 KiB, 1 MiB and a pause after each block 4.9 s, at most 132 ms. The same line in ASCII: 860 ms of long tasks before, none now.
+  The rest is shaping, and drawing: the browser draws whole rows for each tile. Pieces of 1 KiB would take a third less and break many more lines.
+- **The search** was timed again after `memchr` took the place of `regex`, by a `MutationObserver` in the page. The first numbers here (0.8 s for 3 million matches) came from
+  Playwright, which looks only every 500 ms in the end. Timed the same way `regex` took 554, 966, 589 and 125 ms in the log, 781 and 319 ms in Czech, 617 and 161 ms in Greek.
+- **The size of `fdash-server.exe`:** 31,637,504 bytes before this work (c9314ad2), 33,052,160 with `regex`, 32,557,056 with `regex` without any of its fast ways, 31,972,864 with `memchr`.
+- **Memory** has a limit, but Chromium takes its time with garbage: what each stop of a drag built stays until it collects. Script heap (3 MB) and buffers (16 MB) stay the same.
+  It was measured in a browser started without Playwright, driven through its debugging port, with a collection forced by `HeapProfiler.collectGarbage`. Under Playwright the numbers were up to
+  300 MB higher, as its network domain keeps the answers.
+- **Not measured:** a disk without the file in the cache, a slow network, a real phone (a Pixel 7 was emulated), other browsers, screen readers.

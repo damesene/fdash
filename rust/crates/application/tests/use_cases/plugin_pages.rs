@@ -13,7 +13,7 @@ use fdash_domain::{DomainError, DomainErrorCode};
 
 use super::plugin_core::{PluginCore, builtin, bytes_of, code};
 
-fn viewer(id: &str, fs: PluginFileAccess) -> PluginManifestInfo {
+pub(crate) fn viewer(id: &str, fs: PluginFileAccess) -> PluginManifestInfo {
     let mut manifest = test_manifest(id);
     manifest.permissions.fs = fs;
     manifest.contributes.viewers = vec![ManifestViewer {

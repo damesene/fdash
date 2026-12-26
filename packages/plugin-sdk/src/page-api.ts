@@ -7,6 +7,7 @@ import type {
   JsonValue,
   ViewState,
 } from "@fdash-app/contracts";
+import type { PageText } from "./text-scans.ts";
 
 export type Init = Extract<HostToFrame, { type: "init" }>;
 /** The file a viewer shows: its path, display name and, when known, size and MIME type. */
@@ -25,11 +26,14 @@ export type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M][
 /** A refused call: fdash's error code and message. */
 export class FrameCallError extends Error {
   readonly code: ErrorBody["code"];
+  /** What fdash says about the refusal beyond the code, as names and values. */
+  readonly details: ErrorBody["details"];
 
   constructor(error: ErrorBody) {
     super(error.message);
     this.name = "FrameCallError";
     this.code = error.code;
+    this.details = error.details;
   }
 }
 
@@ -104,6 +108,13 @@ export interface FramePage {
    * call (after the URL expired or a read failed) asks fdash for a new one.
    */
   fileUrl(path: FrameFile["path"]): Promise<Result<"file.url">>;
+  /**
+   * Line numbers of a text file of any size (plugin API 0.6.1, capability `frame.text`, listed in the manifest's
+   * `capabilities.uses`): fdash reads the file, the page holds only what it shows. Needs `permissions.fs: "read"`.
+   * Keep the answer while the page shows the file. Its calls reject with {@link FrameCallError}: `UNSUPPORTED` on an
+   * fdash that does not offer it.
+   */
+  text(path: FrameFile["path"]): PageText;
   /**
    * Tells fdash the viewer shows another file of its folder now (plugin API 0.4, OQ-12): fdash names the
    * viewer after it and puts the panel's cursor on it. Resolves to `false` without asking when

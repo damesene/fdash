@@ -11,7 +11,7 @@ use crate::mapping::{OsPaths, to_api_error};
 
 /// Turns domain errors into the error bodies of the contracts, the same for every transport: OS paths
 /// redacted, refused requests logged.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct ApiErrors {
     pub(crate) logger: Arc<dyn Logger>,
     pub(crate) os_paths: OsPaths,

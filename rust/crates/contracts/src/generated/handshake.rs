@@ -34,6 +34,7 @@ pub const PLUGIN_CAPABILITIES: &[&str] = &[
     "screens",
     "frame.settings.set",
     "plan.edit",
+    "frame.text",
 ];
 
 pub const WITHDRAWN_PLUGIN_CAPABILITIES: &[(&str, &str)] = &[
@@ -73,6 +74,7 @@ PluginCapability = PLUGIN_CAPABILITY_SCHEMA {
     Screens = "screens",
     FrameSettingsSet = "frame.settings.set",
     PlanEdit = "plan.edit",
+    FrameText = "frame.text",
 });
 
-pub static PLUGIN_CAPABILITY_SCHEMA: Schema = Schema::Values(&[Literal::Text("commands"), Literal::Text("columns"), Literal::Text("tasks"), Literal::Text("kv.global"), Literal::Text("kv.user"), Literal::Text("vfs.provider"), Literal::Text("operation.streams"), Literal::Text("frame.v1"), Literal::Text("log"), Literal::Text("settings.read"), Literal::Text("files.read"), Literal::Text("job.progress"), Literal::Text("job.ask"), Literal::Text("jobs.drafts"), Literal::Text("operation.download"), Literal::Text("http.fetch"), Literal::Text("frame.viewer.showing"), Literal::Text("forms"), Literal::Text("frame.v2"), Literal::Text("renditions"), Literal::Text("frame.renditions"), Literal::Text("frame.settings"), Literal::Text("frame.state"), Literal::Text("frame.tab"), Literal::Text("frame.drop"), Literal::Text("frame.tasks"), Literal::Text("frame.kv"), Literal::Text("screens"), Literal::Text("frame.settings.set"), Literal::Text("plan.edit")]);
+pub static PLUGIN_CAPABILITY_SCHEMA: Schema = Schema::Values(&[Literal::Text("commands"), Literal::Text("columns"), Literal::Text("tasks"), Literal::Text("kv.global"), Literal::Text("kv.user"), Literal::Text("vfs.provider"), Literal::Text("operation.streams"), Literal::Text("frame.v1"), Literal::Text("log"), Literal::Text("settings.read"), Literal::Text("files.read"), Literal::Text("job.progress"), Literal::Text("job.ask"), Literal::Text("jobs.drafts"), Literal::Text("operation.download"), Literal::Text("http.fetch"), Literal::Text("frame.viewer.showing"), Literal::Text("forms"), Literal::Text("frame.v2"), Literal::Text("renditions"), Literal::Text("frame.renditions"), Literal::Text("frame.settings"), Literal::Text("frame.state"), Literal::Text("frame.tab"), Literal::Text("frame.drop"), Literal::Text("frame.tasks"), Literal::Text("frame.kv"), Literal::Text("screens"), Literal::Text("frame.settings.set"), Literal::Text("plan.edit"), Literal::Text("frame.text")]);

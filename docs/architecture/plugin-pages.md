@@ -140,8 +140,8 @@ Web side:
   (`CHECKED_JSON_MAX_DEPTH`) and at the size, so nothing a page sends can make it fail. A stored tab whose state
   is refused keeps the tab. `ViewerData.state` holds it, `saveViewState` sets it, and a change of the file or of
   the viewer drops it (`viewer-tabs.ts`). A frame made for the tab hands it over as `init.state`; a page that
-  lives on is told nothing. The built-in viewers save: text the number of characters above the first line
-  (`text-place.ts`, which reads on up to that place, at most 16 MiB), pdf the page and the zoom, image a chosen
+  lives on is told nothing. The built-in viewers save: text the byte at the top of the view
+  ([text-viewer.md](text-viewer.md)), pdf the page and the zoom, image a chosen
   scale of the image's own size.
 - **Tasks of a page** (ADR-0045, capability `frame.tasks`): the frame call `task.start` reaches the shell
   (`usePageTasks`), which posts `startPluginTask` and remembers the tab that asked. The core's use case
@@ -180,8 +180,7 @@ Web side:
   without a call on an older fdash), `FrameHost` takes it only from a viewer and only for a file of
   the folder the viewer was opened in, and web-core `followShownFile` changes the file of the viewer's tab (its
   name and the frame's follow, the page stays loaded) and puts the cursor of the tab it came from on it when that tab lists it, so closing the viewer leaves the cursor there.
-- `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
-  decisions-log for its reading and decoding rules.
+- `plugins/text-viewer` is a page only (no server entry) that shows a text file of any size: [text-viewer.md](text-viewer.md).
 - `plugins/image-viewer` is a page too: each image is a `Picture` (`src/picture.ts`) drawn in one
   layout box: the ThumbHash placeholder (`src/placeholder.ts`), a rendition sized to the stage,
   the original from a capability URL when zoom needs it or at once when it is not larger

@@ -741,6 +741,7 @@ dependencies = [
  "fdash-domain",
  "fdash-json",
  "fdash-os",
+ "memchr",
  "proptest",
  "sha2 0.11.3",
  "tempfile",

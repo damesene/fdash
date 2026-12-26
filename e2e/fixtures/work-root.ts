@@ -165,6 +165,33 @@ export function writeScreensFile(): void {
   writeFileSync(join(WORK_ROOT, "screens", "sample.screens"), "");
 }
 
+/** How many lines `writeHugeText` writes, and how many bytes each has. */
+export const HUGE_LINES = 150_000;
+export const HUGE_LINE_BYTES = 27;
+
+/** A line of `huge.txt`: it says its own number. */
+export const hugeLine = (line: number) => `Line ${String(line).padStart(6, "0")} of a huge file`;
+
+/** Writes a file of `work/texts` anew, or adds to its end as a program does that writes a log. */
+export function writeText(name: string, content: string, how: "anew" | "append" = "anew"): void {
+  writeFileSync(join(WORK_ROOT, "texts", name), content, { flag: how === "append" ? "a" : "w" });
+}
+
+/** `work/texts/wide.txt`: numbered lines as in `huge.txt`, each followed by 60 words (9 MB). */
+export function writeWideText(): void {
+  writeViewerFiles();
+  const words = " and words that need more than one row".repeat(8);
+  const lines = Array.from({ length: 30_000 }, (_, index) => `${hugeLine(index + 1)}${words}\n`);
+  writeFileSync(join(WORK_ROOT, "texts", "wide.txt"), lines.join(""));
+}
+
+/** `work/texts/huge.txt`, too large for the text viewer to load all of it (4 MB of numbered lines). */
+export function writeHugeText(): void {
+  writeViewerFiles();
+  const lines = Array.from({ length: HUGE_LINES }, (_, index) => `${hugeLine(index + 1)}\n`);
+  writeFileSync(join(WORK_ROOT, "texts", "huge.txt"), lines.join(""));
+}
+
 /**
  * Files for the viewers in `work/texts`: plain UTF-8, a large file read in parts (580 kB of numbered
  * lines), text that is not UTF-8, a binary file and a log two viewers open.

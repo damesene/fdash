@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use fdash_application::ports::{PluginHostSpec, WorkerStartRequest};
+use fdash_application::ports::{PlanPluginsLaunch, PluginHostSpec, WorkerStartRequest};
 use fdash_contracts::CompiledPlugin;
 use fdash_domain::DomainError;
 use futures_util::future::try_join_all;
@@ -23,16 +23,29 @@ pub(super) struct Uncompiled {
 impl Uncompiled {
     /// `None` when the job has none.
     pub(super) fn of(request: &WorkerStartRequest, wasm: Option<&WasmPlugins>) -> Option<Self> {
-        let wasm = wasm?;
         let task = request.plugin_task.iter().map(|task| &task.plugin);
         let download = request.download.iter().map(|download| &download.plugins);
         let launches = request.plan_plugins.iter().chain(download);
         let of_plans = launches.flat_map(|launch| launch.plugins.iter().map(|it| &it.plugin));
-        let plugins = task
-            .chain(of_plans)
-            .filter(|plugin| WasmPlugins::run(plugin));
+        Self::among(task.chain(of_plans), wasm)
+    }
+
+    /// Those that open the archives a scan reads from.
+    pub(super) fn of_mounts(
+        launch: Option<&PlanPluginsLaunch>,
+        wasm: Option<&WasmPlugins>,
+    ) -> Option<Self> {
+        let plugins = launch.into_iter().flat_map(|launch| &launch.plugins);
+        Self::among(plugins.map(|it| &it.plugin), wasm)
+    }
+
+    fn among<'plugin>(
+        plugins: impl Iterator<Item = &'plugin PluginHostSpec>,
+        wasm: Option<&WasmPlugins>,
+    ) -> Option<Self> {
+        let wasm = wasm?.clone();
+        let plugins = plugins.filter(|plugin| WasmPlugins::run(plugin));
         let plugins: Vec<_> = plugins.cloned().collect();
-        let wasm = wasm.clone();
         (!plugins.is_empty()).then_some(Self { plugins, wasm })
     }
 

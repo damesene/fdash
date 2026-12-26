@@ -117,6 +117,15 @@ export const FRAME_RPC = {
     result: z.strictObject({ url: z.string().min(1), expiresInSeconds: z.int().positive().max(3600) }),
   },
   /**
+   * A capability URL for asking about the text of one file without reading it (plugin API 0.6.1, capability
+   * `frame.text`, ADR-0051): the SDK's `page.text` makes the addresses of the questions from it. Valid like
+   * that of `file.url`, with the same rules.
+   */
+  "text.url": {
+    params: z.strictObject({ path: VfsPathSchema }),
+    result: z.strictObject({ url: z.string().min(1), expiresInSeconds: z.int().positive().max(3600) }),
+  },
+  /**
    * Runs one of the page's own plugin commands, like a menu does, on the file the page shows.
    * Fire and forget: `null` says fdash took the call, not that the command succeeded; its outcome
    * (a message, a plan to confirm, a job) shows in fdash as from a menu (M5-8).
@@ -221,6 +230,7 @@ export const FRAME_CALL_CAPABILITIES = {
   "rendition.url": "frame.renditions",
   "settings.get": "frame.settings",
   "settings.set": "frame.settings.set",
+  "text.url": "frame.text",
   "state.save": "frame.state",
   "task.start": "frame.tasks",
   "task.cancel": "frame.tasks",

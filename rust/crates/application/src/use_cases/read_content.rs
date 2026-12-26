@@ -1,12 +1,14 @@
 //! Reads a file or a part of it.
 
 use std::fmt;
+use std::sync::Arc;
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Entry, EntryKind, EntryName, UserIdentity, VfsPath,
 };
 
-use crate::ports::{AccessAction, ByteSource, ReadOptions};
+use super::UseCaseDeps;
+use crate::ports::{AccessAction, ByteSource, ReadOptions, VfsProvider};
 
 /// Inclusive start, exclusive end; both inside the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,26 +56,12 @@ impl ReadContent {
         path: &VfsPath,
         range: ChooseRange<'_>,
     ) -> Result<FileContent, DomainError> {
-        let provider = self.deps.readable_provider(identity, path).await?;
-        let mut entry = provider.stat(path).await?;
-        if entry.kind == EntryKind::Symlink {
-            let target = entry.symlink.and_then(|link| link.target).ok_or_else(|| {
-                let message = "The link points outside its root";
-                refused(DomainErrorCode::OutsideRoot, message, path)
-            })?;
-            // The target is read too, so the user must be allowed to read it (M1-11).
-            let action = AccessAction::Read;
-            self.deps.check_path(identity, action, &target).await?;
-            entry = provider.stat(&target).await?;
-        }
-        let (EntryKind::File, Some(size), Some(name)) = (entry.kind, entry.size, path.name())
-        else {
-            return Err(refused(
-                DomainErrorCode::ValidationError,
-                "Not a file",
-                path,
-            ));
-        };
+        let ReadableFile {
+            provider,
+            entry,
+            size,
+        } = self.deps.readable_file(identity, path).await?;
+        let name = path.name().ok_or_else(|| not_a_file(path))?;
         let wanted = range(size)?;
         // Always bounded by the size announced to the client: a file growing during the download must
         // not send more bytes than Content-Length says (M1-01).
@@ -91,6 +79,48 @@ impl ReadContent {
             range: wanted,
         })
     }
+}
+
+/// A file somebody may read.
+pub(super) struct ReadableFile {
+    pub(super) provider: Arc<dyn VfsProvider>,
+    /// The file itself; for a symlink, the file it points to.
+    pub(super) entry: Entry,
+    pub(super) size: u64,
+}
+
+impl UseCaseDeps {
+    /// The file at `path`, a link followed to a target inside its root.
+    pub(super) async fn readable_file(
+        &self,
+        identity: &UserIdentity,
+        path: &VfsPath,
+    ) -> Result<ReadableFile, DomainError> {
+        let provider = self.readable_provider(identity, path).await?;
+        let mut entry = provider.stat(path).await?;
+        if entry.kind == EntryKind::Symlink {
+            let target = entry.symlink.and_then(|link| link.target).ok_or_else(|| {
+                let message = "The link points outside its root";
+                refused(DomainErrorCode::OutsideRoot, message, path)
+            })?;
+            // The target is read too, so the user must be allowed to read it (M1-11).
+            self.check_path(identity, AccessAction::Read, &target)
+                .await?;
+            entry = provider.stat(&target).await?;
+        }
+        match (entry.kind, entry.size) {
+            (EntryKind::File, Some(size)) => Ok(ReadableFile {
+                provider,
+                entry,
+                size,
+            }),
+            _ => Err(not_a_file(path)),
+        }
+    }
+}
+
+fn not_a_file(path: &VfsPath) -> DomainError {
+    refused(DomainErrorCode::ValidationError, "Not a file", path)
 }
 
 fn refused(code: DomainErrorCode, message: &str, path: &VfsPath) -> DomainError {

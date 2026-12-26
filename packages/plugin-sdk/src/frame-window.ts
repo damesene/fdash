@@ -22,6 +22,19 @@ export interface FrameMessageEvent {
   readonly source: unknown;
 }
 
+/** An answer read as it comes; a DOM `Response` has these fields. */
+interface FrameAnswer {
+  readonly status: number;
+  readonly ok: boolean;
+  readonly body: {
+    getReader(): {
+      read(): Promise<{ readonly done: boolean; readonly value?: unknown }>;
+      cancel(): Promise<void>;
+    };
+  } | null;
+  json(): Promise<unknown>;
+}
+
 /**
  * What the SDK needs of the page's window (pass `window`): its parent to post to, its events and
  * its root element for the theme. Typed structurally, so the SDK needs no DOM types.
@@ -41,4 +54,7 @@ export interface FrameWindow {
    */
   readonly setTimeout?: (handler: () => void, ms: number) => unknown;
   readonly clearTimeout?: (timer: never) => void;
+  /** For `page.text` (a browser window has both). */
+  readonly fetch?: (url: string, init: { readonly signal?: never }) => Promise<FrameAnswer>;
+  readonly TextDecoder?: new () => { decode(bytes?: never, options?: { readonly stream?: boolean }): string };
 }
