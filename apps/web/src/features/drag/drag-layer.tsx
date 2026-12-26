@@ -52,7 +52,7 @@ export interface DragLayerProps {
   readonly isWritable: (path: VfsPathDto) => boolean;
   /** Hit tests and keys; without it (component tests) no drop target is found. */
   readonly environment?: DragEnvironment;
-  /** What a finger's drop does: the device setting "Drop on touch" and the last choice. */
+  /** What a finger's drop does: the setting "Drop on touch" and the last choice. */
   readonly touchDrop: TouchDropPreference;
   /**
    * A finger's drop waiting in the drop menu, kept by the shell: the menu stays when the layout

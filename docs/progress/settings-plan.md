@@ -1,6 +1,8 @@
 # Settings: plan of the redesign
 
-Design of 2026-12-26 for the owner's request of 2026-12-25. Decisions about values and devices are in ADR-0053, writing from a page in ADR-0052. Nothing is built.
+Design of 2026-12-26 for the owner's request of 2026-12-25. Decisions about values and devices are in ADR-0053, writing from a page in ADR-0052.
+
+**Built** (2026-12-26, steps 1 to 10); how it is now is in `docs/architecture/settings.md`. Section 1 describes fdash 0.10.0.
 
 ## 1. Today
 
@@ -73,7 +75,7 @@ About fdash
 - contracts: `defineSettings` for the app and for each module; one check for app and plugin values. web-core `settings/`: categories, sections and rows as data, `effectiveValues`, `deviceKind`,
   the search index and `SettingsEdit` (what a change sends). No React. A later app in another framework needs only the drawing (owner, 2026-12-25).
 - Plugin fields become the same rows from their form schema, so one component draws all.
-- `CoreModule.deviceSettings` becomes `settings` with a category and a section. A removed module takes its settings along; stored values stay untouched.
+- `CoreModule.deviceSettings` became `settings` with a category and a section. A removed module takes its settings along; stored values stay untouched.
 - ui-kit: `SettingsFrame` (two columns or one by its own width, no question about the layout), `SettingRow`, `Switch`, `SegmentedChoice`.
 
 ## 4. Steps

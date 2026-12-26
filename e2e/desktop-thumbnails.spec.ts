@@ -6,7 +6,7 @@ import { expectThumbnails, setThumbnails } from "./pages/thumbnails-rows.ts";
 /**
  * List thumbnails (ADR-0034, the feature module `thumbnails`): the built-in renditions plugin
  * draws PNG pictures in place of their type icons, files it does not cover and folders keep their
- * icons, and the device setting turns them off.
+ * icons, and the setting turns them off.
  */
 test("draws thumbnails of pictures, and the type icons with thumbnails off", async ({ page }) => {
   writeMediaFiles();

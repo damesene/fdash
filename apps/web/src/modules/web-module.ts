@@ -142,14 +142,14 @@ export type RowLeadingFor = (index: number) => RowLeading | undefined;
 
 /**
  * What a module's row decorator gets: a file list's rows, which of them are in view, the module's
- * device settings, and where to report its decorations.
+ * settings, and where to report its decorations.
  */
 export interface RowDecoratorProps {
   /** The list's rows in their order (the row decorated is found by its index). */
   readonly rows: readonly Row[];
   /** The blocks of `COLUMN_BLOCK_ROWS` rows in view: what to ask the core about, block by block. */
   readonly blocks: readonly number[];
-  /** The module's device setting `key` (declared by its web-core half), on this device. */
+  /** The value of the module's setting `key` (declared by its web-core half) on this device. */
   readonly setting: (key: string) => boolean;
   /**
    * Hands the list the module's decorations, again whenever they change; `undefined`: none. The

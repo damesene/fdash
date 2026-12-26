@@ -228,6 +228,7 @@ touch input over CDP.
 - [Plugin runtime interface (M5)](architecture/plugin-runtime.md): The plugin runtime interface defined once in WIT (`packages/contracts/wit`, ADR-0023) and the generated types and schemas.
 - [WebAssembly plugins (M5, layer 8)](architecture/wasm-plugins.md): Plugins built as WebAssembly components, run by the same plugin host (ADR-0037).
 - [File jobs](architecture/file-jobs.md): How copies, moves and resumed jobs never lose a file: identities of items, open folders, steps recorded before they begin, groups of steps synced before a source is removed, disks that hang or sleep.
+- [Settings](architecture/settings.md): The settings window, its rows as data, Everywhere and Phone, saving at once and the search (ADR-0053).
 - [Stored state](architecture/stored-state.md): Stored formats: versioned JSON state files, user settings with revisions, the generic per-user data store, the SQLite schema and the retention rules (ADR-0018, ADR-0019, ADR-0032).
 - [PWA (M4)](architecture/pwa.md): The generated web app manifest, the service worker, installation, share target and updates (OQ-9).
 - [Addresses and browser history (M4)](architecture/addresses.md): The address of the active tab's folder and Back and Forward over the folder changes of all tabs (brief 11.12).

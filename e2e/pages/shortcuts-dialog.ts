@@ -63,7 +63,9 @@ export class ShortcutsDialog {
   }
 
   async reset(title: string): Promise<void> {
-    await this.row(title).getByRole("button", { name: "Reset", exact: true }).click();
+    await this.row(title)
+      .getByRole("button", { name: new RegExp(`^Reset ${title} to `) })
+      .click();
   }
 
   async resetAll(): Promise<void> {

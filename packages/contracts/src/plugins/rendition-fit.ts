@@ -20,7 +20,7 @@ export const MAX_RENDITION_PIXEL_RATIO = 2;
 /**
  * A stage whose longer edge is at most this many CSS pixels is small (phone sized, owner
  * 2026-12-23): by default its fitted picture is asked at most {@link SMALL_STAGE_EDGE} long,
- * whatever the pixel ratio (the image viewer's setting "Image size on small screens").
+ * whatever the pixel ratio (what the image viewer's "Auto" means on a phone).
  */
 export const SMALL_STAGE_CSS_EDGE = 1000;
 
@@ -61,7 +61,7 @@ export function fittedEdge(stage: FitSize, devicePixelRatio: number, source: Fit
 /**
  * The default size of a viewer's fitted rendition: {@link fittedEdge}, at most
  * {@link SMALL_STAGE_EDGE} on a small stage. fdash asks it while a viewer page loads; the image
- * viewer's settings start from it. Any photo on a 412 x 839 phone: 1024.
+ * viewer's "Auto" does the same on a phone. Any photo on a 412 x 839 phone: 1024.
  */
 export function defaultFittedEdge(
   stage: FitSize,

@@ -82,9 +82,7 @@ test("swiping past the last tab opens a new tab in the current folder; before th
   await expect(single.tabs).toHaveCount(3);
 });
 
-test("with the device setting for the home folder, a tab opened by swiping starts there", async ({
-  page,
-}) => {
+test("with the setting for the home folder, a tab opened by swiping starts there", async ({ page }) => {
   const app = new FdashApp(page);
   await app.openSingle();
   await app.openSettings();

@@ -506,7 +506,7 @@
     --fd-switch-thumb: 16px;
   }
 
-  /* Coarse input, comfortable density (a device setting): larger rows and icons. */
+  /* Coarse input, comfortable density (a setting): larger rows and icons. */
   [data-input="coarse"][data-density="comfortable"] {
     --fd-row-height: 44px;
     --fd-row2-height: 44px;

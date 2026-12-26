@@ -48,7 +48,7 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   the page has no tabs), `pluginsHeading(page)` (above the installed plugins) and `installedPlugin({ ...page, plugin })` (in the
   entry of an installed plugin), where `page` has the plugins, the formatters, `onStaged`, which hands a staged package to the page's
   confirmation, and `onFirst`, which names the plugins to list first (`orderedPlugins`; taken once for each reading of an index), `rowDecorator(props)` (a component
-  every file list renders with its rows, the blocks in view and the module's device settings; it
+  every file list renders with its rows, the blocks in view and the module's settings; it
   draws nothing and reports through the bound `report` what to draw in place of rows' icons, ui-kit
   `FileListRow.leading`, the first module's decoration of a row wins; `Modules.rowDecorators`,
   given to the lists by `RowDecorationsProvider` and read by `useRowDecorations`), `start()` (run once the shell is up

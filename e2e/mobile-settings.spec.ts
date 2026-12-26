@@ -1,7 +1,9 @@
 import { expect, test } from "./fixtures/test.ts";
+import { storedSettings } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { PluginsPage } from "./pages/plugins-page.ts";
 import { SettingsByFinger } from "./pages/settings-by-finger.ts";
+import { SettingsValues } from "./pages/settings-values.ts";
 
 /**
  * The settings on a phone, with a finger alone (owner 2026-12-26: "possible to control on a phone too"): the way in
@@ -119,3 +121,54 @@ for (const [name, width, height] of [
     await finger.expectFitsWidth();
   });
 }
+
+test("a value changed on the phone is used there and nowhere else, until it is reset", async ({
+  page,
+  request,
+}) => {
+  const app = new FdashApp(page);
+  const finger = new SettingsByFinger(page, app.settings);
+  const values = new SettingsValues(app.settings, "tap");
+  await app.openSingle();
+  await app.openSettings();
+  await finger.openCategory("Appearance");
+  await values.expectFor("Phone");
+  await app.settings.chooseTheme("Dark");
+  await app.settings.expectSaved();
+  await app.expectTheme("dark");
+  await values.expectAbout("Theme", "Changed for the phone, everywhere System");
+  expect(await storedSettings(request)).toMatchObject({
+    settings: { theme: "system" },
+    sets: { phone: { theme: "dark" } },
+  });
+  await values.showFor("Everywhere");
+  await values.expectChoice("Theme", "System");
+  await app.settings.chooseTheme("Light");
+  await app.settings.expectSaved();
+  // The phone keeps its own value while it has one.
+  await app.expectTheme("dark");
+  await values.showFor("Phone");
+  await values.reset("Theme");
+  await values.expectChoice("Theme", "Light");
+  await app.expectTheme("light");
+});
+
+test("a setting of a plugin has a value for the phone and one for everywhere", async ({ page }) => {
+  const app = new FdashApp(page);
+  const finger = new SettingsByFinger(page, app.settings);
+  const plugins = new PluginsPage(page);
+  const values = new SettingsValues(app.settings, "tap");
+  await app.openSingle();
+  await app.openSettings();
+  await finger.openCategory("Plugins");
+  await finger.tapTexts(DEMO, 0.5);
+  await values.expectFor("Phone");
+  await plugins.fillSetting(DEMO, "Greeting", "Ahoy");
+  await app.settings.expectSaved();
+  await values.showFor("Everywhere");
+  await plugins.expectSetting(DEMO, "Greeting", "Hello");
+  await values.showFor("Phone");
+  await plugins.expectSetting(DEMO, "Greeting", "Ahoy");
+  await values.reset("Greeting");
+  await plugins.expectSetting(DEMO, "Greeting", "Hello");
+});

@@ -87,19 +87,19 @@ export class SettingsDialog {
     await this.choice("Theme").selectOption({ label: theme });
   }
 
-  /** Where tabs opened by swiping past the last tab start (a setting of this device). */
+  /** Where tabs opened by swiping past the last tab start. */
   async chooseNewTabStart(start: "Current folder" | "Home folder"): Promise<void> {
     await this.show("Files and tabs");
     await this.choice("Tabs opened by swiping").selectOption({ label: start });
   }
 
-  /** How much room the touch UI takes on this device. */
+  /** How much room the touch UI takes. */
   async chooseDensity(density: "Compact" | "Comfortable"): Promise<void> {
     await this.show("Layout and input");
     await this.choice("Touch sizes").selectOption({ label: density });
   }
 
-  /** How the mouse selects in file lists on this device. */
+  /** How the mouse selects in file lists. */
   async chooseMouseSelection(mode: "Total Commander" | "Standard"): Promise<void> {
     await this.show("Layout and input");
     await this.choice("A click").selectOption({ label: mode });
@@ -118,7 +118,7 @@ export class SettingsDialog {
     await (enabled ? expect(button).toBeEnabled() : expect(button).toBeDisabled());
   }
 
-  /** What a finger's drop of dragged items does on this device (owner decision 2026-12-21). */
+  /** What a finger's drop of dragged items does (owner decision 2026-12-21). */
   async chooseTouchDrop(choice: "Ask" | "Always copy" | "Always move"): Promise<void> {
     await this.show("Files and tabs");
     await this.choice("Dropping with a finger").selectOption({ label: choice });

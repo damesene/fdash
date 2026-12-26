@@ -30,10 +30,10 @@ export class PluginRepositoriesPage {
     await expect(tab).toHaveAttribute("aria-selected", "true");
   }
 
-  /** "Look now", until the repositories answered. */
+  /** "Look now", or "Try again" after a failed look, until the repositories answered. */
   async check(): Promise<void> {
     const answered = this.#page.waitForResponse((response) => response.url().endsWith("/refresh"));
-    await this.plugins.dialog.getByRole("button", { name: "Look now", exact: true }).click();
+    await this.plugins.dialog.getByRole("button", { name: /^(Look now|Try again)$/ }).click();
     await answered;
   }
 

@@ -130,6 +130,8 @@ clipboard drafts. The zip plugin's "Unpack" is the first such command.
 
 ## Settings in the web app
 
+What the window shows is in [Settings](settings.md).
+
 The core answers the user's settings as two sets, Everywhere (`settings`) and what differs on a phone (`sets.phone`,
 ADR-0053). web-core `settings/` holds the rules: `deviceKind` (a touch screen under 600 CSS px on its shorter side is a
 phone), `effectiveValues` and `valuesIn` (which values hold), `patchToSend` and `withPatch` (what a change sends, and what

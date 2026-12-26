@@ -29,7 +29,7 @@ const by =
   () =>
     id;
 
-/** Decorates the rows at `indexes` with its module's mark while its device setting `on` is on. */
+/** Decorates the rows at `indexes` with its module's mark while its setting `on` is on. */
 function Decorator({
   id,
   indexes,

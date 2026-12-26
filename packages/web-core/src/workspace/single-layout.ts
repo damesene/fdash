@@ -94,7 +94,7 @@ export interface NewTabOptions {
 /**
  * The pager snapped to page `index` of `pages(workspace)`: a tab becomes the shown (active) tab;
  * "New tab" opens a tab in the active panel (a copy of the current folder or the home root, per
- * device setting) and shows it, so a new "New tab" page follows it.
+ * setting) and shows it, so a new "New tab" page follows it.
  */
 export function snapToPage(
   workspace: WorkspaceState,

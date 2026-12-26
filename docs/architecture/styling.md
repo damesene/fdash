@@ -73,7 +73,7 @@ shadcn/ui style, all in `ui-kit`.
 - **Density**: `data-input="fine"` (compact desktop: 24 px controls, 28 px rows, no hit-area
   extension) or `"coarse"` (36 px controls, 44 px hit area), and on coarse input
   `data-density="compact"` (default: 36 px rows, 48 px action bar) or `"comfortable"` (44 px rows,
-  52 px bar), a device setting. The hit area is an invisible centred `::after` (`HIT_AREA` in
+  52 px bar), a setting. The hit area is an invisible centred `::after` (`HIT_AREA` in
   `ui-kit`); `--fd-control-gap` keeps it off the neighbours' visible boxes. The row sizes the
   virtualised list needs as numbers are in `ui-kit/src/density.ts`;
   `tooling/architecture/src/density-tokens.test.ts` compares them with `theme.css`.

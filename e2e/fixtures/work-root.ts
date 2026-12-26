@@ -80,20 +80,15 @@ export async function resetSettings(request: APIRequestContext): Promise<void> {
   await patchSettings(request, { ...cleared(own), modules: cleared(modules ?? {}) }, "phone");
 }
 
-/** The plugin whose settings the plugin settings specs change (`make-e2e-root.mjs`). */
-const SETTINGS_PLUGIN = "e2e-demo";
-
-/** Puts the demo plugin's settings back to their defaults (secrets removed). */
-export async function resetPluginSettings(request: APIRequestContext): Promise<void> {
-  const url = `/api/v1/plugins/${SETTINGS_PLUGIN}/settings`;
-  const current = await request.get(url);
-  if (current.status() !== 200) throw new Error(`Plugin settings not read: ${current.status()}`);
-  const { schema } = (await current.json()) as { schema: { properties: Record<string, unknown> } };
-  const response = await request.patch(url, {
-    headers: { "x-fdash": "1", "if-match": current.headers().etag ?? "" },
-    data: { values: Object.fromEntries(Object.keys(schema.properties).map((key) => [key, null])) },
-  });
-  if (response.status() !== 200) throw new Error(`Plugin settings not reset: ${response.status()}`);
+/** The settings as the core has them: those of every device, and what phones have of their own. */
+export async function storedSettings(
+  request: APIRequestContext,
+): Promise<{ readonly settings: unknown; readonly sets: unknown }> {
+  const { settings, sets } = (await (await request.get("/api/v1/me/settings")).json()) as {
+    settings: unknown;
+    sets: unknown;
+  };
+  return { settings, sets };
 }
 
 /** Removes every job (clipboard drafts included) through the API, cancelling those still running. */

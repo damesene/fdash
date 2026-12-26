@@ -276,7 +276,7 @@ the layouts.
 
 **Mouse** (owner decision 2026-12-20, brief 11.6): the file lists report mouse and pen buttons
 (`FileList` `onListPointer`, left clicks through `onRowClick`); `useListMouse` feeds them to the
-web-core pointer policy in the mode of the device setting "Mouse selection" and runs its intents:
+web-core pointer policy in the mode of the setting "Mouse selection" and runs its intents:
 workspace actions, the file menu at the pointer (`useShellMenus`; its `MenuScope` puts
 `menuScope` into the command context, so file commands and Properties act on the cursor row alone
 when the menu was opened on an unmarked row), or `entry.openInNewTab` (middle click on a folder).

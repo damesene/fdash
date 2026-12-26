@@ -5,7 +5,7 @@ import { useThumbnails } from "./use-thumbnails.ts";
 
 /**
  * The module's row decorator inside a file list: asks for the thumbnails of the rows in view and
- * reports them to the list (nothing when the device setting is off); draws nothing itself.
+ * reports them to the list (nothing when the setting is off); draws nothing itself.
  */
 export function ThumbnailsDecorator({
   client,
