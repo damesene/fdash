@@ -53,8 +53,9 @@ all, seen from a client on the same machine); the client's steps were timed alon
 - The page blocks twice, for about 0.2 and 0.6 s.
 - The JSON is not the main part of what stays: in the web app it is a peak. Kept are the checked copy, the rows and the
   formatted rows. For the native app and the core the one answer **is** the main part.
-- Scrolling 60,000 pixels adds about 50 MB to the page **in a folder of 1,000 files too** (82 to 134 MB): it belongs to
-  Chromium's drawing, not to the listing. So part of Electron's step from 365 to 510 MB will stay.
+- Scrolling 60,000 pixels adds about 50 MB to the page **in a folder of 1,000 files too** (82 to 134 MB): it does not belong
+  to the listing. It is the elements of rows scrolled away, until the browser collects them (section 10). So part of
+  Electron's step from 365 to 510 MB will stay.
 - Folders are not watched. The listing is loaded again after jobs, on reconnect and when the window gets the focus.
 - On Windows the size and time come with the names for nothing, but NTFS may have old ones there; the decision of
   2026-12-24 not to use them stands. A `stat` per item is the floor of the core's time.
@@ -65,7 +66,7 @@ all, seen from a client on the same machine); the client's steps were timed alon
 | 10,000  | 1.95 MB | 34 ms  | 19 ms                                   | about 200  | 106 MB             |
 | 100,000 | 19.8 MB | 450 ms | 230 ms                                  | about 1400 | 229 MB             |
 
-The Electron app was not measured here (no window may open on this computer). Its answer passes the main process and a
+The Electron app was measured later (section 10). Before the change its answer passed the main process and a
 message port as one text of 20 MB on top of the above.
 
 ## 3. What needs all entries today
@@ -147,7 +148,7 @@ again. (The small compact, gzip values are for level 6.)
 
 - **Web app:** section 1.
 - **Electron:** the same page, and the stream goes through the `fdash:` scheme in pieces of at most 256 KiB with credit, as
-  file content does. The main process no longer handles a text of 20 MB. The gain is expected, not measured.
+  file content does. The main process no longer handles a text of 20 MB. Measured in section 10.
 - **Native app:** measured with a lean list of entries in Rust, using the core's own JSON reader:
 
 | Reading 100,000 entries      | Time          | Peak   | Kept  |
@@ -200,20 +201,20 @@ Steps 1 and 4 do not depend on the others. Nothing here has to be in HTTP 6.3.0 
   names that are not UTF-8, hidden items, links); an item removed meanwhile; giving up stops the look-ups; an error in the middle;
   a mount whose cursor repeats; deny-all access. Conformance cases for the route on HTTP and the desktop link.
 - Step 3: a stream cut without `end` keeps the rows; lines cut anywhere, also inside a character; an e2e test of a folder
-  with 10,000 files. The Electron app is measured before and after with `tooling/startup/measure-desktop.mjs` in CI or by the owner.
+  with 10,000 files. The Electron app is measured before and after (section 10).
 - Step 4: the same bytes after unpacking; the first part arrives before the last is made; no compression without `Accept-Encoding`.
 - `pnpm bench:core` gets `list-large-parts` beside `list-large`, with memory.
 
 ## 8. Risks
 
-| Risk                                                                          | Answer                                                                                                                    |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Two routes answer a listing and may differ                                    | One use case makes the parts; the JSON answer joins them. The property test compares both                                 |
-| The port changes for every provider                                           | A default that gives the whole listing as one part; only `LocalVfs` and mounts do better                                  |
-| A proxy collects the stream                                                   | It then behaves as today, one answer. `x-accel-buffering: no` as for the text scans                                       |
-| Small folders in Electron get slower through the scheme than through the port | Not known; measure 100 and 1,000 files before switching. If so, the desktop client asks the JSON route for the first load |
-| Many children counts or links make parts slow                                 | The same time budget as now, for the whole listing                                                                        |
-| Memory of the trial does not carry over                                       | Repeated after step 3: section 10                                                                                         |
+| Risk                                                                          | Answer                                                                                                            |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Two routes answer a listing and may differ                                    | One use case makes the parts; the JSON answer joins them. The property test compares both                         |
+| The port changes for every provider                                           | A default that gives the whole listing as one part; only `LocalVfs` and mounts do better                          |
+| A proxy collects the stream                                                   | It then behaves as today, one answer. `x-accel-buffering: no` as for the text scans                               |
+| Small folders in Electron get slower through the scheme than through the port | Measured (section 10): they do not, except the first folder after the start while thumbnails load, by about 14 ms |
+| Many children counts or links make parts slow                                 | The same time budget as now, for the whole listing                                                                |
+| Memory of the trial does not carry over                                       | Repeated after step 3: section 10                                                                                 |
 
 ## 9. Questions for the owner
 
@@ -288,4 +289,65 @@ rows 399 and 393 ms, the core's peak 34 MB both times.
 | The same in gzip                            | 71 ms       | 405 ms | 0.83 MB |
 | With `known`, unchanged                     | 401 ms      | 401 ms | 57 B    |
 
-Open: the Electron app before and after, small folders above all (`tooling/startup/measure-desktop.mjs`, section 8), and step 5.
+### The Electron app
+
+Measured 2026-12-26 on Windows with packaged release builds: c8f372e7 (the listing as one message over the port) and c1a4d71e
+(in parts over the `fdash:` scheme). Time from the Enter key to the drawn rows, median and middle half:
+
+| Files   | Message port              | In parts               |
+| ------- | ------------------------- | ---------------------- |
+| 10      | 19.6 ms (19.4 to 19.9)    | 19.6 ms (19.1 to 20.0) |
+| 100     | 20.6 ms (20.4 to 20.9)    | 20.8 ms (20.6 to 21.3) |
+| 1,000   | 38.8 ms (38.2 to 39.2)    | 23.8 ms (22.6 to 26.4) |
+| 10,000  | 131 ms (126 to 135)       | 57 ms (56 to 57)       |
+| 100,000 | 1,294 ms (1,112 to 1,821) | 411 ms (371 to 502)    |
+
+Up to 1,000 files 48 openings before and 30 after, half of that for 10,000. For 100,000 it is 12 each with the whole range,
+because other builds ran beside most of them.
+
+| While 80 thumbnails load                   | Message port | In parts |
+| ------------------------------------------ | ------------ | -------- |
+| 10 files, the first folder after the start | 33.6 ms      | 47.2 ms  |
+| 10 files, after other folders              | 37.2 ms      | 37.0 ms  |
+| 100 files, after other folders             | 39.5 ms      | 41.3 ms  |
+| 1,000 files                                | 53.5 ms      | 43.6 ms  |
+| 10,000 files                               | 160 ms       | 64 ms    |
+
+- **One case is slower:** the first folder after the start while thumbnails load, by about 14 ms. It stays: the client cannot
+  know that a folder is small before it lists it, and small listings sent in one piece brought no measurable gain.
+- With 100,000 files open all processes hold 199 MB instead of 360: the page 111 instead of 227, the main process 37 instead of
+  80. After scrolling to the end 614 instead of 745.
+- **Limits:** the screen was locked and a frame took 18 to 21 ms, so a difference below one frame does not show (with 10 files the
+  rows were ready about 3 ms later but drawn in the same frame). Windows only.
+
+### Memory while scrolling
+
+Scrolling 100,000 files to the end in 13 s takes the page from about 110 to 440 to 500 MB, before and after this change alike.
+A folder of 1,000 files scrolled up and down does the same (70 to 250 MB). It is garbage, and it is given back:
+
+| Page, private memory (2 runs)  | MB       |
+| ------------------------------ | -------- |
+| Folder open                    | 109, 114 |
+| At the end, after 3 s          | 446, 440 |
+| After 30 s                     | 100, 101 |
+| After 60 s                     | 100, 102 |
+| After a forced collection      | 94, 91   |
+| Scrolled again, after 3 s      | 417, 394 |
+| A third time, after 3 s        | 480, 426 |
+| After a forced collection      | 99, 92   |
+| Folder left, forced collection | 85, 85   |
+
+- Every scroll grows it again and the peak does not climb: 443 to 521 MB over four scrolls in a row, three times.
+- What grows are the elements of rows scrolled away. In a memory dump Chromium's heap for them went from 6 to 322 MB and back to
+  18; the JavaScript heap from 61 to 88 and 26, drawn tiles from 6 to 7. The GPU process stays at 38 to 41 MB.
+- Nothing holds rows out of sight: up to about 96,000 nodes and 13,000 listeners are counted right after a scroll, about 800
+  and 320 after a collection, however far was scrolled.
+- The browser gives it back by itself, mostly within 30 s; once 307 MB were left then. A simulated signal of critical memory pressure
+  freed nothing within 5 s, so whether real pressure frees it sooner is not known.
+
+**Proposal, not built:** draw a row in the element of a row that scrolled away (a key by place instead of by file). Tried with one
+changed line, three starts of four scrolls each: the main thread works 3.4 instead of 6.2 s per scroll, and 0 to 7 instead of 40 to 97
+of about 700 frames take longer than 25 ms. The memory stays the same (peak 419 to 592 MB). So it would be done for smoothness only.
+To solve first: state a row's element keeps (renaming in place, focus, dragging, a thumbnail still loading) must not pass to another file.
+
+Open: step 5.
