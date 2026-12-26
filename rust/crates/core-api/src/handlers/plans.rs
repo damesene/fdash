@@ -4,12 +4,12 @@
 use std::collections::BTreeSet;
 
 use fdash_application::ports::StoredPlan;
-use fdash_application::use_cases::{PlanChoices, PlanRequest};
+use fdash_application::use_cases::PlanRequest;
 use fdash_contracts::{
     CreateFolderPlanRequest, CreateFoldersPlanRequest, DeletePlanRequest, IdParams,
     RenamePlanRequest, SubmitJobRequest, TransferPlanRequest, TransferPlanRequestKind,
 };
-use fdash_domain::{DomainError, PlanId, TransferKind};
+use fdash_domain::{DomainError, PlanChoices, PlanId, TransferKind};
 
 use super::Handled;
 use crate::dispatch::{Context, Input, Reply};

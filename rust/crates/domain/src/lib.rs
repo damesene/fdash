@@ -62,7 +62,7 @@ pub use identity::UserIdentity;
 pub use ids::{JobId, PlanId, ProviderId, RootId, UserId};
 pub use job::{
     ClipboardMode, Job, JobDraft, JobKind, JobPhase, JobProgress, JobReport, JobResult, JobStatus,
-    JobTask, NewJob, PlanTemplateDraft, TemplateOperation, TransferDraft,
+    JobTask, NewJob, PlanChoices, PlanTemplateDraft, TemplateOperation, TransferDraft,
 };
 pub use job_factory::{
     MAX_DRAFT_SOURCES, add_to_draft, consume_draft, create_draft_job, create_plan_job,

@@ -1,5 +1,6 @@
 //! A job: what it runs, its state, its progress and the drafts that wait for Start.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use fdash_json::{Json, WireText};
@@ -155,6 +156,30 @@ pub struct JobReport {
     pub rows: u64,
 }
 
+/// What the user chose in the preview of a plan, by the indexes of its operations.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PlanChoices {
+    /// Left out.
+    pub excluded: BTreeSet<usize>,
+    /// Edits that may separate a file from its other names; without it such a file stays as it is.
+    pub separate_links: BTreeSet<usize>,
+}
+
+impl PlanChoices {
+    /// Whether the same runs with both: what is left out separates nothing.
+    pub fn is_same_as(&self, other: &Self) -> bool {
+        let separated = |choices: &Self| -> BTreeSet<usize> {
+            let left_out = &choices.excluded;
+            choices
+                .separate_links
+                .difference(left_out)
+                .copied()
+                .collect()
+        };
+        self.excluded == other.excluded && separated(self) == separated(other)
+    }
+}
+
 /// Background execution of a plan or plugin task. Times are milliseconds since the Unix epoch. What
 /// can be large (up to 50,000 operations) is shared, so a copy with another status is cheap.
 #[derive(Debug, Clone, PartialEq)]
@@ -166,6 +191,9 @@ pub struct Job {
     /// What the job does, as data the client renders (`job_label.rs`).
     pub label: JobLabel,
     pub plan: Option<Arc<Plan>>,
+    /// What the user chose when the plan was submitted; `plan` has it already. The same plan submitted again with
+    /// other choices is refused.
+    pub choices: PlanChoices,
     /// The disks that were in the drives of the plan's paths when the job was made (ADR-0044), by their
     /// numbers. A drive has the same path whatever disk is in it, and the plan is for that disk only.
     pub disks: Vec<(RootId, u64)>,
@@ -221,6 +249,7 @@ impl NewJob {
             owner_id: self.owner_id,
             label,
             plan: None,
+            choices: PlanChoices::default(),
             disks: Vec::new(),
             draft: None,
             task: None,

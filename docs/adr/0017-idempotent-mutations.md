@@ -12,7 +12,9 @@ A lost response, a double click or a reconnect makes a client repeat a mutating 
 
 - **Plan submission is idempotent by plan id.** Submitting a plan id that was already submitted by
   the same user returns the existing job instead of creating another (implemented with `SubmitPlan`
-  in M3; the plan record keeps the job id until it expires).
+  in M3; the plan record keeps the job id until it expires). Since 2026-12-26 only a submission with the same choices (operations left out,
+  files to separate) is the same one. With other choices it is refused with `CONFLICT` and `details.reason` "startedOtherwise": the
+  existing job does something else than the user just confirmed. The job keeps its choices with its plan.
 - **Client keys for every mutating route.** A mutating request may carry the header
   `Idempotency-Key` (`IDEMPOTENCY_KEY_HEADER`, pattern `^[A-Za-z0-9_-]{8,128}$`), unique per user
   action. `IdempotencyCache` (`application/src/idempotency`) remembers the outcome per scope
