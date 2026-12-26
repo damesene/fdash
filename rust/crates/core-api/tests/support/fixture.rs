@@ -3,14 +3,15 @@
 use std::sync::{Arc, Mutex};
 
 use fdash_application::plugins::{
-    ColumnType, ManifestViewer, PluginColumnDeclaration, PluginCommandDeclaration,
+    ColumnType, ManifestScreen, ManifestViewer, PluginColumnDeclaration, PluginCommandDeclaration,
     PluginCommandPlacement, PluginDownloadFormat, PluginDownloadRole, PluginOperationDeclaration,
     PluginPages, PluginPendingChange, ReportCell, ReportColumn, ReportTable,
 };
 use fdash_application::ports::{
-    JobRepository as _, NewUserDataItem, PlanStore as _, PluginPackageManager as _,
-    PluginPackageUpload, RequestMeta, UserDataStore as _, byte_source,
+    JobRepository as _, NewUserDataItem, PlanStore as _, PluginGuestAnswer, PluginGuestCall,
+    PluginPackageManager as _, PluginPackageUpload, RequestMeta, UserDataStore as _, byte_source,
 };
+use fdash_application::screens::NewScreen;
 use fdash_application::testing::{
     FakeIdentityProvider, FixedAccessPolicy, InMemoryPluginPackageManager, TestCore, test_manifest,
     test_path, test_plugin,
@@ -36,6 +37,8 @@ pub(crate) const FILE: &str = "/media/docs/a.txt";
 pub(crate) const OUT: &str = "/media/out";
 pub(crate) const PLUGIN: &str = "checksum";
 pub(crate) const COMMAND: &str = "checksum.sha256";
+pub(crate) const SCREEN: &str = "checksum.screen";
+pub(crate) const OPEN_SCREEN: &str = "session-open";
 pub(crate) const NEW_PACKAGE: &str = "new.fdplug";
 pub(crate) const STAGED_TOKEN: &str = "staged-token-0001";
 pub(crate) const OS_ROOT: &str = "/srv/media";
@@ -167,6 +170,15 @@ async fn seed(core: &TestCore) {
     let staged = core.packages.stage_install(upload).await.unwrap();
     assert_eq!(staged.token, STAGED_TOKEN);
     core.packages.stage_remove(PLUGIN, false).await.unwrap();
+    let screen = NewScreen {
+        session: OPEN_SCREEN.into(),
+        plugin_id: PLUGIN.into(),
+        screen_id: SCREEN.into(),
+        opening: Json::Null,
+    };
+    core.screens
+        .open(&(&UserIdentity::owner()).into(), screen)
+        .unwrap();
 }
 
 fn seed_plugin(core: &TestCore) {
@@ -177,7 +189,11 @@ fn seed_plugin(core: &TestCore) {
     };
     let greeting = FormField::from(FormFieldKind::Text(TextField::default()));
     let mut plugin = test_plugin(test_manifest(PLUGIN));
-    plugin.capabilities = vec!["frame.tasks".to_owned(), "frame.kv".to_owned()];
+    plugin.capabilities = vec![
+        "frame.tasks".to_owned(),
+        "frame.kv".to_owned(),
+        "screens".to_owned(),
+    ];
     plugin.pending = Some(PluginPendingChange::Remove);
     plugin.commands.push(PluginCommandDeclaration {
         id: COMMAND.into(),
@@ -214,6 +230,15 @@ fn seed_plugin(core: &TestCore) {
         extensions: vec![".txt".into()],
         mime_types: Vec::new(),
         mobile: true,
+    });
+    plugin.screens.push(ManifestScreen {
+        id: SCREEN.into(),
+        title: "Screen".into(),
+    });
+    let hosts = &core.plugin_hosts;
+    hosts.answer_with(|_, call, _| match call {
+        PluginGuestCall::RunScreen(_) => Ok(PluginGuestAnswer::RunScreen(())),
+        call => panic!("no plugin answers {call:?}"),
     });
     core.plugins.plugins.lock().unwrap().push(plugin);
     let operation = PluginOperationDeclaration {

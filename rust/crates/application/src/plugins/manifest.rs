@@ -71,6 +71,8 @@ pub struct PluginContributions {
     pub viewers: Vec<ManifestViewer>,
     /// Pages for tabs of their own (ADR-0038).
     pub pages: Vec<ManifestPage>,
+    /// Screens fdash draws, in tabs of their own (ADR-0050).
+    pub screens: Vec<ManifestScreen>,
     /// The plugin's settings, edited by the owner (brief 8.8); secret fields are write-only.
     pub settings: Option<FormSchema>,
 }
@@ -261,4 +263,11 @@ impl PluginHostOffer {
             PluginRuntime::Wasm => self.api_versions.get(..1).unwrap_or_default(),
         }
     }
+}
+
+/// A screen that fdash draws from the plugin's description (ADR-0050).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManifestScreen {
+    pub id: String,
+    pub title: WireText,
 }

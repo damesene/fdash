@@ -3,6 +3,8 @@ import type { CallContext, CallKv, TaskFiles } from "./call-context.ts";
 import { filesOf, type OperationHandler, operationsExport } from "./operation-support.ts";
 import { pluginError } from "./plugin-error.ts";
 import { type RenditionHandler, renditionsExport } from "./rendition-support.ts";
+import type { ScreenDefinition } from "./screen/screen.ts";
+import { screensExport } from "./screen-support.ts";
 import { httpOf, type TaskHttp } from "./task-http.ts";
 import { PLUGIN_API_VERSION } from "./version.ts";
 import { type VfsProviderDefinition, vfsExport } from "./vfs-support.ts";
@@ -65,6 +67,11 @@ export interface PluginDefinition {
   readonly columns?: Readonly<Record<string, ColumnHandler>>;
   /** Rendition handlers by their manifest id (`contributes.renditions`, capability `renditions`). */
   readonly renditions?: Readonly<Record<string, RenditionHandler>>;
+  /**
+   * Screens that fdash draws (plugin API 0.6.1, capability `screens`), by their full id
+   * in the manifest (`contributes.screens`).
+   */
+  readonly screens?: Readonly<Record<string, ScreenDefinition>>;
 }
 
 /** Builds the actions a command returns (brief 8.5). */
@@ -168,6 +175,9 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
         ...(definition.renditions === undefined
           ? {}
           : { renditions: renditionsExport(host, definition.renditions, context) }),
+        ...(definition.screens === undefined
+          ? {}
+          : { screens: screensExport(host, definition.screens, context) }),
         ...(definition.vfsProviders === undefined
           ? {}
           : { vfs: vfsExport(host, definition.vfsProviders, context) }),

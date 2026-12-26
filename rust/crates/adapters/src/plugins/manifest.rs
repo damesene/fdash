@@ -6,9 +6,9 @@ use fdash_application::plugins::{
     ColumnType, FileSignature, ManifestCategory, ManifestColumn, ManifestCommand,
     ManifestCommandVariant, ManifestContentRule, ManifestFileType, ManifestForm, ManifestIcon,
     ManifestMagic, ManifestOperation, ManifestPage, ManifestRendition, ManifestReport,
-    ManifestVfsProvider, ManifestViewer, PluginCapabilities, PluginCommandPlacement,
-    PluginContributions, PluginDownloadRole, PluginEntry, PluginFileAccess, PluginManifestInfo,
-    PluginPermissions, PluginRuntime,
+    ManifestScreen, ManifestVfsProvider, ManifestViewer, PluginCapabilities,
+    PluginCommandPlacement, PluginContributions, PluginDownloadRole, PluginEntry, PluginFileAccess,
+    PluginManifestInfo, PluginPermissions, PluginRuntime,
 };
 use fdash_contracts::{
     self as dto, PLUGIN_MANIFEST_VERSION, PluginManifest, Wire as _, WireText, check_when,
@@ -211,6 +211,10 @@ fn contributions(from: dto::PluginManifestContributes) -> PluginContributions {
             title: page.title,
             page: text(&page.page),
             mobile: page.mobile,
+        }),
+        screens: each(from.screens.unwrap_or_default(), |screen| ManifestScreen {
+            id: screen.id,
+            title: screen.title,
         }),
         settings: from.settings.map(from_form_schema),
     }

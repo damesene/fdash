@@ -215,6 +215,9 @@ const OUTLINE_NONE_ALLOW_LIST: Readonly<Record<string, string>> = {
   "packages/ui-kit/src/corner-panel.tsx": "the jobs panel takes focus only on open; its rows draw the ring",
   "packages/ui-kit/src/file-list.tsx":
     "the listbox shows focus as the cursor row while it has :focus-visible (item 4)",
+  "packages/ui-kit/src/record-table.tsx": "the grid shows focus as its cursor row or cell, as the file list",
+  "packages/ui-kit/src/details-pane.tsx":
+    "the details take focus only when they cover the list; their controls draw the ring",
   "packages/ui-kit/src/inline-name-editor.tsx":
     "the rename field is focused all the time it is shown; its accent border marks it, also in forced colours",
 };

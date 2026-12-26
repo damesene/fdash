@@ -73,7 +73,7 @@ pub use plugin_discovery::{DiscoveredPlugin, PluginDiscovery, UnreadablePackage}
 pub use plugin_guest::{
     Activate, CloseMount, ComputeColumn, GuestBytes, GuestExport, InvokeCommand, ListMount,
     OpenMount, PluginColumnEntry, PluginGuestAnswer, PluginGuestCall, PluginRendition, ReadMount,
-    Render, StatMount,
+    Render, RunScreen, StatMount,
 };
 pub use plugin_host_pool::{
     HOST_UNAVAILABLE, PluginHelloAnswer, PluginHostCall, PluginHostEvent, PluginHostExitReason,

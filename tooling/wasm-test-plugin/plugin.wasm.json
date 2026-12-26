@@ -1,12 +1,12 @@
 {
-  "component": "4d093793889f494588cf066729f3b706c154f294a15d3dc259059607273d40ea",
+  "component": "fe360320809c8664a9533ddf90e88e898b578595b023f21e41210d425fcd0e2b",
   "inputs": {
-    "packages/contracts/wit/guest.wit": "d7f7d9ff46a92a5c203771d0e0de2ebf375ff6d8c9009e7b1732af3f05064414",
-    "packages/contracts/wit/host.wit": "aefee3977dc235895c5ff75011817d302e79ce00d9c30b2d00e2e8979c776da1",
+    "packages/contracts/wit/guest.wit": "ac5749684dac847e1e1785948d88397beead60060f63a92bd178b69b2494d0e0",
+    "packages/contracts/wit/host.wit": "9527fa8e6292b82d0c54cb6daf8afc1be16d223e910121254d77309cf6f72298",
     "packages/contracts/wit/types.wit": "6a7ff2c8072d5bddd8ac51a11c606331c6bd6f726263805165fbc214b32e0906",
-    "packages/contracts/wit/worlds.wit": "5fe17b19f7c86f22152030ed621b0e4240415a43f0c075b6ed9d1a168f63ecc9",
+    "packages/contracts/wit/worlds.wit": "f990ed9682d36096e468e99021053f3a01c408ef3ecc1275546721dfd2c330be",
     "tooling/wasm-test-plugin/Cargo.lock": "f1500bbe0b1497215d0aeba0986ab8d027d982149f75dde5f1ef9b6a1b178cd2",
     "tooling/wasm-test-plugin/Cargo.toml": "a86e0619b37d1e9095e4dd7916ba46c582c1229477bea6ea1acde7c1b599e35a",
-    "tooling/wasm-test-plugin/src/lib.rs": "66a25ffcca5a2105660998d269f4a2cbe632b0686120cf8032c535f84c7d668b"
+    "tooling/wasm-test-plugin/src/lib.rs": "4e4237d2b2cbe76361997615f74c406a7e68c36b4a36990a3d675dfdb8a2a1f3"
   }
 }

@@ -41,13 +41,15 @@ fn empty_form() -> Json {
     Json::Object(form.into_iter().collect())
 }
 
-/// `assets` and the folder of each page, each once; `None` for a plugin without pages.
+/// `assets` and the folder of each page, each once; `None` for a plugin without pages and screens.
 pub(super) fn page_folders(manifest: &PluginManifestInfo) -> Option<Vec<Vec<String>>> {
     let contributes = &manifest.contributes;
     let viewers = contributes.viewers.iter().map(|viewer| &viewer.page);
     let own = contributes.pages.iter().map(|page| &page.page);
     let mut pages = viewers.chain(own).peekable();
-    pages.peek()?;
+    if pages.peek().is_none() && contributes.screens.is_empty() {
+        return None;
+    }
     let mut folders = vec![vec!["assets".to_owned()]];
     for page in pages {
         // The manifest check refuses a page outside a folder.

@@ -448,12 +448,12 @@ fn a_component_built_for_an_older_patch_version_runs() {
 
 #[test]
 fn a_component_built_for_a_newer_patch_or_another_line_is_refused() {
-    let newer = compiled(test_plugin_for("0.6.1"));
+    let newer = compiled(test_plugin_for("0.6.2"));
     let older_line = compiled(test_plugin_for("0.5.0"));
     let first_of_line = compiled(test_plugin_for("0.6.0"));
     for (api_version, compiled, name) in [
-        ("0.6.0", newer.as_slice(), "/kv@0.6.1"),
-        ("0.6.0", &older_line, "/kv@0.5.0"),
+        ("0.6.1", newer.as_slice(), "/kv@0.6.2"),
+        ("0.6.1", &older_line, "/kv@0.5.0"),
         ("0.7.0", &first_of_line, "/kv@0.6.0"),
     ] {
         let core = Core::start_on(api_version, MEMORY, compiled, |link| Arc::new(link));
@@ -466,7 +466,7 @@ fn a_component_built_for_a_newer_patch_or_another_line_is_refused() {
             "{answer}"
         );
     }
-    let core = Core::start_on("0.6.1", MEMORY, &newer, |link| Arc::new(link));
+    let core = Core::start_on("0.6.2", MEMORY, &newer, |link| Arc::new(link));
     let answer = core.answer("lifecycle.hello", &hello("test"));
     assert!(answer.contains("apiVersion"), "{answer}");
 }

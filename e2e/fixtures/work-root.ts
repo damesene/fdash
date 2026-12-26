@@ -159,6 +159,12 @@ export function workNames(folder: string): string[] {
   return readdirSync(join(WORK_ROOT, folder)).sort();
 }
 
+/** `work/screens` with a file whose menu offers the sample screens. */
+export function writeScreensFile(): void {
+  mkdirSync(join(WORK_ROOT, "screens"), { recursive: true });
+  writeFileSync(join(WORK_ROOT, "screens", "sample.screens"), "");
+}
+
 /**
  * Files for the viewers in `work/texts`: plain UTF-8, a large file read in parts (580 kB of numbered
  * lines), text that is not UTF-8, a binary file and a log two viewers open.

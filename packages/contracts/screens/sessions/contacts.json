@@ -1,0 +1,953 @@
+{
+  "opening": {
+    "locale": "en"
+  },
+  "kv": {
+    "contacts": [
+      {
+        "id": "a",
+        "team": "Sales",
+        "isListed": false,
+        "name": "Ann",
+        "phone": "1"
+      },
+      {
+        "id": "b",
+        "team": "Sales",
+        "isListed": true,
+        "name": "Bob",
+        "phone": "2"
+      },
+      {
+        "id": "c",
+        "team": "Sales",
+        "isListed": false,
+        "name": "Cid",
+        "phone": "3"
+      },
+      {
+        "id": "d",
+        "team": "Support",
+        "isListed": false,
+        "name": "Dan",
+        "phone": "4"
+      },
+      {
+        "id": "e",
+        "team": "Support",
+        "isListed": false,
+        "name": "Eve",
+        "phone": "5"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "what": "it opens",
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.0",
+              "label": "Undo",
+              "disabled": true,
+              "shortcut": "undo"
+            },
+            {
+              "type": "button",
+              "id": "0.1",
+              "label": "Done",
+              "shortcut": "done"
+            },
+            {
+              "type": "toolbar",
+              "id": "0",
+              "children": [
+                "0.0",
+                "0.1"
+              ]
+            },
+            {
+              "type": "button",
+              "id": "1.main.0.menu.0",
+              "label": "Change together"
+            },
+            {
+              "type": "button",
+              "id": "1.main.0.menu.1",
+              "label": "Remove 0",
+              "style": "danger"
+            },
+            {
+              "type": "table",
+              "id": "1.main.0",
+              "label": "Contacts",
+              "columns": [
+                {
+                  "key": "Name",
+                  "title": "Name",
+                  "editable": true,
+                  "sortable": true
+                },
+                {
+                  "key": "Phone",
+                  "title": "Phone",
+                  "suggestions": [
+                    "none"
+                  ],
+                  "editable": true
+                }
+              ],
+              "rowCount": 7,
+              "selection": "rows",
+              "menu": [
+                "1.main.0.menu.0",
+                "1.main.0.menu.1"
+              ]
+            },
+            {
+              "type": "split",
+              "id": "1",
+              "main": [
+                "1.main.0"
+              ]
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "0",
+                "1"
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "group:Sales",
+                  "cells": [
+                    {
+                      "text": "Sales",
+                      "info": "3"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": false,
+                  "collapsed": false
+                },
+                {
+                  "key": "a",
+                  "cells": [
+                    "Ann",
+                    "1"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "b",
+                  "cells": [
+                    {
+                      "text": "Bob",
+                      "readOnly": true
+                    },
+                    "2"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "c",
+                  "cells": [
+                    "Cid",
+                    "3"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "group:Support",
+                  "cells": [
+                    {
+                      "text": "Support",
+                      "info": "2"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": false,
+                  "collapsed": false
+                },
+                {
+                  "key": "d",
+                  "cells": [
+                    "Dan",
+                    "4"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "e",
+                  "cells": [
+                    "Eve",
+                    "5"
+                  ],
+                  "selected": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the rows are asked for",
+      "messages": [
+        {
+          "type": "rows",
+          "id": "1.main.0",
+          "from": 0,
+          "count": 50
+        }
+      ],
+      "updates": [
+        {
+          "version": 2,
+          "answers": 1
+        }
+      ]
+    },
+    {
+      "what": "a range over the heading of the second group",
+      "messages": [
+        {
+          "type": "select",
+          "id": "1.main.0",
+          "row": "b",
+          "to": "d",
+          "selected": true,
+          "only": true
+        }
+      ],
+      "updates": [
+        {
+          "version": 3,
+          "answers": 2,
+          "elements": [
+            {
+              "type": "button",
+              "id": "1.main.0.menu.1",
+              "label": "Remove 3",
+              "style": "danger"
+            },
+            {
+              "type": "textField",
+              "id": "1.details[\"b\",\"c\",\"d\"].0",
+              "label": "Phone",
+              "value": "",
+              "mixed": true
+            },
+            {
+              "type": "split",
+              "id": "1",
+              "main": [
+                "1.main.0"
+              ],
+              "details": {
+                "record": "[\"b\",\"c\",\"d\"]",
+                "title": "3 selected",
+                "children": [
+                  "1.details[\"b\",\"c\",\"d\"].0"
+                ]
+              }
+            }
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "group:Sales",
+                  "cells": [
+                    {
+                      "text": "Sales",
+                      "info": "3"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": "some",
+                  "collapsed": false
+                }
+              ]
+            },
+            {
+              "table": "1.main.0",
+              "from": 2,
+              "rows": [
+                {
+                  "key": "b",
+                  "cells": [
+                    {
+                      "text": "Bob",
+                      "readOnly": true
+                    },
+                    "2"
+                  ],
+                  "selected": true
+                },
+                {
+                  "key": "c",
+                  "cells": [
+                    "Cid",
+                    "3"
+                  ],
+                  "selected": true
+                },
+                {
+                  "key": "group:Support",
+                  "cells": [
+                    {
+                      "text": "Support",
+                      "info": "2"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": "some",
+                  "collapsed": false
+                },
+                {
+                  "key": "d",
+                  "cells": [
+                    "Dan",
+                    "4"
+                  ],
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "one value for all selected rows",
+      "messages": [
+        {
+          "type": "paste",
+          "id": "1.main.0",
+          "row": "b",
+          "columns": [
+            "Phone"
+          ],
+          "lines": [
+            [
+              "7"
+            ]
+          ],
+          "everySelected": true
+        }
+      ],
+      "updates": [
+        {
+          "version": 4,
+          "answers": 3,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.0",
+              "label": "Undo",
+              "shortcut": "undo"
+            },
+            {
+              "type": "textField",
+              "id": "1.details[\"b\",\"c\",\"d\"].0",
+              "label": "Phone",
+              "value": "7"
+            }
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 2,
+              "rows": [
+                {
+                  "key": "b",
+                  "cells": [
+                    {
+                      "text": "Bob",
+                      "readOnly": true
+                    },
+                    "7"
+                  ],
+                  "selected": true
+                },
+                {
+                  "key": "c",
+                  "cells": [
+                    "Cid",
+                    "7"
+                  ],
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "table": "1.main.0",
+              "from": 5,
+              "rows": [
+                {
+                  "key": "d",
+                  "cells": [
+                    "Dan",
+                    "7"
+                  ],
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "one step back",
+      "messages": [
+        {
+          "type": "press",
+          "id": "0.0"
+        }
+      ],
+      "updates": [
+        {
+          "version": 5,
+          "answers": 4,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.0",
+              "label": "Undo",
+              "disabled": true,
+              "shortcut": "undo",
+              "busy": true
+            },
+            {
+              "type": "textField",
+              "id": "1.details[\"b\",\"c\",\"d\"].0",
+              "label": "Phone",
+              "value": "",
+              "mixed": true
+            }
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 2,
+              "rows": [
+                {
+                  "key": "b",
+                  "cells": [
+                    {
+                      "text": "Bob",
+                      "readOnly": true
+                    },
+                    "2"
+                  ],
+                  "selected": true
+                },
+                {
+                  "key": "c",
+                  "cells": [
+                    "Cid",
+                    "3"
+                  ],
+                  "selected": true
+                }
+              ]
+            },
+            {
+              "table": "1.main.0",
+              "from": 5,
+              "rows": [
+                {
+                  "key": "d",
+                  "cells": [
+                    "Dan",
+                    "4"
+                  ],
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 6,
+          "answers": 4,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.0",
+              "label": "Undo",
+              "disabled": true,
+              "shortcut": "undo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "lines and columns are pasted; the listed name is passed over",
+      "messages": [
+        {
+          "type": "paste",
+          "id": "1.main.0",
+          "row": "a",
+          "columns": [
+            "Name",
+            "Phone"
+          ],
+          "lines": [
+            [
+              "Al",
+              "10"
+            ],
+            [
+              "Bert",
+              "20"
+            ],
+            [
+              "",
+              "30"
+            ]
+          ]
+        }
+      ],
+      "updates": [
+        {
+          "version": 7,
+          "answers": 5,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.0",
+              "label": "Undo",
+              "shortcut": "undo"
+            }
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 1,
+              "rows": [
+                {
+                  "key": "a",
+                  "cells": [
+                    "Al",
+                    "10"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "b",
+                  "cells": [
+                    {
+                      "text": "Bob",
+                      "readOnly": true
+                    },
+                    "20"
+                  ],
+                  "selected": true
+                },
+                {
+                  "key": "c",
+                  "cells": [
+                    {
+                      "text": "Cid",
+                      "error": "A contact needs a name",
+                      "refused": true
+                    },
+                    "30"
+                  ],
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a heading stands for its group",
+      "messages": [
+        {
+          "type": "select",
+          "id": "1.main.0",
+          "row": "group:Support",
+          "selected": true,
+          "only": true
+        }
+      ],
+      "updates": [
+        {
+          "version": 8,
+          "answers": 6,
+          "elements": [
+            {
+              "type": "button",
+              "id": "1.main.0.menu.1",
+              "label": "Remove 2",
+              "style": "danger"
+            },
+            {
+              "type": "textField",
+              "id": "1.details[\"d\",\"e\"].0",
+              "label": "Phone",
+              "value": "",
+              "mixed": true
+            },
+            {
+              "type": "split",
+              "id": "1",
+              "main": [
+                "1.main.0"
+              ],
+              "details": {
+                "record": "[\"d\",\"e\"]",
+                "title": "2 selected",
+                "children": [
+                  "1.details[\"d\",\"e\"].0"
+                ]
+              }
+            }
+          ],
+          "removed": [
+            "1.details[\"b\",\"c\",\"d\"].0"
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "group:Sales",
+                  "cells": [
+                    {
+                      "text": "Sales",
+                      "info": "3"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": false,
+                  "collapsed": false
+                }
+              ]
+            },
+            {
+              "table": "1.main.0",
+              "from": 2,
+              "rows": [
+                {
+                  "key": "b",
+                  "cells": [
+                    {
+                      "text": "Bob",
+                      "readOnly": true
+                    },
+                    "20"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "c",
+                  "cells": [
+                    {
+                      "text": "Cid",
+                      "error": "A contact needs a name",
+                      "refused": true
+                    },
+                    "30"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "group:Support",
+                  "cells": [
+                    {
+                      "text": "Support",
+                      "info": "2"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": true,
+                  "collapsed": false
+                }
+              ]
+            },
+            {
+              "table": "1.main.0",
+              "from": 6,
+              "rows": [
+                {
+                  "key": "e",
+                  "cells": [
+                    "Eve",
+                    "5"
+                  ],
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a group is folded",
+      "messages": [
+        {
+          "type": "collapse",
+          "id": "1.main.0",
+          "row": "group:Sales",
+          "collapsed": true
+        }
+      ],
+      "updates": [
+        {
+          "version": 9,
+          "answers": 7,
+          "elements": [
+            {
+              "type": "table",
+              "id": "1.main.0",
+              "label": "Contacts",
+              "columns": [
+                {
+                  "key": "Name",
+                  "title": "Name",
+                  "editable": true,
+                  "sortable": true
+                },
+                {
+                  "key": "Phone",
+                  "title": "Phone",
+                  "suggestions": [
+                    "none"
+                  ],
+                  "editable": true
+                }
+              ],
+              "rowCount": 4,
+              "selection": "rows",
+              "menu": [
+                "1.main.0.menu.0",
+                "1.main.0.menu.1"
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "group:Sales",
+                  "cells": [
+                    {
+                      "text": "Sales",
+                      "info": "3"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": false,
+                  "collapsed": true
+                },
+                {
+                  "key": "group:Support",
+                  "cells": [
+                    {
+                      "text": "Support",
+                      "info": "2"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": true,
+                  "collapsed": false
+                },
+                {
+                  "key": "d",
+                  "cells": [
+                    "Dan",
+                    "4"
+                  ],
+                  "selected": true
+                },
+                {
+                  "key": "e",
+                  "cells": [
+                    "Eve",
+                    "5"
+                  ],
+                  "selected": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "all rows",
+      "messages": [
+        {
+          "type": "select",
+          "id": "1.main.0",
+          "selected": true
+        }
+      ],
+      "updates": [
+        {
+          "version": 10,
+          "answers": 8,
+          "elements": [
+            {
+              "type": "button",
+              "id": "1.main.0.menu.1",
+              "label": "Remove 5",
+              "style": "danger"
+            },
+            {
+              "type": "textField",
+              "id": "1.details[\"a\",\"b\",\"c\",\"d\",\"e\"].0",
+              "label": "Phone",
+              "value": "",
+              "mixed": true
+            },
+            {
+              "type": "split",
+              "id": "1",
+              "main": [
+                "1.main.0"
+              ],
+              "details": {
+                "record": "[\"a\",\"b\",\"c\",\"d\",\"e\"]",
+                "title": "5 selected",
+                "children": [
+                  "1.details[\"a\",\"b\",\"c\",\"d\",\"e\"].0"
+                ]
+              }
+            }
+          ],
+          "removed": [
+            "1.details[\"d\",\"e\"].0"
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "group:Sales",
+                  "cells": [
+                    {
+                      "text": "Sales",
+                      "info": "3"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": true,
+                  "collapsed": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "no row",
+      "messages": [
+        {
+          "type": "select",
+          "id": "1.main.0",
+          "selected": false
+        }
+      ],
+      "updates": [
+        {
+          "version": 11,
+          "answers": 9,
+          "elements": [
+            {
+              "type": "button",
+              "id": "1.main.0.menu.1",
+              "label": "Remove 0",
+              "style": "danger"
+            },
+            {
+              "type": "split",
+              "id": "1",
+              "main": [
+                "1.main.0"
+              ]
+            }
+          ],
+          "removed": [
+            "1.details[\"a\",\"b\",\"c\",\"d\",\"e\"].0"
+          ],
+          "rows": [
+            {
+              "table": "1.main.0",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "group:Sales",
+                  "cells": [
+                    {
+                      "text": "Sales",
+                      "info": "3"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": false,
+                  "collapsed": true
+                },
+                {
+                  "key": "group:Support",
+                  "cells": [
+                    {
+                      "text": "Support",
+                      "info": "2"
+                    }
+                  ],
+                  "heading": true,
+                  "selected": false,
+                  "collapsed": false
+                },
+                {
+                  "key": "d",
+                  "cells": [
+                    "Dan",
+                    "4"
+                  ],
+                  "selected": false
+                },
+                {
+                  "key": "e",
+                  "cells": [
+                    "Eve",
+                    "5"
+                  ],
+                  "selected": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

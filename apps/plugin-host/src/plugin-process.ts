@@ -121,6 +121,7 @@ export class PluginProcess {
       job: { progress: notify("job.progress"), ask: request("job.ask") },
       http: { fetch: request("http.fetch") },
       bytes: this.#bytes,
+      screen: { next: request("screen.next"), update: notify("screen.update") },
     };
   }
 }

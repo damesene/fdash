@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use fdash_application::testing::{Recording, test_path};
-use fdash_application::{CoreEvent, MountsClosedReason, RestartState, RestartView};
+use fdash_application::{CoreEvent, MountsClosedReason, RestartState, RestartView, ScreenChange};
 use fdash_contracts::{API_VERSION, Wire as _};
 use fdash_core_api::wire::to_path_dto;
 use fdash_core_api::{EventSession, EventSink};
@@ -129,6 +129,31 @@ fn a_job_shows_the_size_and_digest_of_a_written_file_never_its_content() {
 fn a_removed_job_is_told_only_to_its_owner() {
     let expected = json(r#"{"type":"job.removed","version":1,"seq":1,"payload":{"id":"job-1"}}"#);
     assert_eq!(only_for_the_owner(&removed("owner")), expected);
+}
+
+#[test]
+fn what_a_screen_shows_is_told_only_to_its_owner() {
+    let update = r#"{"seen":0,"elements":[]}"#;
+    let changes = [
+        (
+            ScreenChange::Update(json(update)),
+            format!(r#"{{"session":"s","update":{update}}}"#),
+        ),
+        (
+            ScreenChange::Ended(None),
+            r#"{"session":"s","ended":{}}"#.into(),
+        ),
+    ];
+    for (change, payload) in changes {
+        let sent = only_for_the_owner(&CoreEvent::ScreenChanged {
+            owner_id: user("owner"),
+            session: "s".into(),
+            change,
+        });
+        let expected =
+            format!(r#"{{"type":"screen.changed","version":1,"seq":1,"payload":{payload}}}"#);
+        assert_eq!(sent, json(&expected));
+    }
 }
 
 #[test]

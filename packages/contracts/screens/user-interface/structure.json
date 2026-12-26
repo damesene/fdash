@@ -1,0 +1,138 @@
+{
+  "about": "A description in which elements stand inside themselves, or twice, is not drawn.",
+  "steps": [
+    {
+      "what": "inside itself",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "section",
+            "id": "a",
+            "title": "a",
+            "children": ["a"]
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": []
+          }
+        ]
+      },
+      "wrong": "The element 'a' stands inside itself"
+    },
+    {
+      "what": "twice",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "section",
+            "id": "a",
+            "title": "a",
+            "children": ["b", "b"]
+          },
+          {
+            "type": "section",
+            "id": "b",
+            "title": "b",
+            "children": []
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["a"]
+          }
+        ]
+      },
+      "wrong": "The element 'b' stands in more than one place"
+    },
+    {
+      "what": "the root in one of its parts",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "section",
+            "id": "a",
+            "title": "a",
+            "children": ["root"]
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["a"]
+          }
+        ]
+      },
+      "wrong": "The element 'root' stands in more than one place"
+    },
+    {
+      "what": "in two places",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "section",
+            "id": "a",
+            "title": "a",
+            "children": ["c"]
+          },
+          {
+            "type": "section",
+            "id": "b",
+            "title": "b",
+            "children": ["c"]
+          },
+          {
+            "type": "section",
+            "id": "c",
+            "title": "c",
+            "children": []
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["a", "b"]
+          }
+        ]
+      },
+      "wrong": "The element 'c' stands in more than one place"
+    },
+    {
+      "what": "each once",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "section",
+            "id": "a",
+            "title": "a",
+            "children": ["b"]
+          },
+          {
+            "type": "section",
+            "id": "b",
+            "title": "b",
+            "children": []
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["a"]
+          }
+        ]
+      }
+    }
+  ]
+}

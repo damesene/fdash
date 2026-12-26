@@ -2,6 +2,7 @@
 // every run starts the same. Run by the Playwright web server command before the server starts.
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { buildScreensPlugin } from "../../tooling/sample-screens/build.mjs";
 import { writePageApiPlugin } from "./page-api-plugin.ts";
 import { COLON_NAME, RAW_NAME } from "./special-names.ts";
 import { writeTagPlugin } from "./tag-plugin.ts";
@@ -404,6 +405,12 @@ post({ type: "ready", protocolVersion: 2 });
 
 // An installed plugin whose page makes the calls a test tells it (`<config>/plugins/e2e-api/1.0.0`).
 writePageApiPlugin(config);
+
+// The sample screens that fdash draws from a description (`tooling/sample-screens`), offered for `.screens` files.
+await buildScreensPlugin(
+  join(config, "plugins", "sample-screens", "1.0.0"),
+  "targetExtensions in ['.screens']",
+);
 
 // An installed plugin that proposes edits of the invented songs a test writes (`<config>/plugins/e2e-tags/1.0.0`).
 writeTagPlugin(config);

@@ -4,7 +4,7 @@ use fdash_contracts::plugin_runtime::{
     self as runtime, FilesListDirParams, FilesReadParams, FilesStatParams, GUEST_METHODS,
     HOST_METHODS, HttpFetchParams, JobAskParams, JobProgressParams, KvDeleteParams, KvGetParams,
     KvListParams, KvSetParams, LogWriteParams, OutputsBeginParams, OutputsMkdirParams,
-    SettingsGetParams, SourceReadParams,
+    ScreenNextParams, ScreenUpdateParams, SettingsGetParams, SourceReadParams,
 };
 use fdash_contracts::{Contract as _, RuntimeMethod, Wire};
 use fdash_json::Json;
@@ -61,6 +61,8 @@ host_calls! {
     "job.progress" => JobProgress(JobProgressParams),
     "job.ask" => JobAsk(JobAskParams),
     "http.fetch" => HttpFetch(HttpFetchParams),
+    "screen.next" => ScreenNext(ScreenNextParams),
+    "screen.update" => ScreenUpdate(ScreenUpdateParams),
 }
 
 impl HostCall {
@@ -91,6 +93,8 @@ impl HostCall {
             Self::JobProgress(params) => params.call,
             Self::JobAsk(params) => params.call,
             Self::HttpFetch(params) => params.call,
+            Self::ScreenNext(params) => params.call,
+            Self::ScreenUpdate(params) => params.call,
         })
     }
 }
@@ -124,6 +128,7 @@ guest_methods! {
     "vfs.close" => VfsCloseParams -> VfsCloseResult,
     "operations.run" => OperationsRunParams -> OperationsRunResult,
     "renditions.render" => RenditionsRenderParams -> RenditionsRenderResult,
+    "screens.run" => ScreensRunParams -> ScreensRunResult,
 }
 
 /// Reads the answer to a guest export; `None` when it does not have the form of the interface.
@@ -167,5 +172,6 @@ mod tests {
         answers::<runtime::VfsCloseParams>();
         answers::<runtime::OperationsRunParams>();
         answers::<runtime::RenditionsRenderParams>();
+        answers::<runtime::ScreensRunParams>();
     }
 }

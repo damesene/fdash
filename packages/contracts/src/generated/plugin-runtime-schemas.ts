@@ -329,3 +329,9 @@ export const RenditionSchema = z.object({
   placeholder: PlaceholderSchema.optional(),
   bytes: StreamIdSchema,
 });
+
+/** JSON form of {@link ScreenRequest}. */
+export const ScreenRequestSchema = z.object({
+  screenId: z.string(),
+  opening: JsonValueSchema,
+});

@@ -26,11 +26,32 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   /** Text-like types only; a checkbox is {@link Checkbox}, a button is `Button`. */
   readonly type?: "text" | "search" | "url" | "password";
   readonly ref?: Ref<HTMLInputElement>;
+  /** Values offered while one types, by the browser's own list; any other text is as good. */
+  readonly suggestions?: readonly string[];
 }
 
 /** A one-line text field. */
-export function Input({ className, type = "text", ...props }: InputProps) {
-  return <input type={type} className={cn(FIELD_CONTROL, className)} {...props} />;
+export function Input({ className, type = "text", suggestions, ...props }: InputProps) {
+  const list = useId();
+  const input = (
+    <input
+      type={type}
+      className={cn(FIELD_CONTROL, className)}
+      {...(suggestions === undefined ? {} : { list })}
+      {...props}
+    />
+  );
+  if (suggestions === undefined) return input;
+  return (
+    <>
+      {input}
+      <datalist id={list}>
+        {suggestions.map((value) => (
+          <option key={value} value={value} />
+        ))}
+      </datalist>
+    </>
+  );
 }
 
 export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {

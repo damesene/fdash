@@ -255,3 +255,20 @@ interface renditions {
 
   render: async func(call: call-info, request: rendition-request) -> result<rendition, plugin-error>;
 }
+
+/// Screens fdash draws from a description (manifest `contributes.screens`, API 0.6.1, capability
+/// `screens`, ADR-0050). One call is one opened screen: it runs as long as the screen is open, takes what
+/// happened with `screen.next` and tells what changed with `screen.update`.
+interface screens {
+  use types.{call-info, json, plugin-error};
+
+  record screen-request {
+    /// The full id from the manifest.
+    screen-id: string,
+    /// `ScreenOpening` of the contracts: the files, the saved state, the language.
+    opening: json,
+  }
+
+  /// Ends when the screen is closed (the call is cancelled). An error is shown in place of the screen.
+  run: async func(call: call-info, request: screen-request) -> result<_, plugin-error>;
+}

@@ -1,0 +1,131 @@
+{
+  "about": "A text that is no number, or one out of the range, is not told: the field says what is wrong.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "5",
+            "kind": "number",
+            "min": 1,
+            "max": 9,
+            "required": true
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      }
+    },
+    {
+      "what": "no number",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "5x"
+      },
+      "says": [],
+      "shows": {
+        "0": "5x"
+      },
+      "problems": {
+        "0": {
+          "kind": "number"
+        }
+      }
+    },
+    {
+      "what": "too large",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "10"
+      },
+      "says": [],
+      "problems": {
+        "0": {
+          "kind": "max",
+          "limit": 9
+        }
+      }
+    },
+    {
+      "what": "too small",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "0"
+      },
+      "says": [],
+      "problems": {
+        "0": {
+          "kind": "min",
+          "limit": 1
+        }
+      }
+    },
+    {
+      "what": "needed",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": ""
+      },
+      "says": [],
+      "problems": {
+        "0": {
+          "kind": "required"
+        }
+      }
+    },
+    {
+      "what": "an update leaves the text with its problem",
+      "update": {
+        "version": 2,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      },
+      "shows": {
+        "0": ""
+      },
+      "problems": {
+        "0": {
+          "kind": "required"
+        }
+      }
+    },
+    {
+      "what": "put right",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "7"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 2,
+          "value": "7",
+          "n": 1
+        }
+      ],
+      "problems": {}
+    }
+  ]
+}

@@ -1,0 +1,1101 @@
+{
+  "about": "What a key does in a table. `shape` changes what is in `base`; null: nothing, the key is for others.",
+  "base": {
+    "rowCount": 20,
+    "columns": [
+      {
+        "key": "a"
+      },
+      {
+        "key": "b"
+      },
+      {
+        "key": "c"
+      }
+    ],
+    "pageRows": 8,
+    "cursor": {
+      "at": 5,
+      "column": 0
+    },
+    "row": {
+      "key": "r",
+      "cells": ["a", "b", "c"],
+      "selected": false,
+      "opens": true
+    },
+    "selectsRows": false,
+    "hasSelected": false
+  },
+  "cases": [
+    {
+      "what": "Ctrl+Enter is for the main button of the screen",
+      "press": {
+        "key": "Enter",
+        "ctrl": true,
+        "shift": false
+      },
+      "step": null
+    },
+    {
+      "what": "down",
+      "press": {
+        "key": "ArrowDown",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "move",
+        "at": 6,
+        "column": 0
+      }
+    },
+    {
+      "what": "up",
+      "press": {
+        "key": "ArrowUp",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "move",
+        "at": 4,
+        "column": 0
+      }
+    },
+    {
+      "what": "not above the first row",
+      "press": {
+        "key": "ArrowUp",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "cursor": {
+          "at": 0,
+          "column": 0
+        }
+      },
+      "step": {
+        "do": "move",
+        "at": 0,
+        "column": 0
+      }
+    },
+    {
+      "what": "a page down stops at the end",
+      "press": {
+        "key": "PageDown",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "cursor": {
+          "at": 15,
+          "column": 0
+        }
+      },
+      "step": {
+        "do": "move",
+        "at": 19,
+        "column": 0
+      }
+    },
+    {
+      "what": "a page up",
+      "press": {
+        "key": "PageUp",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "move",
+        "at": 0,
+        "column": 0
+      }
+    },
+    {
+      "what": "the first row",
+      "press": {
+        "key": "Home",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "move",
+        "at": 0,
+        "column": 0
+      }
+    },
+    {
+      "what": "the last row",
+      "press": {
+        "key": "End",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "move",
+        "at": 19,
+        "column": 0
+      }
+    },
+    {
+      "what": "Enter opens the row",
+      "press": {
+        "key": "Enter",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "open"
+      }
+    },
+    {
+      "what": "a row that does not open",
+      "press": {
+        "key": "Enter",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "row": {
+          "key": "r",
+          "cells": ["a"]
+        }
+      },
+      "step": null
+    },
+    {
+      "what": "no row is known under the cursor",
+      "press": {
+        "key": "Enter",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "row": null
+      },
+      "step": null
+    },
+    {
+      "what": "Space ticks",
+      "press": {
+        "key": " ",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "tick",
+        "selected": true
+      }
+    },
+    {
+      "what": "Space takes the tick away",
+      "press": {
+        "key": " ",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "row": {
+          "key": "r",
+          "cells": ["a", "b", "c"],
+          "selected": true,
+          "opens": true
+        }
+      },
+      "step": {
+        "do": "tick",
+        "selected": false
+      }
+    },
+    {
+      "what": "a row without a tick",
+      "press": {
+        "key": " ",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "row": {
+          "key": "r",
+          "cells": ["a"]
+        }
+      },
+      "step": null
+    },
+    {
+      "what": "Insert ticks and goes on",
+      "press": {
+        "key": "Insert",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "tick",
+        "selected": true,
+        "goesOn": true
+      }
+    },
+    {
+      "what": "Shift+Insert pastes elsewhere",
+      "press": {
+        "key": "Insert",
+        "ctrl": false,
+        "shift": true
+      },
+      "step": null
+    },
+    {
+      "what": "all rows",
+      "press": {
+        "key": "a",
+        "ctrl": true,
+        "shift": false
+      },
+      "step": {
+        "do": "all",
+        "selected": true
+      }
+    },
+    {
+      "what": "Escape is for the dialog and the details",
+      "press": {
+        "key": "Escape",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "hasSelected": true
+      },
+      "step": null
+    },
+    {
+      "what": "Left folds a heading",
+      "press": {
+        "key": "ArrowLeft",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "row": {
+          "key": "g",
+          "heading": true,
+          "cells": ["g"],
+          "collapsed": false
+        }
+      },
+      "step": {
+        "do": "fold",
+        "collapsed": true
+      }
+    },
+    {
+      "what": "Left does nothing where it is folded",
+      "press": {
+        "key": "ArrowLeft",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "row": {
+          "key": "g",
+          "heading": true,
+          "cells": ["g"],
+          "collapsed": true
+        }
+      },
+      "step": null
+    },
+    {
+      "what": "Right unfolds it",
+      "press": {
+        "key": "ArrowRight",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "row": {
+          "key": "g",
+          "heading": true,
+          "cells": ["g"],
+          "collapsed": true
+        }
+      },
+      "step": {
+        "do": "fold",
+        "collapsed": false
+      }
+    },
+    {
+      "what": "the menu key",
+      "press": {
+        "key": "ContextMenu",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": {
+        "do": "menu"
+      }
+    },
+    {
+      "what": "Shift+F10",
+      "press": {
+        "key": "F10",
+        "ctrl": false,
+        "shift": true
+      },
+      "step": {
+        "do": "menu"
+      }
+    },
+    {
+      "what": "F10 is of fdash",
+      "press": {
+        "key": "F10",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": null
+    },
+    {
+      "what": "a letter in a table that is not edited",
+      "press": {
+        "key": "x",
+        "ctrl": false,
+        "shift": false
+      },
+      "step": null
+    },
+    {
+      "what": "copy is of the browser there",
+      "press": {
+        "key": "c",
+        "ctrl": true,
+        "shift": false
+      },
+      "step": null
+    },
+    {
+      "what": "cells: right goes to the next one",
+      "press": {
+        "key": "ArrowRight",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "move",
+        "at": 5,
+        "column": 2
+      }
+    },
+    {
+      "what": "cells: not past the last one",
+      "press": {
+        "key": "ArrowRight",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 2
+        }
+      },
+      "step": {
+        "do": "move",
+        "at": 5,
+        "column": 2
+      }
+    },
+    {
+      "what": "cells: the first one of the row",
+      "press": {
+        "key": "Home",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "move",
+        "at": 5,
+        "column": 0
+      }
+    },
+    {
+      "what": "cells: the first row",
+      "press": {
+        "key": "Home",
+        "ctrl": true,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "move",
+        "at": 0,
+        "column": 1
+      }
+    },
+    {
+      "what": "cells: the last one of the row",
+      "press": {
+        "key": "End",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "move",
+        "at": 5,
+        "column": 2
+      }
+    },
+    {
+      "what": "cells: Enter edits",
+      "press": {
+        "key": "Enter",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "edit"
+      }
+    },
+    {
+      "what": "cells: Enter opens from a cell that is not edited",
+      "press": {
+        "key": "Enter",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 0
+        }
+      },
+      "step": {
+        "do": "open"
+      }
+    },
+    {
+      "what": "cells: Enter opens from a cell that cannot be edited in this row",
+      "press": {
+        "key": "Enter",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        },
+        "row": {
+          "key": "r",
+          "cells": [
+            "a",
+            {
+              "text": "b",
+              "readOnly": true
+            },
+            "c"
+          ],
+          "selected": false,
+          "opens": true
+        }
+      },
+      "step": {
+        "do": "open"
+      }
+    },
+    {
+      "what": "cells: F2 edits",
+      "press": {
+        "key": "F2",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "edit"
+      }
+    },
+    {
+      "what": "cells: Delete empties",
+      "press": {
+        "key": "Delete",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "edit",
+        "text": ""
+      }
+    },
+    {
+      "what": "cells: typing takes the place of the value",
+      "press": {
+        "key": "x",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "edit",
+        "text": "x"
+      }
+    },
+    {
+      "what": "cells: a heading folds, the cursor stands on the whole of it",
+      "press": {
+        "key": "ArrowLeft",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        },
+        "row": {
+          "key": "g",
+          "heading": true,
+          "cells": ["g"],
+          "collapsed": false
+        }
+      },
+      "step": {
+        "do": "fold",
+        "collapsed": true
+      }
+    },
+    {
+      "what": "cells: paste is told by the browser",
+      "press": {
+        "key": "v",
+        "ctrl": true,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "clipboard"
+      }
+    },
+    {
+      "what": "cells: filling needs selected rows",
+      "press": {
+        "key": "d",
+        "ctrl": true,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": null
+    },
+    {
+      "what": "rows: Shift selects down",
+      "press": {
+        "key": "ArrowDown",
+        "ctrl": false,
+        "shift": true
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        },
+        "selectsRows": true
+      },
+      "step": {
+        "do": "move",
+        "at": 6,
+        "column": 1,
+        "extends": true
+      }
+    },
+    {
+      "what": "rows: Shift+down at the end keeps the range",
+      "press": {
+        "key": "ArrowDown",
+        "ctrl": false,
+        "shift": true
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 19,
+          "column": 1
+        },
+        "selectsRows": true
+      },
+      "step": {
+        "do": "move",
+        "at": 19,
+        "column": 1,
+        "extends": true
+      }
+    },
+    {
+      "what": "rows: Shift+End in a row selects nothing",
+      "press": {
+        "key": "End",
+        "ctrl": false,
+        "shift": true
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        },
+        "selectsRows": true
+      },
+      "step": {
+        "do": "move",
+        "at": 5,
+        "column": 2
+      }
+    },
+    {
+      "what": "rows: Escape selects nothing",
+      "press": {
+        "key": "Escape",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        },
+        "selectsRows": true,
+        "hasSelected": true
+      },
+      "step": {
+        "do": "all",
+        "selected": false
+      }
+    },
+    {
+      "what": "rows: Escape with nothing selected is for others",
+      "press": {
+        "key": "Escape",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        },
+        "selectsRows": true
+      },
+      "step": null
+    },
+    {
+      "what": "rows: Ctrl+D fills",
+      "press": {
+        "key": "d",
+        "ctrl": true,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        },
+        "selectsRows": true
+      },
+      "step": {
+        "do": "fill"
+      }
+    },
+    {
+      "what": "the first key of a letter with an accent edits, and goes on into the field",
+      "press": {
+        "key": "Dead",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 1
+        }
+      },
+      "step": {
+        "do": "edit",
+        "composes": true
+      }
+    },
+    {
+      "what": "a key of an input method does nothing where nothing is edited",
+      "press": {
+        "key": "Process",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "columns": [
+          {
+            "key": "a"
+          },
+          {
+            "key": "b",
+            "editable": true
+          },
+          {
+            "key": "c",
+            "editable": true
+          }
+        ],
+        "cursor": {
+          "at": 5,
+          "column": 0
+        }
+      },
+      "step": null
+    },
+    {
+      "what": "nowhere to go without rows",
+      "press": {
+        "key": "ArrowDown",
+        "ctrl": false,
+        "shift": false
+      },
+      "shape": {
+        "rowCount": 0,
+        "cursor": {
+          "at": -1,
+          "column": 0
+        },
+        "row": null
+      },
+      "step": null
+    }
+  ]
+}

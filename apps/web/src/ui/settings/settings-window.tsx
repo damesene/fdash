@@ -44,6 +44,8 @@ import { useSettingsSearch } from "./use-settings-search.ts";
 
 export interface SettingsWindowProps {
   readonly onClose: () => void;
+  /** The plugin whose page is shown first; without it the first category. */
+  readonly startsWith?: string | undefined;
   /** Every command with its translated title, and the keys it has now. */
   readonly commands: readonly ShortcutCommand[];
   readonly keymap: Pick<Keymap, "chordsOf">;
@@ -73,10 +75,12 @@ const NOT_LOADED: StoredUserSettings = { revision: 0, settings: USER_SETTINGS_DE
 export function SettingsWindow(props: SettingsWindowProps) {
   const { t } = useTranslation();
   const { commands, keymap, formats, modules, notify } = props;
-  const [category, setCategory] = useState<SettingsCategoryId>("appearance");
-  const [pluginId, setPluginId] = useState<string | null>(null);
+  const [category, setCategory] = useState<SettingsCategoryId>(
+    props.startsWith === undefined ? "appearance" : "plugins",
+  );
+  const [pluginId, setPluginId] = useState<string | null>(props.startsWith ?? null);
   // Where the window is one column wide: whether it shows the page or the list.
-  const [onPage, setOnPage] = useState(false);
+  const [onPage, setOnPage] = useState(props.startsWith !== undefined);
   const [query, setQuery] = useState("");
   const [opened] = useState(() => Date.now());
   const saver = useSettingsSaver(notify);

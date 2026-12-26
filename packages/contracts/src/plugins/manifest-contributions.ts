@@ -87,8 +87,8 @@ const CommandContributionSchema = z.strictObject({
    */
   category: ShortIdSchema.optional(),
   /**
-   * The id of a page of `contributes.pages`: fdash opens it in a tab with the marked files, and the
-   * plugin's server code is not asked (ADR-0038).
+   * The id of a page of `contributes.pages` or a screen of `contributes.screens`: fdash opens it in a tab with the
+   * marked files, and the command handler of the plugin is not asked (ADR-0038).
    */
   page: QualifiedIdSchema.optional(),
 });
@@ -247,6 +247,15 @@ const PageContributionSchema = z.strictObject({
   mobile: z.boolean(),
 });
 
+/**
+ * A screen in a tab of its own that fdash draws from the description of the plugin's server code (`definePlugin({
+ * screens })`, capability `screens`, ADR-0050), opened by a command that names it in `page`.
+ */
+const ScreenContributionSchema = z.strictObject({
+  id: QualifiedIdSchema,
+  title: z.string().min(1),
+});
+
 export const ContributionsSchema = z
   .strictObject({
     commands: z.array(CommandContributionSchema).default([]),
@@ -259,6 +268,8 @@ export const ContributionsSchema = z
     operations: z.array(OperationContributionSchema).default([]),
     viewers: z.array(ViewerContributionSchema).default([]),
     pages: z.array(PageContributionSchema).default([]),
+    // Optional, not empty by default, so that manifests of 0.6.0 read the same.
+    screens: z.array(ScreenContributionSchema).optional(),
     renditions: z.array(RenditionContributionSchema).default([]),
     /** The plugin's settings, edited by the owner (secret string fields are write-only). */
     settings: FormSchemaSchema.optional(),

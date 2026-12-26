@@ -12,10 +12,18 @@ export function useShellDialogActions(
   platform: Pick<Platform, "pickFiles" | "desktopVersion">,
 ) {
   const [open, setOpen] = useState<ShellDialog | null>(null);
+  /** The plugin whose page the settings start with. */
+  const [settingsOf, setSettingsOf] = useState<string | undefined>();
+  const openSettings = (pluginId?: string) => {
+    setSettingsOf(pluginId);
+    setOpen("settings");
+  };
   return {
     /** The one shown, or `null`. */
     open,
-    openSettings: () => setOpen("settings"),
+    openSettings: () => openSettings(),
+    openPluginSettings: openSettings,
+    settingsOf,
     openAbout: () => setOpen("about"),
     close: () => setOpen(null),
     pickFiles: () => platform.pickFiles(),

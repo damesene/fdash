@@ -21,6 +21,7 @@ describe("settings a browser kept itself", () => {
       split: 62.5,
       touchDrop: "move",
       lastTouchDrop: "move",
+      screenSplits: {},
       modules: { "some-module.someSetting": false },
     };
     const stored = JSON.parse(JSON.stringify({ schemaVersion: 9, ...settings })) as unknown;
@@ -63,6 +64,7 @@ describe("settings a browser kept itself", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      screenSplits: {},
       modules: {},
     });
   });
@@ -86,6 +88,7 @@ describe("settings a browser kept itself", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      screenSplits: {},
       modules: {},
     });
   });
@@ -110,6 +113,7 @@ describe("settings a browser kept itself", () => {
       split: 40,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      screenSplits: {},
       modules: {},
     });
     expect(decodeDeviceSettings({ schemaVersion: 4, touchDrop: "always", lastTouchDrop: "link" })).toEqual(
@@ -128,6 +132,7 @@ describe("settings a browser kept itself", () => {
       split: 55,
       touchDrop: "move",
       lastTouchDrop: "move",
+      screenSplits: {},
       modules: {},
     };
     expect(decodeDeviceSettings(version4)).toEqual({
@@ -140,6 +145,7 @@ describe("settings a browser kept itself", () => {
       split: 55,
       touchDrop: "move",
       lastTouchDrop: "move",
+      screenSplits: {},
       modules: {},
     });
     expect(decodeDeviceSettings({ schemaVersion: 5, rightButton: "both" })).toEqual(DEFAULT_OLD_SETTINGS);

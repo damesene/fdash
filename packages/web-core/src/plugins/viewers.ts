@@ -87,6 +87,24 @@ export function viewerById(
   return optionById(plugins, (plugin) => plugin.viewers, id, input);
 }
 
+/** A described screen of a plugin (ADR-0050), for the tab that shows it. fdash draws it, so it suits every input. */
+export interface ScreenOption {
+  readonly id: string;
+  readonly title: string;
+  readonly pluginId: string;
+  readonly pluginName: string;
+  readonly pluginVersion: string;
+}
+
+/** `undefined` when its plugin is not there or not enabled. */
+export function screenById(plugins: readonly PluginDto[], id: string): ScreenOption | undefined {
+  for (const { status, screens = [], id: pluginId, name: pluginName, version: pluginVersion } of plugins) {
+    const screen = status === "enabled" ? screens.find((each) => each.id === id) : undefined;
+    if (screen !== undefined) return { id, title: screen.title, pluginId, pluginName, pluginVersion };
+  }
+  return undefined;
+}
+
 /** The page of a plugin's own with an id, for the tab that shows it; as {@link viewerById}. */
 export function pageById(
   plugins: readonly PluginDto[],

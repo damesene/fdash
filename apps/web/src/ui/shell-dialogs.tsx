@@ -156,6 +156,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
       )}
       {dialogs.open === "settings" ? (
         <SettingsWindow
+          startsWith={dialogs.settingsOf}
           onClose={dialogs.close}
           commands={commands}
           keymap={props.keymap}

@@ -1,0 +1,23 @@
+{
+  "name": "@fdash-app/screen-preview",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shows described screens of plugins with sample data in the web app's own drawing (docs/plugins.md \"Looking at a screen\").",
+  "type": "module",
+  "dependencies": {
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/plugin-sdk": "workspace:*",
+    "@fdash-app/ui-kit": "workspace:*",
+    "@fdash-app/web-core": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1"
+  }
+}

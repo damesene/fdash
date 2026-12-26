@@ -135,6 +135,12 @@ export function fakeHost(setup: FakeHostSetup, record: FakeHostRecord): Host {
           .sort();
       },
     },
+    screen: {
+      next: async () => {
+        throw pluginError("unsupported", "A screen is tested with `openScreen`");
+      },
+      update: () => log("screen.update", []),
+    },
     settings: {
       get: async () => {
         log("settings.get", []);

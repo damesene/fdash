@@ -1,14 +1,18 @@
 import { pageData, type TabState } from "@fdash-app/web-core";
 import { useTranslation } from "react-i18next";
+import { useScreenOf } from "../../features/screens/screens-context.ts";
 import { useViewersView } from "../../features/viewers/viewers-context.ts";
 import { PagePlaceholder, PageView, type PageViewPlace } from "../page-view.tsx";
 import { type NeighbourProps, PAGE, type PageProps, type PanelContentProps } from "../tab-content.ts";
+import { ScreenPage } from "./screen-page.tsx";
 
 function OwnPage(place: Omit<PageViewPlace, "form">) {
   const { t } = useTranslation();
   const { loaded, pageOf } = useViewersView();
   const data = pageData(place.tab);
+  const screen = useScreenOf(data?.pageId);
   if (data === undefined) return null;
+  if (screen !== undefined) return <ScreenPage {...place} form="panel" name={data.title} screen={screen} />;
   const page = pageOf(data.pageId);
   const missing = loaded && page === undefined ? t("viewers.pageMissing") : undefined;
   return (

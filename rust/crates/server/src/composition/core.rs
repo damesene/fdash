@@ -18,6 +18,7 @@ use fdash_application::ports::{
     PlanStore, RenditionCache, RootRegistry, TaskSpawner, UserDataKey, UserDataShape,
     UserDataStore, UserSettingsRepository, WorkerPool,
 };
+use fdash_application::screens::{PluginScreens, PluginScreensDeps};
 use fdash_application::use_cases::{UseCaseDeps, UseCaseLimits, UseCases};
 use fdash_application::{
     CoreEvent, InstanceConfig, MountsClosedReason, RestartCoordinator, RestartCoordinatorDeps,
@@ -64,6 +65,7 @@ pub(super) struct Core {
     pub(super) plugin_hosts: PluginHostCoordinator,
     /// Configured and mounted roots.
     pub(super) mounts: RootResolver,
+    pub(super) screens: PluginScreens,
 }
 
 impl Core {
@@ -124,7 +126,9 @@ impl Core {
         });
         let maintenance = maintenance(&deps, config, &coordinator);
         let restart = restart(&deps, &coordinator, &plugins);
+        let screens = screens(&deps, &plugin_hosts);
         let use_cases = UseCases::new(UseCaseDeps {
+            screens: screens.clone(),
             access: deps.access,
             clock: deps.clock,
             ids: deps.ids,
@@ -165,6 +169,7 @@ impl Core {
             plugins,
             plugin_hosts,
             mounts,
+            screens,
         }
     }
 
@@ -175,6 +180,16 @@ impl Core {
         self.plugins.load().await?;
         self.coordinator.start().await
     }
+}
+
+fn screens(deps: &CoreDeps, plugin_hosts: &PluginHostCoordinator) -> PluginScreens {
+    PluginScreens::new(PluginScreensDeps {
+        hosts: Arc::new(plugin_hosts.clone()),
+        events: Arc::clone(&deps.events),
+        clock: Arc::clone(&deps.clock),
+        tasks: Arc::clone(&deps.tasks),
+        logger: Arc::clone(&deps.logger),
+    })
 }
 
 fn job_limits(config: &InstanceConfig) -> JobCoordinatorLimits {

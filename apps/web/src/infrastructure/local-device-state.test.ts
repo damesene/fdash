@@ -15,7 +15,7 @@ function memoryStorage(): KeyValueStorage & { readonly items: Map<string, string
 describe("localDeviceState", () => {
   it("stores the state as versioned JSON and reads them back", () => {
     const storage = memoryStorage();
-    const state = { split: 40, lastTouchDrop: "move" } as const;
+    const state = { split: 40, lastTouchDrop: "move", screenSplits: { "a:b": 30 } } as const;
     localDeviceState(storage).save(encodeDeviceState(state));
     expect(JSON.parse(storage.items.get(DEVICE_STATE_KEY) ?? "")).toEqual({ schemaVersion: 10, ...state });
     expect(decodeDeviceState(localDeviceState(storage).load())).toEqual(state);

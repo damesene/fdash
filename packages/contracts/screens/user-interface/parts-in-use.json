@@ -1,0 +1,88 @@
+{
+  "about": "What is covered, which buttons keys press and which cards digits choose from. The widths are in rem.",
+  "steps": [
+    {
+      "what": "details that are open",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          { "type": "cards", "id": "c1", "label": "Kinds", "items": [{ "key": "a", "title": "A" }] },
+          {
+            "type": "table",
+            "id": "t",
+            "label": "Rows",
+            "columns": [{ "key": "a", "title": "A" }],
+            "rowCount": 0
+          },
+          { "type": "button", "id": "undo", "label": "Undo", "shortcut": "undo" },
+          { "type": "button", "id": "go", "label": "Go", "style": "primary" },
+          { "type": "text", "id": "note", "text": "Nothing is written yet", "style": "quiet" },
+          { "type": "text", "id": "sum", "text": "3 rows" },
+          { "type": "footer", "id": "f", "children": ["sum", "note", "go"] },
+          {
+            "type": "split",
+            "id": "s",
+            "details": { "record": "\"one\"", "title": "One", "open": true, "children": ["c2", "save"] },
+            "main": ["c1", "t"]
+          },
+          { "type": "cards", "id": "c2", "label": "Found", "items": [{ "key": "b", "title": "B" }] },
+          { "type": "button", "id": "save", "label": "Save", "style": "primary" },
+          { "type": "screen", "id": "root", "children": ["undo", "s", "f"] }
+        ]
+      },
+      "covered": { "63": true, "64": false },
+      "footer": {
+        "33": { "id": "f", "texts": ["sum"], "buttons": ["go"] },
+        "34": { "id": "f", "texts": ["sum", "note"], "buttons": ["go"] }
+      },
+      "numbered": "c2",
+      "shortcuts": { "undo": "undo", "redo": null, "done": "save" }
+    },
+    {
+      "what": "details that are closed",
+      "update": {
+        "version": 2,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "split",
+            "id": "s",
+            "details": { "record": "\"one\"", "title": "One", "children": [] },
+            "main": ["c1", "t"]
+          }
+        ]
+      },
+      "covered": { "63": false },
+      "numbered": "c1",
+      "shortcuts": { "undo": "undo", "done": "go" }
+    },
+    {
+      "what": "undo that cannot be pressed",
+      "update": {
+        "version": 3,
+        "answers": 0,
+        "elements": [
+          { "type": "button", "id": "undo", "label": "Undo", "shortcut": "undo", "disabled": true }
+        ]
+      },
+      "shortcuts": { "undo": null }
+    },
+    {
+      "what": "an open dialog has only its own",
+      "update": {
+        "version": 4,
+        "answers": 0,
+        "elements": [
+          { "type": "dialog", "id": "d", "title": "Sure?", "children": ["yes"] },
+          { "type": "button", "id": "yes", "label": "Yes", "style": "primary" },
+          { "type": "button", "id": "undo", "label": "Undo", "shortcut": "undo" },
+          { "type": "screen", "id": "root", "children": ["undo", "s", "f", "d"] }
+        ]
+      },
+      "numbered": null,
+      "shortcuts": { "undo": null, "done": "yes" }
+    }
+  ]
+}

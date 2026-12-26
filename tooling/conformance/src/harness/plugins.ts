@@ -35,6 +35,8 @@ interface AddedPlugin {
   readonly settings?: Readonly<Record<string, object>>;
   /** Capabilities beyond the first ones. */
   readonly uses?: readonly string[];
+  /** Described screens, by their names. */
+  readonly screens?: readonly string[];
   /** Other code than the current one, relative to the repository. */
   readonly code?: string;
   /** The version of the plugin API it was made for; the current one by default. */
@@ -49,7 +51,15 @@ export async function addPlugin(
   plugins: string,
   id: string,
   runtime: (typeof PLUGIN_RUNTIMES)[number],
-  { commands = TWIN_COMMANDS, fs = "read", network = [], uses = [], settings, ...made }: AddedPlugin = {},
+  {
+    commands = TWIN_COMMANDS,
+    fs = "read",
+    network = [],
+    uses = [],
+    screens = [],
+    settings,
+    ...made
+  }: AddedPlugin = {},
 ): Promise<void> {
   const folder = join(plugins, id);
   await mkdir(folder, { recursive: true });
@@ -68,6 +78,9 @@ export async function addPlugin(
     permissions: { fs, network },
     contributes: {
       ...{ commands: commands.map(command), operations },
+      ...(screens.length === 0
+        ? {}
+        : { screens: screens.map((name) => ({ id: `${id}.${name}`, title: name })) }),
       ...(settings === undefined ? {} : { settings: { type: "object", properties: settings } }),
     },
   };

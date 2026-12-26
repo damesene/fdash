@@ -1,0 +1,119 @@
+{
+  "about": "What was typed reaches the plugin before a press that builds on it.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": ""
+          },
+          {
+            "type": "button",
+            "id": "1",
+            "label": "Save"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0", "1"]
+          }
+        ]
+      }
+    },
+    {
+      "what": "typed",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "a"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 1,
+          "value": "a",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "what": "typed on",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "ab"
+      },
+      "says": []
+    },
+    {
+      "what": "pressed",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "press",
+          "id": "1"
+        }
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 1,
+          "value": "ab",
+          "n": 2
+        },
+        {
+          "type": "press",
+          "id": "1",
+          "seen": 1,
+          "n": 3
+        }
+      ]
+    },
+    {
+      "what": "an answer in between",
+      "update": {
+        "version": 2,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "a"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0": "ab"
+      }
+    },
+    {
+      "what": "all answered",
+      "update": {
+        "version": 3,
+        "answers": 3,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "ab"
+          }
+        ]
+      },
+      "shows": {
+        "0": "ab"
+      }
+    }
+  ]
+}

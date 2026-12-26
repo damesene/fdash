@@ -8,7 +8,9 @@ use fdash_core_api::{
 };
 use fdash_json::{Json, JsonObject};
 
-use super::fixture::{COMMAND, FILE, NEW_PACKAGE, PLUGIN, STAGED_TOKEN, TestApi, json};
+use super::fixture::{
+    COMMAND, FILE, NEW_PACKAGE, OPEN_SCREEN, PLUGIN, SCREEN, STAGED_TOKEN, TestApi, json,
+};
 
 /// A valid request for the seeded core.
 #[derive(Debug, Default)]
@@ -232,6 +234,7 @@ pub(crate) fn probe(name: RouteName) -> Probe {
 fn plugin_probe(name: RouteName) -> Probe {
     let probe = Probe::default();
     let plugin = format!(r#"{{"id":"{PLUGIN}"}}"#);
+    let screen = format!(r#"{{"id":"{PLUGIN}","screenId":"{SCREEN}"}}"#);
     match name {
         RouteName::ListPlugins => probe.listed("plugins"),
         RouteName::ListPluginSettings => probe.listed("items"),
@@ -263,6 +266,15 @@ fn plugin_probe(name: RouteName) -> Probe {
         RouteName::StartPluginTask => probe
             .params(&format!(r#"{{"id":"{PLUGIN}","taskId":"scan"}}"#))
             .body(r#"{"input":{"folder":"a"}}"#),
+        RouteName::OpenPluginScreen => probe
+            .params(&screen)
+            .body(r#"{"session":"session-new","opening":{"locale":"en"}}"#),
+        RouteName::SendScreenMessages => probe.params(&screen).body(&format!(
+            r#"{{"session":"{OPEN_SCREEN}","messages":[{{"n":1,"type":"repeat"}}]}}"#
+        )),
+        RouteName::ClosePluginScreen => probe
+            .params(&screen)
+            .query(&format!(r#"{{"session":"{OPEN_SCREEN}"}}"#)),
         RouteName::GetPluginData | RouteName::DeletePluginData => {
             probe.params(&plugin).query(r#"{"key":"a"}"#)
         }

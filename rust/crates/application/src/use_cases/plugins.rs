@@ -42,16 +42,22 @@ impl UseCaseDeps {
         Err(DomainError::new(DomainErrorCode::PluginError, message).with_details(details))
     }
 
-    /// The plugin whose page asks, when it may run now and declares `capability` (ADR-0020).
+    /// The plugin whose page asks, when it may run now and declares one of the `capabilities` (ADR-0020): what a
+    /// frame does and what a described screen does have each their own.
     pub(super) async fn plugin_of_page(
         &self,
         plugin_id: &str,
-        capability: &str,
+        capabilities: &[&str],
     ) -> Result<Arc<PluginView>, DomainError> {
         let plugin = self.active_plugin(plugin_id).await?;
-        if plugin.capabilities.iter().any(|name| name == capability) {
+        if plugin
+            .capabilities
+            .iter()
+            .any(|name| capabilities.contains(&name.as_str()))
+        {
             return Ok(plugin);
         }
+        let capability = capabilities.first().unwrap_or(&"");
         let message = format!("Plugin '{plugin_id}' does not list '{capability}' in its manifest");
         let error = DomainError::new(DomainErrorCode::PermissionDenied, message);
         Err(error.with_details([("pluginId", plugin_id.into())]))

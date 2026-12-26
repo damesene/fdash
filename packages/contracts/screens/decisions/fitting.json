@@ -1,0 +1,12 @@
+{
+  "about": "Which buttons of a bar stand in it; the others are in its menu. The gap is 10 and the button of the menu 40 wide.",
+  "gap": 10,
+  "menu": 40,
+  "cases": [
+    { "what": "all fit", "widths": [100, 100, 100], "room": 320, "always": [], "shown": [0, 1, 2] },
+    { "what": "the last go first", "widths": [100, 100, 100], "room": 319, "always": [], "shown": [0, 1] },
+    { "what": "the menu needs room too", "widths": [100, 100, 100], "room": 250, "always": [], "shown": [0] },
+    { "what": "some always stand", "widths": [100, 100, 100], "room": 260, "always": [2], "shown": [0, 2] },
+    { "what": "however narrow", "widths": [100, 100, 100], "room": 50, "always": [2], "shown": [2] }
+  ]
+}

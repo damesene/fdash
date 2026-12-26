@@ -1,0 +1,309 @@
+import type { ScreenMessage, ScreenUpdate } from "@fdash-app/contracts";
+import { type ScreenDefinition, screen, ui } from "@fdash-app/plugin-sdk/screen";
+import { ScreenSession } from "@fdash-app/web-core";
+import * as fc from "fast-check";
+import { expect, it } from "vitest";
+import { TestSession } from "../../../packages/plugin-sdk/src/testing/test-session.ts";
+
+interface Song {
+  readonly id: string;
+  name: string;
+  year: number | undefined;
+}
+
+/** What the plugin does by itself. */
+type ByItself = "delete" | "reverse" | "jump" | "rename";
+
+/** Buttons: one does nothing to the records, the others lead to another one without a word. */
+const PRESSES = ["count", "delete", "jump"] as const;
+
+/** Songs in a table that is worked in like a spreadsheet, with details that show the selected ones or the one under the cursor. */
+function library(stored: (songs: readonly Song[], text: string) => void) {
+  let songs: Song[] = ["a", "b", "c", "d"].map((id) => ({ id, name: `${id}:old`, year: undefined }));
+  let current = "a";
+  const selected = new Set<string>();
+  const deleted = new Set<string>();
+  let isSlow = false;
+  let redraw: () => void = () => undefined;
+  const shown = () => songs.filter(({ id }) => (selected.size > 0 ? selected.has(id) : id === current));
+  const store = async (typed: string) => {
+    const chosen = shown();
+    if (isSlow) await Promise.resolve();
+    for (const song of chosen) song.name = typed;
+    stored(chosen, typed);
+  };
+  const definition: ScreenDefinition = screen((context) => {
+    redraw = context.redraw;
+    return () => [
+      ui.split(
+        [
+          ui.table("Songs", songs, {
+            rowKey: ({ id }) => id,
+            cursor: current,
+            onCursor: ({ id }) => {
+              current = id;
+            },
+            selected: ({ id }) => selected.has(id),
+            onSelect: (rows, isSelected) => {
+              for (const { id } of rows) isSelected ? selected.add(id) : selected.delete(id);
+            },
+            columns: [
+              {
+                title: "Name",
+                value: ({ name }) => name,
+                onEdit: (song, typed) => {
+                  song.name = typed;
+                  stored([song], typed);
+                },
+              },
+            ],
+          }),
+        ],
+        shown().length > 0 && {
+          key: shown().map(({ id }) => id),
+          title: "Details",
+          onClose: () => undefined,
+          parts: [
+            ui.textField("Name", shown()[0]?.name ?? "", store),
+            ui.numberField("Year", shown()[0]?.year, (typed) => {
+              for (const song of shown()) song.year = typed;
+              if (typed !== undefined) stored(shown(), String(typed));
+            }),
+          ],
+        },
+      ),
+      ...PRESSES.map((what) => ui.button(what, () => (what === "count" ? undefined : byItself(what)))),
+    ];
+  });
+  const byItself = (what: ByItself) => {
+    if (what === "delete") {
+      songs = songs.filter(({ id }) => id !== current);
+      deleted.add(current);
+      selected.delete(current);
+    } else if (what === "reverse") songs = [...songs].reverse();
+    else if (what === "jump") {
+      current = songs.at(-1)?.id ?? "";
+    } else for (const song of songs) song.name = `${song.id}:new`;
+    isSlow = !isSlow;
+    redraw();
+  };
+  return { definition, byItself, deleted };
+}
+
+type Step =
+  /** One letter, at the end or over the whole text. */
+  | { readonly do: "letter"; readonly isOver: boolean }
+  | { readonly do: "year"; readonly isWrong: boolean }
+  | { readonly do: "cell"; readonly at: number }
+  | { readonly do: "cursor"; readonly at: number }
+  | { readonly do: "select"; readonly at: number }
+  | { readonly do: "press"; readonly what: (typeof PRESSES)[number] }
+  | { readonly do: "plugin"; readonly what: ByItself }
+  | { readonly do: "toPlugin" | "toUser"; readonly count: number };
+
+const at = fc.nat(3);
+const steps: fc.Arbitrary<Step> = fc.oneof(
+  {
+    weight: 8,
+    arbitrary: fc.record({
+      do: fc.constant("letter" as const),
+      isOver: fc.oneof({ weight: 4, arbitrary: fc.constant(false) }, fc.constant(true)),
+    }),
+  },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant("year" as const), isWrong: fc.boolean() }) },
+  { weight: 3, arbitrary: fc.record({ do: fc.constant("cursor" as const), at }) },
+  fc.record({ do: fc.constant("cell" as const), at }),
+  fc.record({ do: fc.constant("select" as const), at }),
+  fc.record({ do: fc.constant("press" as const), what: fc.constantFrom(...PRESSES) }),
+  fc.record({
+    do: fc.constant("plugin" as const),
+    what: fc.constantFrom<ByItself>("delete", "reverse", "jump", "rename"),
+  }),
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      do: fc.constantFrom("toPlugin" as const, "toUser" as const),
+      count: fc.integer({ min: 1, max: 3 }),
+    }),
+  },
+);
+
+/** Something that was typed, with whom the user typed it for. */
+interface Typed {
+  readonly text: string;
+  readonly selected: readonly string[];
+  readonly cursor: string;
+  /** The records that the details showed then. */
+  readonly shown: string;
+  readonly place: string;
+  /** It took the place of all that stood there. */
+  readonly isOver: boolean;
+}
+
+/** The screen on one side, the user interface on the other, and both ways take as long as the test says. */
+class Both {
+  readonly stored: { readonly ids: readonly string[]; readonly text: string }[] = [];
+  /** Every text that a user could have read as lost. */
+  readonly told: string[] = [];
+  readonly typed: Typed[] = [];
+  readonly #library = library((songs, text) => this.stored.push({ ids: songs.map(({ id }) => id), text }));
+  readonly #plugin = new TestSession(this.#library.definition, {}, {});
+  readonly #user: ScreenSession;
+  /** What the user has selected, also while it is not drawn yet. */
+  readonly #selected = new Set<string>();
+  #toPlugin: ScreenMessage[] = [];
+  #heard = 0;
+  #n = 0;
+
+  constructor() {
+    this.#user = new ScreenSession(
+      (message) => {
+        this.#n += 1;
+        this.#toPlugin.push({ ...message, n: this.#n });
+        return this.#n;
+      },
+      () => undefined,
+    );
+  }
+
+  async settle(): Promise<void> {
+    for (let turn = 0; turn < 100 && (turn < 6 || !this.#user.isSettled); turn += 1) {
+      await this.#say(this.#toPlugin.length);
+      this.#draw(this.#plugin.updates.length);
+    }
+    expect(this.#user.isSettled).toBe(true);
+  }
+
+  async #say(count: number): Promise<void> {
+    this.#plugin.session.receive(this.#toPlugin.splice(0, count));
+    await this.#plugin.pass(40);
+  }
+
+  #draw(count: number): void {
+    const updates: readonly ScreenUpdate[] = this.#plugin.updates.slice(this.#heard, this.#heard + count);
+    this.#heard += updates.length;
+    for (const update of updates) {
+      expect(this.#user.update(update).ok).toBe(true);
+      this.told.push(JSON.stringify([update.elements, update.rows, this.#user.view.notices]));
+    }
+  }
+
+  /** What stands in fields as the user typed it. */
+  get standing(): string {
+    return [...this.#user.view.drafts.values()].map(({ value }) => String(value)).join("\n");
+  }
+
+  async take(step: Step, number: number): Promise<void> {
+    const { view } = this.#user;
+    const [table] = [...view.screen.elements.values()].filter((one) => one.type === "table");
+    if (table === undefined) return;
+    if (step.do === "toPlugin") await this.#say(step.count);
+    else if (step.do === "toUser") this.#draw(step.count);
+    else if (step.do === "plugin") {
+      this.#library.byItself(step.what);
+      await this.#plugin.pass(40);
+    } else if (step.do === "cursor") this.#user.cursorTo(table.id, step.at);
+    else if (step.do === "press") {
+      const button = [...view.screen.elements.values()].find(
+        (one) => one.type === "button" && one.label === step.what,
+      );
+      if (button !== undefined) this.#user.act({ type: "press", id: button.id });
+    }
+    // Each letter is one that stands nowhere else.
+    else if (step.do === "letter") this.#type("Name", (old) => (step.isOver ? "" : old), letter(number));
+    else if (step.do === "year") this.#type("Year", () => "", `${step.isWrong ? "x" : ""}${1_000 + number}`);
+    else if (step.do === "select" || step.do === "cell") {
+      const row = view.screen.rows.get(table.id)?.get(step.at);
+      if (row === undefined) return;
+      if (step.do === "select") {
+        const selected = row.selected !== true;
+        if (selected) this.#selected.add(row.key);
+        else this.#selected.delete(row.key);
+        this.#user.act({ type: "select", id: table.id, row: row.key, selected });
+      } else {
+        const text = letter(number);
+        this.typed.push({
+          selected: [row.key],
+          cursor: row.key,
+          shown: "",
+          place: `cell ${row.key}`,
+          text,
+          isOver: true,
+        });
+        this.#user.edit({ table: table.id, row: row.key, column: table.columns[0]?.key ?? "" }, text);
+      }
+    }
+  }
+
+  /** Types at the end of what the user leaves of the text. */
+  #type(label: string, leave: (old: string) => string, text: string): void {
+    const { elements } = this.#user.view.screen;
+    const field = [...elements.values()].find((one) => one.type === "textField" && one.label === label);
+    if (field?.type !== "textField") return;
+    const standing = () => String(this.#user.view.drafts.get(field.id)?.value ?? field.value);
+    const old = standing();
+    const left = leave(old);
+    const value = left + text;
+    this.#user.change(field.id, value, { from: left === old ? old.length : 0, caret: value.length });
+    // Whatever is on its way, no letter is refused.
+    expect(standing()).toBe(value);
+    const [under = ""] = [...this.#user.view.tables.values()].map((one) => one.cursor.row);
+    // What waits for nothing is for the record that shows, wherever a press of the plugin's led.
+    const [split] = [...elements.values()].filter((one) => one.type === "split");
+    const [shownOne = under] = JSON.parse(split?.details?.record ?? "[]") as string[];
+    const cursor = this.#user.isAhead ? under : shownOne;
+    const shown = split?.details?.record ?? "";
+    this.typed.push({
+      selected: [...this.#selected],
+      cursor,
+      shown,
+      place: label,
+      text,
+      isOver: left === "",
+    });
+  }
+
+  /** Whether the one may have taken the place of the other: they were typed for the same rows. */
+  isSame(one: Typed, other: Typed): boolean {
+    const whom = ({ selected, cursor }: Typed) =>
+      selected.every((id) => this.#library.deleted.has(id)) ? [...selected, cursor] : selected;
+    return one.shown === other.shown || whom(one).some((id) => whom(other).includes(id));
+  }
+
+  /** Whether these are the selected rows, else the one under the cursor; some may be deleted by now, or were when it came. */
+  isFor({ selected, cursor }: Typed, ids: readonly string[]): boolean {
+    const isGone = (id: string) => this.#library.deleted.has(id);
+    if (selected.every(isGone) && ids.join() === cursor) return true;
+    return ids.every((id) => selected.includes(id)) && selected.every((id) => ids.includes(id) || isGone(id));
+  }
+}
+
+const letter = (number: number) => String.fromCodePoint(0x4e00 + number);
+
+it("stores every letter in the record it was typed for, or tells that it is lost", async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.array(steps, { minLength: 8, maxLength: 40, size: "max" }), async (all) => {
+      const both = new Both();
+      await both.settle();
+      for (const [number, step] of all.entries()) await both.take(step, number);
+      await both.settle();
+      for (const [index, typed] of both.typed.entries()) {
+        const { text, place } = typed;
+        const first = both.stored.find((one) => one.text.includes(text));
+        if (first !== undefined) {
+          expect(both.isFor(typed, first.ids), `${text} is in ${first.ids.join()}`).toBe(true);
+          continue;
+        }
+        const isTypedOver = both.typed
+          .slice(index + 1)
+          .some((one) => one.isOver && one.place === place && both.isSame(one, typed));
+        // By itself nothing is lost but what was no number.
+        const isKept =
+          all.some((step) => step.do === "plugin" || step.do === "press") || text.startsWith("x");
+        if (!isTypedOver) expect(isKept, `${text} was not stored`).toBe(true);
+        if (!isTypedOver) expect([...both.told, both.standing].join("\n"), text).toContain(text);
+      }
+    }),
+    { numRuns: 1_000 },
+  );
+});

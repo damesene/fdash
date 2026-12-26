@@ -840,6 +840,23 @@ RunContext = RUN_CONTEXT_SCHEMA {
 
 pub static RUN_CONTEXT_SCHEMA: Schema = Schema::Values(&[Literal::Text("host"), Literal::Text("task"), Literal::Text("sandbox")]);
 
+/// `ScreenRequestSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScreenRequest {
+    pub screen_id: WireText,
+    pub opening: plugin_runtime_plan_schemas::JsonValue,
+}
+
+wire_object!(ScreenRequest = SCREEN_REQUEST_SCHEMA, [], {
+    required screen_id "screenId",
+    required opening "opening",
+});
+
+pub static SCREEN_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "screenId", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "opening", required: true, schema: &plugin_runtime_plan_schemas::JSON_VALUE_SCHEMA },
+] };
+
 /// `TargetPathSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TargetPath {

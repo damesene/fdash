@@ -14,9 +14,9 @@ use fdash_contracts::{
     PluginDownloadDto, PluginDto, PluginFileTypeContentItem, PluginFileTypeContentItemMagicItem,
     PluginFileTypeDto, PluginPageDto, PluginPendingChangeDto, PluginPendingChangeInstall,
     PluginPendingChangeUpgrade, PluginPermissions, PluginPermissionsFs, PluginRenditionDto,
-    PluginSource as PluginSourceDto, PluginStatus as PluginStatusDto, PluginVfsProvider,
-    PluginViewerDto, StagedPluginDto, StagedPluginPlugin, StagedPluginPluginPermissions,
-    StagedPluginPluginPermissionsFs,
+    PluginScreensItem, PluginSource as PluginSourceDto, PluginStatus as PluginStatusDto,
+    PluginVfsProvider, PluginViewerDto, StagedPluginDto, StagedPluginPlugin,
+    StagedPluginPluginPermissions, StagedPluginPluginPermissionsFs,
 };
 use fdash_domain::{PluginSource, PluginStatus};
 use fdash_json::WireText;
@@ -71,6 +71,10 @@ pub(crate) fn plugin_to_dto(view: &PluginView, os_paths: &OsPaths) -> PluginDto 
         categories: unless_empty(&view.categories, category_to_dto),
         viewers: unless_empty(&view.viewers, viewer_to_dto),
         pages: unless_empty(&view.pages, page_to_dto),
+        screens: unless_empty(&view.screens, |screen| PluginScreensItem {
+            id: screen.id.as_str().into(),
+            title: screen.title.clone(),
+        }),
         file_types: unless_empty(&view.file_types, file_type_to_dto),
         downloads: unless_empty(&view.downloads, download_to_dto),
         has_settings: view.settings.is_some().then_some(true),

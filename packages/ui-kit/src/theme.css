@@ -78,6 +78,10 @@
   --color-job-failed-border: var(--fd-job-failed-border);
   --color-job-partial-bg: var(--fd-job-partial-bg);
   --color-job-partial-fg: var(--fd-job-partial-fg);
+  --color-tone-info: var(--fd-tone-info);
+  --color-tone-success: var(--fd-tone-success);
+  --color-tone-warning: var(--fd-tone-warning);
+  --color-tone-error: var(--fd-tone-error);
   --color-transparent: transparent;
 
   --font-sans: var(--fd-font-sans);
@@ -154,6 +158,8 @@
     --fd-palette-amber-400: #e5b454;
     --fd-palette-amber-700: #805200;
     --fd-palette-amber-900: #3d3420;
+    --fd-palette-green-400: #7fd497;
+    --fd-palette-green-700: #17602e;
 
     /*
      * Colours, tier 2: semantic tokens by role, the only colours components use. `light-dark()`
@@ -290,6 +296,14 @@
      */
     --fd-job-partial-bg: light-dark(var(--fd-palette-amber-100), var(--fd-palette-amber-900));
     --fd-job-partial-fg: light-dark(var(--fd-palette-amber-700), var(--fd-palette-amber-400));
+    /*
+     * What a text of a plugin's screen means (ADR-0050), always beside an icon (`ToneIcon`): readable on
+     * lists, surfaces and every row state.
+     */
+    --fd-tone-info: var(--fd-accent);
+    --fd-tone-success: light-dark(var(--fd-palette-green-700), var(--fd-palette-green-400));
+    --fd-tone-warning: light-dark(var(--fd-palette-amber-700), var(--fd-palette-amber-400));
+    --fd-tone-error: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
   }
 
   /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */
@@ -356,6 +370,17 @@
     --fd-details-columns: minmax(0, 1fr) 4rem 6rem 9rem;
     /* The width of each further column of the details list (a plugin's column). */
     --fd-extra-column-width: 7rem;
+    /* A plugin's screen: the least width of a field and of a card, the least height of a table that takes what is left, and
+       how wide lines of text get. */
+    --fd-field-min-width: 12rem;
+    --fd-fill-min-height: 14rem;
+    --fd-card-min-width: 18rem;
+    --fd-prose-width: 44rem;
+    /* The heights of pictures in a record table's row, a card and on their own. */
+    --fd-picture-row: 48px;
+    --fd-picture-card: 72px;
+    --fd-picture-small: 96px;
+    --fd-picture-large: 220px;
     /*
      * Paddings: of a thin line's content (the status line, the list's column headers), of a
      * function key and a desktop tab (vertical), and of a banner (vertical).

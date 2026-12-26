@@ -6,9 +6,9 @@ use std::sync::atomic::Ordering;
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::plugins::{
-    ManifestOperation, ManifestPage, ManifestVfsProvider, ManifestViewer, PluginAdmin as _,
-    PluginDirectory as _, PluginFileAccess, PluginManager, PluginManagerDeps, PluginPages,
-    PluginPendingChange, PluginRuntime, PluginSourceKnown, PluginVfsProviderSummary,
+    ManifestOperation, ManifestPage, ManifestScreen, ManifestVfsProvider, ManifestViewer,
+    PluginAdmin as _, PluginDirectory as _, PluginFileAccess, PluginManager, PluginManagerDeps,
+    PluginPages, PluginPendingChange, PluginRuntime, PluginSourceKnown, PluginVfsProviderSummary,
 };
 use fdash_application::ports::{
     DisabledBy, DiscoveredPlugin, PackageOrigin, PluginDiscovery, PluginHostSpec, PluginKvScope,
@@ -275,6 +275,20 @@ fn describes_how_to_run_an_enabled_plugin_and_refuses_others() {
     assert_eq!(operations[0].operation_id, "pack");
     let form = r#"{"type":"object","properties":{}}"#;
     assert_eq!(operations[0].input_schema.to_text(), form);
+}
+
+#[test]
+fn serves_the_pictures_of_a_plugin_with_only_described_screens() {
+    let mut screens = test_manifest("screens");
+    screens.permissions.fs = PluginFileAccess::Read;
+    screens.capabilities.uses = vec!["screens".to_owned()];
+    screens.contributes.screens = vec![ManifestScreen {
+        id: "screens.a".to_owned(),
+        title: "A".into(),
+    }];
+    let Plugins { manager, .. } = Plugins::new([discovered(screens, PluginSource::Builtin)]);
+    let served = run(manager.pages("screens")).unwrap();
+    assert_eq!(served.folders, [["assets".to_owned()]]);
 }
 
 #[test]

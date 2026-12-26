@@ -4,6 +4,7 @@ mod compiled;
 mod host_imports;
 mod job_calls;
 mod link;
+mod running_call;
 mod served_mounts;
 
 use std::collections::HashMap;
@@ -17,6 +18,7 @@ use fdash_application::ports::{
     IncomingStream, KillSignal, LogLevel, ManagedProcess, PluginHelloAnswer, PluginHostExitReason,
     StartedProcess,
 };
+use fdash_application::screens::ScreenLink;
 use fdash_contracts::plugin_runtime::{
     CallInfo, ErrorCode, HostHello, LifecycleHelloParams, PluginError, RunContext,
 };
@@ -86,6 +88,8 @@ struct State {
     mounts: HashMap<u64, Arc<dyn MountSource>>,
     /// Callers of the guest calls still running, by call id; host imports act for them.
     callers: HashMap<u64, PluginCaller>,
+    /// The screens that run, by the id of their call: `screen.next` and `screen.update` name it.
+    screens: HashMap<u64, Arc<ScreenLink>>,
     /// How the process broke the protocol; it is ended for that.
     broken: Option<String>,
     stop_requested: bool,
@@ -261,29 +265,6 @@ impl PluginProcess {
         Ok(Answered { value, stream })
     }
 
-    /// Sends a guest call that acts for `caller`, who is remembered until the second value is dropped.
-    fn begin<M: GuestMethod>(
-        &self,
-        caller: impl Into<PluginCaller>,
-        params: impl FnOnce(CallInfo) -> M,
-    ) -> (GuestCall<'_, M>, RunningCall<'_>) {
-        let caller = caller.into();
-        let call = self.0.peer.start(|id| {
-            let runtime_caller = to_runtime_caller(&caller.identity);
-            self.0.state().callers.insert(id, caller);
-            self.0.streams.call_started(id);
-            params(CallInfo {
-                id,
-                caller: runtime_caller,
-            })
-        });
-        let running = RunningCall {
-            shared: &self.0,
-            id: call.id,
-        };
-        (call, running)
-    }
-
     /// Claims a stream the plugin opened toward the core during a running call (an operation's
     /// output): it is no longer dropped with the call from now on, even before this is waited for.
     /// `None` when it does not arrive in time.
@@ -313,7 +294,7 @@ impl PluginProcess {
         }
     }
 
-    fn failure(&self, error: &PluginError) -> DomainError {
+    pub(super) fn failure(&self, error: &PluginError) -> DomainError {
         self.ended_or(|| from_runtime_error(error, self.plugin_id()))
     }
 
@@ -328,19 +309,6 @@ impl PluginProcess {
             }
             None => failed(),
         }
-    }
-}
-
-/// Forgets a call when it ends or is given up.
-struct RunningCall<'a> {
-    shared: &'a Shared,
-    id: u64,
-}
-
-impl Drop for RunningCall<'_> {
-    fn drop(&mut self) {
-        self.shared.state().callers.remove(&self.id);
-        self.shared.streams.call_ended(self.id);
     }
 }
 

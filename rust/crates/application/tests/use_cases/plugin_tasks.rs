@@ -40,6 +40,11 @@ fn label(title: &str) -> JobLabel {
 }
 
 #[test]
+fn a_described_screen_starts_tasks_without_the_capability_of_frames() {
+    setup(&["screens"]).start(None).unwrap();
+}
+
+#[test]
 fn starts_a_quiet_job_of_the_user() {
     let test = setup(&["frame.tasks"]);
     let started = test.start(Some("Reading 3 folders".into())).unwrap();

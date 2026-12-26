@@ -19,6 +19,7 @@ use crate::mounts::{RootResolver, RootResolverOptions};
 use crate::plugins::{PluginHostOffer, PluginStore};
 use crate::ports::{UserDataKey, UserDataShape};
 use crate::repositories::{PluginRepositories, PluginRepositoriesDeps, RepositorySource};
+use crate::screens::{PluginScreens, PluginScreensDeps};
 use crate::use_cases::{UseCaseDeps, UseCaseLimits, UseCases};
 
 /// Everything the use cases need, in memory. A test reaches the fakes through the fields and changes
@@ -56,6 +57,7 @@ pub struct TestCore {
     pub plugin_kv: Arc<InMemoryPluginKvStore>,
     pub plugin_assets: Arc<InMemoryPluginAssetReader>,
     pub rendition_cache: Arc<InMemoryRenditionCache>,
+    pub screens: PluginScreens,
 }
 
 /// Two settings: a text and a record.
@@ -105,7 +107,16 @@ impl TestCore {
             },
             plugin_tasks: None,
         });
+        let plugin_hosts: Arc<FakePluginHosts> = Arc::default();
+        let screens = PluginScreens::new(PluginScreensDeps {
+            hosts: plugin_hosts.clone(),
+            events: events.clone(),
+            clock: clock.clone(),
+            tasks: Arc::new(tasks.clone()),
+            logger: logger.clone(),
+        });
         Self {
+            screens,
             access: Arc::new(access),
             events,
             logger,
@@ -120,7 +131,7 @@ impl TestCore {
             workers,
             restart: Arc::new(FakeRestartControl::new(clock.clone())),
             plugins: Arc::default(),
-            plugin_hosts: Arc::default(),
+            plugin_hosts,
             packages: Arc::default(),
             repository_client: Arc::default(),
             index_store: Arc::default(),
@@ -146,6 +157,7 @@ impl TestCore {
         let plugin_store = PluginStore::new(self.plugin_kv.clone(), self.plugin_settings.clone());
         plugin_store.connect(self.plugins.clone());
         UseCaseDeps {
+            screens: self.screens.clone(),
             access: self.access.clone(),
             clock: self.clock.clone(),
             ids: Arc::new(SequentialIds::new("plan")),

@@ -19,6 +19,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     pickFiles: () => Promise.resolve([]),
     sharedFiles: noShares,
     vibrate: () => undefined,
+    onLeaving: () => () => undefined,
     coarsePointer: () => coarse,
     onCoarsePointerChange: (listener) => {
       pointerListeners.add(listener);

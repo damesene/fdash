@@ -225,6 +225,7 @@ touch input over CDP.
 - [Renditions and the content probe (ADR-0034, phase 1)](architecture/renditions.md): `POST /fs/hints`: the content probe and renditions (thumbnails, ThumbHash), the rendition cache and signed rendition URLs (ADR-0034).
 - [Plugin pages and viewers (M5, layer 5)](architecture/plugin-pages.md): Plugin pages and viewers in sandboxed frames: asset serving, the frame host and its calls, capability URLs and the viewer rules (brief 8.7).
 - [Tabs in windows of their own](architecture/detached-windows.md): Moving a viewer's tab to its own window and back: who owns the tab, the messages, `window.html` and Electron (ADR-0038).
+- [Described screens](architecture/described-screens.md): Screens of plugins that fdash draws from a description, without a web page (ADR-0050): the parts, the messages, the layer that knows no framework, the drawing, and what a drawing in another framework has to do. [How the notation was chosen](architecture/described-screens-notation.md).
 - [Plugin runtime interface (M5)](architecture/plugin-runtime.md): The plugin runtime interface defined once in WIT (`packages/contracts/wit`, ADR-0023) and the generated types and schemas.
 - [WebAssembly plugins (M5, layer 8)](architecture/wasm-plugins.md): Plugins built as WebAssembly components, run by the same plugin host (ADR-0037).
 - [File jobs](architecture/file-jobs.md): How copies, moves and resumed jobs never lose a file: identities of items, open folders, steps recorded before they begin, groups of steps synced before a source is removed, disks that hang or sleep.

@@ -26,6 +26,7 @@ plugins its owner trusts (brief 8.8).
 - [HTTP and the network allowlist](#http-and-the-network-allowlist)
 - [Viewers and frame pages](#viewers-and-frame-pages)
 - [Pages in tabs](#pages-in-tabs)
+- [Described screens](#described-screens)
 - [WebAssembly plugins](#webassembly-plugins)
 - [Testing with the harness](#testing-with-the-harness)
 - [Building, packaging and installing](#building-packaging-and-installing)
@@ -135,7 +136,7 @@ default; arrays default to empty.
 | `id`                                               | yes      | Plugin id: `^[a-z0-9][a-z0-9-]{0,63}$`. Also the folder name and the prefix of contribution ids. Built-in ids cannot be installed.                                                                                                                 |
 | `name`                                             | yes      | Name shown in fdash.                                                                                                                                                                                                                               |
 | `version`                                          | yes      | Semantic version of the plugin (`1.2.0`). An upgrade needs a different version.                                                                                                                                                                    |
-| `api`                                              | yes      | Versions of the plugin API the plugin works with, as an npm range (`^0.6.0`, `>=0.6.1 <0.8.0`). Checked at install and at every start.                                                                                                             |
+| `api`                                              | yes      | Versions of the plugin API the plugin works with, as an npm range (`^0.6.1`, `>=0.6.1 <0.8.0`). Checked at install and at every start.                                                                                                             |
 | `description`                                      |          | One or two sentences, shown on the plugins page and in the install dialog.                                                                                                                                                                         |
 | `entry`                                            |          | Server code.                                                                                                                                                                                                                                       |
 | `entry.server`                                     |          | The server module, relative (`dist/server.js`); `.js`, `.mjs` or `.wasm`. Without it the plugin is declarative only.                                                                                                                               |
@@ -222,6 +223,9 @@ default; arrays default to empty.
 | `contributes.pages[].title`                        | yes      | The name of the tab and of the page's frame.                                                                                                                                                                                                       |
 | `contributes.pages[].page`                         | yes      | The built HTML page, in a folder of its own (`dist/ui/index.html`).                                                                                                                                                                                |
 | `contributes.pages[].mobile`                       | yes      | Whether the page works on touch screens; `false` disables its commands there.                                                                                                                                                                      |
+| `contributes.screens`                              |          | Screens that fdash draws from a description ([Described screens](#described-screens)). They need the capability `screens`.                                                                                                                         |
+| `contributes.screens[].id`                         | yes      | `<plugin id>.<name>`; a command opens it with `page`.                                                                                                                                                                                              |
+| `contributes.screens[].title`                      | yes      | The name of the tab.                                                                                                                                                                                                                               |
 | `contributes.renditions`                           |          | Smaller images of files (thumbnails, previews; capability `renditions`, ADR-0034), made by `renditions` handlers.                                                                                                                                  |
 | `contributes.renditions[].id`                      | yes      | Rendition id, not prefixed; the key in `definePlugin({ renditions })`.                                                                                                                                                                             |
 | `contributes.renditions[].fileTypes`               |          | File type ids it renders (a type found by content counts too).                                                                                                                                                                                     |
@@ -319,6 +323,7 @@ never reused.
 | `frame.settings.set`   | `page.saveSettings(values)` in a page       |
 | `frame.state`          | `page.saveState(state)` in a page           |
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
+| `screens`              | `contributes.screens`: described screens    |
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
 | `frame.tasks`          | `page.startTask()`, `page.onJob()`          |
 | `frame.kv`             | `page.kv` in a page                         |
@@ -938,6 +943,208 @@ await page.kv.delete(`found/${id}`);
   task write the same key the last one wins, so give each its own keys.
 - A page never reaches the scope `global` nor secret settings. It does reach everything in the scope `user`, so do not
   keep a token there: declare a secret setting.
+
+## Described screens
+
+A plugin can show a screen without a web page (plugin API 0.6.1, ADR-0050, **proposed: it may still change**): the server code
+says what is on it, fdash draws it. So it needs no HTML, CSS or page build, looks like fdash in every theme, works on a phone, and will
+work in a fdash that is no web app. Take a [page](#pages-in-tabs) for what the elements below cannot say.
+
+```ts
+import { definePlugin } from "@fdash-app/plugin-sdk/server";
+import { screen, ui } from "@fdash-app/plugin-sdk/screen";
+
+const greeting = screen(async ({ kv }) => {
+  let name = await kv.get("name", "");
+  return () => [
+    ui.textField("Your name", name, (typed) => {
+      name = typed;
+    }),
+    ui.button("Save", () => kv.set("name", name), { style: "primary" }),
+  ];
+});
+
+export default definePlugin({
+  requires: ["screens"],
+  uses: ["kv.user"],
+  screens: { "hello.greeting": greeting },
+});
+```
+
+```json
+"capabilities": { "requires": ["commands", "screens"], "uses": ["kv.user"] },
+"contributes": {
+  "commands": [{ "id": "hello.open", "title": "Greeting…", "placements": ["contextMenu"], "page": "hello.greeting" }],
+  "screens": [{ "id": "hello.greeting", "title": "Greeting" }]
+}
+```
+
+### The state and the view
+
+The function given to `screen` runs once when a screen opens. **Its variables are the state.** It answers the view, a function that
+says what the screen shows now, and which runs again after everything that happened. A handler stands at its element and just
+changes the variables. There is nothing to subscribe to and nothing to update.
+
+- The order is always label, value, handler, options.
+- A handler may be `async`. Its button is busy until it ends. What it throws stands at the button or the field, so throw an
+  `Error` with a sentence for the user.
+- `false` and `undefined` in a list are nothing: `isWrong && ui.banner("...")`.
+- The view only reads. What is expensive belongs into a variable that a handler sets.
+- An element is known by its type, its label and its place. Give a `key` to what comes from a list, and to a button whose label
+  changes ("Move 3 files"). Give each step of a flow its own `ui.step(name, parts)`.
+- fdash hears of the answers of its own functions. After a `setTimeout` or a promise of your own call `redraw()`, or use `after(ms, run)`.
+
+### Elements
+
+| Element                                                   | For                                                                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`, `banner`, `facts`, `image`, `link`                | Something to read. A banner has a tone and may have buttons; facts are names with values                                                        |
+| `button`                                                  | `style: "primary"` for the main one, `"danger"`, `confirm` for a question first, `rare` to keep it in the menu, `shortcut` for undo, redo, done |
+| `textField`, `numberField`, `checkbox`, `select`          | Fields. `multiline`, `suggestions`, `mixed` for several values, `onSubmit` for Enter                                                            |
+| `snippets`                                                | Texts that go into a field at its cursor, such as `{artist}` of a template                                                                      |
+| `filter`                                                  | Up to seven choices that all show, each with a count                                                                                            |
+| `table`                                                   | Rows and columns; measured with 100,000 rows, more may be slow                                                                                  |
+| `cards`                                                   | Things to choose from with a picture and more to say; the keys 1 to 9 choose                                                                    |
+| `progress`                                                | A task, with Cancel                                                                                                                             |
+| `toolbar`, `footer`, `section`, `split`, `step`, `dialog` | How parts belong together                                                                                                                       |
+
+You never say where something stands, how large it is or what happens on a small screen. fdash makes bars of buttons and grids of fields from their
+order. A `split` shows details beside the list, or over it where there is no room.
+
+**One main button.** Give `style: "primary"` to the one thing the user came for. When there are several, only that of the open dialog, else of the details,
+else of the footer is drawn as the main one.
+
+### Tables
+
+```ts
+ui.table("Contacts", contacts, {
+  rowKey: (contact) => contact.id,
+  columns: [
+    { title: "Name", value: (contact) => contact.name, sort: true },
+    {
+      title: "Phone",
+      value: (contact) => contact.phone,
+      narrow: "below",
+      onEdit: (contact, typed) => {
+        contact.phone = typed;
+      },
+    },
+  ],
+  actions: (contact) => [ui.button("Call", () => call(contact))],
+  empty: "Nobody yet.",
+});
+```
+
+- Give all rows; fdash asks for those in view. `rowKey` is a lasting text or number, never the index. For a file use the `key` it came with.
+- A handler gets the row. Compare rows by their key: after an `await` they may be other objects.
+- **Edit** with `onEdit`: Enter, F2 or typing begins, Tab goes to the next cell, and what is pasted from a spreadsheet goes into several.
+  `editable(row)` leaves cells out. `onEdited(rows)` runs once after each step of the user: the place to save, or to keep a step to undo.
+- **Select** with `selected(row)` and `onSelect(rows, isSelected)`. Rows have boxes to tick; `selection: "rows"` selects as in a file list, and
+  `menu` has the buttons for the selected rows. There a plain click selects its row alone, Ctrl and Shift take more, and a finger ticks boxes. `selected` answers `undefined` for a row that cannot be selected.
+- **Widths**: `width: "wide"` for the column that matters most, `"fit"` for short ones. Every column keeps a width it can be read in. When they do not fit, texts in
+  `fit` columns are cut first, then columns go: those with `narrow: "hide"`, then those with `narrow: "below"` (they stand on a second line), then the others, which stand
+  below too. The last one goes first, and the first column always stays, so put what names the row there.
+- **Groups**: `{ groups: [{ key, title, info, rows, collapsed, onCollapse, actions }] }` in place of the rows. A heading selects its whole group. Sorting stays
+  within a group.
+- **Details of a row**: put the table into `ui.split([table], current && { key: current.id, title, parts, open, onClose })` and set `current` in `onCursor`. Set `open` only in
+  `onOpen`, and back to `false` in `onClose`: with little room the details cover the list, and moving the cursor should not do that.
+- **`key` says which record the details are of**: the key of the row, or the keys of all rows they are of (`chosen.map(({ id }) => id)`, in any order). What
+  is typed before the details of the next row are here goes into that row once they are; what comes too late for its own record never goes into
+  another one, and fdash says so with the text. Set what `key` is made of at once in `onCursor` and `onSelect`, before any `await`; the log of the plugin warns otherwise.
+  What is typed in the moment after a button that leads to another record by itself is told as not stored, because nobody knows whom it was meant for.
+- **`key` must not contain what is edited.** A file whose name the user types keeps its path as it was read, not as it will be: with a new `key` after each letter
+  the fields are those of another record, so the user is thrown out of them. The log of the plugin warns when typing changes `key`. The same goes for `rowKey`.
+- Fields of a record in a dialog or in the screen itself need the same: put them into `ui.step(record.id, parts)` when the record can change under the user.
+- What a table costs was measured with 100,000 rows sorted by a column: about 430 ms for the first sort, then 20 to 45 ms for a step of the user. Rows that
+  come from a new array each time are compared again, so keep them in a variable.
+- When the user answers a row and it no longer fits the filter, leave it there until they choose the filter again. A row that jumps away under
+  the cursor makes them lose their place.
+
+### Tasks, plans and files
+
+A screen changes no files. It starts a [task](#tasks), which may propose a plan, and fdash asks the user.
+
+- `await runTask(id, input, title)` starts one and waits for its end, so the button is busy; it throws when the task failed.
+- `task = await startTask(id, input, title)` answers at once, for `ui.progress(task)`; wait with `await task.done`. A task has no result: let it write to `kv` and read
+  that after it.
+- `cancelTask(jobId)` cancels a task of your plugin. The job of a plan belongs to the user and is refused with `NOT_FOUND`.
+- `onPlan((planId, state) => ...)` says what became of the preview: `shown`, `waiting`, `closed` or `started`. `onJob` hears of all jobs of the plugin.
+- `files` are the marked ones, as for a page. `chooseFiles()` lets the user choose a folder, `showFile(path)` puts the cursor on a file in the other panel, and
+  `onFilesDropped` hears of files dragged onto the screen. `chooseFiles`, `showFile` and `openSettings` take the user elsewhere, so they are refused with an
+  error while the user is not in the screen.
+
+### Limits
+
+| What                                                                               | At most                    |
+| ---------------------------------------------------------------------------------- | -------------------------- |
+| What changes on the screen in one step, and the input of a task (as JSON in UTF-8) | 512 KiB                    |
+| Changes within a second                                                            | 200 (the SDK gathers them) |
+| Elements of a screen, inside each other                                            | 2,000, 12 deep             |
+| Items of cards, facts, snippets, options of a `select`; choices of a `filter`      | 1,000; 7                   |
+| Rows and columns of a table                                                        | 1,000,000 and 24           |
+| Rows of one paste                                                                  | 2,000                      |
+| Letters of a label, a title or a cell; of a field or a long text; of a key         | 1,000; 20,000; 8,000       |
+| `savedState`                                                                       | 16 KiB                     |
+
+Only the rows in view are sent, so a long table is no matter; a long list of texts is, and so is a task that gets thousands of paths. Let the task find them itself, or
+put them into `kv` and give it the key. When a step shows too much, the screen stays as it was with the reason above it, a button whose task got too much says so,
+and the log of the plugin has the size and the limit.
+
+### Dialogs
+
+`ui.dialog` stands in front of the screen. fdash writes the name of the plugin below it and closes it itself as soon as the user wants that; take it out of
+the view in `onClose`, or it comes back with the next button they press. One that appears without a press of the user does not get the focus on its main
+button.
+
+### What survives
+
+The variables are gone when the tab closes, and when the process of the plugin ends (an update, a restart, a crash). fdash opens the screen
+again then. `const saved = savedState({ step: "source", address: "" })` is an object that comes back as it was: change its properties. It holds at most
+16 KiB; put more into `kv`. Keep the `jobId` of work that must not run twice there and go on with `followTask(jobId)`. Its status is `unknown` when fdash
+has forgotten it: look at what it did before you offer it again.
+
+### Pictures
+
+`{ from: "asset", path: "logo.svg", dark: "logo-dark.svg" }` is a file in the folder `assets/` of the package, `{ from: "kv", key }` one that a task stored
+with `kv` as a `data:` URL (`data:image/...`, at most 64 KiB). fdash loads those in view and never recolours them. Say with `pictures: "portrait"`
+which room they get, or the rows move while pictures come.
+
+### Testing a screen
+
+`openScreen` opens it without fdash. Things are found by what the user reads, and an error says what is there instead.
+
+```ts
+import { createPluginHarness, openScreen } from "@fdash-app/plugin-sdk/testing";
+
+const test = await openScreen(greeting, { kv: { name: "Ada" } });
+await test.type("Your name", "Grace");
+await test.press("Save");
+expect(test.kv.get("name")).toBe("Grace");
+```
+
+- `rows()`, `element(type, label)` and `texts` say what shows; `open`, `edit`, `select`, `cursor`, `collapse` and `dismiss` do what the user does.
+- With `harness: createPluginHarness(plugin, ...)` the tasks the screen starts really run in it, and both have the same `kv`.
+- `onCall` answers what the screen asks of fdash, such as `chooseFiles`; what it throws the screen gets as an error.
+- `openScreen(greeting, { state: test.state })` is the screen after a restart. No test waits for a clock: `pass(ms)`.
+
+### Looking at a screen
+
+Write down which screens to show with which data; a sample is what `openScreen` takes, so a test can use it too:
+
+```ts
+import type { ScreenPreviews } from "@fdash-app/plugin-sdk/testing";
+import { greeting } from "./greeting.ts";
+
+export const previews = {
+  Greeting: { screen: greeting, samples: { empty: {}, "a name": { kv: { name: "Ada" } } } },
+} satisfies ScreenPreviews;
+```
+
+`pnpm preview:screens <that file>` in a checkout of the fdash repository shows them in the browser, drawn by the web app's own components, with a
+choice of the sample, the theme and the size. It draws again after each save. Tasks run in the `harness` of a sample, or are answered by its
+`onCall`. Pictures from `assets/` are not shown yet. There is no preview without the checkout yet.
+
+Larger examples are in `packages/plugin-sdk/src/screen/samples/` of the fdash repository.
 
 ## WebAssembly plugins
 

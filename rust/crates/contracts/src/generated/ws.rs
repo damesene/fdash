@@ -95,10 +95,11 @@ pub enum WsServerMessage {
     PluginSettingsChanged(WsServerMessagePluginSettingsChanged),
     UserDataChanged(WsServerMessageUserDataChanged),
     SystemRestart(WsServerMessageSystemRestart),
+    ScreenChanged(WsServerMessageScreenChanged),
     MountsClosed(WsServerMessageMountsClosed),
 }
 
-wire_tagged!(WsServerMessage = WS_SERVER_MESSAGE_SCHEMA, "type", [], [Welcome: [Literal::Text("welcome")], Resync: [Literal::Text("resync")], JobUpdated: [Literal::Text("job.updated")], JobRemoved: [Literal::Text("job.removed")], JobProgress: [Literal::Text("job.progress")], JobQuestion: [Literal::Text("job.question")], PluginsChanged: [Literal::Text("plugins.changed")], SettingsChanged: [Literal::Text("settings.changed")], PluginSettingsChanged: [Literal::Text("plugin.settings.changed")], UserDataChanged: [Literal::Text("userData.changed")], SystemRestart: [Literal::Text("system.restart")], MountsClosed: [Literal::Text("mounts.closed")]]);
+wire_tagged!(WsServerMessage = WS_SERVER_MESSAGE_SCHEMA, "type", [], [Welcome: [Literal::Text("welcome")], Resync: [Literal::Text("resync")], JobUpdated: [Literal::Text("job.updated")], JobRemoved: [Literal::Text("job.removed")], JobProgress: [Literal::Text("job.progress")], JobQuestion: [Literal::Text("job.question")], PluginsChanged: [Literal::Text("plugins.changed")], SettingsChanged: [Literal::Text("settings.changed")], PluginSettingsChanged: [Literal::Text("plugin.settings.changed")], UserDataChanged: [Literal::Text("userData.changed")], SystemRestart: [Literal::Text("system.restart")], ScreenChanged: [Literal::Text("screen.changed")], MountsClosed: [Literal::Text("mounts.closed")]]);
 
 pub static WS_SERVER_MESSAGE_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("welcome")], schema: &WS_SERVER_MESSAGE_WELCOME_SCHEMA },
@@ -112,6 +113,7 @@ pub static WS_SERVER_MESSAGE_SCHEMA: Schema = Schema::Tagged { tag: "type", opti
     TaggedOption { values: &[Literal::Text("plugin.settings.changed")], schema: &WS_SERVER_MESSAGE_PLUGIN_SETTINGS_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("userData.changed")], schema: &WS_SERVER_MESSAGE_USER_DATA_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("system.restart")], schema: &WS_SERVER_MESSAGE_SYSTEM_RESTART_SCHEMA },
+    TaggedOption { values: &[Literal::Text("screen.changed")], schema: &WS_SERVER_MESSAGE_SCREEN_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("mounts.closed")], schema: &WS_SERVER_MESSAGE_MOUNTS_CLOSED_SCHEMA },
 ] };
 
@@ -466,6 +468,56 @@ wire_object!(WsServerMessageSystemRestartPayload = WS_SERVER_MESSAGE_SYSTEM_REST
 
 pub static WS_SERVER_MESSAGE_SYSTEM_RESTART_PAYLOAD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "state", required: true, schema: &system::RESTART_STATE_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WsServerMessageScreenChanged {
+    pub seq: u64,
+    pub payload: WsServerMessageScreenChangedPayload,
+}
+
+wire_object!(WsServerMessageScreenChanged = WS_SERVER_MESSAGE_SCREEN_CHANGED_SCHEMA, ["type" = Literal::Text("screen.changed"), "version" = Literal::Number(1.0)], {
+    required seq "seq",
+    required payload "payload",
+});
+
+pub static WS_SERVER_MESSAGE_SCREEN_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "seq", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("screen.changed")]) },
+    Field { name: "version", required: true, schema: &Schema::Values(&[Literal::Number(1.0)]) },
+    Field { name: "payload", required: true, schema: &WS_SERVER_MESSAGE_SCREEN_CHANGED_PAYLOAD_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WsServerMessageScreenChangedPayload {
+    pub session: common::Id,
+    pub update: Option<Json>,
+    pub ended: Option<WsServerMessageScreenChangedPayloadEnded>,
+}
+
+wire_object!(WsServerMessageScreenChangedPayload = WS_SERVER_MESSAGE_SCREEN_CHANGED_PAYLOAD_SCHEMA, [], {
+    required session "session",
+    optional update "update",
+    optional ended "ended",
+});
+
+pub static WS_SERVER_MESSAGE_SCREEN_CHANGED_PAYLOAD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "session", required: true, schema: &common::ID_SCHEMA },
+    Field { name: "update", required: false, schema: &Schema::Json },
+    Field { name: "ended", required: false, schema: &WS_SERVER_MESSAGE_SCREEN_CHANGED_PAYLOAD_ENDED_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WsServerMessageScreenChangedPayloadEnded {
+    pub error: Option<common::ErrorBody>,
+}
+
+wire_object!(WsServerMessageScreenChangedPayloadEnded = WS_SERVER_MESSAGE_SCREEN_CHANGED_PAYLOAD_ENDED_SCHEMA, [], {
+    optional error "error",
+});
+
+pub static WS_SERVER_MESSAGE_SCREEN_CHANGED_PAYLOAD_ENDED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "error", required: false, schema: &common::ERROR_BODY_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

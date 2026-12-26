@@ -33,6 +33,9 @@
       "wit bytes.write": "async func(stream: stream-id, data: list<u8>) -> result<_, plugin-error>",
       "wit bytes.finish": "async func(stream: stream-id) -> result<_, plugin-error>",
       "wit bytes.abort": "func(stream: stream-id)",
+      "wit screen": "a plugin's import",
+      "wit screen.next": "async func(call, wait-ms)",
+      "wit screen.update": "func(call, update)",
       "wit commands": "a plugin's export",
       "wit commands.invoke": "async func(call, request)",
       "wit columns": "a plugin's export",
@@ -49,6 +52,8 @@
       "wit operations.run": "async func(call, request)",
       "wit renditions": "a plugin's export",
       "wit renditions.render": "async func(call, request)",
+      "wit screens": "a plugin's export",
+      "wit screens.run": "async func(call, request)",
       "wit types.json": "type string",
       "wit types.stream-id": "type u32",
       "wit types.call-id": "type u32",
@@ -100,6 +105,7 @@
       "capability frame.drop": "offered",
       "capability frame.tasks": "offered",
       "capability frame.kv": "offered",
+      "capability screens": "offered",
       "capability frame.settings.set": "offered",
       "capability plan.edit": "offered",
       "page call viewer.showing": "needs the capability frame.viewer.showing",
@@ -405,6 +411,32 @@
         },
         "required": ["call", "request"]
       },
+      "wit screen.next, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "wait-ms": {
+            "type": "u32"
+          }
+        },
+        "required": ["call"]
+      },
+      "wit screen.update, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "u32",
+            "alias": "call-id"
+          },
+          "update": {
+            "type": "json"
+          }
+        },
+        "required": ["call", "update"]
+      },
       "wit lifecycle.hello, answer": {
         "$ref": "#/types/wit hello-reply"
       },
@@ -682,6 +714,12 @@
       "wit http.fetch, answer": {
         "$ref": "#/types/wit http-response"
       },
+      "wit screen.next, answer": {
+        "type": "array",
+        "items": {
+          "type": "json"
+        }
+      },
       "wit lifecycle.hello, parameters": {
         "type": "object",
         "properties": {
@@ -858,6 +896,18 @@
           },
           "request": {
             "$ref": "#/types/wit rendition-request"
+          }
+        },
+        "required": ["call", "request"]
+      },
+      "wit screens.run, parameters": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "$ref": "#/types/wit call-info"
+          },
+          "request": {
+            "$ref": "#/types/wit screen-request"
           }
         },
         "required": ["call", "request"]
@@ -2367,6 +2417,18 @@
         },
         "required": ["format", "width", "height", "bytes"]
       },
+      "wit screen-request": {
+        "type": "object",
+        "properties": {
+          "screen-id": {
+            "type": "string"
+          },
+          "opening": {
+            "type": "json"
+          }
+        },
+        "required": ["screen-id", "opening"]
+      },
       "PluginManifest": {
         "type": "object",
         "properties": {
@@ -2916,6 +2978,24 @@
                     }
                   },
                   "required": ["id", "title", "page", "mobile"],
+                  "additionalProperties": false
+                }
+              },
+              "screens": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["id", "title"],
                   "additionalProperties": false
                 }
               },

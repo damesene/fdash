@@ -6,6 +6,7 @@ use fdash_domain::{
 use fdash_json::{Json, WireText, from_integer};
 
 use super::UseCaseDeps;
+use super::plugin_screens::SCREENS;
 use crate::JobView;
 use crate::plugins::{PluginCaller, PluginView};
 use crate::ports::AccessAction;
@@ -54,8 +55,8 @@ pub(super) async fn start_plugin_task(
 
 use_case! {
     /// Starts a task of a plugin for one of its pages (ADR-0045), as a quiet job. Only for an enabled plugin
-    /// that declares `frame.tasks`. Of the input only its size and depth are checked; without a title the job is named
-    /// after the plugin.
+    /// that declares `frame.tasks` or `screens`. Of the input only its size and depth are checked; without a
+    /// title the job is named after the plugin.
     StartPluginTask
 }
 
@@ -71,7 +72,9 @@ impl StartPluginTask {
         let (deps, identity) = (&self.deps, &caller.identity);
         let action = AccessAction::Control;
         deps.check_plugin(identity, action, plugin_id).await?;
-        let plugin = deps.plugin_of_page(plugin_id, FRAME_TASKS).await?;
+        let plugin = deps
+            .plugin_of_page(plugin_id, &[FRAME_TASKS, SCREENS])
+            .await?;
         check_input(&input)?;
         let label = JobLabel::Plugin {
             plugin_id: plugin_id.to_owned(),

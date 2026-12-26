@@ -2,10 +2,12 @@ import { SettingsSetQuery } from "../device-kind.ts";
 import { JobSchema } from "../jobs.ts";
 import {
   CapabilityQuery,
+  ClosePluginScreenQuery,
   ConfirmPluginInstallQuery,
   InstallPluginQuery,
   InvokePluginCommandRequestSchema,
   ListPluginsResponseSchema,
+  OpenPluginScreenRequestSchema,
   PluginAssetParams,
   PluginChangeResponseSchema,
   PluginColumnParams,
@@ -23,8 +25,10 @@ import {
   PluginFormParams,
   PluginIdParams,
   PluginSchema,
+  PluginScreenParams,
   PluginTaskParams,
   RemovePluginQuery,
+  SendScreenMessagesRequestSchema,
   SetPluginDataRequestSchema,
   StagedPluginParams,
   StagedPluginSchema,
@@ -163,6 +167,39 @@ export const pluginRoutes = {
     response: JobSchema,
     mutating: true,
     bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * Opens a described screen of an enabled plugin (API 6.3, ADR-0050) under the `session` the client chose
+   * (`ALREADY_EXISTS` for one in use). What it shows comes with the event `screen.changed`. The core closes a session
+   * it has not heard of for two minutes.
+   */
+  openPluginScreen: {
+    method: "POST",
+    path: "/plugins/:id/screens/:screenId",
+    params: PluginScreenParams,
+    body: OpenPluginScreenRequestSchema,
+    response: null,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /** What happened on an open screen, in order; without messages it only says that somebody still looks. */
+  sendScreenMessages: {
+    method: "POST",
+    path: "/plugins/:id/screens/:screenId/messages",
+    params: PluginScreenParams,
+    body: SendScreenMessagesRequestSchema,
+    response: null,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /** Closing a screen that is not open is no error. */
+  closePluginScreen: {
+    method: "DELETE",
+    path: "/plugins/:id/screens/:screenId",
+    params: PluginScreenParams,
+    query: ClosePluginScreenQuery,
+    response: null,
+    mutating: true,
   },
   /**
    * What a plugin stored for the user (`t.kv` with the scope `user`), for its pages (API 6.1, ADR-0046): never what

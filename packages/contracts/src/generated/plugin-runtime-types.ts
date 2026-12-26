@@ -366,3 +366,10 @@ export interface Rendition {
   /** The image bytes on a stream the plugin opened with `bytes.open` for this call. */
   bytes: StreamId;
 }
+
+export interface ScreenRequest {
+  /** The full id from the manifest. */
+  screenId: string;
+  /** `ScreenOpening` of the contracts: the files, the saved state, the language. */
+  opening: JsonValue;
+}

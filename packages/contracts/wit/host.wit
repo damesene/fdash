@@ -173,3 +173,15 @@ interface bytes {
   /// Ends an outgoing stream as failed.
   abort: func(%stream: stream-id);
 }
+
+/// What a running `screens.run` and its user interface tell each other (API 0.6.1, plugin host only). The messages
+/// and updates are `ScreenMessage` and `ScreenUpdate` of the contracts.
+interface screen {
+  use types.{call-id, json, plugin-error};
+
+  /// Waits for messages of the user interface and takes all there are; an empty list after `wait-ms` without one.
+  /// Fails with `cancelled` once the screen is closed. One at a time for each call.
+  next: async func(call: call-id, wait-ms: option<u32>) -> result<list<json>, plugin-error>;
+  /// One-way: what changed on the screen.
+  update: func(call: call-id, update: json);
+}

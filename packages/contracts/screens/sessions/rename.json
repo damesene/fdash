@@ -1,0 +1,536 @@
+{
+  "opening": {
+    "locale": "en",
+    "files": [
+      {
+        "path": {
+          "rootId": "music",
+          "segments": [
+            "a.txt"
+          ]
+        },
+        "displayName": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": {
+          "rootId": "music",
+          "segments": [
+            "b.txt"
+          ]
+        },
+        "displayName": "b.txt",
+        "kind": "file"
+      }
+    ]
+  },
+  "kv": {},
+  "steps": [
+    {
+      "what": "it opens with the names",
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0",
+              "label": "Pattern",
+              "value": "{name}",
+              "info": "{name} is the old name"
+            },
+            {
+              "type": "table",
+              "id": "1",
+              "label": "Files",
+              "columns": [
+                {
+                  "key": "Old name",
+                  "title": "Old name"
+                },
+                {
+                  "key": "New name",
+                  "title": "New name",
+                  "editable": true
+                }
+              ],
+              "rowCount": 2
+            },
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Rename",
+              "style": "primary",
+              "confirm": "Rename 2 files?"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "0",
+                "1",
+                "2"
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "table": "1",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "[\"music\",[\"a.txt\"]]",
+                  "cells": [
+                    "a.txt",
+                    {
+                      "text": "a.txt"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                },
+                {
+                  "key": "[\"music\",[\"b.txt\"]]",
+                  "cells": [
+                    "b.txt",
+                    {
+                      "text": "b.txt"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a pattern gives new names",
+      "messages": [
+        {
+          "type": "change",
+          "id": "0",
+          "value": "old {name}"
+        }
+      ],
+      "updates": [
+        {
+          "version": 2,
+          "answers": 1,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0",
+              "label": "Pattern",
+              "value": "old {name}",
+              "info": "{name} is the old name"
+            }
+          ],
+          "rows": [
+            {
+              "table": "1",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "[\"music\",[\"a.txt\"]]",
+                  "cells": [
+                    "a.txt",
+                    {
+                      "text": "old a.txt"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                },
+                {
+                  "key": "[\"music\",[\"b.txt\"]]",
+                  "cells": [
+                    "b.txt",
+                    {
+                      "text": "old b.txt"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "two files with one name are marked, and Rename is off",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "1",
+          "row": "[\"music\",[\"a.txt\"]]",
+          "column": "New name",
+          "value": "x.txt"
+        },
+        {
+          "type": "edit",
+          "id": "1",
+          "row": "[\"music\",[\"b.txt\"]]",
+          "column": "New name",
+          "value": "x.txt"
+        }
+      ],
+      "updates": [
+        {
+          "version": 3,
+          "answers": 3,
+          "elements": [
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Rename",
+              "style": "primary",
+              "disabled": true,
+              "confirm": "Rename 2 files?"
+            }
+          ],
+          "rows": [
+            {
+              "table": "1",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "[\"music\",[\"a.txt\"]]",
+                  "cells": [
+                    "a.txt",
+                    {
+                      "text": "x.txt",
+                      "error": "Two files would have this name"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                },
+                {
+                  "key": "[\"music\",[\"b.txt\"]]",
+                  "cells": [
+                    "b.txt",
+                    {
+                      "text": "x.txt",
+                      "error": "Two files would have this name"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a name with a slash is refused, and the text of the user stays",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "1",
+          "row": "[\"music\",[\"b.txt\"]]",
+          "column": "New name",
+          "value": "c/d"
+        }
+      ],
+      "updates": [
+        {
+          "version": 4,
+          "answers": 4,
+          "rows": [
+            {
+              "table": "1",
+              "from": 1,
+              "rows": [
+                {
+                  "key": "[\"music\",[\"b.txt\"]]",
+                  "cells": [
+                    "b.txt",
+                    {
+                      "text": "x.txt",
+                      "error": "A name has no slash",
+                      "refused": true
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a good name allows Rename again",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "1",
+          "row": "[\"music\",[\"b.txt\"]]",
+          "column": "New name",
+          "value": "c.txt"
+        }
+      ],
+      "updates": [
+        {
+          "version": 5,
+          "answers": 5,
+          "elements": [
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Rename",
+              "style": "primary",
+              "confirm": "Rename 2 files?"
+            }
+          ],
+          "rows": [
+            {
+              "table": "1",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "[\"music\",[\"a.txt\"]]",
+                  "cells": [
+                    "a.txt",
+                    {
+                      "text": "x.txt"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                },
+                {
+                  "key": "[\"music\",[\"b.txt\"]]",
+                  "cells": [
+                    "b.txt",
+                    {
+                      "text": "c.txt"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "Skip leaves a file out",
+      "messages": [
+        {
+          "type": "press",
+          "id": "1",
+          "row": "[\"music\",[\"a.txt\"]]",
+          "action": "Skip"
+        }
+      ],
+      "updates": [
+        {
+          "version": 6,
+          "answers": 6,
+          "elements": [
+            {
+              "type": "table",
+              "id": "1",
+              "label": "Files",
+              "columns": [
+                {
+                  "key": "Old name",
+                  "title": "Old name"
+                },
+                {
+                  "key": "New name",
+                  "title": "New name",
+                  "editable": true
+                }
+              ],
+              "rowCount": 1
+            },
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Rename",
+              "style": "primary",
+              "confirm": "Rename 1 files?"
+            }
+          ],
+          "rows": [
+            {
+              "table": "1",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "[\"music\",[\"b.txt\"]]",
+                  "cells": [
+                    "b.txt",
+                    {
+                      "text": "c.txt"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Skip",
+                      "label": "Skip"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "Rename starts the task",
+      "messages": [
+        {
+          "type": "press",
+          "id": "2"
+        }
+      ],
+      "updates": [
+        {
+          "version": 7,
+          "answers": 7,
+          "elements": [
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Rename",
+              "style": "primary",
+              "confirm": "Rename 1 files?",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "rename.run",
+              "input": {
+                "names": [
+                  {
+                    "path": {
+                      "rootId": "music",
+                      "mounts": [],
+                      "segments": [
+                        {
+                          "tag": "text",
+                          "val": "b.txt"
+                        }
+                      ]
+                    },
+                    "name": "c.txt"
+                  }
+                ]
+              },
+              "title": "Renaming",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the task has its number",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 1,
+          "result": {
+            "jobId": "j1"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 8,
+          "answers": 8
+        }
+      ]
+    },
+    {
+      "what": "when it ended the screen closes",
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j1",
+            "kind": "task",
+            "taskId": "rename.run",
+            "status": "succeeded",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 1,
+              "itemsTotal": 1
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 9,
+          "answers": 9
+        },
+        {
+          "version": 10,
+          "answers": 9,
+          "calls": [
+            {
+              "name": "close",
+              "id": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

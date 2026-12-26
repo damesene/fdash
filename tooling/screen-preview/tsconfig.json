@@ -1,0 +1,29 @@
+{
+  "extends": "../tsconfig/react.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "incremental": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": false,
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "types": ["vite/client"]
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../../packages/contracts"
+    },
+    {
+      "path": "../../packages/web-core"
+    },
+    {
+      "path": "../../packages/ui-kit"
+    },
+    {
+      "path": "../../packages/plugin-sdk"
+    }
+  ]
+}

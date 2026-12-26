@@ -1,0 +1,381 @@
+{
+  "about": "A text is only for the field and the record it was typed for: neither for another field at that place, nor for the record that a press led to by itself.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Title",
+            "value": ""
+          },
+          {
+            "type": "textField",
+            "id": ":name",
+            "label": "Name (0)",
+            "keyed": true,
+            "value": ""
+          },
+          {
+            "type": "button",
+            "id": "3",
+            "label": "Next"
+          },
+          {
+            "type": "split",
+            "id": "2",
+            "main": [],
+            "details": {
+              "record": "a",
+              "title": "A",
+              "children": ["2.detailsa.0", "2.detailsa.1"],
+              "open": true
+            }
+          },
+          {
+            "type": "section",
+            "id": "2.detailsa.0",
+            "title": "Artist",
+            "children": ["2.detailsa.0.0"]
+          },
+          {
+            "type": "textField",
+            "id": "2.detailsa.0.0",
+            "label": "Name",
+            "value": "Artist a"
+          },
+          {
+            "type": "section",
+            "id": "2.detailsa.1",
+            "title": "Album",
+            "children": ["2.detailsa.1.0"]
+          },
+          {
+            "type": "textField",
+            "id": "2.detailsa.1.0",
+            "label": "Name",
+            "value": "Album a"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0", ":name", "2", "3"]
+          }
+        ]
+      }
+    },
+    {
+      "what": "the first letter goes at once",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "h",
+        "at": {
+          "from": 0,
+          "caret": 1
+        }
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 1,
+          "value": "h",
+          "n": 1
+        }
+      ],
+      "shows": {
+        "0": "h"
+      }
+    },
+    {
+      "what": "the next one waits",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "he",
+        "at": {
+          "from": 1,
+          "caret": 2
+        }
+      },
+      "says": [],
+      "shows": {
+        "0": "he"
+      }
+    },
+    {
+      "what": "in a field that the author named",
+      "user": {
+        "do": "change",
+        "id": ":name",
+        "value": "A",
+        "at": {
+          "from": 0,
+          "caret": 1
+        }
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": ":name",
+          "seen": 1,
+          "value": "A",
+          "n": 2
+        }
+      ],
+      "shows": {
+        ":name": "A"
+      }
+    },
+    {
+      "what": "the next one waits there too",
+      "user": {
+        "do": "change",
+        "id": ":name",
+        "value": "Ad",
+        "at": {
+          "from": 1,
+          "caret": 2
+        }
+      },
+      "says": [],
+      "shows": {
+        ":name": "Ad"
+      }
+    },
+    {
+      "what": "another field stands at the first place: its text stays its own. The named one is the same with another label",
+      "update": {
+        "version": 2,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Artist",
+            "value": ""
+          },
+          {
+            "type": "textField",
+            "id": ":name",
+            "label": "Name (1)",
+            "keyed": true,
+            "value": "A"
+          }
+        ]
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": ":name",
+          "seen": 1,
+          "value": "Ad",
+          "n": 3
+        }
+      ],
+      "shows": {
+        "0": "",
+        ":name": "Ad"
+      },
+      "notices": [
+        {
+          "n": 1,
+          "kind": "notStored",
+          "label": "Title",
+          "text": "he"
+        }
+      ]
+    },
+    {
+      "what": "answered",
+      "update": {
+        "version": 3,
+        "answers": 3,
+        "elements": [
+          {
+            "type": "textField",
+            "id": ":name",
+            "label": "Name (2)",
+            "keyed": true,
+            "value": "Ad"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        ":name": "Ad"
+      }
+    },
+    {
+      "what": "a press that may lead anywhere",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "press",
+          "id": "3"
+        }
+      },
+      "says": [
+        {
+          "type": "press",
+          "id": "3",
+          "seen": 3,
+          "n": 4
+        }
+      ]
+    },
+    {
+      "what": "typed before it is answered",
+      "user": {
+        "do": "change",
+        "id": "2.detailsa.1.0",
+        "value": "New",
+        "at": {
+          "from": 0,
+          "caret": 3
+        }
+      },
+      "says": [],
+      "shows": {
+        "2.detailsa.1.0": "New"
+      }
+    },
+    {
+      "what": "it led to nothing else",
+      "update": {
+        "version": 4,
+        "answers": 4
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "2.detailsa.1.0",
+          "seen": 4,
+          "value": "New",
+          "n": 5
+        }
+      ],
+      "shows": {
+        "2.detailsa.1.0": "New"
+      }
+    },
+    {
+      "what": "answered",
+      "update": {
+        "version": 5,
+        "answers": 5,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "2.detailsa.1.0",
+            "label": "Name",
+            "value": "New"
+          }
+        ]
+      }
+    },
+    {
+      "what": "another press",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "press",
+          "id": "3"
+        }
+      },
+      "says": [
+        {
+          "type": "press",
+          "id": "3",
+          "seen": 5,
+          "n": 6
+        }
+      ]
+    },
+    {
+      "what": "typed before it is answered",
+      "user": {
+        "do": "change",
+        "id": "2.detailsa.1.0",
+        "value": "Newer",
+        "at": {
+          "from": 3,
+          "caret": 5
+        }
+      },
+      "says": [],
+      "shows": {
+        "2.detailsa.1.0": "Newer"
+      }
+    },
+    {
+      "what": "it led to another record, which nobody has seen yet: the text is told",
+      "update": {
+        "version": 6,
+        "answers": 6,
+        "elements": [
+          {
+            "type": "split",
+            "id": "2",
+            "main": [],
+            "details": {
+              "record": "b",
+              "title": "B",
+              "children": ["2.detailsb.0", "2.detailsb.1"],
+              "open": true
+            }
+          },
+          {
+            "type": "section",
+            "id": "2.detailsb.0",
+            "title": "Artist",
+            "children": ["2.detailsb.0.0"]
+          },
+          {
+            "type": "textField",
+            "id": "2.detailsb.0.0",
+            "label": "Name",
+            "value": "Artist b"
+          },
+          {
+            "type": "section",
+            "id": "2.detailsb.1",
+            "title": "Album",
+            "children": ["2.detailsb.1.0"]
+          },
+          {
+            "type": "textField",
+            "id": "2.detailsb.1.0",
+            "label": "Name",
+            "value": "Album b"
+          }
+        ],
+        "removed": ["2.detailsa.0", "2.detailsa.0.0", "2.detailsa.1", "2.detailsa.1.0"]
+      },
+      "says": [],
+      "shows": {
+        "2.detailsb.1.0": "Album b"
+      },
+      "notices": [
+        {
+          "n": 1,
+          "kind": "notStored",
+          "label": "Title",
+          "text": "he"
+        },
+        {
+          "n": 2,
+          "kind": "notStored",
+          "label": "Name",
+          "text": "er"
+        }
+      ]
+    }
+  ]
+}

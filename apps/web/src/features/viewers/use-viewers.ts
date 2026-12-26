@@ -8,6 +8,7 @@ import {
   type OpenBesideContext,
   openViewer,
   pageById,
+  screenById,
   switchViewer,
   type ViewedFile,
   type ViewerControls,
@@ -158,6 +159,8 @@ export function useViewers(deps: ViewerDeps) {
     viewerOf: useCallback((id: string) => viewerById(plugins, id, openInput), [plugins, openInput]),
     /** The page of a plugin's own with an id (web-core `pageById`). */
     pageOf: useCallback((id: string) => pageById(plugins, id, openInput), [plugins, openInput]),
+    /** The described screen with an id, which a plugin offers in place of a page (web-core `screenById`). */
+    screenOf: useCallback((id: string) => screenById(plugins, id), [plugins]),
     /** The theme the pages follow; a change is sent to the open pages. */
     themeKey: settings?.theme ?? "system",
   };

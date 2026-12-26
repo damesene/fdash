@@ -2,13 +2,17 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use fdash_application::plugins::{
     PluginStoreAccess, PluginStoreCaller, PluginStoreRequest, StoreScope,
 };
-use fdash_contracts::plugin_runtime::{ErrorCode, KvScope, PluginError, SourceReadParams};
+use fdash_contracts::plugin_runtime::{
+    ErrorCode, KvScope, PluginError, ScreenNextParams, SourceReadParams,
+};
 use fdash_domain::PluginId;
 use fdash_json::Json;
+use tokio::time::timeout;
 
 use super::{Imports, PluginProcess, Shared};
 use crate::plugins::host_calls::HostCall;
@@ -34,6 +38,9 @@ pub(super) fn unsupported(method: &str) -> PluginError {
 pub(super) async fn serve(shared: Arc<Shared>, call: HostCall) -> Result<Json, PluginError> {
     if let HostCall::SourceRead(read) = &call {
         return read_source(&shared, read).await;
+    }
+    if let HostCall::ScreenNext(next) = &call {
+        return next_messages(&shared, next).await;
     }
     match &shared.imports {
         Imports::Store(store) => serve_store(&shared, &**store, call).await,
@@ -99,6 +106,20 @@ fn store_request(call: HostCall) -> Option<PluginStoreRequest> {
         HostCall::SettingsGet(_) => PluginStoreRequest::SettingsGet,
         _ => return None,
     })
+}
+
+/// The messages of a screen, as the answer to its running call.
+async fn next_messages(shared: &Shared, next: &ScreenNextParams) -> Result<Json, PluginError> {
+    let link = shared.state().screens.get(&next.call).cloned();
+    let closed = || runtime_error(ErrorCode::Cancelled, "The screen is closed".to_owned());
+    let link = link.ok_or_else(closed)?;
+    let messages = match next.wait_ms {
+        Some(wait) => timeout(Duration::from_millis(wait), link.next())
+            .await
+            .unwrap_or_else(|_| Some(Vec::new())),
+        None => link.next().await,
+    };
+    messages.map(Json::List).ok_or_else(closed)
 }
 
 /// A range of an open mount's source file, on a new stream toward the plugin.

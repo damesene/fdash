@@ -21,6 +21,7 @@ mod random_bytes;
 mod rendition_calls;
 mod runtime_peer;
 pub mod sandbox;
+mod screen_calls;
 mod stream_bytes;
 mod svg_icon;
 mod url_signer;

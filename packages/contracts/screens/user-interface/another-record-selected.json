@@ -1,0 +1,171 @@
+{
+  "about": "Selecting other rows leads to other records too.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true,
+            "cursor": {
+              "row": "a",
+              "at": 0
+            },
+            "selection": "rows"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".0",
+            "label": "Title",
+            "value": "Film a"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "record": "\"a\"",
+              "title": "Film",
+              "children": ["0.details\"a\".0", "0.details\"a\".1"],
+              "open": true
+            }
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"],
+                "selected": true
+              },
+              {
+                "key": "b",
+                "cells": ["Film b", "1986"],
+                "selected": false
+              },
+              {
+                "key": "c",
+                "cells": ["Film c", "1986"],
+                "selected": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "what": "another one is selected as well",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "select",
+          "id": "0.main.0",
+          "row": "b",
+          "selected": true
+        }
+      },
+      "says": [
+        {
+          "type": "select",
+          "id": "0.main.0",
+          "row": "b",
+          "selected": true,
+          "seen": 1,
+          "n": 1
+        }
+      ]
+    },
+    {
+      "what": "typed before the details of both are there",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Both"
+      },
+      "says": [],
+      "shows": {
+        "0.details\"a\".0": "Both"
+      }
+    },
+    {
+      "what": "the details of both get it",
+      "update": {
+        "version": 2,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0.details\"a,b\".0",
+            "label": "Title",
+            "value": "",
+            "mixed": true
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a,b\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "record": "\"a,b\"",
+              "title": "Film",
+              "children": ["0.details\"a,b\".0", "0.details\"a,b\".1"],
+              "open": true
+            }
+          }
+        ],
+        "removed": ["0.details\"a\".0", "0.details\"a\".1"]
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0.details\"a,b\".0",
+          "seen": 2,
+          "value": "Both",
+          "n": 2
+        }
+      ],
+      "shows": {
+        "0.details\"a,b\".0": "Both"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "screens",
+  "name": "A screen that fdash draws",
+  "version": "1.0.0",
+  "api": "^0.6.1",
+  "entry": { "server": "server.js" },
+  "capabilities": { "uses": ["screens"] },
+  "permissions": { "fs": "none", "network": [] },
+  "contributes": {
+    "commands": [
+      { "id": "screens.open", "title": "Open the screen", "placements": ["palette"], "page": "screens.echo" }
+    ],
+    "screens": [{ "id": "screens.echo", "title": "Echo" }]
+  }
+}

@@ -1,0 +1,568 @@
+{
+  "opening": {
+    "locale": "en"
+  },
+  "kv": {},
+  "steps": [
+    {
+      "what": "it opens",
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0",
+              "label": "Tag",
+              "value": ""
+            },
+            {
+              "type": "button",
+              "id": ":write",
+              "label": "Write 0 tags"
+            },
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Forget 0 tags"
+            },
+            {
+              "type": "textField",
+              "id": "3",
+              "label": "Pattern for 0 tags",
+              "value": ""
+            },
+            {
+              "type": "button",
+              "id": "4",
+              "label": "Rename"
+            },
+            {
+              "type": "button",
+              "id": "5",
+              "label": "Break"
+            },
+            {
+              "type": "table",
+              "id": "6",
+              "label": "Rows",
+              "columns": [
+                {
+                  "key": "Name",
+                  "title": "Name"
+                }
+              ],
+              "rowCount": 1
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "0",
+                ":write",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "table": "6",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "a",
+                  "cells": [
+                    "a"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a letter changes the label of the button pressed right after it, which has a key: the press counts",
+      "messages": [
+        {
+          "type": "change",
+          "id": "0",
+          "value": "Jazz"
+        },
+        {
+          "type": "press",
+          "id": ":write",
+          "seen": 1
+        }
+      ],
+      "updates": [
+        {
+          "version": 2,
+          "answers": 2,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0",
+              "label": "Tag",
+              "value": "Jazz"
+            },
+            {
+              "type": "button",
+              "id": ":write",
+              "label": "Write 1 tags"
+            },
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Forget 1 tags"
+            },
+            {
+              "type": "textField",
+              "id": "3",
+              "label": "Pattern for 1 tags",
+              "value": "Jazz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "one without a key is another button by then: the press does not count, and that is said there",
+      "messages": [
+        {
+          "type": "change",
+          "id": "0",
+          "value": "Jazzy"
+        },
+        {
+          "type": "press",
+          "id": "2"
+        }
+      ],
+      "updates": [
+        {
+          "version": 3,
+          "answers": 4,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0",
+              "label": "Tag",
+              "value": "Jazzy"
+            },
+            {
+              "type": "button",
+              "id": ":write",
+              "label": "Write 2 tags"
+            },
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Forget 2 tags",
+              "error": "The screen changed meanwhile, so this did not count"
+            },
+            {
+              "type": "textField",
+              "id": "3",
+              "label": "Pattern for 2 tags",
+              "value": "Jazz"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "pressed again it counts, and the reason goes",
+      "messages": [
+        {
+          "type": "press",
+          "id": "2"
+        }
+      ],
+      "updates": [
+        {
+          "version": 4,
+          "answers": 5,
+          "elements": [
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Forget 2 tags"
+            },
+            {
+              "type": "textField",
+              "id": "3",
+              "label": "Pattern for 2 tags",
+              "value": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a text for a field whose label changed does not count, stays, and that is said there",
+      "messages": [
+        {
+          "type": "change",
+          "id": "0",
+          "value": "Blues"
+        },
+        {
+          "type": "change",
+          "id": "3",
+          "value": "x"
+        }
+      ],
+      "updates": [
+        {
+          "version": 5,
+          "answers": 7,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0",
+              "label": "Tag",
+              "value": "Blues"
+            },
+            {
+              "type": "button",
+              "id": ":write",
+              "label": "Write 3 tags"
+            },
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Forget 3 tags"
+            },
+            {
+              "type": "textField",
+              "id": "3",
+              "label": "Pattern for 3 tags",
+              "value": ""
+            },
+            {
+              "type": "banner",
+              "id": "failure",
+              "tone": "error",
+              "text": "The screen changed meanwhile, so this was not stored: x",
+              "children": [
+                "failure.close"
+              ]
+            },
+            {
+              "type": "button",
+              "id": "failure.close",
+              "label": "Close"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "failure",
+                "0",
+                ":write",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "typed again it counts",
+      "messages": [
+        {
+          "type": "change",
+          "id": "3",
+          "value": "xy"
+        }
+      ],
+      "updates": [
+        {
+          "version": 6,
+          "answers": 8,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "3",
+              "label": "Pattern for 3 tags",
+              "value": "xy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a button at work stays busy with its new label",
+      "messages": [
+        {
+          "type": "press",
+          "id": "4"
+        }
+      ],
+      "updates": [
+        {
+          "version": 7,
+          "answers": 9,
+          "elements": [
+            {
+              "type": "button",
+              "id": "4",
+              "label": "Renaming",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "cases.rename",
+              "input": {},
+              "title": "Renaming",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "and takes no second press, neither for the old label nor for the new one",
+      "messages": [
+        {
+          "type": "press",
+          "id": "4",
+          "seen": 1
+        },
+        {
+          "type": "press",
+          "id": "4"
+        }
+      ],
+      "updates": [
+        {
+          "version": 8,
+          "answers": 11
+        }
+      ]
+    },
+    {
+      "what": "the task has its number",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 1,
+          "result": {
+            "jobId": "j1"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 9,
+          "answers": 12
+        },
+        {
+          "version": 10,
+          "answers": 12,
+          "calls": [
+            {
+              "name": "saveState",
+              "state": {
+                "tag": "Blues",
+                "written": "xy",
+                "isBroken": false
+              },
+              "id": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "its failure stands at the button, which has the first label again",
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j1",
+            "kind": "task",
+            "taskId": "cases.rename",
+            "status": "failed",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 0,
+              "itemsTotal": 1
+            },
+            "error": {
+              "code": "PLUGIN_ERROR",
+              "message": "The disk is full"
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 11,
+          "answers": 13
+        },
+        {
+          "version": 12,
+          "answers": 13,
+          "elements": [
+            {
+              "type": "button",
+              "id": "4",
+              "label": "Rename",
+              "error": "The disk is full"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "what was typed is saved",
+      "ms": 300,
+      "updates": []
+    },
+    {
+      "what": "a view that fails leaves the last drawing and says why",
+      "messages": [
+        {
+          "type": "press",
+          "id": "5"
+        }
+      ],
+      "updates": [
+        {
+          "version": 13,
+          "answers": 14,
+          "elements": [
+            {
+              "type": "banner",
+              "id": "problem",
+              "tone": "error",
+              "text": "The screen could not be drawn again: Two rows of the table 'Rows' have the key 'a'; give each a `key` of its own"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "problem",
+                "0",
+                ":write",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ]
+            }
+          ],
+          "removed": [
+            "failure",
+            "failure.close"
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the state that breaks it is not saved",
+      "ms": 600,
+      "updates": []
+    },
+    {
+      "what": "so the screen opens after a restart",
+      "restart": true,
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0",
+              "label": "Tag",
+              "value": "Blues"
+            },
+            {
+              "type": "button",
+              "id": ":write",
+              "label": "Write 0 tags"
+            },
+            {
+              "type": "button",
+              "id": "2",
+              "label": "Forget 0 tags"
+            },
+            {
+              "type": "textField",
+              "id": "3",
+              "label": "Pattern for 0 tags",
+              "value": "xy"
+            },
+            {
+              "type": "button",
+              "id": "4",
+              "label": "Rename"
+            },
+            {
+              "type": "button",
+              "id": "5",
+              "label": "Break"
+            },
+            {
+              "type": "table",
+              "id": "6",
+              "label": "Rows",
+              "columns": [
+                {
+                  "key": "Name",
+                  "title": "Name"
+                }
+              ],
+              "rowCount": 1
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "0",
+                ":write",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6"
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "table": "6",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "a",
+                  "cells": [
+                    "a"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

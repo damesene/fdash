@@ -130,6 +130,18 @@ export class CoreTraffic {
     );
   }
 
+  /** Every request of the page takes `latencyMs` longer from now on, as over a slow network. */
+  async slowDown(latencyMs: number): Promise<void> {
+    const session = await this.#page.context().newCDPSession(this.#page);
+    await session.send("Network.enable");
+    await session.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: latencyMs,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
+  }
+
   /**
    * Slows the page's uploads to about `bytesPerSecond` (Chromium's network throttling), so a test
    * can act while a file is on its way; `restore` lifts it.

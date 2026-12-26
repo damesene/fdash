@@ -1,0 +1,878 @@
+{
+  "opening": {
+    "locale": "en",
+    "files": [
+      {
+        "path": {
+          "rootId": "music",
+          "segments": [
+            "a.mp3"
+          ]
+        },
+        "displayName": "a.mp3",
+        "kind": "file"
+      }
+    ]
+  },
+  "kv": {},
+  "steps": [
+    {
+      "what": "it opens empty",
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0.0",
+              "label": "Filter",
+              "value": ""
+            },
+            {
+              "type": "button",
+              "id": "0.1",
+              "label": "Read again"
+            },
+            {
+              "type": "button",
+              "id": "0.2",
+              "label": "Write tags",
+              "style": "primary",
+              "disabled": true
+            },
+            {
+              "type": "toolbar",
+              "id": "0",
+              "children": [
+                "0.0",
+                "0.1",
+                "0.2"
+              ]
+            },
+            {
+              "type": "table",
+              "id": "2",
+              "label": "Tracks",
+              "columns": [
+                {
+                  "key": "Artist",
+                  "title": "Artist",
+                  "editable": true
+                },
+                {
+                  "key": "Title",
+                  "title": "Title",
+                  "editable": true
+                },
+                {
+                  "key": "Year",
+                  "title": "Year",
+                  "kind": "number",
+                  "min": 0,
+                  "editable": true
+                }
+              ],
+              "rowCount": 0,
+              "empty": "Read the files to see their tags."
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "0",
+                "2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a disabled button does nothing",
+      "messages": [
+        {
+          "type": "press",
+          "id": "0.2"
+        }
+      ],
+      "updates": [
+        {
+          "version": 2,
+          "answers": 1
+        }
+      ]
+    },
+    {
+      "what": "Read again starts the task",
+      "messages": [
+        {
+          "type": "press",
+          "id": "0.1"
+        }
+      ],
+      "updates": [
+        {
+          "version": 3,
+          "answers": 2,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.1",
+              "label": "Read again",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "tags.read",
+              "input": {
+                "files": [
+                  {
+                    "key": "[\"music\",[\"a.mp3\"]]",
+                    "path": {
+                      "rootId": "music",
+                      "mounts": [],
+                      "segments": [
+                        {
+                          "tag": "text",
+                          "val": "a.mp3"
+                        }
+                      ]
+                    },
+                    "displayName": "a.mp3",
+                    "kind": "file"
+                  }
+                ]
+              },
+              "title": "Reading tags",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a second press while it is busy does nothing",
+      "messages": [
+        {
+          "type": "press",
+          "id": "0.1"
+        }
+      ],
+      "updates": [
+        {
+          "version": 4,
+          "answers": 3
+        }
+      ]
+    },
+    {
+      "what": "the task has its number",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 1,
+          "result": {
+            "jobId": "j1"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 5,
+          "answers": 4
+        },
+        {
+          "version": 6,
+          "answers": 4,
+          "elements": [
+            {
+              "type": "progress",
+              "id": "1",
+              "label": "Reading tags",
+              "done": 0,
+              "cancellable": true
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "0",
+                "1",
+                "2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the task goes on",
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j1",
+            "kind": "task",
+            "taskId": "tags.read",
+            "status": "running",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 1,
+              "itemsTotal": 2
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 7,
+          "answers": 5,
+          "elements": [
+            {
+              "type": "progress",
+              "id": "1",
+              "label": "Reading tags",
+              "done": 1,
+              "total": 2,
+              "cancellable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the task ends and the rows come",
+      "kv": {
+        "tracks": [
+          {
+            "path": "a.mp3",
+            "artist": "Nina",
+            "title": "Sun",
+            "year": 1965
+          },
+          {
+            "path": "b.mp3",
+            "artist": "Miles",
+            "title": "So",
+            "year": 1959
+          }
+        ]
+      },
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j1",
+            "kind": "task",
+            "taskId": "tags.read",
+            "status": "succeeded",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 2,
+              "itemsTotal": 2
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 8,
+          "answers": 6,
+          "elements": [
+            {
+              "type": "text",
+              "id": "1",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "version": 9,
+          "answers": 6,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.1",
+              "label": "Read again"
+            },
+            {
+              "type": "button",
+              "id": "0.2",
+              "label": "Write tags",
+              "style": "primary"
+            },
+            {
+              "type": "table",
+              "id": "2",
+              "label": "Tracks",
+              "columns": [
+                {
+                  "key": "Artist",
+                  "title": "Artist",
+                  "editable": true
+                },
+                {
+                  "key": "Title",
+                  "title": "Title",
+                  "editable": true
+                },
+                {
+                  "key": "Year",
+                  "title": "Year",
+                  "kind": "number",
+                  "min": 0,
+                  "editable": true
+                }
+              ],
+              "rowCount": 2,
+              "empty": "Read the files to see their tags."
+            }
+          ],
+          "rows": [
+            {
+              "table": "2",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "a.mp3",
+                  "cells": [
+                    "Nina",
+                    "Sun",
+                    "1965"
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                },
+                {
+                  "key": "b.mp3",
+                  "cells": [
+                    "Miles",
+                    "So",
+                    "1959"
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a cell is edited",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "2",
+          "row": "b.mp3",
+          "column": "Title",
+          "value": "So What"
+        }
+      ],
+      "updates": [
+        {
+          "version": 10,
+          "answers": 7,
+          "rows": [
+            {
+              "table": "2",
+              "from": 1,
+              "rows": [
+                {
+                  "key": "b.mp3",
+                  "cells": [
+                    "Miles",
+                    "So What",
+                    "1959"
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "what is no number is refused at the cell, and the text of the user stays",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "2",
+          "row": "a.mp3",
+          "column": "Year",
+          "value": "soon"
+        }
+      ],
+      "updates": [
+        {
+          "version": 11,
+          "answers": 8,
+          "rows": [
+            {
+              "table": "2",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "a.mp3",
+                  "cells": [
+                    "Nina",
+                    "Sun",
+                    {
+                      "text": "1965",
+                      "error": "Not a number",
+                      "refused": true
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "another edit leaves the refused one alone",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "2",
+          "row": "a.mp3",
+          "column": "Artist",
+          "value": "Nina Simone"
+        }
+      ],
+      "updates": [
+        {
+          "version": 12,
+          "answers": 9,
+          "rows": [
+            {
+              "table": "2",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "a.mp3",
+                  "cells": [
+                    "Nina Simone",
+                    "Sun",
+                    {
+                      "text": "1965",
+                      "error": "Not a number",
+                      "refused": true
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a number is taken, and the error goes",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "2",
+          "row": "a.mp3",
+          "column": "Year",
+          "value": "1966"
+        }
+      ],
+      "updates": [
+        {
+          "version": 13,
+          "answers": 10,
+          "rows": [
+            {
+              "table": "2",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "a.mp3",
+                  "cells": [
+                    "Nina Simone",
+                    "Sun",
+                    "1966"
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a number is taken away",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "2",
+          "row": "a.mp3",
+          "column": "Year",
+          "value": ""
+        }
+      ],
+      "updates": [
+        {
+          "version": 14,
+          "answers": 11,
+          "rows": [
+            {
+              "table": "2",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "a.mp3",
+                  "cells": [
+                    "Nina Simone",
+                    "Sun",
+                    ""
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "an edit in a column that is not there does not count, and that is said",
+      "messages": [
+        {
+          "type": "edit",
+          "id": "2",
+          "row": "a.mp3",
+          "column": "Album",
+          "value": "x"
+        }
+      ],
+      "updates": [
+        {
+          "version": 15,
+          "answers": 12,
+          "elements": [
+            {
+              "type": "banner",
+              "id": "failure",
+              "tone": "error",
+              "text": "The screen changed meanwhile, so this was not stored: x",
+              "children": [
+                "failure.close"
+              ]
+            },
+            {
+              "type": "button",
+              "id": "failure.close",
+              "label": "Close"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "failure",
+                "0",
+                "1",
+                "2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the filter leaves one row",
+      "messages": [
+        {
+          "type": "change",
+          "id": "0.0",
+          "value": "What"
+        }
+      ],
+      "updates": [
+        {
+          "version": 16,
+          "answers": 13,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0.0",
+              "label": "Filter",
+              "value": "What"
+            },
+            {
+              "type": "table",
+              "id": "2",
+              "label": "Tracks",
+              "columns": [
+                {
+                  "key": "Artist",
+                  "title": "Artist",
+                  "editable": true
+                },
+                {
+                  "key": "Title",
+                  "title": "Title",
+                  "editable": true
+                },
+                {
+                  "key": "Year",
+                  "title": "Year",
+                  "kind": "number",
+                  "min": 0,
+                  "editable": true
+                }
+              ],
+              "rowCount": 1,
+              "empty": "Read the files to see their tags."
+            }
+          ],
+          "rows": [
+            {
+              "table": "2",
+              "from": 0,
+              "rows": [
+                {
+                  "key": "b.mp3",
+                  "cells": [
+                    "Miles",
+                    "So What",
+                    "1959"
+                  ],
+                  "actions": [
+                    {
+                      "id": "Remove",
+                      "label": "Remove"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "Write tags starts the other task",
+      "messages": [
+        {
+          "type": "press",
+          "id": "0.2"
+        }
+      ],
+      "updates": [
+        {
+          "version": 17,
+          "answers": 14,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.2",
+              "label": "Write tags",
+              "style": "primary",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "tags.write",
+              "input": {
+                "tracks": [
+                  {
+                    "path": "a.mp3",
+                    "artist": "Nina Simone",
+                    "title": "Sun"
+                  },
+                  {
+                    "path": "b.mp3",
+                    "artist": "Miles",
+                    "title": "So What",
+                    "year": 1959
+                  }
+                ]
+              },
+              "title": "Writing tags",
+              "id": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the other task has its number",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 2,
+          "result": {
+            "jobId": "j2"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 18,
+          "answers": 15
+        }
+      ]
+    },
+    {
+      "what": "it fails, and the button says why",
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j2",
+            "kind": "task",
+            "taskId": "tags.write",
+            "status": "failed",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 0,
+              "itemsTotal": 2
+            },
+            "error": {
+              "code": "PLUGIN_ERROR",
+              "message": "The disk is full"
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 19,
+          "answers": 16
+        },
+        {
+          "version": 20,
+          "answers": 16,
+          "elements": [
+            {
+              "type": "button",
+              "id": "0.2",
+              "label": "Write tags",
+              "style": "primary",
+              "error": "The disk is full"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "typing does not take the reason away",
+      "messages": [
+        {
+          "type": "change",
+          "id": "0.0",
+          "value": "So"
+        }
+      ],
+      "updates": [
+        {
+          "version": 21,
+          "answers": 17,
+          "elements": [
+            {
+              "type": "textField",
+              "id": "0.0",
+              "label": "Filter",
+              "value": "So"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "Remove takes a row away",
+      "messages": [
+        {
+          "type": "press",
+          "id": "2",
+          "row": "b.mp3",
+          "action": "Remove"
+        }
+      ],
+      "updates": [
+        {
+          "version": 22,
+          "answers": 18,
+          "elements": [
+            {
+              "type": "table",
+              "id": "2",
+              "label": "Tracks",
+              "columns": [
+                {
+                  "key": "Artist",
+                  "title": "Artist",
+                  "editable": true
+                },
+                {
+                  "key": "Title",
+                  "title": "Title",
+                  "editable": true
+                },
+                {
+                  "key": "Year",
+                  "title": "Year",
+                  "kind": "number",
+                  "min": 0,
+                  "editable": true
+                }
+              ],
+              "rowCount": 0,
+              "empty": "Read the files to see their tags."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

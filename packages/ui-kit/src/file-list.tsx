@@ -1,13 +1,4 @@
-import {
-  type PointerEvent,
-  type Ref,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type PointerEvent, type Ref, useCallback, useEffect, useId, useRef } from "react";
 import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
@@ -17,6 +8,7 @@ import { focusIsFree } from "./focus-return.ts";
 import type { InlineNameEditorProps } from "./inline-name-editor.tsx";
 import { useKeyedFocus } from "./keyed-focus.ts";
 import { type ListPlaceOptions, useListPlace } from "./list-place.ts";
+import { useRowWindow } from "./row-window.ts";
 import { useDensity, useInputDensity } from "./ui-root.tsx";
 
 export type { FileListRow } from "./file-row.tsx";
@@ -104,11 +96,6 @@ export interface FileListProps {
   readonly place?: ListPlaceOptions;
 }
 
-/** Rows rendered above and below the visible part. */
-const OVERSCAN = 10;
-/** Rows rendered when the viewport has no measured height yet (tests, first paint). */
-const FALLBACK_VISIBLE = 40;
-
 /**
  * The file list of a tab (brief 11.6, 11.7, 11.8, 11.10): a listbox whose options are the entries.
  * Focus stays on the listbox and `aria-activedescendant` names the cursor row, so the cursor works
@@ -133,21 +120,8 @@ export function FileList(props: FileListProps) {
   );
   // The row a pointer went down on, until the press reaches the list itself (it bubbles there).
   const pressedRow = useRef<number | null>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [height, setHeight] = useState(0);
-
-  useLayoutEffect(() => {
-    const element = viewport.current;
-    if (element === null) return undefined;
-    const measure = () => setHeight(element.clientHeight);
-    measure();
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const pageRows = height > 0 ? Math.max(1, Math.floor(height / rowHeight)) : FALLBACK_VISIBLE;
+  const rowWindow = useRowWindow({ viewport, rowHeight, count: rows.length, cursorIndex });
+  const { scrollTop, setScrollTop, height, pageRows, first, last, rendered } = rowWindow;
   const { onPageSize } = props;
   useEffect(() => onPageSize(pageRows), [pageRows, onPageSize]);
 
@@ -179,8 +153,6 @@ export function FileList(props: FileListProps) {
     wasEditing.current = editing;
   }, [editing]);
 
-  const first = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
-  const last = Math.min(rows.length, first + pageRows + 2 * OVERSCAN);
   const { onVisibleRange } = props;
   useEffect(() => {
     onVisibleRange?.(first, last);
@@ -188,12 +160,6 @@ export function FileList(props: FileListProps) {
   const extraCount = twoLine ? 0 : (props.extraColumns?.length ?? 0);
   const rowId = (index: number) => `${id}-row-${index}`;
   const cursorRow = rows[cursorIndex];
-  // The cursor row is always rendered, so `aria-activedescendant` never names a missing element
-  // (the viewport may not have scrolled to it yet).
-  const rendered: number[] = [];
-  if (cursorRow !== undefined && cursorIndex < first) rendered.push(cursorIndex);
-  for (let index = first; index < last; index += 1) rendered.push(index);
-  if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
   const { editor } = props;
   const editorRow = editor === undefined ? undefined : rows[editor.index];
   const cursor = props.active ? "active" : "inactive";

@@ -26,6 +26,11 @@ export interface Platform {
    * where the environment has none.
    */
   vibrate(durationMs: number): void;
+  /**
+   * Tells `leave` when the page goes away, whatever becomes of it; before that the user is asked while `isUnsent` says so.
+   * Returns a function that stops it.
+   */
+  onLeaving(page: { readonly isUnsent: () => boolean; readonly leave: () => void }): () => void;
   /** Whether the primary pointer is coarse (a finger), for the input policy (brief 11.3). */
   coarsePointer(): boolean;
   /**

@@ -1,0 +1,118 @@
+{
+  "about": "A text the plugin refused stays to be put right.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "a"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      }
+    },
+    {
+      "what": "typed",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "a/b"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 1,
+          "value": "a/b",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "what": "refused",
+      "update": {
+        "version": 2,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "a",
+            "error": "No slash",
+            "refused": true
+          }
+        ]
+      },
+      "shows": {
+        "0": "a/b"
+      }
+    },
+    {
+      "what": "another update leaves it",
+      "update": {
+        "version": 3,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      },
+      "shows": {
+        "0": "a/b"
+      }
+    },
+    {
+      "what": "put right",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "ab"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 3,
+          "value": "ab",
+          "n": 2
+        }
+      ],
+      "shows": {
+        "0": "ab"
+      }
+    },
+    {
+      "what": "taken",
+      "update": {
+        "version": 4,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "ab"
+          }
+        ]
+      },
+      "shows": {
+        "0": "ab"
+      }
+    }
+  ]
+}

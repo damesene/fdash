@@ -205,11 +205,12 @@ describe("the copy for the first paint", () => {
 
 describe("the settings the browser kept itself", () => {
   const old = { schemaVersion: 9, layout: "dual", density: "comfortable", split: 30, lastTouchDrop: "move" };
+  const KEPT_STATE = { schemaVersion: 10, split: 30, lastTouchDrop: "move", screenSplits: {} };
 
   it("go to the server once, for this kind of device; the state stays", async () => {
     const { client, sent } = core(stored(1, { sets: { phone: { density: "compact" } } }));
     const app = start({ client, screen: PHONE, old });
-    await waitFor(() => expect(app.kept()).toEqual({ schemaVersion: 10, split: 30, lastTouchDrop: "move" }));
+    await waitFor(() => expect(app.kept()).toEqual(KEPT_STATE));
     expect(sent).toEqual([{ query: { set: "phone" }, body: { layout: "dual" }, revision: 1 }]);
     expect(app.shown()?.layout).toBe("dual");
   });
@@ -248,7 +249,7 @@ describe("the settings the browser kept itself", () => {
   it("are not taken over again when a tab with an older fdash writes them once more", async () => {
     const { client, sent } = core(stored(3));
     const app = start({ client, old, takenOver: true });
-    await waitFor(() => expect(app.kept()).toEqual({ schemaVersion: 10, split: 30, lastTouchDrop: "move" }));
+    await waitFor(() => expect(app.kept()).toEqual(KEPT_STATE));
     expect(sent).toEqual([]);
   });
 

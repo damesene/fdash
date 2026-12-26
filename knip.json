@@ -26,6 +26,12 @@
     "tooling/rust-plugins": {
       "entry": ["*.{mjs,d.mts}", "tests/**/*.component.ts"]
     },
+    "tooling/sample-screens": {
+      "entry": ["build.mjs", "src/plugin.mjs", "src/samples.preview.ts"]
+    },
+    "tooling/screen-preview": {
+      "entry": ["src/main.tsx"]
+    },
     "tooling/dev": {
       "entry": ["src/leash.ts"]
     },

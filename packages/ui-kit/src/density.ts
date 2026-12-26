@@ -55,6 +55,9 @@ export const ACTION_BAR_SLOT_PX = 44;
  */
 export const ACTION_BAR_RESERVED_PX = { browsing: 16, selection: 140 };
 
+/** Height of a record table's row with a picture (`--fd-picture-row` and its margin), on any input. */
+export const PICTURE_ROW_HEIGHT_PX = 56;
+
 /** The list sizes for an input and density. */
 export function listMetrics(input: "fine" | "coarse", density: Density): ListMetrics {
   return input === "fine" ? FINE_METRICS : COARSE_METRICS[density];

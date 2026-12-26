@@ -114,6 +114,12 @@ fn broke_protocol(shared: &Shared, problem: &str) {
 fn hear(shared: &Shared, call: HostCall) {
     match (call, &shared.imports) {
         (HostCall::LogWrite(line), _) => (shared.listener)(log_event(line)),
+        (HostCall::ScreenUpdate(told), _) => {
+            let link = shared.state().screens.get(&told.call).cloned();
+            if let Some(link) = link {
+                link.update(told.update);
+            }
+        }
         (call, Imports::Job(imports)) => imports.hear(call),
         // Nobody can be told that a notification is not served here.
         (_, Imports::Store(_)) => {}
@@ -156,6 +162,7 @@ fn end(shared: &Shared) {
     let reason = {
         let mut state = shared.state();
         state.mounts.clear();
+        state.screens.clear();
         if state.broken.is_some() {
             PluginHostExitReason::ProtocolError
         } else if state.stop_requested {

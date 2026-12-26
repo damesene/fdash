@@ -9,6 +9,7 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ### Added
 
+- For plugin authors: a plugin can describe a screen as data instead of shipping a web page, and fdash draws it: tables with editable cells, forms, cards, details beside a list, dialogs. It follows the theme and works on a phone. A preview (`pnpm preview:screens`) and test support come with the SDK. The API is new and may still change.
 - Plugins can propose changes inside existing files, such as the tags of songs. The preview tells of each file what the plugin says it changes (before and after), its old and new size, how much is written and which other files bytes come from, and nothing happens until you confirm. fdash writes the new file beside the old one, checks it and only then replaces the old one. A file that changed meanwhile or that another program uses stays as it is, with a warning.
 - The preview of a plugin's plan is made for hundreds of files: one line for each changed file, what a folder's files have in common said once, and the details behind an arrow. Counts at the top lead to hard links, files unlike the others and changes that the plugin does not explain; in long plans also to each kind of operation. The up and down arrow keys walk through the list.
 - A file with several names (hard links), such as a seeded download, is not ticked in that preview, because the change would separate the names. Tick it to change it anyway.
@@ -27,6 +28,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 - The image viewer has one setting "Image size" instead of one for small and one for large screens. If you changed either of them, choose the size again; the old values are not taken over. "Auto" limits the size on a phone only, no longer in a small panel on a computer.
 - A plugin's settings changed in one window or on one device now reach its open pages everywhere at once.
 - **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
+
+### Fixed
+
+- On a touch screen, "More actions" opens again when the bar has room for all of fdash's own actions and only actions of plugins are left for the menu.
 
 ## 0.10.0 - 2026-12-25
 

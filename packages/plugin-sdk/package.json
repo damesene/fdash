@@ -27,6 +27,11 @@
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
     },
+    "./screen": {
+      "@fdash-app/source": "./src/screen.ts",
+      "types": "./dist/screen.d.ts",
+      "default": "./dist/screen.js"
+    },
     "./testing": {
       "@fdash-app/source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",
@@ -62,6 +67,10 @@
       "./web": {
         "types": "./dist/web.d.ts",
         "default": "./dist/web.js"
+      },
+      "./screen": {
+        "types": "./dist/screen.d.ts",
+        "default": "./dist/screen.js"
       },
       "./testing": {
         "types": "./dist/testing.d.ts",

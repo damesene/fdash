@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -6,9 +7,11 @@ import {
   PluginCommandResultSchema,
   PluginSettingsResponseSchema,
   revisionTag,
+  ScreenUpdateSchema,
 } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { type CoreFolders, type TestedCore, useTestedCore } from "../harness/core.ts";
+import { EventClient } from "../harness/events.ts";
 import { answersOfEveryFunction } from "../harness/every-function.ts";
 import { addPlugin, reportOf } from "../harness/plugins.ts";
 import { change, inMedia, jobIn, refusal, succeeded } from "../harness/requests.ts";
@@ -21,7 +24,7 @@ export default {
     const size = async (call) => String((await host.settings.get(call.id)).size ?? "none");
     return {
       lifecycle: {
-        hello: () => ({ apiVersion: "0.6.1", requires: [], uses: [] }),
+        hello: () => ({ apiVersion: "0.6.1", requires: [], uses: ["screens"] }),
         activate() {},
         deactivate() {},
       },
@@ -49,6 +52,15 @@ export default {
           return { report: { columns, rows: [{ size: await size(call) }] } };
         },
       },
+      screens: {
+        async run(call) {
+          for (let version = 1; ; version += 1) {
+            const elements = [{ type: "text", id: "size", text: await size(call) }];
+            host.screen.update(call.id, { version, answers: version - 1, elements });
+            await host.screen.next(call.id);
+          }
+        },
+      },
     };
   },
 };
@@ -62,9 +74,11 @@ async function addTeller({ plugins }: CoreFolders, properties: object = SETTINGS
   const command = (id: string) => ({ id: `teller.${id}`, title: id, placements: ["palette"] });
   const manifest = {
     ...{ id: "teller", name: "Teller", version: "1.0.0", api: "^0.6.1", entry: { server: "server.js" } },
+    capabilities: { uses: ["screens"] },
     contributes: {
       commands: ["say", "form", "task"].map(command),
       columns: [{ id: "teller.size", title: "Size", type: "text" }],
+      screens: [{ id: "teller.screen", title: "Size" }],
       settings: { type: "object", properties },
     },
   };
@@ -143,6 +157,38 @@ describe("the settings a plugin gets", { timeout: 60_000 }, () => {
       succeeded(await jobIn(core(), started.job.id, "succeeded", "failed"));
       expect((await reportOf(core(), started.job.id)).rows).toEqual([{ size }]);
     }
+  });
+
+  it("are those of the device that opened a screen, and a screen that is open reads new ones", async () => {
+    await chooseSizes(core(), "teller");
+    const events = await EventClient.welcomed(core());
+    const screen = "/plugins/teller/screens/teller.screen";
+    for (const [device, size] of DEVICES) {
+      const session = randomUUID();
+      const shown = async (version: number) => {
+        const { payload } = await events.next("screen.changed", ({ payload: { session: of, update } }) => {
+          return of === session && ScreenUpdateSchema.safeParse(update).data?.version === version;
+        });
+        return ScreenUpdateSchema.parse(payload.update).elements;
+      };
+      const body = { session, opening: { locale: "en" } };
+      expect((await change(core(), "POST", screen, body, on(device))).status).toBe(204);
+      expect(await shown(1)).toMatchObject([{ text: size }]);
+      if (device !== "phone") continue;
+
+      const { revision } = PluginSettingsResponseSchema.parse(
+        await (await core().request("/plugins/teller/settings")).json(),
+      );
+      const based = { "if-match": revisionTag(revision) };
+      const values = { values: { size: 3 } };
+      await change(core(), "PATCH", "/plugins/teller/settings?set=phone", values, based);
+      await events.next("plugin.settings.changed", ({ payload }) => payload.pluginId === "teller");
+      // What the web app tells the screen then, from whatever device.
+      const messages = [{ n: 1, type: "settings" }];
+      expect((await change(core(), "POST", `${screen}/messages`, { session, messages })).status).toBe(204);
+      expect(await shown(2)).toMatchObject([{ text: "3" }]);
+    }
+    events.close();
   });
 
   it("are not asked for by a malformed name of a device", async () => {

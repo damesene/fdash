@@ -1,0 +1,842 @@
+{
+  "opening": {
+    "locale": "en"
+  },
+  "kv": {},
+  "steps": [
+    {
+      "what": "it opens at the first step",
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "textField",
+              "id": ":source/0",
+              "label": "Address",
+              "value": ""
+            },
+            {
+              "type": "button",
+              "id": ":source/1",
+              "label": "Next",
+              "style": "primary",
+              "disabled": true
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                ":source/0",
+                ":source/1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "an address allows Next, which is pressed in the same batch",
+      "messages": [
+        {
+          "type": "change",
+          "id": ":source/0",
+          "value": "disc"
+        },
+        {
+          "type": "press",
+          "id": ":source/1"
+        }
+      ],
+      "updates": [
+        {
+          "version": 2,
+          "answers": 2,
+          "elements": [
+            {
+              "type": "textField",
+              "id": ":source/0",
+              "label": "Address",
+              "value": "disc"
+            },
+            {
+              "type": "button",
+              "id": ":source/1",
+              "label": "Next",
+              "style": "primary",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "import.look",
+              "input": {
+                "address": "disc"
+              },
+              "title": "Looking at the source",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "what was typed is saved",
+      "ms": 300,
+      "updates": [
+        {
+          "version": 3,
+          "answers": 2,
+          "calls": [
+            {
+              "name": "saveState",
+              "state": {
+                "step": "source",
+                "address": "disc",
+                "job": ""
+              },
+              "id": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the task has its number",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 1,
+          "result": {
+            "jobId": "j1"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 4,
+          "answers": 3
+        }
+      ]
+    },
+    {
+      "what": "the source cannot be read, and the button says why",
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j1",
+            "kind": "task",
+            "taskId": "import.look",
+            "status": "failed",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 0,
+              "itemsTotal": 1
+            },
+            "error": {
+              "code": "PLUGIN_ERROR",
+              "message": "Nobody answers"
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 5,
+          "answers": 4
+        },
+        {
+          "version": 6,
+          "answers": 4,
+          "elements": [
+            {
+              "type": "button",
+              "id": ":source/1",
+              "label": "Next",
+              "style": "primary",
+              "error": "Nobody answers"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "Next once more takes the reason away",
+      "messages": [
+        {
+          "type": "press",
+          "id": ":source/1"
+        }
+      ],
+      "updates": [
+        {
+          "version": 7,
+          "answers": 5,
+          "elements": [
+            {
+              "type": "button",
+              "id": ":source/1",
+              "label": "Next",
+              "style": "primary",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "import.look",
+              "input": {
+                "address": "disc"
+              },
+              "title": "Looking at the source",
+              "id": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the second task has its number",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 3,
+          "result": {
+            "jobId": "j2"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 8,
+          "answers": 6
+        }
+      ]
+    },
+    {
+      "what": "the second step has no reason and no text of the first",
+      "kv": {
+        "found/disc": [
+          "Blue",
+          "Kind of Blue"
+        ]
+      },
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j2",
+            "kind": "task",
+            "taskId": "import.look",
+            "status": "succeeded",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 1,
+              "itemsTotal": 1
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 9,
+          "answers": 7
+        },
+        {
+          "version": 10,
+          "answers": 7,
+          "elements": [
+            {
+              "type": "text",
+              "id": ":check/0",
+              "text": "2 albums were found."
+            },
+            {
+              "type": "button",
+              "id": ":check/1",
+              "label": "Back"
+            },
+            {
+              "type": "button",
+              "id": ":check/2",
+              "label": "Import",
+              "style": "primary"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                ":check/0",
+                ":check/1",
+                ":check/2"
+              ]
+            }
+          ],
+          "removed": [
+            ":source/0",
+            ":source/1"
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a second press of Next, made in the first step, does nothing",
+      "messages": [
+        {
+          "type": "press",
+          "id": ":source/1",
+          "seen": 5
+        }
+      ],
+      "updates": [
+        {
+          "version": 11,
+          "answers": 8
+        }
+      ]
+    },
+    {
+      "what": "a text typed there is lost, and that is said",
+      "messages": [
+        {
+          "type": "change",
+          "id": ":source/0",
+          "value": "other",
+          "seen": 5
+        }
+      ],
+      "updates": [
+        {
+          "version": 12,
+          "answers": 9,
+          "elements": [
+            {
+              "type": "banner",
+              "id": "failure",
+              "tone": "error",
+              "text": "The screen changed meanwhile, so this was not stored: other",
+              "children": [
+                "failure.close"
+              ]
+            },
+            {
+              "type": "button",
+              "id": "failure.close",
+              "label": "Close"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "failure",
+                ":check/0",
+                ":check/1",
+                ":check/2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "a double press of Back goes back once",
+      "messages": [
+        {
+          "type": "press",
+          "id": ":check/1"
+        },
+        {
+          "type": "press",
+          "id": ":check/1"
+        }
+      ],
+      "updates": [
+        {
+          "version": 13,
+          "answers": 11,
+          "elements": [
+            {
+              "type": "textField",
+              "id": ":source/0",
+              "label": "Address",
+              "value": "disc"
+            },
+            {
+              "type": "button",
+              "id": ":source/1",
+              "label": "Next",
+              "style": "primary"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "failure",
+                ":source/0",
+                ":source/1"
+              ]
+            }
+          ],
+          "removed": [
+            ":check/0",
+            ":check/1",
+            ":check/2"
+          ]
+        }
+      ]
+    },
+    {
+      "what": "Next, for the third time",
+      "messages": [
+        {
+          "type": "press",
+          "id": ":source/1"
+        }
+      ],
+      "updates": [
+        {
+          "version": 14,
+          "answers": 12,
+          "elements": [
+            {
+              "type": "button",
+              "id": ":source/1",
+              "label": "Next",
+              "style": "primary",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "import.look",
+              "input": {
+                "address": "disc"
+              },
+              "title": "Looking at the source",
+              "id": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the third task ends",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 4,
+          "result": {
+            "jobId": "j3"
+          }
+        },
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j3",
+            "kind": "task",
+            "taskId": "import.look",
+            "status": "succeeded",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 1,
+              "itemsTotal": 1
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 15,
+          "answers": 14
+        },
+        {
+          "version": 16,
+          "answers": 14,
+          "elements": [
+            {
+              "type": "text",
+              "id": ":check/0",
+              "text": "2 albums were found."
+            },
+            {
+              "type": "button",
+              "id": ":check/1",
+              "label": "Back"
+            },
+            {
+              "type": "button",
+              "id": ":check/2",
+              "label": "Import",
+              "style": "primary"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "failure",
+                ":check/0",
+                ":check/1",
+                ":check/2"
+              ]
+            }
+          ],
+          "removed": [
+            ":source/0",
+            ":source/1"
+          ],
+          "calls": [
+            {
+              "name": "saveState",
+              "state": {
+                "step": "check",
+                "address": "disc",
+                "job": ""
+              },
+              "id": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "Import starts the long task",
+      "messages": [
+        {
+          "type": "press",
+          "id": ":check/2"
+        }
+      ],
+      "updates": [
+        {
+          "version": 17,
+          "answers": 15,
+          "elements": [
+            {
+              "type": "button",
+              "id": ":check/2",
+              "label": "Import",
+              "style": "primary",
+              "busy": true
+            }
+          ],
+          "calls": [
+            {
+              "name": "startTask",
+              "taskId": "import.bring",
+              "input": {
+                "address": "disc"
+              },
+              "title": "Importing",
+              "id": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "its progress is the third step",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 6,
+          "result": {
+            "jobId": "j4"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 18,
+          "answers": 16
+        },
+        {
+          "version": 19,
+          "answers": 16,
+          "elements": [
+            {
+              "type": "progress",
+              "id": ":import/0",
+              "label": "Importing",
+              "done": 0,
+              "cancellable": true
+            },
+            {
+              "type": "button",
+              "id": ":import/4",
+              "label": "Close",
+              "style": "primary",
+              "disabled": true
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                "failure",
+                ":import/0",
+                ":import/4"
+              ]
+            }
+          ],
+          "removed": [
+            ":check/0",
+            ":check/1",
+            ":check/2"
+          ],
+          "calls": [
+            {
+              "name": "saveState",
+              "state": {
+                "step": "import",
+                "address": "disc",
+                "job": "j4"
+              },
+              "id": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the step and the job are saved",
+      "ms": 300,
+      "updates": []
+    },
+    {
+      "what": "after a restart the screen asks for the job",
+      "restart": true,
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "progress",
+              "id": ":import/0",
+              "label": "Importing",
+              "done": 0,
+              "cancellable": true
+            },
+            {
+              "type": "button",
+              "id": ":import/4",
+              "label": "Close",
+              "style": "primary",
+              "disabled": true
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                ":import/0",
+                ":import/4"
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "name": "followTask",
+              "jobId": "j4",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "and goes on with it",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 1,
+          "result": {
+            "jobId": "j4",
+            "kind": "task",
+            "taskId": "import.bring",
+            "status": "running",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 1,
+              "itemsTotal": 2
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 2,
+          "answers": 1
+        },
+        {
+          "version": 3,
+          "answers": 1,
+          "elements": [
+            {
+              "type": "progress",
+              "id": ":import/0",
+              "label": "Importing",
+              "done": 1,
+              "total": 2,
+              "cancellable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the task ends",
+      "messages": [
+        {
+          "type": "job",
+          "job": {
+            "jobId": "j4",
+            "kind": "task",
+            "taskId": "import.bring",
+            "status": "succeeded",
+            "progress": {
+              "phase": "working",
+              "bytesDone": 0,
+              "itemsDone": 2,
+              "itemsTotal": 2
+            }
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 4,
+          "answers": 2,
+          "elements": [
+            {
+              "type": "text",
+              "id": ":import/0",
+              "text": ""
+            },
+            {
+              "type": "text",
+              "id": ":import/1",
+              "text": "All albums are here."
+            },
+            {
+              "type": "button",
+              "id": ":import/4",
+              "label": "Close",
+              "style": "primary"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                ":import/0",
+                ":import/1",
+                ":import/4"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "after another restart fdash does not know the job any more",
+      "restart": true,
+      "updates": [
+        {
+          "version": 1,
+          "answers": 0,
+          "whole": true,
+          "elements": [
+            {
+              "type": "progress",
+              "id": ":import/0",
+              "label": "Importing",
+              "done": 0,
+              "cancellable": true
+            },
+            {
+              "type": "button",
+              "id": ":import/4",
+              "label": "Close",
+              "style": "primary",
+              "disabled": true
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                ":import/0",
+                ":import/4"
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "name": "followTask",
+              "jobId": "j4",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "what": "the screen says so and offers to look, not to import again",
+      "messages": [
+        {
+          "type": "answer",
+          "call": 1,
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "No such job"
+          }
+        }
+      ],
+      "updates": [
+        {
+          "version": 2,
+          "answers": 1
+        },
+        {
+          "version": 3,
+          "answers": 1,
+          "elements": [
+            {
+              "type": "banner",
+              "id": ":import/0",
+              "tone": "warning",
+              "text": "Importing: fdash does not know this task any more"
+            },
+            {
+              "type": "button",
+              "id": ":import/2",
+              "label": "Look again"
+            },
+            {
+              "type": "button",
+              "id": ":import/4",
+              "label": "Close",
+              "style": "primary"
+            },
+            {
+              "type": "screen",
+              "id": "root",
+              "children": [
+                ":import/0",
+                ":import/2",
+                ":import/4"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

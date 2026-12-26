@@ -111,6 +111,7 @@ fn event_type(event: &CoreEvent) -> &'static str {
         CoreEvent::PluginSettingsChanged { .. } => "plugin.settings.changed",
         CoreEvent::SettingsChanged { .. } => "settings.changed",
         CoreEvent::UserDataChanged { .. } => "userData.changed",
+        CoreEvent::ScreenChanged { .. } => "screen.changed",
         CoreEvent::Restart(_) => "system.restart",
         CoreEvent::MountsClosed { .. } => "mounts.closed",
     }

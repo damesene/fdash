@@ -3,6 +3,7 @@ import {
   evaluateWhen,
   type InvokePluginCommandRequestDto,
   type PluginDto,
+  type PluginPageDto,
   parseWhen,
   type VfsPathDto,
   type WhenExpression,
@@ -66,7 +67,7 @@ export function pluginCommands(
     plugin.commands.map((command): PluginCommand => {
       const when = command.when === undefined ? null : parseWhen(command.when);
       const group = groupOf(command.id);
-      const page = plugin.pages?.find((each) => each.id === command.page);
+      const page = ownPage(plugin, command.page);
       return {
         id: pluginCommandId(command.id),
         titleKey: command.id,
@@ -121,7 +122,7 @@ export function runPluginCommand(
 ): ErrorBody | null {
   const plugin = plugins.find((each) => each.id === pluginId);
   const command = plugin?.commands.find((each) => each.id === commandId);
-  const page = plugin?.pages?.find((each) => each.id === command?.page);
+  const page = plugin === undefined ? undefined : ownPage(plugin, command?.page);
   if (page === undefined) {
     context.invokePluginCommand?.({
       pluginId,
@@ -139,6 +140,15 @@ export function runPluginCommand(
     return { code: "UNSUPPORTED", message: `The page '${page.title}' cannot be shown here` };
   const opened = openPage(context, { pageId: page.id, title: page.title, folder, files: items });
   return opened ? null : PANEL_FULL;
+}
+
+/** What a command opens in a tab: a page, or a screen, which fdash draws for every input. */
+function ownPage(
+  { pages = [], screens = [] }: PluginDto,
+  id: string | undefined,
+): Pick<PluginPageDto, "id" | "title" | "mobile"> | undefined {
+  const screen = screens.find((each) => each.id === id);
+  return screen === undefined ? pages.find((each) => each.id === id) : { ...screen, mobile: true };
 }
 
 /** Whether a plugin's clause holds; no clause always does. */

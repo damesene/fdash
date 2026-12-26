@@ -57,6 +57,8 @@ export const PLUGIN_CAPABILITIES = [
   "frame.tasks",
   // plugin API 0.6 (ADR-0046): a page reads and writes what its plugin stored for the user (`kv.get`, `kv.set`, ...).
   "frame.kv",
+  // plugin API 0.6.1 (ADR-0050): screens fdash draws from a description (`screens` export, `screen` import).
+  "screens",
   // plugin API 0.6.1 (ADR-0052): a page changes its plugin's settings (frame call `settings.set`).
   "frame.settings.set",
   // plugin API 0.6.1 (ADR-0049): a plan may change an existing file (operation `edit-file`).

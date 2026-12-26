@@ -9,7 +9,7 @@ use fdash_json::{Json, Record, WireText};
 
 use super::{
     ColumnType, FileSignature, ManifestContentRule, ManifestPage, ManifestRendition,
-    ManifestViewer, PluginCommandPlacement, PluginDownloadRole, PluginPermissions,
+    ManifestScreen, ManifestViewer, PluginCommandPlacement, PluginDownloadRole, PluginPermissions,
 };
 
 /// A change staged for the next start (brief 8.4).
@@ -51,6 +51,7 @@ pub struct PluginView {
     pub viewers: Vec<ManifestViewer>,
     /// Pages for tabs of their own (ADR-0038).
     pub pages: Vec<ManifestPage>,
+    pub screens: Vec<ManifestScreen>,
     /// File types with icons it contributes (OQ-7).
     pub file_types: Vec<PluginFileTypeDeclaration>,
     /// Download formats: its operations with the download role (ADR-0033).

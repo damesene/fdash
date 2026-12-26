@@ -55,6 +55,23 @@ export const browserPlatform: Platform = {
     if (typeof navigator.vibrate === "function") navigator.vibrate(durationMs);
   },
 
+  onLeaving({ isUnsent, leave }) {
+    const ask = (event: BeforeUnloadEvent) => {
+      if (isUnsent()) event.preventDefault();
+    };
+    const hide = () => {
+      // What is typed into a cell counts when its field is left.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      leave();
+    };
+    window.addEventListener("beforeunload", ask);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      window.removeEventListener("pagehide", hide);
+    };
+  },
+
   coarsePointer() {
     return window.matchMedia(COARSE_POINTER).matches;
   },

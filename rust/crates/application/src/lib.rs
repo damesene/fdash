@@ -15,6 +15,7 @@ pub mod renditions;
 pub mod repositories;
 mod restart;
 mod restart_coordinator;
+pub mod screens;
 mod settings;
 #[cfg(any(test, feature = "testing"))]
 #[expect(
@@ -25,7 +26,7 @@ mod settings;
 pub mod testing;
 pub mod use_cases;
 
-pub use events::{CoreEvent, MountsClosedReason};
+pub use events::{CoreEvent, MountsClosedReason, ScreenChange};
 pub use instance_config::{InstanceConfig, JobsConfig, PlansConfig, PluginsConfig, UploadsConfig};
 pub use job_view::JobView;
 pub use listing_pages::{list_all_entries, list_all_entries_blocking};

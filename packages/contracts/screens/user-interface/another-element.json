@@ -1,0 +1,79 @@
+{
+  "about": "A text belongs to its element: one of another type at the same place, or none, drops it.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "a"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      }
+    },
+    {
+      "what": "typed",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "ab"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 1,
+          "value": "ab",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "what": "a check box stands there now",
+      "update": {
+        "version": 2,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "checkbox",
+            "id": "0",
+            "label": "Name",
+            "value": true
+          }
+        ]
+      },
+      "shows": {
+        "0": true
+      }
+    },
+    {
+      "what": "the field again",
+      "update": {
+        "version": 3,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "z"
+          }
+        ]
+      },
+      "shows": {
+        "0": "z"
+      }
+    }
+  ]
+}

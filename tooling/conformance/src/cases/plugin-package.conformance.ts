@@ -43,11 +43,19 @@ describe("a plugin made from the template", { timeout: 60_000 }, () => {
     expect(Object.keys(manifest.exports)).toEqual([
       "./server",
       "./web",
+      "./screen",
       "./testing",
       "./page/fdash-theme.js",
       "./page/fdash-page.css",
       "./vite",
     ]);
+    // Each entry leads to files that were published.
+    const targets = Object.values(manifest.exports).flatMap((target) =>
+      typeof target === "string" ? [target] : Object.values(target as Record<string, string>),
+    );
+    expect(await filesBelow(sdk)).toEqual(
+      expect.arrayContaining(["dist/screen.js", "dist/screen.d.ts", ...targets.map((path) => path.slice(2))]),
+    );
     // The condition that leads to the sources of the repository.
     expect(JSON.stringify(manifest.exports)).not.toContain("@fdash-app/source");
     expect(await filesBelow(join(sdk, "page"))).toEqual(["fdash-page.css", "fdash-theme.js"]);

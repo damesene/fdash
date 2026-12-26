@@ -6,6 +6,8 @@ use fdash_json::{Json, WireText};
 use crate::plugins::{PluginStoreCaller, PluginStoreRequest, StoreScope};
 use crate::ports::AccessAction;
 
+use super::plugin_screens::SCREENS;
+
 /// The capability a plugin declares for pages that use its store (ADR-0020).
 const FRAME_KV: &str = "frame.kv";
 
@@ -20,7 +22,7 @@ pub enum PageStoreRequest {
 
 use_case! {
     /// Reads or changes what a plugin stored for the user, for a page of the plugin. Only for an enabled plugin
-    /// that declares `frame.kv`, with the limits the plugin's own code has.
+    /// that declares `frame.kv` or draws by `screens`, with the limits the plugin's own code has.
     UsePluginData
 }
 
@@ -52,7 +54,7 @@ impl UsePluginData {
             }
         };
         deps.check_plugin(identity, action, plugin_id).await?;
-        let plugin = deps.plugin_of_page(plugin_id, FRAME_KV).await?;
+        let plugin = deps.plugin_of_page(plugin_id, &[FRAME_KV, SCREENS]).await?;
         let caller = PluginStoreCaller {
             plugin_id: plugin.plugin.id.clone(),
             user_id: identity.id.clone(),
