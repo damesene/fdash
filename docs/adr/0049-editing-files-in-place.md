@@ -188,7 +188,7 @@ conformance fault case with a real worker; a full disk, a lost disk, a foreign c
 - Plugins can change files of any size without a copy in most cases, and the core still knows no format.
 - The core gets its first code that destroys old bytes before the new ones are complete. Recovery is the riskiest part.
 - `writeFile` over an existing file should carry over the same attributes; step 1 shares that code.
-- The operation list in the brief (5.3) and file semantics (7.5) change, which needs the owner's approval. Proposed words:
+- The operation list in the brief (5.3) and file semantics (7.5) changed with the approval of the owner on 2026-12-26. The words:
   - 5.3, after `writeFile` in `Operation`: `| { type: "editFile"; path: VfsPath; expected: ExpectedFile; pieces: EditPiece[]; changes: EditChange[]; keepTime: boolean } // an existing file, described as a whole (ADR-0049)`
   - 5.3, in `PlanValidator`: "An `editFile` keeps old bytes only in order and without overlap, drops only bytes that lie in its checked parts, stays within
     the limits for new bytes, and is the only operation of the plan that writes the file up to then."

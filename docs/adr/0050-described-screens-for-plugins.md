@@ -83,4 +83,4 @@ Price: the interpreter has about 1,600 lines that a user interface in another la
 - Every user interface must draw every element, checked with shared sample screens. The drawings will differ in details,
   which an author sees only in the preview of that user interface.
 - fdash has two ways to give a plugin a screen, and both have to be documented and supported.
-- The brief describes plugin screens as web pages only; it changes with the owner's approval when this is accepted.
+- The brief (8.7) names described screens as the first choice for a plugin's screen since 2026-12-26, with the owner's approval.

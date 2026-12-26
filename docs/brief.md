@@ -42,6 +42,7 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 32. 2026-12-25: a plugin depends on the version of the plugin API, not on that of an SDK or of fdash, and its package ends in `.fdplug` (ADR-0020 amendment 2026-12-25): 2, 4, 8.2, 8.4, 8.5, 8.9, 15.2.
 33. 2026-12-25: the parts of the plugin API that fdash never used are gone, among them the check of settings by a plugin and the page message `event` (decisions-log 2026-12-25, ADR-0023 amendment): 8.1, 8.7.
 34. 2026-12-25: a viewer opens in the inactive panel, Tab and Shift+Tab switch panels in it too, Alt+F10 goes to the buttons, and the volume name of a drive is a description of its own (decisions-log 2026-12-25, ADR-0038, ADR-0044 amendment): 5.1, 8.7, 11.4, 11.10.
+35. 2026-12-26: plugins may describe screens that fdash draws (ADR-0050), the text viewer shows files of any size and the core searches them (ADR-0051), a plan can edit an existing file (ADR-0049): 5.3, 7.5, 8.7, glossary.
 
 Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
@@ -254,6 +255,7 @@ type Operation =
   | { type: "rename"; path: VfsPath; newName: EntryName } // same directory
   | { type: "delete"; path: VfsPath }                     // recursive for directories, permanent in v1
   | { type: "writeFile"; path: VfsPath; content: Uint8Array } // small files only (default limit 1 MiB), e.g. .nfo from plugins
+  | { type: "editFile"; path: VfsPath; expected: ExpectedFile; pieces: EditPiece[]; changes: EditChange[]; keepTime: boolean } // an existing file, described as a whole (ADR-0049)
   | { type: "pluginOperation"; pluginId: string; operationId: string; input: JsonValue;
       inputs: VfsPath[]; declaredOutputs: VfsPath[] }    // plugin code in the job worker (pack, unpack), see below
 
@@ -274,7 +276,7 @@ Partial files are `.fdash-partial-<jobId>-<seq>` for core copies and `.fdash-par
 Domain services:
 
 - `PlanBuilder`: builds plans for core user actions (copy or move sources to a target directory, create folder, rename, delete).
-- `PlanValidator`: pure checks that need no I/O, keyed by `rootKey`: no operation copies or moves a directory into itself (also through a mount lineage: a copy, move or file output may not land inside the archive it reads), no two operations write the same target, names are valid, `writeFile` content within limits, no target is read-only according to root capabilities passed in. Returns typed errors.
+- `PlanValidator`: pure checks that need no I/O, keyed by `rootKey`: no operation copies or moves a directory into itself (also through a mount lineage: a copy, move or file output may not land inside the archive it reads), no two operations write the same target, names are valid, `writeFile` content within limits, no target is read-only according to root capabilities passed in. An `editFile` keeps old bytes only in order and without overlap, drops only bytes that lie in its checked parts, stays within the limits for new bytes, and is the only operation of the plan that writes the file up to then. Returns typed errors.
 - Checks that need I/O (existence, free space) are done by use cases through ports, and again by the worker immediately before each step.
 - Paths in mounted roots depend on their source file: an operation that removes the archive or one of its ancestors makes later reads from it invalid, and reading from an archive that an earlier operation of the same plan writes is rejected. Writes into a mounted root fail with `ROOT_READ_ONLY` (v1).
 
@@ -445,6 +447,7 @@ Both sides validate every message against the contracts. An invalid message is a
 - **Copy file**: write to `<targetDir>/.fdash-partial-<jobId>-<seq>`, then rename to the final name (atomic on the same filesystem). Preserve mtime; preserve mode where the provider supports it.
 - **Copy directory**: walk depth first, create directories, copy files. Symlinks are copied as symlinks only if the provider supports them and the link target stays inside a root; otherwise they are skipped with a warning. Never follow a symlink that points outside a root.
 - **Move**: same device means a single rename. Across devices it is copy, verify (size; optional checksum setting), then delete the source, file by file, so that a cancelled or crashed move never leaves a file missing from both places.
+- **Edit file**: the worker compares the file with what the plan expects (size, time, digests of the parts the plugin read) right before it writes. It writes the new version to a partial file beside it with the mode, owner, access list, extended attributes, alternate streams and creation time of the old one, syncs it, reads it back and renames it over the old file. A file that changed, is held, read-only or gone stays as it is with a warning, and the job goes on. A file with several hard links is left out unless the user chose it. `writeFile` over an existing file keeps the same attributes.
 - **Delete**: recursive and permanent in v1, always with UI confirmation, executed as a job.
 - **Copy out of a mounted root** (F5 in an archive): an ordinary copy job whose source provider is the plugin's provider, run inside the worker (7.1). Contents are streamed; no temporary extraction.
 - **Plugin operation outputs**: each output file is written to its own partial file and renamed into place when it is complete (its partial file announced with `stepStarted`, STATUS C-70, OQ-15 A); conflicts use the plan's `ConflictPolicy`, decided by the core before a stream is handed to the plugin. Writes below a directory output are confined to it (no symlinks on the way, checked at creation and at the rename). A cancelled or crashed operation leaves no partial file and no half-written output; outputs already reported done stay, and directories the step created are removed again when empty.
@@ -638,12 +641,15 @@ export default definePlugin({
 - **Pages in tabs**: `{ id, title, page, mobile }`, opened by a command that names one (ADR-0038).
 - **Several viewers for a file** (owner decision, decisions-log 2026-12-22): F3 opens the default viewer: the user's "Always use for .ext" choice (user setting `defaultViewers`) while that viewer still opens the file, else the most specific match (extension, then exact MIME type, then a MIME wildcard such as `text/*`, then file type), on a tie a third-party plugin before a built-in one, then by plugin id and declaration order. "Open with…" in the file menu lists every matching viewer, default first, and then Download; an open viewer switches with "Open with another viewer". Viewers with `mobile: false` are left out on touch input.
 
-### 8.7 Custom plugin UI in sandboxed iframes
+### 8.7 Custom plugin UI
 
-A plugin that needs its own UI in a slot (`viewer` for F3, matched by MIME type or extension; `tab`, a page of its own in a tab, opened by a command with the marked files) ships a plain HTML page with its JavaScript in `ui/`. fdash shows it in an `<iframe sandbox="allow-scripts">` loaded from the same origin through the URL from `CoreClient.pluginAssetUrl` (14.1); the sandbox gives it an opaque origin, so it cannot read cookies, call the API or touch the app's DOM.
+**Described screens** (ADR-0050). A plugin can describe a screen as data (tables, fields, buttons, details beside a list, steps), and fdash draws it as its own part, on a computer and on a phone. Its server code answers what the user does; the plugin ships no HTML or JavaScript for it. This is the first choice for lists, forms and guides. A web page, below, is for what the elements cannot say.
+
+**Web pages in sandboxed iframes.** A plugin that needs its own UI in a slot (`viewer` for F3, matched by MIME type or extension; `tab`, a page of its own in a tab, opened by a command with the marked files) ships a plain HTML page with its JavaScript in `ui/`. fdash shows it in an `<iframe sandbox="allow-scripts">` loaded from the same origin through the URL from `CoreClient.pluginAssetUrl` (14.1); the sandbox gives it an opaque origin, so it cannot read cookies, call the API or touch the app's DOM.
 
 - **Messages only.** The page talks to fdash only through `postMessage`, wrapped by `@fdash-app/plugin-sdk/web` (bundled into the page): calls into the core, the file to display, and what changes while the page is open (theme, language, keys and settings, its jobs, dropped files, focus). The calls are a fixed table (`FRAME_RPC` in `contracts/src/plugins/frame-protocol.ts`) with a params and a result schema per method: `listDirectory`, `stat`, `file.url`, `invokeCommand` (the page's own plugin commands), `openPath`, `showMessage`, and `viewer.showing { path }`, by which a viewer that steps to another file of the folder it was opened in reports it, so fdash updates the name of the viewer's tab and puts the cursor of the tab it came from on that file (OQ-12). A viewer page also asks the core, over the frame protocol, for the URL of a rendition of the size it needs and loads the original only when zoomed past it (ADR-0034). Both sides validate every message, including params and results, and drop invalid ones. The host accepts a message only when `event.source` is that frame's window, because the opaque origin (`null`) identifies nobody.
 - **Viewers are tabs** (ADR-0038). A viewer opens as a tab in the inactive panel, in the single layout behind the tab it came from. Several can be open, they are restored with the workspace and are never part of a tab set. A page may save its view state (at most 16 KiB) and gets it back when it is loaded again. A viewer's tab can move to a window of its own and back.
+- **Text files of any size** (ADR-0051). The text viewer shows files of any size. It loads only the text around the view, its scrollbar stands for the whole file, and the core searches and counts lines.
 - **File content by capability URL.** File content never travels in messages. `file.url` returns `{ url, expiresInSeconds }` (at most 3600): a short-lived, read-only capability URL for one file, served by the core over HTTP with `Range` support, `Access-Control-Allow-Origin: *` and no cookies, so a viewer streams even a large video directly. Frame calls that read files (`listDirectory`, `stat`, `file.url`) are allowed only when the manifest grants `permissions.fs`.
 - **Theme.** fdash passes its theme as CSS custom properties (colours, fonts, sizes) at start and on every change; the SDK applies them to the page.
 - **Keys and focus.** Shortcuts owned by the app (Escape, F3, tab switching and the others fdash lists at start) are forwarded by the SDK from the iframe to fdash. The iframe may receive focus and hands it back explicitly.
@@ -1278,7 +1284,7 @@ Accept when: `docker compose up` on a clean machine works end to end following o
 | MessageTransport | The port for every process link: JSON messages plus raw binary streams |
 | Plugin sandbox | Process started by a job worker to run plugin provider or operation code with read access to its plugin directory only |
 | Entry | A file, directory, symlink or other item in a listing |
-| Operation | One filesystem mutation (mkdir, copy, move, rename, delete, writeFile, pluginOperation) |
+| Operation | One filesystem mutation (mkdir, copy, move, rename, delete, writeFile, editFile, pluginOperation) |
 | Plugin operation | Plugin code run as a plan step in a worker; writes only its declared outputs through core streams |
 | Plan | Validated list of operations with a conflict policy, executed as a job |
 | Job | Background execution of a plan or plugin task in its own worker process |
