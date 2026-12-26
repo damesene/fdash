@@ -136,8 +136,8 @@ mod tests {
         assert!(changed.unwrap().status.success(), "{arguments:?}");
     }
 
-    fn opened(path: &Path) -> File {
-        let access = FILE_GENERIC_READ | READ_CONTROL | WRITE_DAC | WRITE_OWNER;
+    fn opened(path: &Path, more: u32) -> File {
+        let access = FILE_GENERIC_READ | READ_CONTROL | more;
         OpenOptions::new().access_mode(access).open(path).unwrap()
     }
 
@@ -159,9 +159,10 @@ mod tests {
             if !arguments.is_empty() {
                 icacls(&old, arguments);
             }
-            // The new file begins with a list of its own that the old one does not have.
-            icacls(&new, &["/grant", "*S-1-1-0:(R)"]);
-            let (old, new) = (opened(&old), opened(&new));
+            // The new file begins with a list of its own that the old one does not have. Its owner may do all,
+            // which the folder of the test need not allow.
+            icacls(&new, &["/grant", "*S-1-1-0:(R)", "*S-1-3-4:(F)"]);
+            let (old, new) = (opened(&old, 0), opened(&new, WRITE_DAC | WRITE_OWNER));
             let list = |file: &File| Descriptor::of(file.as_handle(), DACL_SECURITY_INFORMATION);
             assert_ne!(list(&old).unwrap(), list(&new).unwrap());
             assert!(
