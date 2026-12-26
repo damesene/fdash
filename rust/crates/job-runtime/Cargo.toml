@@ -16,10 +16,12 @@ fdash-core-api.workspace = true
 fdash-domain.workspace = true
 fdash-json.workspace = true
 fdash-os.workspace = true
+regex.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
 fdash-application = { workspace = true, features = ["testing"] }
+proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 
