@@ -3,8 +3,8 @@ import type { MenuAnchor, RecordEditor } from "@fdash-app/ui-kit";
 import { TableHands } from "@fdash-app/web-core";
 import { type KeyboardEvent, useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { draftProblemText } from "../../features/screens/draft-problem.ts";
 import { useScreenMouse } from "../../features/screens/screens-context.ts";
-import { draftProblemText } from "./draft-problem.ts";
 import { useDrawing } from "./drawing.ts";
 
 /** Hands the keys and clicks of a table to web-core (`TableHands`), which knows what they do. */

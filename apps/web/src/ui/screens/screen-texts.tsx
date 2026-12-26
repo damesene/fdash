@@ -132,13 +132,15 @@ export function ScreenCards({ element }: Drawn<ScreenElementOf<"cards">>) {
 
 /** Texts written into the field the user was in last, at its caret. */
 export function ScreenSnippets({ element }: Drawn<ScreenElementOf<"snippets">>) {
-  const { view, session, snippets } = useDrawing();
+  const { view, typing, snippets } = useDrawing();
   const insert = (text: string) => {
     const target = snippets.target();
     if (target === undefined) return;
     const field = elementOf(view.screen, target.id, "textField");
     const { before = "", after = "" } = field?.snippets ?? {};
-    insertAtCaret(target.control, `${before}${text}${after}`, (value) => session()?.change(target.id, value));
+    insertAtCaret(target.control, `${before}${text}${after}`, (value, at) =>
+      typing()?.change(target.id, value, at),
+    );
   };
   return (
     <FieldGroup label={element.label}>

@@ -176,7 +176,14 @@ export const ScreenElementSchema = z.discriminatedUnion("type", [
   /** One bar of texts, fields and buttons. What does not fit goes into a menu; a primary button never does. */
   z.object({ type: z.literal("toolbar"), id: ScreenElementIdSchema, children: Ids }),
   /** In front of the screen as long as it is described. */
-  z.object({ type: z.literal("dialog"), id: ScreenElementIdSchema, title: Label, children: Ids }),
+  z.object({
+    type: z.literal("dialog"),
+    id: ScreenElementIdSchema,
+    title: Label,
+    children: Ids,
+    /** The user closed it and the plugin still works on that: it stays closed until this is over. */
+    busy: z.literal(true).optional(),
+  }),
   z.object({
     type: z.literal("text"),
     id: ScreenElementIdSchema,

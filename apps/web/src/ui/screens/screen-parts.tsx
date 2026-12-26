@@ -4,6 +4,7 @@ import {
   type Block,
   BlockKeys,
   blocksOf,
+  drawnName,
   elementOf,
   fitting,
   footerParts,
@@ -79,7 +80,9 @@ function PartOf({ id, fills = false }: { readonly id: string; readonly fills?: b
 /** The parts that follow each other, arranged by web-core. */
 export function Blocks({ blocks }: { readonly blocks: readonly Block[] }): ReactNode {
   const [names] = useState(() => new BlockKeys());
-  const keys = names.keysOf(blocks);
+  const { screen } = useDrawing().view;
+  const nameOf = (id: string) => drawnName(screen, id);
+  const keys = names.keysOf(blocks, nameOf);
   return blocks.map((block, at) => {
     if (block.kind === "one") {
       return (
@@ -106,7 +109,7 @@ export function Blocks({ blocks }: { readonly blocks: readonly Block[] }): React
         }
       >
         {block.ids.map((id) => (
-          <PartOf key={id} id={id} />
+          <PartOf key={nameOf(id)} id={id} />
         ))}
       </div>
     );

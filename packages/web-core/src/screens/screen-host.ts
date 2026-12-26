@@ -1,6 +1,7 @@
 import type { ErrorBody, ScreenCall, ScreenFile, ScreenOpening, VfsPathDto } from "@fdash-app/contracts";
 import type { FoundJob, FrameTask } from "../plugins/frame-calls.ts";
 import type { ClientResult } from "../ports/core-client.ts";
+import type { ScreenNews } from "./notices.ts";
 
 type Refusal = ErrorBody | null;
 
@@ -17,6 +18,8 @@ export interface ScreenHost {
   showFile(path: VfsPathDto, isOpened: boolean): Refusal;
   chooseFiles(title: string | undefined): Promise<readonly ScreenFile[] | ErrorBody>;
   close(): void;
+  /** Tells the user something of a screen whose tab is closed. */
+  tell(news: ScreenNews): void;
 }
 
 const ASK_AGAIN_MS = 2_000;

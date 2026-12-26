@@ -10,16 +10,23 @@ const tab = (tabId: string, screen: ScreenOption, isShown = true): ScreenTab => 
 /** What the clients of the tabs were told, in order. */
 function opened() {
   const heard: string[] = [];
+  /** Tabs whose plugin has answered all that was typed. */
+  const settled = new Set<string>();
   const open = new OpenScreens(({ tabId }) => {
     const say = (what: string) => void heard.push(`${tabId} ${what}`);
     return {
+      get isFinished() {
+        return settled.has(tabId);
+      },
+      isAhead: tabId === "slow",
+      sendLast: () => say("last"),
       start: () => say("start"),
       close: () => say("close"),
       jobsChanged: () => undefined,
       planChanged: (planId: string, state: string) => say(`${planId} ${state}`),
     } as unknown as ScreenClient;
   });
-  return { open, heard, take: () => heard.splice(0) };
+  return { open, heard, settled, take: () => heard.splice(0) };
 }
 
 describe("the open screens", () => {
@@ -32,6 +39,20 @@ describe("the open screens", () => {
     open.keep([tab("b", screenOf("y"))]);
     expect(take()).toEqual(["a close"]);
     expect(open.clientOf("a")).toBeUndefined();
+  });
+
+  it("send what was typed in a closed tab when the page goes away, until it is answered", () => {
+    const { open, settled, take } = opened();
+    open.keep([tab("a", screenOf("x")), tab("slow", screenOf("y"))]);
+    open.keep([tab("a", screenOf("x"))]);
+    take();
+    expect(open.isAhead).toBe(true);
+    open.sendLast();
+    expect(take()).toEqual(["a last", "slow last"]);
+    settled.add("slow");
+    expect(open.isAhead).toBe(false);
+    open.sendLast();
+    expect(take()).toEqual(["a last"]);
   });
 
   it("begin anew with another version of their plugin", () => {

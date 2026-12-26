@@ -47,6 +47,7 @@ export function ScreenDrawing(props: {
     plugin: screen.pluginName,
     view,
     session,
+    typing: () => client.typing,
     primary,
     numbered,
     width,

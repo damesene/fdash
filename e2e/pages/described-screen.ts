@@ -27,6 +27,11 @@ export class DescribedScreen {
     await expect(this.root).toBeVisible();
   }
 
+  async closeTab(): Promise<void> {
+    await this.#page.getByRole("tab", { name: this.#name, exact: true }).click({ button: "middle" });
+    await expect(this.root).toBeHidden();
+  }
+
   async openOnPhone(app: FdashApp): Promise<void> {
     await app.single.goTo("/work/screens");
     await app.single.expectFolder("screens");
@@ -109,6 +114,29 @@ export class DescribedScreen {
     await this.details(title).getByLabel(field, { exact: true }).fill(value);
   }
 
+  /** Fills fields one after the other as a user does who knows the form: types, and goes on with Tab. */
+  async typeWithTab(first: string, texts: readonly string[]): Promise<void> {
+    const [begin = "", ...others] = texts;
+    await this.typeOver(first, begin);
+    for (const text of others) {
+      await this.#page.keyboard.press("Tab");
+      await this.#page.keyboard.type(text);
+    }
+  }
+
+  /** Fills fields at once and without keys, as a password manager or the browser does. */
+  async fillAtOnce(texts: Readonly<Record<string, string>>): Promise<void> {
+    const labels = Object.keys(texts);
+    const inputs = await Promise.all(labels.map((label) => this.field(label).elementHandle()));
+    await this.#page.evaluate(setTexts, [inputs, Object.values(texts)] as const);
+  }
+
+  /** Types over what stands in a field, in whatever record it is. */
+  async typeOver(field: string, text: string): Promise<void> {
+    await this.field(field).selectText();
+    await this.#page.keyboard.type(text);
+  }
+
   async expectInDetails(title: string, field: string, value: string): Promise<void> {
     await expect(this.details(title).getByLabel(field, { exact: true })).toHaveValue(value);
   }
@@ -126,5 +154,24 @@ export class DescribedScreen {
   async chooseRare(name: string): Promise<void> {
     await this.button("More").click();
     await this.#page.getByRole("menuitem", { name, exact: true }).click();
+  }
+}
+
+/** The part of the page that `setTexts` uses (the e2e code is compiled without the DOM types). */
+interface PageEvents {
+  Event: new (type: string, options: { bubbles: boolean }) => unknown;
+}
+
+interface Input {
+  value: string;
+  dispatchEvent(event: unknown): void;
+}
+
+/** Runs in the page: sets the texts past React, as the browser does, and says so only afterwards. */
+function setTexts([inputs, texts]: readonly [readonly unknown[], readonly string[]]): void {
+  const { Event } = globalThis as unknown as PageEvents;
+  for (const [at, input] of (inputs as Input[]).entries()) {
+    Reflect.set(Object.getPrototypeOf(input) as object, "value", texts[at], input);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   }
 }

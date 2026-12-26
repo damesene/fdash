@@ -12,6 +12,8 @@ export interface CallRequest {
   readonly raw?: Blob;
   /** Gives up on the request (a closed dialog); it is then not sent again. */
   readonly signal?: CallSignal | undefined;
+  /** The page goes away now (`CallOptions`). */
+  readonly outlivesPage?: boolean | undefined;
 }
 
 export interface RouteCallerOptions {
@@ -78,6 +80,7 @@ export class RouteCaller {
         revision: request.revision,
         raw: request.raw,
         key,
+        outlivesPage: request.outlivesPage === true,
       },
       signal,
     );

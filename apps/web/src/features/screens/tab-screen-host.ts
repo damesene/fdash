@@ -7,6 +7,7 @@ import {
   PANEL_FULL,
   pageData,
   type ScreenHost,
+  type ScreenNews,
   type ScreenOption,
   savePageState,
   viewedName,
@@ -27,6 +28,8 @@ export interface ScreenShell {
   /** The user chooses a folder; `null`: none. */
   readonly pickFolder: (title: string | undefined) => Promise<VfsPathDto | null>;
   readonly closeTab: (tabId: string) => void;
+  /** Something of a screen whose tab is closed. */
+  readonly tell: (news: ScreenNews) => void;
 }
 
 /** What fdash does for the screen in a tab. `shell` answers with the shell as it is now. */
@@ -86,6 +89,7 @@ export function tabScreenHost(options: {
       return path === null ? [] : [folderFile(path)];
     },
     close: () => shell().closeTab(tabId),
+    tell: (news) => shell().tell(news),
   };
 }
 

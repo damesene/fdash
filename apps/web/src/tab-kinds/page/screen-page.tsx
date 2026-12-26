@@ -69,10 +69,10 @@ export function ScreenPage({ tab, form, active, focusToken, onFocus, name, scree
             {t("screens.opening")}
           </div>
         ) : (
-          // While the plugin comes back nothing would reach it.
+          // While the plugin comes back buttons do nothing, but fields go on: what is typed is kept for it.
           <div
-            className="flex min-h-0 min-w-0 flex-1 flex-col inert:opacity-60"
-            inert={phase.kind !== "open"}
+            className="flex min-h-0 min-w-0 flex-1 flex-col aria-busy:opacity-60"
+            aria-busy={phase.kind !== "open"}
           >
             <ScreenBoundary client={client}>
               <ScreenDrawing tabId={tab.id} screen={screen} client={client} view={view} width={width} />

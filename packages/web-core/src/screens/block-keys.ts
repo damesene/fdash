@@ -8,16 +8,17 @@ export class BlockKeys {
   #known: ReadonlyMap<string, string> = new Map();
   #last = 0;
 
-  /** One key for each block. */
-  keysOf(blocks: readonly Block[]): readonly string[] {
+  /** One key for each block. `nameOf`: what names an element from drawing to drawing. */
+  keysOf(blocks: readonly Block[], nameOf: (id: string) => string = (id) => id): readonly string[] {
     const now = new Map<string, string>();
     const taken = new Set<string>();
     const keys = blocks.map((block) => {
-      if (block.kind === "one") return block.id;
-      const before = block.ids.flatMap((id) => this.#known.get(`${block.kind} ${id}`) ?? []);
+      if (block.kind === "one") return nameOf(block.id);
+      const names = block.ids.map(nameOf);
+      const before = names.flatMap((id) => this.#known.get(`${block.kind} ${id}`) ?? []);
       const key = before.find((one) => !taken.has(one)) ?? this.#next(block.kind);
       taken.add(key);
-      for (const id of block.ids) now.set(`${block.kind} ${id}`, key);
+      for (const id of names) now.set(`${block.kind} ${id}`, key);
       return key;
     });
     this.#known = now;

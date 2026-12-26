@@ -22,6 +22,7 @@ import {
   TableHands,
   type TablePress,
   type TableShape,
+  type TypedAt,
   tableStep,
   type UserAction,
 } from "@fdash-app/web-core";
@@ -32,7 +33,7 @@ interface Step {
   readonly what: string;
   readonly update?: ScreenUpdate;
   readonly user?:
-    | { readonly do: "change"; readonly id: string; readonly value: DraftValue }
+    | { readonly do: "change"; readonly id: string; readonly value: DraftValue; readonly at?: TypedAt }
     | { readonly do: "edit"; readonly cell: ScreenCellPlace; readonly value: string }
     | { readonly do: "act"; readonly action: UserAction }
     | { readonly do: "cursorTo"; readonly table: string; readonly at: number }
@@ -121,7 +122,7 @@ function act(
   else if (user.do === "typeInCell") handsOn(user.table).type(user.value);
   else if (user.do === "endEdit") handsOn(user.table).endEdit(user.how);
   else if (user.do === "paste") handsOn(user.table).paste(user.text);
-  else if (user.do === "change") session.change(user.id, user.value);
+  else if (user.do === "change") session.change(user.id, user.value, user.at);
   else if (user.do === "edit") session.edit(user.cell, user.value);
   else if (user.do === "act") session.act(user.action);
   else if (user.do === "cursorTo") session.cursorTo(user.table, user.at);

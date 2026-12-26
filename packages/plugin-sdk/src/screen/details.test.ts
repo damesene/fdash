@@ -135,3 +135,51 @@ it("asks again for what it has no answer to when the user interface lost somethi
   expect(chosen).toEqual([0]);
   expect(calls(await test.say([{ type: "repeat" }]))).toEqual([]);
 });
+
+it("tells the author when typing changed the key of the details", async () => {
+  const file = { path: "old.txt" };
+  const view = screen(() => () => [
+    ui.split([], {
+      key: file.path,
+      title: "File",
+      onClose: () => undefined,
+      parts: [
+        ui.textField("Name", file.path, (typed) => {
+          file.path = typed;
+        }),
+      ],
+    }),
+  ]);
+  const test = new TestSession(view, {}, {});
+  await test.pass(30);
+  const field = () =>
+    test.updates.flatMap(({ elements = [] }) => elements).findLast(({ type }) => type === "textField")?.id ??
+    "";
+  await test.say([{ type: "change", id: field(), value: "new.txt" }]);
+  await test.say([{ type: "change", id: field(), value: "newer.txt" }]);
+  const warnings = test.log.filter((line) => line.startsWith("warn"));
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]).toContain("changed while 'Name' was typed into");
+});
+
+it("a dialog is on its way out while its `onClose` works", async () => {
+  let isOpen = true;
+  let close: () => void = () => undefined;
+  const view = screen(() => () => [
+    isOpen &&
+      ui.dialog("Sure?", [], async () => {
+        await new Promise<void>((resolve) => {
+          close = resolve;
+        });
+        isOpen = false;
+      }),
+    ui.button("Other", () => undefined),
+  ]);
+  const test = new TestSession(view, {}, {});
+  await test.pass(30);
+  const [closed] = await test.say([{ type: "dismiss", id: "0" }]);
+  expect(closed?.elements).toMatchObject([{ type: "dialog", busy: true }]);
+  close();
+  await test.pass(30);
+  expect(test.updates.at(-1)?.removed).toEqual(["0"]);
+});

@@ -12,6 +12,7 @@ const SCREENS = {
   rename: "Rename",
   "hard-cases": "Hard cases",
   covers: "Covers",
+  notes: "Notes",
 };
 
 /** `when`: where the menu offers its commands; without it everywhere. */

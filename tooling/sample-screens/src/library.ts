@@ -1,34 +1,7 @@
 import { type ScreenTask, screen, ui } from "@fdash-app/plugin-sdk/screen";
-
-interface Track {
-  readonly key: number;
-  readonly album: number;
-  readonly path: string;
-  title: string;
-  artist: string;
-  number: number | undefined;
-  readonly length: string;
-  isTicked: boolean;
-  isChanged: boolean;
-}
+import { IN_ALBUM, shared, type Track, tracksOf } from "./tracks.ts";
 
 type Shown = "all" | "changed" | "unchanged";
-
-const IN_ALBUM = 12;
-
-function tracksOf(count: number): Track[] {
-  return Array.from({ length: count }, (_, key) => ({
-    key,
-    album: Math.floor(key / IN_ALBUM),
-    path: `Artist ${Math.floor(key / 60)}/Album ${Math.floor(key / IN_ALBUM)}/${String((key % IN_ALBUM) + 1).padStart(2, "0")} Track ${key}.flac`,
-    title: `Track ${key}`,
-    artist: `Artist ${Math.floor(key / 60)}`,
-    number: (key % IN_ALBUM) + 1,
-    length: `${2 + (key % 5)}:${String((key * 7) % 60).padStart(2, "0")}`,
-    isTicked: false,
-    isChanged: false,
-  }));
-}
 
 /** A long table with groups that is worked in, with the details of a row: what a tag editor needs. */
 export const library = screen(({ startTask }) => {
@@ -101,6 +74,12 @@ export const library = screen(({ startTask }) => {
           },
           { mixed: artists.size > 1, suggestions: [...artists] },
         ),
+        ui.textField("Genre", shared(some, "genre"), (typed) => {
+          for (const track of some) change(track, { genre: typed });
+        }),
+        ui.textField("Year", shared(some, "year"), (typed) => {
+          for (const track of some) change(track, { year: typed });
+        }),
       ],
     };
   };
@@ -122,6 +101,8 @@ export const library = screen(({ startTask }) => {
       }),
       ui.textField("Title", track.title, (typed) => change(track, { title: typed })),
       ui.textField("Artist", track.artist, (typed) => change(track, { artist: typed })),
+      ui.textField("Genre", track.genre, (typed) => change(track, { genre: typed })),
+      ui.textField("Year", track.year, (typed) => change(track, { year: typed })),
       ui.numberField("Track", track.number, (typed) => change(track, { number: typed }), { min: 1, max: 99 }),
       ui.section(
         "File",

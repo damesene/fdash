@@ -1,10 +1,11 @@
 import type { ScreenMessage, ScreenOpening, ScreenUpdate, ScreenUserMessage } from "@fdash-app/contracts";
+import { AuthorAdvice } from "./author-advice.ts";
 import { changesOf } from "./changes.ts";
 import { Description, type Known, type TopBanner } from "./description.ts";
 import { ElementAges } from "./element-ages.ts";
-import { HandlerRuns, messageOf } from "./handler-runs.ts";
+import { HandlerRuns, isPromise, messageOf } from "./handler-runs.ts";
 import { KeyNames } from "./key-names.ts";
-import { IS_INPUT, notDrawn, placeOf, relabelled, typedIn } from "./message-places.ts";
+import { IS_INPUT, notDrawn, placeOf, typedIn } from "./message-places.ts";
 import type { AtCell, Handled } from "./part.ts";
 import { SavedState } from "./saved-state.ts";
 import type { PlanState, ScreenDefinition, ScreenItem, View } from "./screen.ts";
@@ -36,7 +37,9 @@ export class ScreenSession {
   readonly #settingsListeners: (() => Handled)[] = [];
   readonly #ages = new ElementAges();
   readonly #names = new KeyNames();
-  readonly #toldAuthor = new Set<string>();
+  /** Dialogs whose `onClose` is at work. */
+  readonly #closing = new Set<string>();
+  readonly #advice = new AuthorAdvice((advice) => this.#host.log.write("warn", advice));
   /** The last view threw, so its state is no good to begin with. */
   #isViewBroken = false;
   #fail: (error: unknown) => void = () => undefined;
@@ -111,7 +114,9 @@ export class ScreenSession {
       this.#handle(message);
       this.#isStale = true;
     }
+    const before = this.#told;
     this.#draw();
+    this.#advice.typed(messages, before, this.#told);
   }
 
   redrawSoon(): void {
@@ -187,7 +192,7 @@ export class ScreenSession {
       // What was typed for another field must not stand in this one.
       const isSame = message.type !== "change" && drawing.isRelabelled(message.id, told);
       this.#runs.refuse(isSame ? place : undefined, typedIn(message));
-      this.#tellAuthor(message.id, drawing, told);
+      this.#advice.relabelled(message.id, told, drawing);
       return;
     }
     if (message.type === "sort") {
@@ -206,15 +211,17 @@ export class ScreenSession {
     const { id } = message;
     const atCell: AtCell = (row, column, handler) =>
       this.#runs.runAside(handler, { id, row, inRow: column, isButton: false });
-    this.#runs.run(() => listener(atCell), placeOf(message, drawing));
+    const handler = () => listener(atCell);
+    const isClose = message.type === "dismiss";
+    this.#runs.run(isClose ? () => this.#closed(id, handler()) : handler, placeOf(message, drawing));
     if (message.type === "press" || message.type === "open") this.#ages.pressed(message, this.#version);
   }
 
-  /** Once for an element: its label changes, so it wants a name. */
-  #tellAuthor(id: string, drawing: Description, told: Description | undefined): void {
-    if (this.#toldAuthor.has(id) || !drawing.isRelabelled(id, told)) return;
-    this.#toldAuthor.add(id);
-    this.#host.log.write("warn", relabelled(told, drawing, id));
+  /** What was closed counts as closing until the author is done with it. */
+  #closed(id: string, handled: Handled): Handled {
+    if (!isPromise(handled)) return handled;
+    this.#closing.add(id);
+    return Promise.resolve(handled).finally(() => this.#closing.delete(id));
   }
 
   /** The drawing of how everything is now; `undefined` while the screen opens or when it failed. */
@@ -313,6 +320,7 @@ export class ScreenSession {
       window: this.#tables.window,
       sort: this.#tables.sort,
       sorter: this.#tables.sorter,
+      isClosing: (id) => this.#closing.has(id),
       nameOf: (keys) => this.#names.nameOf(keys),
     };
   }

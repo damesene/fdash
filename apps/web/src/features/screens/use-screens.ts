@@ -33,7 +33,7 @@ export interface ScreensDeps {
   /** The plan the user is asked about now. */
   readonly preview: ShownPlan | null;
   readonly shell: ScreenShell;
-  readonly platform: Pick<Platform, "newId">;
+  readonly platform: Pick<Platform, "newId" | "onLeaving">;
   readonly mouse: MouseSelection;
   readonly splits: ScreenSplits;
 }
@@ -78,6 +78,11 @@ export function useScreens(deps: ScreensDeps): ScreensView {
     );
   });
   useEffect(() => () => open.closeAll(), [open]);
+  const { onLeaving } = deps.platform;
+  useEffect(
+    () => onLeaving({ isUnsent: () => open.isAhead, leave: () => open.sendLast() }),
+    [open, onLeaving],
+  );
   useEffect(() => open.jobsChanged(jobs), [open, jobs]);
   useEffect(
     () =>

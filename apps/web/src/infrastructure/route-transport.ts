@@ -13,6 +13,8 @@ export interface RouteExchange {
   readonly raw?: Blob | undefined;
   /** The idempotency key of a mutating request (ADR-0017). */
   readonly key: string | undefined;
+  /** The page goes away now, and the request should go on without it. */
+  readonly outlivesPage: boolean;
 }
 
 /** What a transport got back: nothing (the request may not have reached the core) or an answer. */

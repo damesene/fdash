@@ -45,7 +45,7 @@ function show(...elements: ScreenElement[]) {
     },
   );
   const notDrawn = vi.fn<(problem: string) => void>();
-  const client = { session, notDrawn } as unknown as ScreenClient;
+  const client = { session, typing: session, notDrawn } as unknown as ScreenClient;
   let version = 0;
   const update = (next: readonly ScreenElement[], rows: readonly ScreenRow[] = []) => {
     version += 1;
@@ -92,6 +92,43 @@ describe("a described screen", () => {
     update([field("Artist"), root("Artist", "Title")]);
     expect(screen.getByRole("textbox", { name: "Artist" })).toBeDefined();
     expect(title.ownerDocument.activeElement).toBe(title);
+  });
+
+  it("keeps the focus in a field of the details, with the letters typed before the next record was there", () => {
+    const songs: ScreenElement = {
+      type: "table",
+      id: "songs",
+      label: "Songs",
+      columns: [{ key: "t", title: "Title" }],
+      rowCount: 2,
+      followsCursor: true,
+    };
+    const details = (key: string, value: string): ScreenElement[] => [
+      { type: "textField", id: `split.details${key}.0`, label: "Title", value },
+      {
+        type: "split",
+        id: "split",
+        main: ["songs"],
+        details: { open: true, title: key, children: [`split.details${key}.0`] },
+      },
+    ];
+    const { said, session, update } = show(songs, ...details("a", "First"), root("split"));
+    update(
+      [],
+      ["a", "b"].map((key) => ({ key, cells: [key] })),
+    );
+    const title = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+    act(() => session.cursorTo("songs", 1));
+    title.focus();
+    title.setSelectionRange(1, 1);
+    title.dispatchEvent(new InputEvent("beforeinput", { bubbles: true }));
+    fireEvent.input(title, { target: { value: "F-irst", selectionStart: 2, selectionEnd: 2 } });
+    expect(title.value).toBe("F-irst");
+    update(details("b", "Second"));
+    expect(screen.getByRole("textbox", { name: "Title" })).toBe(title);
+    expect(title.ownerDocument.activeElement).toBe(title);
+    expect([title.value, title.selectionStart]).toEqual(["S-econd", 2]);
+    expect(said.at(-1)).toMatchObject({ type: "change", id: "split.detailsb.0", value: "S-econd" });
   });
 
   it("says whose dialog it is, and closes it although the plugin keeps it", async () => {

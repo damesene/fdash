@@ -1,0 +1,734 @@
+{
+  "about": "What the user does after a step waits for the record of that step, in its order; a text outside the details waits for nothing.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true,
+            "cursor": {
+              "row": "a",
+              "at": 0
+            }
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".0",
+            "label": "Title",
+            "value": "Film a"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"a\".0", "0.details\"a\".1"],
+              "open": true
+            }
+          },
+          {
+            "type": "textField",
+            "id": "1",
+            "label": "Search",
+            "value": "",
+            "kind": "search"
+          },
+          {
+            "type": "button",
+            "id": "2",
+            "label": "Save",
+            "style": "primary"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["1", "0", "2"]
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"]
+              },
+              {
+                "key": "b",
+                "cells": ["Film b", "1986"]
+              },
+              {
+                "key": "c",
+                "cells": ["Film c", "1986"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "what": "to another film",
+      "user": {
+        "do": "cursorTo",
+        "table": "0.main.0",
+        "at": 1
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 1,
+          "row": "b",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "what": "a search is no part of a record",
+      "user": {
+        "do": "change",
+        "id": "1",
+        "value": "f"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "1",
+          "seen": 1,
+          "value": "f",
+          "n": 2
+        }
+      ],
+      "shows": {
+        "1": "f"
+      }
+    },
+    {
+      "what": "a letter at the end",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Film a!",
+        "at": {
+          "from": 6,
+          "caret": 7
+        }
+      },
+      "says": [],
+      "shows": {
+        "0.details\"a\".0": "Film a!"
+      }
+    },
+    {
+      "what": "a letter at the beginning",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "1Film a!",
+        "at": {
+          "from": 0,
+          "caret": 1
+        }
+      },
+      "says": [],
+      "shows": {
+        "0.details\"a\".0": "1Film a!"
+      }
+    },
+    {
+      "what": "it is told once its record is there, so what comes after it waits as well",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "press",
+          "id": "2"
+        }
+      },
+      "says": []
+    },
+    {
+      "what": "even a search",
+      "user": {
+        "do": "change",
+        "id": "1",
+        "value": "fi"
+      },
+      "says": [],
+      "shows": {
+        "1": "fi"
+      }
+    },
+    {
+      "what": "and the next move",
+      "user": {
+        "do": "cursorTo",
+        "table": "0.main.0",
+        "at": 2
+      },
+      "says": []
+    },
+    {
+      "what": "typed for the third film",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Third",
+        "at": {
+          "from": 0,
+          "caret": 5
+        }
+      },
+      "says": [],
+      "shows": {
+        "0.details\"a\".0": "Third"
+      }
+    },
+    {
+      "what": "the second film: its text, the press and the move",
+      "update": {
+        "version": 2,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true,
+            "cursor": {
+              "row": "b",
+              "at": 1
+            }
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"b\".0",
+            "label": "Title",
+            "value": "The second"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"b\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"b\".0", "0.details\"b\".1"],
+              "open": true
+            }
+          }
+        ],
+        "removed": ["0.details\"a\".0", "0.details\"a\".1"]
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0.details\"b\".0",
+          "seen": 2,
+          "value": "1The second!",
+          "n": 3
+        },
+        {
+          "type": "press",
+          "id": "2",
+          "seen": 1,
+          "n": 4
+        },
+        {
+          "type": "change",
+          "id": "1",
+          "seen": 2,
+          "value": "fi",
+          "n": 5
+        },
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 2,
+          "row": "c",
+          "n": 6
+        }
+      ],
+      "shows": {
+        "1": "fi",
+        "0.details\"b\".0": "Third"
+      },
+      "cursor": {
+        "0.main.0": {
+          "at": 2,
+          "row": "c"
+        }
+      }
+    },
+    {
+      "what": "the third film",
+      "update": {
+        "version": 3,
+        "answers": 6,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true,
+            "cursor": {
+              "row": "c",
+              "at": 2
+            }
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"c\".0",
+            "label": "Title",
+            "value": "The third"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"c\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"c\".0", "0.details\"c\".1"],
+              "open": true
+            }
+          }
+        ],
+        "removed": ["0.details\"b\".0", "0.details\"b\".1"]
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0.details\"c\".0",
+          "seen": 3,
+          "value": "Third",
+          "n": 7
+        }
+      ],
+      "shows": {
+        "0.details\"c\".0": "Third"
+      },
+      "notices": []
+    },
+    {
+      "what": "it is stored",
+      "update": {
+        "version": 4,
+        "answers": 7,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0.details\"c\".0",
+            "label": "Title",
+            "value": "Third"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0.details\"c\".0": "Third"
+      }
+    },
+    {
+      "what": "to another film",
+      "user": {
+        "do": "cursorTo",
+        "table": "0.main.0",
+        "at": 0
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 4,
+          "row": "a",
+          "n": 8
+        }
+      ]
+    },
+    {
+      "what": "Enter in the field",
+      "user": {
+        "do": "act",
+        "action": {
+          "type": "submit",
+          "id": "0.details\"c\".0"
+        }
+      },
+      "says": []
+    },
+    {
+      "what": "is for the first film",
+      "update": {
+        "version": 5,
+        "answers": 8,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true,
+            "cursor": {
+              "row": "a",
+              "at": 0
+            }
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".0",
+            "label": "Title",
+            "value": "Film a"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"a\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"a\".0", "0.details\"a\".1"],
+              "open": true
+            }
+          }
+        ],
+        "removed": ["0.details\"c\".0", "0.details\"c\".1"]
+      },
+      "says": [
+        {
+          "type": "submit",
+          "id": "0.details\"a\".0",
+          "seen": 5,
+          "n": 9
+        }
+      ]
+    },
+    {
+      "what": "answered",
+      "update": {
+        "version": 6,
+        "answers": 9
+      }
+    },
+    {
+      "what": "to another film",
+      "user": {
+        "do": "cursorTo",
+        "table": "0.main.0",
+        "at": 1
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 6,
+          "row": "b",
+          "n": 10
+        }
+      ]
+    },
+    {
+      "what": "typed for the second film",
+      "user": {
+        "do": "change",
+        "id": "0.details\"a\".0",
+        "value": "Film a?",
+        "at": {
+          "from": 6,
+          "caret": 7
+        }
+      },
+      "says": []
+    },
+    {
+      "what": "which the plugin has deleted: its text is told, not given to another one",
+      "update": {
+        "version": 7,
+        "answers": 10,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 2,
+            "followsCursor": true,
+            "cursor": {
+              "row": "a",
+              "at": 0
+            }
+          }
+        ],
+        "rows": [
+          {
+            "table": "0.main.0",
+            "from": 0,
+            "rows": [
+              {
+                "key": "a",
+                "cells": ["Film a", "1986"]
+              },
+              {
+                "key": "c",
+                "cells": ["Third", "1986"]
+              }
+            ]
+          }
+        ]
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "0.main.0",
+          "seen": 7,
+          "row": "c",
+          "n": 11
+        }
+      ],
+      "shows": {
+        "0.details\"a\".0": "Film a"
+      },
+      "notices": [
+        {
+          "n": 1,
+          "kind": "notStored",
+          "label": "Title",
+          "text": "?"
+        }
+      ]
+    },
+    {
+      "what": "the details of the row that came under the cursor",
+      "update": {
+        "version": 8,
+        "answers": 11,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 2,
+            "followsCursor": true,
+            "cursor": {
+              "row": "c",
+              "at": 1
+            }
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"c\".0",
+            "label": "Title",
+            "value": "Third"
+          },
+          {
+            "type": "textField",
+            "id": "0.details\"c\".1",
+            "label": "Year",
+            "value": "1986",
+            "kind": "number"
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"],
+            "details": {
+              "title": "Film",
+              "children": ["0.details\"c\".0", "0.details\"c\".1"],
+              "open": true
+            }
+          }
+        ],
+        "removed": ["0.details\"a\".0", "0.details\"a\".1"]
+      },
+      "says": [],
+      "shows": {
+        "0.details\"c\".0": "Third"
+      },
+      "notices": [
+        {
+          "n": 1,
+          "kind": "notStored",
+          "label": "Title",
+          "text": "?"
+        }
+      ]
+    },
+    {
+      "what": "the plugin found nothing",
+      "update": {
+        "version": 9,
+        "answers": 11,
+        "elements": [
+          {
+            "type": "table",
+            "id": "0.main.0",
+            "label": "Films",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              },
+              {
+                "key": "Year",
+                "title": "Year"
+              }
+            ],
+            "rowCount": 0,
+            "followsCursor": true
+          },
+          {
+            "type": "split",
+            "id": "0",
+            "main": ["0.main.0"]
+          }
+        ],
+        "removed": ["0.details\"c\".0", "0.details\"c\".1"]
+      },
+      "cursor": {
+        "0.main.0": {
+          "at": -1
+        }
+      }
+    },
+    {
+      "what": "Down in an empty table goes nowhere",
+      "user": {
+        "do": "key",
+        "table": "0.main.0",
+        "press": {
+          "key": "ArrowDown",
+          "ctrl": false,
+          "shift": false
+        }
+      },
+      "says": [],
+      "cursor": {
+        "0.main.0": {
+          "at": -1
+        }
+      }
+    },
+    {
+      "what": "and typing goes on",
+      "user": {
+        "do": "change",
+        "id": "1",
+        "value": "film"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "1",
+          "seen": 9,
+          "value": "film",
+          "n": 12
+        }
+      ],
+      "shows": {
+        "1": "film"
+      }
+    }
+  ]
+}

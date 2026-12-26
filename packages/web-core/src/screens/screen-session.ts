@@ -1,28 +1,26 @@
-import {
-  SCREEN_LIMITS,
-  type ScreenCall,
-  type ScreenMessage,
-  type ScreenUpdate,
-  type ScreenUserMessage,
-} from "@fdash-app/contracts";
+import type { ScreenCall, ScreenMessage, ScreenUpdate, ScreenUserMessage } from "@fdash-app/contracts";
 import {
   elementOf,
   follows,
   kept,
   labelOf,
   NOTHING_DESCRIBED,
-  type RowWindow,
   type ScreenDescription,
   withUpdate,
 } from "./description.ts";
 import { type ClosedDialogs, stillClosed, unaskedDialogs, withoutClosed } from "./dialogs.ts";
-import { cellKey, type Draft, type DraftValue, type ScreenCellPlace, textProblem } from "./drafts.ts";
-import { Latest } from "./latest.ts";
+import type { Draft, DraftValue, ScreenCellPlace } from "./drafts.ts";
+import { detailsPlaces } from "./field-places.ts";
 import { type ScreenNews, type ScreenNotice, withNews } from "./notices.ts";
 import type { Unnumbered } from "./outbox.ts";
-import { FIRST_ROWS, rowsWanted } from "./rows-wanted.ts";
-import { idsInDetails, structureProblem } from "./structure.ts";
-import { knownRow, NEW_TABLE, type TableView, tableAfter } from "./table-view.ts";
+import { SessionBefore } from "./session-before.ts";
+import { type Ahead, placeOfTyped, StepsAhead, shownIn, textOf } from "./steps-ahead.ts";
+import { structureProblem } from "./structure.ts";
+import type { TableView } from "./table-view.ts";
+import { TablesTold } from "./tables-told.ts";
+import { editOf, type TypedAt } from "./typed-ahead.ts";
+import { TypedTexts } from "./typed-texts.ts";
+import type { RowGoneTo, Unstored } from "./unstored.ts";
 
 /** What a user interface draws. A new object for every change, so a drawing may compare. */
 export interface ScreenView {
@@ -43,6 +41,15 @@ export type UpdateResult =
   | { readonly ok: true; readonly calls: readonly ScreenCall[] }
   | { readonly ok: false; readonly problem: string };
 
+interface Paste {
+  readonly id: string;
+  readonly text: string;
+  /** Of the message, once it was said. */
+  n: number;
+}
+
+const linesOf = (lines: readonly (readonly string[])[]) => lines.map((cells) => cells.join("\t")).join("\n");
+
 type Without<M, K extends PropertyKey> = M extends unknown ? Omit<M, K> : never;
 /** What the user did, without the numbers that the session adds. */
 export type UserAction = Exclude<
@@ -54,8 +61,8 @@ export type UserAction = Exclude<
  * The state of one opened screen on the side of the user interface, without any drawing (ADR-0050): takes the updates
  * of the plugin and what the user does, and says what to draw and what to tell the plugin.
  *
- * A text is the user's until the plugin has answered it: then the plugin's value stands there, unless the plugin refused
- * it (`refused`), when what was typed stays to be put right.
+ * Who owns a typed text at which moment stands in docs/architecture/described-screens-notation.md. In short: no letter is
+ * refused; `TypedTexts` keeps it until the plugin has answered it, `StepsAhead` while its record is not here yet.
  */
 export class ScreenSession {
   readonly #say: (message: Unnumbered) => number;
@@ -71,29 +78,48 @@ export class ScreenSession {
   /** As the plugin described it, with the dialogs the user closed. */
   #described: ScreenDescription = NOTHING_DESCRIBED;
   #closed: ClosedDialogs = new Map();
-  /** The last message the plugin has answered, and the last press. */
+  /** The last message, the last one the plugin has answered, the last press, and the last step that may lead to another record. */
+  #said = 0;
   #answers = 0;
   #pressed = 0;
-  /** The last messages that may have led to another record: from a table, and from anywhere outside the details. */
-  #movedAt = 0;
-  #actedAt = 0;
+  #steppedAt = 0;
   #notices = 0;
-  readonly #changes = new Latest<Draft>();
-  readonly #cursors = new Latest<string>();
-  /** Tables whose cursor stands on a row that the plugin does not know of: the row was not known yet, or came under it by itself. */
-  readonly #cursorsAhead = new Set<string>();
-  readonly #windows = new Latest<Pick<RowWindow, "from" | "count">>();
-  readonly #asked = new Map<string, RowWindow>();
+  readonly #texts: TypedTexts;
+  readonly #ahead = new StepsAhead();
+  #goneTo: RowGoneTo | undefined;
+  readonly #before: SessionBefore;
+  readonly #tables: TablesTold;
+  /** Pasted cells, until they are answered. */
+  #pastes: readonly Paste[] = [];
   #isRepeating = false;
 
   /** `say` sends a message and answers its number. */
   constructor(say: (message: Unnumbered) => number, onChange: () => void) {
-    this.#say = say;
+    this.#say = (message) => {
+      this.#said = say(message);
+      return this.#said;
+    };
     this.#onChange = onChange;
+    this.#texts = new TypedTexts(this.#say, (news) => this.#note(news));
+    this.#tables = new TablesTold({ step: (message) => this.#sayStep(message), rows: this.#say });
+    this.#before = new SessionBefore(this.#texts, {
+      note: (news) => this.#note(news),
+      drop: (n) => this.#drop(n),
+    });
   }
 
   get view(): ScreenView {
     return this.#view;
+  }
+
+  /** The plugin has answered everything, and nothing waits to be said. */
+  get isSettled(): boolean {
+    return this.#ahead.isEmpty && !this.#texts.isBusy && this.#answers >= this.#said;
+  }
+
+  /** Something the user typed waits for its record, so it cannot be sent yet. */
+  get isAhead(): boolean {
+    return !this.#ahead.isEmpty;
   }
 
   /** Takes an update of the plugin. */
@@ -105,23 +131,33 @@ export class ScreenSession {
       return { ok: true, calls };
     }
     if (update.whole === true) this.#isRepeating = false;
-    const screen = withUpdate(before, update, this.#asked);
+    const screen = withUpdate(before, update, this.#tables.asked);
     const problem = screen.elements === before.elements ? undefined : structureProblem(screen);
     if (problem !== undefined) return { ok: false, problem };
-    const cursorsHeld = new Set([...screen.rows.keys()].filter((id) => this.#isCursorAhead(id, answers)));
     const isAnswer = this.#pressed > this.#answers && this.#pressed <= answers;
+    const pushed = this.#tables.updated(before, screen, answers, this.isAhead);
+    if (pushed !== "same") {
+      this.#goneTo = pushed;
+      if (pushed !== undefined && this.isAhead) this.#moved(pushed.table, pushed.row);
+    }
+    this.#goneTo = this.#tables.withCursorNow(this.#goneTo);
     this.#described = screen;
     this.#answers = answers;
+    this.#pastes = this.#pastes.filter(({ n }) => n > answers);
     this.#closed = stillClosed(this.#closed, screen, { pressed: this.#pressed, answers });
     this.#view = {
       ...this.#view,
       screen: withoutClosed(screen, this.#closed),
-      tables: this.#tablesAfter(before, screen, cursorsHeld),
+      tables: this.#tables.views,
       folded: kept(this.#view.folded, screen, before),
       unasked: unaskedDialogs(this.#view.unasked, before, screen, isAnswer),
     };
-    this.#answered(answers, before);
-    this.#onChange();
+    this.#texts.answered(answers, before, this.#view.screen);
+    // The cursors come after what was typed before them.
+    this.#tables.answered(this.#view.screen, answers);
+    this.#before.putBack(this.#view.screen);
+    this.#goOn();
+    this.#changed();
     return { ok: true, calls };
   }
 
@@ -129,6 +165,30 @@ export class ScreenSession {
   repeat(): void {
     this.#isRepeating = true;
     this.#say({ type: "repeat" });
+  }
+
+  /** Takes over what was typed in the session before this one, whose plugin did not answer it. Comes before the first update. */
+  goOnFrom(before: ScreenSession): void {
+    const { notices } = before.view;
+    this.#notices = notices.at(-1)?.n ?? 0;
+    this.#view = { ...this.#view, notices };
+    this.#before.take(before.unstored());
+  }
+
+  /** What was typed or pasted and has no answer. */
+  unstored(): readonly Unstored[] {
+    const { screen } = this.#view;
+    const pasted = this.#pastes.map(({ id, text }) => {
+      const element = screen.elements.get(id);
+      const label = labelOf(element);
+      return { id, type: "table", label, draft: { value: text }, mayReturn: false, isWaiting: true };
+    });
+    return [...this.#texts.unstored(screen), ...this.#ahead.unstored(screen), ...pasted];
+  }
+
+  /** Says what is kept back, as no answer can be waited for any more. */
+  flush(): void {
+    this.#texts.sendHeld(this.#view.screen);
   }
 
   /** Tells the user something above the screen. */
@@ -141,75 +201,86 @@ export class ScreenSession {
   refused(message: ScreenMessage): void {
     const isTyped = message.type === "change" || message.type === "edit";
     if (!isTyped && message.type !== "paste") return;
-    const element = this.#described.elements.get(message.id);
-    const label = labelOf(element);
-    const text = message.type === "paste" ? message.lines.join("\n") : String(message.value);
+    const label = labelOf(this.#described.elements.get(message.id));
+    const text = message.type === "paste" ? linesOf(message.lines) : String(message.value);
     this.tell({ kind: "notStored", label, text });
   }
 
   /** The user has read a notice. */
   forget(n: number): void {
-    this.#view = { ...this.#view, notices: this.#view.notices.filter((notice) => notice.n !== n) };
+    this.#drop(n);
     this.#onChange();
   }
 
-  /**
-   * The user changed a field. It keeps its value while the plugin has not answered a step that may lead to another record:
-   * what still stands there is not what the user went to.
-   */
-  change(id: string, value: DraftValue): void {
-    const element = this.#view.screen.elements.get(id);
-    if (this.#isLeaving(id)) {
-      this.#onChange();
-      return;
-    }
-    const problem =
-      element?.type === "textField" && typeof value === "string"
-        ? textProblem(element, value, SCREEN_LIMITS.text)
-        : undefined;
-    if (element !== undefined) this.#type(id, problem === undefined ? { value } : { value, problem });
+  /** The user changed a field. `at`: where in its text, as far as the user interface knows it. */
+  change(id: string, value: DraftValue, at?: TypedAt): void {
+    const { screen, drafts } = this.#view;
+    const element = screen.elements.get(id);
+    if (element === undefined) return;
+    this.#before.isOver();
+    const place = detailsPlaces(screen).placeOf.get(id);
+    if (place !== undefined && (this.isAhead || this.#isUnderWay)) {
+      const isText = element.type === "textField" && typeof value === "string";
+      const typed = isText ? [editOf(String(shownIn(screen, drafts, id)), value, at)] : { value };
+      this.#ahead.add({ kind: "typed", place, label: labelOf(element), typed, goneTo: this.#goneTo });
+    } else this.#type(id, value);
+    this.#changed();
   }
 
   /** The user edited a cell. */
   edit(cell: ScreenCellPlace, value: string): void {
-    const { table, column } = cell;
-    const described = elementOf(this.#view.screen, table, "table")?.columns.find(({ key }) => key === column);
-    const problem = described === undefined ? undefined : textProblem(described, value, SCREEN_LIMITS.label);
-    this.#type(cellKey(cell), problem === undefined ? { cell, value } : { cell, value, problem });
+    this.#before.isOver();
+    this.#type(cell, value);
+    this.#changed();
   }
 
   /** Everything else the user does. What was typed before goes first, as the plugin may build on it. */
   act(action: UserAction): void {
-    this.#sendHeld();
-    const n = this.#say({ ...action, seen: this.#view.screen.version });
     const { screen } = this.#view;
     const { type, id } = action;
-    if (type === "press" || type === "open" || type === "submit") this.#pressed = n;
-    const isInTable = screen.elements.get(id)?.type === "table" && (type === "select" || type === "open");
-    if (isInTable) this.#movedAt = n;
-    if (!idsInDetails(screen).has(id)) this.#actedAt = n;
-    if (type !== "dismiss" || elementOf(screen, id, "dialog") === undefined) return;
-    this.#closed = new Map(this.#closed).set(id, n);
-    this.#view = { ...this.#view, screen: withoutClosed(this.#described, this.#closed) };
-    this.#onChange();
+    this.#before.isOver();
+    const isRow = (type === "select" || type === "open") && screen.elements.get(id)?.type === "table";
+    const row = !isRow ? undefined : type === "select" ? (action.to ?? action.row) : action.row;
+    this.#goneTo =
+      row === undefined ? undefined : { table: id, row, cursor: this.#tables.views.get(id)?.cursor.row };
+    const isDialog = type === "dismiss" && elementOf(screen, id, "dialog") !== undefined;
+    if (isDialog) this.#close(id, Number.POSITIVE_INFINITY);
+    // Enter in a field of the details is for the record they will show.
+    const place = type === "submit" ? detailsPlaces(screen).placeOf.get(id) : undefined;
+    const waits = place !== undefined && this.#isUnderWay;
+    const now = (): UserAction => {
+      const there = place === undefined ? undefined : detailsPlaces(this.#view.screen).idAt.get(place);
+      return !waits || there === undefined ? action : { type: "submit", id: there };
+    };
+    const paste: Paste | undefined =
+      action.type === "paste" ? { id, text: linesOf(action.lines), n: Number.POSITIVE_INFINITY } : undefined;
+    if (paste !== undefined) this.#pastes = [...this.#pastes, paste];
+    this.#step(waits, () => {
+      const known = now();
+      const seen = known === action ? screen.version : this.#view.screen.version;
+      const n = this.#sayStep({ ...known, seen });
+      if (type === "press" || type === "open" || type === "submit") this.#pressed = n;
+      if (paste !== undefined) paste.n = n;
+      if (isDialog && this.#closed.has(id)) this.#close(id, n);
+    });
+    this.#changed();
   }
 
   /** The user moved the cursor of a table to a place. */
   cursorTo(table: string, at: number): void {
-    const view = this.#view.tables.get(table) ?? NEW_TABLE;
-    const row = this.#view.screen.rows.get(table)?.get(at)?.key;
-    if (at === view.cursor.at && row === view.cursor.row) return;
-    this.#setTable(table, { ...view, cursor: { at, row } });
-    this.#tellCursor(table, row);
-    this.#onChange();
+    const moved = this.#tables.moveTo(this.#view.screen, table, at);
+    if (moved === undefined) return;
+    const { row } = moved;
+    this.#before.isOver();
+    this.#goneTo = row === undefined ? undefined : { table, row, cursor: row };
+    this.#view = { ...this.#view, tables: this.#tables.views };
+    this.#moved(table, row);
+    this.#changed();
   }
 
   /** The rows of a table that are in view now, from `first` up to `end`. */
   showRows(table: string, first: number, end: number): void {
-    const element = elementOf(this.#view.screen, table, "table");
-    if (element === undefined) return;
-    const wanted = rowsWanted({ first, end }, element.rowCount, this.#asked.get(table) ?? FIRST_ROWS);
-    if (wanted !== undefined && this.#windows.offer(table, wanted)) this.#ask(table, wanted);
+    this.#tables.show(this.#view.screen, table, first, end);
   }
 
   fold(section: string, isFolded: boolean): void {
@@ -217,149 +288,79 @@ export class ScreenSession {
     this.#onChange();
   }
 
-  #isCursorAhead(table: string, answers: number): boolean {
-    return this.#cursorsAhead.has(table) || this.#cursors.isAhead(table, answers);
-  }
-
-  #sendHeld(): void {
-    for (const [key, change] of this.#changes.flush()) this.#send(key, change);
-  }
-
-  /** Whether the plugin still has to say what stands in a field after a step of the user. */
-  #isLeaving(id: string): boolean {
-    const { rows } = this.#view.screen;
-    const isMoving = (table: string) => this.#cursorsAhead.has(table) || this.#cursors.isWaiting(table);
-    if (this.#movedAt > this.#answers || [...rows.keys()].some(isMoving)) return true;
-    return this.#actedAt > this.#answers && idsInDetails(this.#view.screen).has(id);
-  }
-
-  #tablesAfter(
-    before: ScreenDescription,
-    screen: ScreenDescription,
-    isAhead: ReadonlySet<string>,
-  ): ReadonlyMap<string, TableView> {
-    const tables = new Map<string, TableView>();
-    for (const [id, rows] of screen.rows) {
-      const table = elementOf(screen, id, "table");
-      if (table === undefined) continue;
-      const old = elementOf(before, id, "table");
-      // A table that comes back begins at its top, for the plugin too.
-      if (old === undefined) this.#forgetTable(id);
-      const view = old === undefined ? NEW_TABLE : (this.#view.tables.get(id) ?? NEW_TABLE);
-      const next = tableAfter(view, table, old, rows, !isAhead.has(id));
-      tables.set(id, next);
-      // Its row went and another one came under it: the plugin hears of that one as if the user had gone there.
-      const isPushed = view.cursor.row !== undefined && next.cursor.row !== view.cursor.row;
-      if (isPushed && next.cursor.row !== table.cursor?.row && table.followsCursor === true)
-        this.#cursorsAhead.add(id);
-    }
-    return tables;
-  }
-
-  #forgetTable(id: string): void {
-    this.#asked.delete(id);
-    this.#cursors.forget(id);
-    this.#cursorsAhead.delete(id);
-    this.#windows.forget(id);
-  }
-
-  #answered(answers: number, before: ScreenDescription): void {
-    for (const [key, change] of this.#changes.answered(answers)) this.#send(key, change);
-    const drafts = new Map(this.#view.drafts);
-    for (const [key, draft] of drafts) {
-      const place = this.#placeOf(key, draft, before);
-      const isDone = !this.#changes.isWaiting(key) && draft.problem === undefined && !place.isRefused;
-      if (isDone || !place.isThere) {
-        if (!place.isThere) this.#tellLost(key, draft, before);
-        drafts.delete(key);
-        this.#changes.forget(key);
-      }
-    }
-    if (drafts.size !== this.#view.drafts.size) this.#view = { ...this.#view, drafts };
-    // The cursors come after what was typed before them.
-    for (const [table, row] of this.#cursors.answered(answers)) this.#tellCursor(table, row);
-    for (const table of this.#cursorsAhead) this.#tellCursor(table, this.#view.tables.get(table)?.cursor.row);
-    for (const [table, wanted] of this.#windows.answered(answers)) this.#ask(table, wanted);
-  }
-
-  /** What was typed into something that is gone and the plugin never heard of: it was held back, was no number or too long. */
-  #tellLost(key: string, { cell, value, problem }: Draft, before: ScreenDescription): void {
-    const id = cell?.table ?? key;
-    if (!this.#changes.isHeld(key) && (problem === undefined || !idsInDetails(before).has(id))) return;
-    const element = before.elements.get(id);
-    const label = labelOf(element);
-    this.#note({ kind: "notStored", label, text: String(value), problem });
-  }
-
-  #note(news: ScreenNews): void {
-    this.#notices += 1;
-    this.#view = { ...this.#view, notices: withNews(this.#view.notices, this.#notices, news) };
-  }
-
-  /** Whether the field or cell of a draft is still the same one, and whether its last text was refused. */
-  #placeOf(
-    key: string,
-    { cell: place }: Draft,
-    before: ScreenDescription,
-  ): { readonly isThere: boolean; readonly isRefused: boolean } {
-    const { screen } = this.#view;
-    if (place === undefined) {
-      const field = screen.elements.get(key);
-      const isThere = field !== undefined && field.type === before.elements.get(key)?.type;
-      return { isThere, isRefused: isThere && "refused" in field && field.refused === true };
-    }
-    const { table, row, column } = place;
-    const element = elementOf(screen, table, "table");
-    const at = element?.columns.findIndex((one) => one.key === column) ?? -1;
-    const cell = knownRow(screen, table, row)?.cells[at];
-    // A row out of view is not known, which does not mean that it is gone; its draft is settled by the answer.
-    return {
-      isThere: element !== undefined && at >= 0,
-      isRefused: typeof cell === "object" && cell.refused === true,
-    };
-  }
-
-  #type(key: string, draft: Draft): void {
-    this.#view = { ...this.#view, drafts: new Map(this.#view.drafts).set(key, draft) };
-    if (draft.problem === undefined && this.#changes.offer(key, draft)) this.#send(key, draft);
+  /** Draws the texts as they are now. */
+  #changed(): void {
+    const drafts = this.#ahead.over(this.#texts.drafts, this.#view.screen);
+    if (drafts !== this.#view.drafts) this.#view = { ...this.#view, drafts };
     this.#onChange();
   }
 
-  #send(key: string, { cell, value }: Draft): void {
-    const seen = this.#view.screen.version;
-    const n =
-      cell === undefined
-        ? this.#say({ type: "change", id: key, seen, value })
-        : this.#say({
-            type: "edit",
-            id: cell.table,
-            row: cell.row,
-            column: cell.column,
-            seen,
-            value: String(value),
-          });
-    this.#changes.sent(key, n);
+  #type(at: string | ScreenCellPlace, value: DraftValue): void {
+    if (this.isAhead) this.#ahead.add({ kind: "text", at, value });
+    else this.#typeNow(at, value);
   }
 
-  #tellCursor(table: string, row: string | undefined): void {
-    if (elementOf(this.#view.screen, table, "table")?.followsCursor !== true) return;
-    this.#sendHeld();
-    if (row === undefined) {
-      this.#cursorsAhead.add(table);
-      return;
+  #typeNow(at: string | ScreenCellPlace, value: DraftValue): void {
+    const { screen } = this.#view;
+    if (typeof at === "string") this.#texts.typeInField(screen, at, value);
+    else this.#texts.typeInCell(screen, at, String(value));
+  }
+
+  /** The cursor of a table went to a row: the plugin hears of it. */
+  #moved(table: string, row: string | undefined): void {
+    this.#step(false, () => this.#tables.tellMove(this.#view.screen, table, row));
+  }
+
+  /** Does it now, or once its turn has come. */
+  #step(waits: boolean, run: () => void): void {
+    if (waits || this.isAhead) this.#ahead.add({ kind: "step", waits, run });
+    else run();
+  }
+
+  #sayStep(message: Unnumbered): number {
+    this.#texts.sendHeld(this.#view.screen);
+    this.#steppedAt = this.#say(message);
+    return this.#steppedAt;
+  }
+
+  /** Whether the plugin still has to answer a step of the user, so the details may be of another record soon. */
+  get #isUnderWay(): boolean {
+    return this.#steppedAt > this.#answers || this.#tables.isMoving(this.#answers);
+  }
+
+  /** Does what waited, as far as its turn has come. */
+  #goOn(): void {
+    for (;;) {
+      const next = this.#ahead.next(!this.#isUnderWay);
+      if (next === undefined) return;
+      this.#doNow(next);
     }
-    this.#cursorsAhead.delete(table);
-    if (!this.#cursors.offer(table, row)) return;
-    this.#cursors.sent(table, this.#say({ type: "cursor", id: table, seen: this.#view.screen.version, row }));
   }
 
-  #ask(table: string, wanted: Pick<RowWindow, "from" | "count">): void {
-    const n = this.#say({ type: "rows", id: table, ...wanted });
-    this.#windows.sent(table, n);
-    this.#asked.set(table, { ...wanted, n });
+  #doNow(next: Ahead): void {
+    if (next.kind === "step") next.run();
+    else if (next.kind === "text") this.#typeNow(next.at, next.value);
+    else {
+      const { screen } = this.#view;
+      const found = placeOfTyped(next, screen, this.#texts.drafts);
+      if (found !== undefined)
+        this.#texts.typeInField(screen, found.id, found.draft.value, found.draft.caret);
+      else if (textOf(next) !== "") this.#note({ kind: "notStored", label: next.label, text: textOf(next) });
+    }
   }
 
-  #setTable(id: string, view: TableView): void {
-    this.#view = { ...this.#view, tables: new Map(this.#view.tables).set(id, view) };
+  #close(dialog: string, n: number): void {
+    this.#closed = new Map(this.#closed).set(dialog, n);
+    this.#view = { ...this.#view, screen: withoutClosed(this.#described, this.#closed) };
+  }
+
+  #note(news: ScreenNews): number {
+    this.#notices += 1;
+    this.#view = { ...this.#view, notices: withNews(this.#view.notices, this.#notices, news) };
+    return this.#notices;
+  }
+
+  #drop(n: number): void {
+    this.#view = { ...this.#view, notices: this.#view.notices.filter((notice) => notice.n !== n) };
   }
 }

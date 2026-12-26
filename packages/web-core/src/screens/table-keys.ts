@@ -69,12 +69,15 @@ const isReadOnly = (cell: ScreenCell | string | undefined) =>
 export function tableStep({ key, ctrl, shift }: TablePress, shape: TableShape): TableStep | undefined {
   const { cursor, rowCount, pageRows, row, columns } = shape;
   const isOnCell = hasCellCursor(shape) && row?.heading !== true;
-  const to = (at: number, column = cursor.column): TableStep => ({
-    do: "move",
-    at: within(at, rowCount),
-    column: within(column, columns.length),
-    ...(shift && shape.selectsRows && at !== cursor.at ? { extends: true } : {}),
-  });
+  const to = (at: number, column = cursor.column): TableStep | undefined =>
+    rowCount === 0
+      ? undefined
+      : {
+          do: "move",
+          at: within(at, rowCount),
+          column: within(column, columns.length),
+          ...(shift && shape.selectsRows && at !== cursor.at ? { extends: true } : {}),
+        };
   const canSelect = row?.selected !== undefined;
   switch (key) {
     case "ArrowUp":

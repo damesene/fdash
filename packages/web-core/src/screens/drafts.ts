@@ -14,6 +14,8 @@ export interface Draft {
   readonly problem?: DraftProblem;
   /** It stands in a cell; otherwise in the field it is kept by. */
   readonly cell?: ScreenCellPlace;
+  /** Where the caret belongs, when fdash itself wrote the text into the field. */
+  readonly caret?: number;
 }
 
 /** A cell by the keys of its row and column. */
