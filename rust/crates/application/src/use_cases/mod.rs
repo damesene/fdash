@@ -109,7 +109,7 @@ pub use retry_job::RetryJob;
 pub use send_upload_file::SendUploadFile;
 pub use start_draft::StartDraft;
 pub use stat_entry::StatEntry;
-pub use submit_plan::{PlanChoices, SubmitPlan};
+pub use submit_plan::SubmitPlan;
 pub use text_scans::{
     CreateTextUrl, ReadTextLines, ReadTextMatches, TextFinding, TextLineFound, TextQuery,
 };

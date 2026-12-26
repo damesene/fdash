@@ -103,6 +103,21 @@ describe("jobs", () => {
     await jobIn(core(), first.id, "succeeded");
   });
 
+  it("refuse a plan that was started with other choices", async () => {
+    await folder("chosen", { "a.txt": "a", "b.txt": "b" });
+    const paths = [inMedia("chosen", "a.txt"), inMedia("chosen", "b.txt")];
+    const plan = await makePlan(core(), "delete", { paths });
+    const { id } = await submit(core(), plan.id, [1]);
+    const again = (excludedOperations: readonly number[]) =>
+      change(core(), "POST", "/jobs", { planId: plan.id, excludedOperations });
+    const { details } = await refusal(await again([]), 409, "CONFLICT");
+    expect(details).toEqual({ reason: "startedOtherwise" });
+    expect((await submit(core(), plan.id, [1])).id).toBe(id);
+    await jobIn(core(), id, "succeeded");
+    await refusal(await again([0]), 409, "CONFLICT");
+    expect(await readdir(file("chosen"))).toEqual(["b.txt"]);
+  });
+
   it("ask about a file that exists and go on with the answer", async () => {
     await folder("new", { "a.txt": "new" });
     await folder("old", { "a.txt": "old" });

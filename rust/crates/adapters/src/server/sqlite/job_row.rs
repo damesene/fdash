@@ -12,7 +12,7 @@ use super::job_codec::{
     result_from_column, result_to_column, task_from_column, task_to_column,
 };
 use super::label_codec::{label_from_columns, label_to_columns};
-use super::plan_codec::{plan_from_column, plan_to_column};
+use super::plan_codec::{PlanOfJob, plan_from_column, plan_to_column};
 
 /// Version of the step ref text (`<operationIndex>:<segment>/<segment>`, canonical segment text) that
 /// jobs record their steps in (G39). Stored with each job; a job written with another version cannot
@@ -47,8 +47,8 @@ pub(super) fn job_from_row(row: &Row<'_>) -> rusqlite::Result<StoredJob> {
         &mut unreadable.plan,
         &mut problems,
     )?;
-    let (plan, disks) = plan.unzip();
-    let disks = disks.unwrap_or_default();
+    let (plan, of_plan) = plan.unzip();
+    let PlanOfJob { disks, choices } = of_plan.unwrap_or_default();
     let draft = decoded(
         row,
         "draft_json",
@@ -81,6 +81,7 @@ pub(super) fn job_from_row(row: &Row<'_>) -> rusqlite::Result<StoredJob> {
         owner_id: named(row, "owner_id", |id| UserId::parse(id).ok())?,
         label: label_from_columns(row.get("label")?, text("label_json")?.as_deref()),
         plan: plan.map(Arc::new),
+        choices,
         disks,
         draft: draft.map(Arc::new),
         task: task.map(Arc::new),
@@ -162,7 +163,7 @@ pub(super) fn save_job(connection: &Connection, job: &Job) -> rusqlite::Result<(
     let not_resumable = reason.filter(|reason| derived_reason.as_ref() != Some(*reason));
     let (label, label_json) = label_to_columns(&job.label);
     let plan = job.plan.as_deref();
-    let plan = plan.map(|plan| plan_to_column(plan, &job.disks));
+    let plan = plan.map(|plan| plan_to_column(plan, &job.disks, &job.choices));
     let mut save = connection.prepare_cached(
         "INSERT INTO jobs (id, kind, status, owner_id, label, plan_json, draft_json, task_json,
            progress_json, error_json, result_json, attempt, created_at, started_at, finished_at,

@@ -124,7 +124,8 @@ probe!(DiscardPlan, |it, owner| Seen::of(
     it.execute(owner, &plan_id()).await
 ));
 probe!(SubmitPlan, |it, owner| Seen::of(
-    it.execute(owner, &plan_id(), &PlanChoices::default()).await
+    it.execute(owner, &plan_id(), &fdash_domain::PlanChoices::default())
+        .await
 ));
 probe!(ListJobs, |it, owner| Seen::count(
     it.execute(owner, None).await,

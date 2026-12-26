@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use fdash_application::ports::{Clock as _, StoredPlan, VfsProvider as _};
 use fdash_application::testing::{FixedAccessPolicy, test_path};
-use fdash_application::use_cases::{PlanChoices, PlanRequest};
+use fdash_application::use_cases::PlanRequest;
 use fdash_domain::{
-    ConflictPolicy, DomainError, DomainErrorCode, JobStatus, Operation, TransferKind,
+    ConflictPolicy, DomainError, DomainErrorCode, JobStatus, Operation, PlanChoices, TransferKind,
 };
 use futures_util::future::join;
 
@@ -167,6 +167,47 @@ fn leaves_out_deselected_operations_and_refuses_wrong_indexes_and_the_plans_of_o
     assert_eq!(code(submit(&stranger, &[])), DomainErrorCode::PlanExpired);
     let job = submit(&test.owner, &[0]).unwrap().job;
     assert_eq!(job.plan.unwrap().operations.len(), 1);
+}
+
+#[test]
+fn refuses_a_plan_that_was_started_with_other_choices() {
+    let test = recorded();
+    let id = prepared(&test).plan.id.clone();
+    let submit = |excluded: &[usize], separated: &[usize]| {
+        let choices = PlanChoices {
+            excluded: excluded.iter().copied().collect(),
+            separate_links: separated.iter().copied().collect(),
+        };
+        test.run(
+            test.use_cases
+                .submit_plan
+                .execute(&test.owner, &id, &choices),
+        )
+    };
+    let job = submit(&[0], &[]).unwrap().job.id;
+    // What is left out separates nothing.
+    assert_eq!(submit(&[0], &[0]).unwrap().job.id, job);
+    for (excluded, separated) in [(&[][..], &[][..]), (&[1], &[]), (&[0], &[1])] {
+        let refused = submit(excluded, separated).unwrap_err();
+        assert_eq!(refused.code, DomainErrorCode::Conflict);
+    }
+}
+
+#[test]
+fn of_two_submissions_at_once_with_other_choices_one_is_refused() {
+    let test = recorded();
+    let id = prepared(&test).plan.id.clone();
+    let all = PlanChoices::default();
+    let some = PlanChoices {
+        excluded: [0].into(),
+        ..PlanChoices::default()
+    };
+    let submit = &test.use_cases.submit_plan;
+    let (first, second) = test.run(join(
+        submit.execute(&test.owner, &id, &all),
+        submit.execute(&test.owner, &id, &some),
+    ));
+    assert_eq!([first.is_ok(), second.is_ok()], [true, false]);
 }
 
 #[test]

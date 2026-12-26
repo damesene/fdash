@@ -11,7 +11,8 @@ use fdash_application::ports::{
 use fdash_domain::{
     ClipboardMode, DomainError, DomainErrorCode, EditMarks, Entry, EntryKind, IntendedStep,
     ItemMark, Job, JobDraft, JobPhase, JobProgress, JobResult, JobStatus, JobStep, JobStepStatus,
-    Proof, RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, TransferDraft, UserId,
+    PlanChoices, Proof, RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, TransferDraft,
+    UserId,
 };
 
 use crate::folder::code;
@@ -665,10 +666,14 @@ fn only_old_finished_jobs_are_pruned_never_drafts() {
 }
 
 #[test]
-fn keeps_the_disks_that_a_plan_is_for() {
+fn keeps_the_disks_that_a_plan_is_for_and_what_the_user_chose_in_it() {
     let db = JobDatabase::new();
     let job = Job {
         disks: vec![(RootId::parse("e").unwrap(), u64::from(u32::MAX))],
+        choices: PlanChoices {
+            excluded: [0, 7].into(),
+            separate_links: [3].into(),
+        },
         ..plan_job("j1")
     };
     run(async {

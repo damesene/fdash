@@ -10,7 +10,7 @@ use fdash_application::ports::{
     JobRepository as _, PlanStore as _, PluginGuestAnswer, PluginGuestCall,
 };
 use fdash_application::testing::{test_manifest, test_path as p};
-use fdash_application::use_cases::{PlanChoices, PluginCommandOutcome, PluginFormView};
+use fdash_application::use_cases::{PluginCommandOutcome, PluginFormView};
 use fdash_domain::{
     ConflictPolicy, DomainError, DomainErrorCode, EditPiece, EntryName, ExpectedFile, FileContent,
     FileEdit, FilePart, FormFieldKind, FormSchema, FormValue, Job, JobDraft, JobId, JobKind,
@@ -233,9 +233,9 @@ fn an_edit_tells_the_names_of_its_file_and_separates_them_only_when_chosen() {
         let shown = [(Some(1), false), (Some(2), false), (None, false)];
         assert_eq!(links(&stored.plan), shown);
         assert!(stored.plan.requires_confirmation());
-        let choices = PlanChoices {
+        let choices = fdash_domain::PlanChoices {
             separate_links: separate_links.iter().copied().collect(),
-            ..PlanChoices::default()
+            ..fdash_domain::PlanChoices::default()
         };
         let submit = &test.use_cases.submit_plan;
         test.run(submit.execute(&test.owner, &stored.plan.id, &choices))

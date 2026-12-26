@@ -5,7 +5,7 @@ use std::sync::Arc;
 use fdash_domain::{
     ClipboardMode, DomainError, DomainErrorCode, Job, JobDraft, JobId, JobKind, JobLabel,
     JobLabelItems, JobPhase, JobProgress, JobReport, JobResult, JobStatus, JobTask, NewJob,
-    PlanTemplateDraft, TemplateOperation, TransferDraft, UserId,
+    PlanChoices, PlanTemplateDraft, TemplateOperation, TransferDraft, UserId,
 };
 use fdash_json::Json;
 
@@ -158,6 +158,7 @@ pub(crate) fn job(json: &Json) -> Job {
         owner_id: UserId::parse(&text_of(json, "ownerId")).expect("a valid id"),
         label: label(field(json, "label")),
         plan: option(json, "plan").map(plan).map(Arc::new),
+        choices: PlanChoices::default(),
         disks: Vec::new(),
         draft: option(json, "draft").map(draft).map(Arc::new),
         task: option(json, "task").map(task).map(Arc::new),
