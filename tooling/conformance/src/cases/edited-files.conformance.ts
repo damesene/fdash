@@ -144,7 +144,9 @@ describe("the edit of a file", () => {
     await refused({ ...at("media", "1.song"), mount }, "ROOT_READ_ONLY");
     if (process.platform === "win32") return;
     await symlink(first, join(folder, "link.song"));
-    await refused(at("media", name, "link.song"), "VALIDATION_ERROR");
+    const linked = { ...edit, path: at("media", name, "link.song") };
+    await refusal(await sendPlan(core(), [linked]), 400, "VALIDATION_ERROR");
+    expect(await readFile(first, "utf8")).toBe("old 1.song");
   });
 
   it("separates a file from its other names only when the user says so", async () => {

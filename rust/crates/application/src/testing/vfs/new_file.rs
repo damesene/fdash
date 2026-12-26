@@ -5,7 +5,7 @@ use std::sync::Arc;
 use fdash_domain::{DomainError, VfsPath};
 
 use super::InMemoryVfs;
-use super::blocking::check_signal;
+use super::reading::check_signal;
 use crate::ports::{FileWriter, WriteOptions};
 
 /// Appears in the tree when it is finished.

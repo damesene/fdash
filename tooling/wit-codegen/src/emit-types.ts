@@ -1,4 +1,5 @@
 import { camel, docBlock, GENERATED_HEADER, interfaceTypeName, typeName } from "./names.ts";
+import { planTypesInUse, type TypeGroups } from "./plan-types.ts";
 import type { FieldDef, FuncDef, InterfaceDef, TypeDef, TypeRef, WitModel } from "./wit-model.ts";
 import { referencedTypes } from "./wit-types.ts";
 
@@ -117,8 +118,22 @@ function usedTypes(interfaces: readonly InterfaceDef[]): string[] {
   return [...new Set(refs.map(typeName))].sort();
 }
 
-export function emitTypes(model: WitModel): string {
-  return [GENERATED_HEADER, ...model.types.map(typeDeclaration)].join("\n");
+const PLAN_TYPES = "./plugin-runtime-plan-types.ts";
+
+/** The types of a plan and of what it consists of. */
+export function emitPlanTypes({ plan }: TypeGroups): string {
+  return [GENERATED_HEADER, ...plan.map(typeDeclaration)].join("\n");
+}
+
+/** All other types; the module exports those of a plan too. */
+export function emitTypes(groups: TypeGroups): string {
+  const used = planTypesInUse(groups).map(typeName).sort();
+  return [
+    GENERATED_HEADER,
+    ...(used.length === 0 ? [] : [`import type { ${used.join(", ")} } from "${PLAN_TYPES}";`, ""]),
+    ...(groups.plan.length === 0 ? [] : [`export type * from "${PLAN_TYPES}";`, ""]),
+    ...groups.others.map(typeDeclaration),
+  ].join("\n");
 }
 
 /** The host and guest interfaces with their functions, and the two aggregates. */

@@ -11,11 +11,12 @@ use fdash_domain::{
 use super::super::recording::lock;
 use super::super::tree::{Node, NodeKind, length};
 use super::new_file::NewFile;
+use super::reading::{FileReader, check_signal};
 use super::replacing::MemoryReplacement;
 use super::{InMemoryVfs, STEP, refused};
 use crate::ports::{
-    BlockingVfs, ByteReader, BytesReader, CancelSignal, FileReplacement, FileWriter, ListOptions,
-    OpenedContent, OpenedFile, ReadOptions, RenameOptions, WriteOptions,
+    BlockingVfs, ByteReader, BytesReader, FileReplacement, FileWriter, ListOptions, OpenedContent,
+    OpenedFile, ReadOptions, RenameOptions, WriteOptions,
 };
 
 const CHUNK: usize = 64 * 1024;
@@ -297,40 +298,5 @@ impl InMemoryVfs {
         }
         target.put(node, Some(now));
         Ok(())
-    }
-}
-
-pub(super) fn check_signal(
-    signal: Option<&CancelSignal>,
-    message: &str,
-) -> Result<(), DomainError> {
-    if signal.is_some_and(CancelSignal::is_cancelled) {
-        return Err(DomainError::new(DomainErrorCode::Cancelled, message));
-    }
-    Ok(())
-}
-
-pub(super) fn shrank() -> DomainError {
-    DomainError::new(
-        DomainErrorCode::IoError,
-        "The file shrank while it was read",
-    )
-    .with_details([("reason", "changed".into())])
-}
-
-/// Like a real provider: a range past the end of the file fails when it is read there (it shrank).
-#[derive(Debug)]
-struct FileReader {
-    bytes: BytesReader,
-    shrank: bool,
-}
-
-impl ByteReader for FileReader {
-    fn read(&mut self, buffer: &mut [u8]) -> Result<usize, DomainError> {
-        let read = self.bytes.read(buffer)?;
-        if read == 0 && self.shrank && !buffer.is_empty() {
-            return Err(shrank());
-        }
-        Ok(read)
     }
 }

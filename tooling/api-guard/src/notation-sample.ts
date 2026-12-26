@@ -1,4 +1,4 @@
-import { emitInterfaces, emitTypes, loadModel } from "@fdash-app/wit-codegen";
+import { emitInterfaces, emitTypes, groupTypes, loadModel } from "@fdash-app/wit-codegen";
 import { declarationFacts } from "./declaration-facts.ts";
 
 /** One of each kind of name, type and answer. Never change it: the fingerprints hold what is made from it. */
@@ -32,6 +32,6 @@ world plugin { include base; }
  */
 export function notationFacts(): Record<string, string> {
   const model = loadModel([{ name: "sample.wit", source: SAMPLE }]);
-  const facts = declarationFacts("sample.ts", emitTypes(model) + emitInterfaces(model));
+  const facts = declarationFacts("sample.ts", emitTypes(groupTypes(model)) + emitInterfaces(model));
   return Object.fromEntries(Object.entries(facts).map(([name, text]) => [`notation of ${name}`, text]));
 }

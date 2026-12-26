@@ -8,7 +8,7 @@ use fdash_domain::{DomainError, DomainErrorCode, VfsPath};
 
 use super::super::recording::lock;
 use super::super::tree::{Node, NodeKind, length};
-use super::blocking::check_signal;
+use super::reading::check_signal;
 use super::target::Target;
 use super::{InMemoryVfs, STEP, refused};
 use crate::ports::{CancelSignal, Clock, FileReplacement, NewTime, NotCarried, OriginalFile};

@@ -148,7 +148,8 @@ mod tests {
             &[],
             &["/grant", "*S-1-5-11:(R)"],
             &["/deny", "*S-1-5-32-546:(W)"],
-            &["/inheritance:d", "/remove", "*S-1-5-11"],
+            // The owner alone, so that the user who runs this keeps the access.
+            &["/inheritance:r", "/grant", "*S-1-3-4:(F)"],
         ];
         for arguments in lists {
             let folder = tempfile::tempdir().unwrap();

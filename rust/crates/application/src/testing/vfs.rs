@@ -14,6 +14,7 @@ mod blocking;
 mod contents;
 mod new_file;
 mod provider;
+mod reading;
 mod replacing;
 mod target;
 
