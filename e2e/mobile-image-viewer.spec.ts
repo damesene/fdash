@@ -1,4 +1,5 @@
 import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
+import { patchPluginSettings } from "./fixtures/plugin-settings.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
@@ -77,4 +78,29 @@ test("shows a photo's placeholder, then a rendition for the screen, and the orig
   await expect(viewer.zoom).toHaveText("50 %");
   await viewer.expectDrawn("p1.png", PHOTO_SIZE.width, PHOTO_SIZE.height);
   expect(reads.originals()).toBeGreaterThan(0);
+});
+
+// ADR-0053: one setting, and the phone may have its own value. ADR-0052: an open page hears a change from elsewhere.
+test("an open image follows the phone's own image size, changed on another device", async ({
+  page,
+  request,
+}) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/photos");
+  await app.single.longPressRow("p1.png");
+  await app.single.action(MORE);
+  await app.menus.choose(MORE, "View");
+  const viewer = new ImageViewerPage(page);
+  await viewer.expectDrawn("p1.png", 1024, 394);
+  try {
+    await patchPluginSettings(request, "image-viewer", { imageSize: "large" }, "phone");
+    // The value of every other device does not matter here.
+    await patchPluginSettings(request, "image-viewer", { imageSize: "small" });
+    await viewer.expectDrawn("p1.png", 2048, 788);
+  } finally {
+    await patchPluginSettings(request, "image-viewer", { imageSize: null }, "phone");
+    await patchPluginSettings(request, "image-viewer", { imageSize: null });
+  }
 });

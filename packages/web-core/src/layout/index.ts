@@ -1,16 +1,22 @@
-/** Layout and input policies and the device settings. */
+/** Layout and input policies, the settings they follow and the state of a device's windows. */
 export {
   DEFAULT_DEVICE_SETTINGS,
   DEVICE_SETTING_FIELDS,
-  DEVICE_SETTINGS_SCHEMA_VERSION,
   type DensitySetting,
   type DeviceSettings,
-  decodeDeviceSettings,
-  encodeDeviceSettings,
+  deviceSettingsOf,
+  deviceSettingsPatch,
   mouseSettings,
   type NewTabStart,
-  type StoredDeviceSettings,
 } from "./device-settings.ts";
+export {
+  DEFAULT_DEVICE_STATE,
+  type DeviceState,
+  decodeDeviceState,
+  encodeDeviceState,
+  hasOldSettings,
+  type StoredDeviceState,
+} from "./device-state.ts";
 export {
   DEFAULT_INPUT,
   DUAL_LAYOUT_ABOVE_PX,
@@ -26,6 +32,7 @@ export {
   needsTouchLayout,
   SINGLE_LAYOUT_BELOW_PX,
 } from "./layout-policy.ts";
+export { settingsToTakeOver } from "./old-device-settings.ts";
 export {
   clampSplit,
   SPLIT_DEFAULT,

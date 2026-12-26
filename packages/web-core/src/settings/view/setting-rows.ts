@@ -115,7 +115,7 @@ const CONFLICT_POLICY: AppSettingRow = {
 };
 
 /** The settings the enabled feature modules declare (ADR-0031), in module order. */
-const MODULE_ROWS: readonly AppSettingRow[] = ENABLED_MODULES.deviceSettings.map(
+const MODULE_ROWS: readonly AppSettingRow[] = ENABLED_MODULES.settings.map(
   ({ moduleId, key, labelKey }) => ({
     id: `module.${moduleSettingName(moduleId, key)}`,
     label: { key: labelKey },

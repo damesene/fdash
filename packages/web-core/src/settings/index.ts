@@ -1,4 +1,5 @@
-/** The settings the settings dialog edits, as data (fields, options, patch). */
+/** The user's settings: which values hold where (ADR-0053), and what the settings dialog edits, as data. */
+export { type DeviceKind, type DeviceScreen, deviceKind, settingsSetOf } from "./device-kind.ts";
 export {
   type ChoiceField,
   changedSettings,
@@ -8,5 +9,18 @@ export {
   type ToggleField,
   withSettingValue,
 } from "./setting-field.ts";
+export { decodeSettingsCopy, encodeSettingsCopy, type SettingsCopy } from "./settings-copy.ts";
+export {
+  effectivePluginValues,
+  effectiveValues,
+  patchToSend,
+  type SettingsTarget,
+  sameSetting,
+  settingsTargetOf,
+  type UserSettingsPatch,
+  valuesIn,
+  withPatch,
+} from "./settings-sets.ts";
+export type { StoredUserSettings } from "./stored-user-settings.ts";
 export { USER_SETTING_FIELDS } from "./user-setting-fields.ts";
 export * from "./view/index.ts";

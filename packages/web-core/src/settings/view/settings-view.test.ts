@@ -33,7 +33,7 @@ describe("the rows of the settings", () => {
     const expected = [
       ...USER_SETTING_FIELDS.map((field) => `user.${field.key}`),
       ...DEVICE_SETTING_FIELDS.map((field) => `device.${field.key}`),
-      ...ENABLED_MODULES.deviceSettings.map(({ moduleId, key }) => `module.${moduleId}.${key}`),
+      ...ENABLED_MODULES.settings.map(({ moduleId, key }) => `module.${moduleId}.${key}`),
     ];
     expect(ids).toEqual(expect.arrayContaining(expected));
     const categories = SETTINGS_CATEGORIES.map((category) => category.id);

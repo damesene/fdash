@@ -3,6 +3,7 @@ import type {
   CoreClient,
   DeviceSettingsStore,
   Platform,
+  SettingsCopyStore,
   WindowHost,
   WorkspaceLayoutStore,
 } from "@fdash-app/web-core";
@@ -20,8 +21,10 @@ import { AppProviders } from "./app-providers.tsx";
 export interface AppProps {
   readonly client: CoreClient;
   readonly platform: Platform;
-  /** Where this device keeps its layout and input settings (brief 11.3). */
+  /** Where this device keeps the state of its windows. */
   readonly deviceSettings: DeviceSettingsStore;
+  /** Where this device keeps a copy of the user's settings. */
+  readonly settingsCopy?: SettingsCopyStore;
   /** Where this device keeps the workspace across reloads (brief 10.5). */
   readonly workspaceLayout: WorkspaceLayoutStore;
   /** Dragging in the browser (hit tests, keys, files from the computer). */
@@ -42,7 +45,7 @@ export function App(props: AppProps) {
   useWorkspacePersistence(store, workspaceLayout);
   useMountsInUse(store, client);
   return (
-    <AppProviders client={client} i18n={i18n}>
+    <AppProviders client={client} platform={platform} settingsCopy={props.settingsCopy} i18n={i18n}>
       <BackEntryProvider addBackEntry={navigation.pushBackEntry}>
         <ListPlacesProvider>
           <AppShell

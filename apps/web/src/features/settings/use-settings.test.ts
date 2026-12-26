@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import type { VfsPathDto } from "@fdash-app/contracts";
-import type { CoreClient } from "@fdash-app/web-core";
+import { USER_SETTINGS_DEFAULTS, type VfsPathDto } from "@fdash-app/contracts";
+import type { CoreClient, StoredUserSettings } from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -14,25 +14,15 @@ import {
 
 afterEach(cleanup);
 
-const settings = {
-  theme: "system",
-  dateFormat: "locale",
-  sizeFormat: "binary",
-  keymap: {},
-  defaultConflictPolicy: "ask",
-  newTabLocation: "home",
-  defaultViewMode: "details",
-  defaultSort: { key: "name", dir: "asc" },
-  showHidden: false,
-  actionBar: { browsing: [], selection: [] },
-} as const;
+const settings = USER_SETTINGS_DEFAULTS;
+const sets = { phone: {} };
 
 /** A core whose settings are at `revision`; every accepted change increments it. */
 function fakeCore(start: number) {
   let revision = start;
   const sent: number[] = [];
   const client = {
-    getSettings: async () => ({ ok: true, value: { revision, settings } }),
+    getSettings: async () => ({ ok: true, value: { revision, settings, sets } }),
     updateSettings: async ({ revision: base }: { revision: number }) => {
       sent.push(base);
       if (base !== revision) {
@@ -47,22 +37,45 @@ function fakeCore(start: number) {
         };
       }
       revision += 1;
-      return { ok: true, value: { revision, settings } };
+      return { ok: true, value: { revision, settings, sets } };
     },
   } as unknown as CoreClient;
   return { client, sent };
 }
 
+const change = { patch: { theme: "dark" }, target: "everywhere" } as const;
+const at = (revision: number): StoredUserSettings => ({ revision, settings, sets });
+
 describe("saveSettings", () => {
+  it("names the set and is made again for what the core has after a conflict", async () => {
+    const calls: unknown[] = [];
+    const now = { ...at(5), settings: { ...settings, keymap: { "entry.view": ["F9"] } } };
+    const client = {
+      getSettings: async () => ({ ok: true, value: now }),
+      updateSettings: async (call: { readonly revision: number }) => {
+        calls.push(call);
+        return call.revision === 5
+          ? { ok: true, value: now }
+          : { ok: false, error: { kind: "api", code: "CONFLICT", message: "changed" } };
+      },
+    } as unknown as CoreClient;
+    const patch = { keymap: { "entry.view": ["F9"], "entry.copy": ["F10"] } };
+    await saveSettings(client, { patch, target: "phone" }, at(4));
+    expect(calls).toEqual([
+      { query: { set: "phone" }, body: patch, revision: 4 },
+      { query: { set: "phone" }, body: { keymap: { "entry.copy": ["F10"] } }, revision: 5 },
+    ]);
+  });
+
   it("saves based on the revision it was given", async () => {
     const { client, sent } = fakeCore(2);
-    expect((await saveSettings(client, { theme: "dark" }, 2)).outcome).toBe("saved");
+    expect((await saveSettings(client, change, at(2))).outcome).toBe("saved");
     expect(sent).toEqual([2]);
   });
 
   it("reads again and applies the change on top after a conflict", async () => {
     const { client, sent } = fakeCore(5);
-    const result = await saveSettings(client, { theme: "dark" }, 3);
+    const result = await saveSettings(client, change, at(3));
     expect(result).toMatchObject({ outcome: "mergedAfterConflict", stored: { revision: 6 } });
     expect(sent).toEqual([3, 5]);
   });
@@ -70,7 +83,7 @@ describe("saveSettings", () => {
 
 /** A core that answers a change only when told to, as one behind a slow connection does. */
 function slowCore() {
-  let stored = { revision: 1, settings: { ...settings } as Record<string, unknown> };
+  let stored = { revision: 1, settings: { ...settings } as Record<string, unknown>, sets };
   const waiting: ((accept: boolean) => void)[] = [];
   const sent: { readonly body: SettingsPatch; readonly revision: number }[] = [];
   const client = {
@@ -80,7 +93,11 @@ function slowCore() {
       return new Promise((resolve) => {
         waiting.push((accept) => {
           if (!accept) return resolve({ ok: false, error: { kind: "network" } });
-          stored = { revision: stored.revision + 1, settings: { ...stored.settings, ...call.body } };
+          stored = {
+            ...stored,
+            revision: stored.revision + 1,
+            settings: { ...stored.settings, ...call.body },
+          };
           resolve({ ok: true, value: stored });
         });
       });

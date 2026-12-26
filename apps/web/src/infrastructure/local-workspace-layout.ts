@@ -1,5 +1,5 @@
 import type { StoredWorkspaceLayout, WorkspaceLayoutStore } from "@fdash-app/web-core";
-import { browserStorage, type KeyValueStorage } from "./local-device-settings.ts";
+import { browserStorage, type KeyValueStorage } from "./browser-storage.ts";
 
 /** Key of the workspace in `localStorage`. */
 export const WORKSPACE_LAYOUT_KEY = "fdash.workspace";

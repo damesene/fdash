@@ -5,10 +5,11 @@ import { isWalked, walkButtons } from "./button-walk.ts";
 import { connectFrame, themeTokens } from "./frame-channel.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
-import { rememberTheme } from "./start-theme.ts";
+import { showTheme } from "./start-theme.ts";
 import { onWindowSignal } from "./window-signals.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
+const TOUCH_SCREEN = "(any-pointer: coarse)";
 
 /** `Platform` in a browser tab. */
 /** The page's own title, kept by `showFolderInTitle`. */
@@ -66,6 +67,22 @@ export const browserPlatform: Platform = {
     return () => query.removeEventListener("change", handle);
   },
 
+  deviceScreen() {
+    const { width, height } = window.screen;
+    return { touch: window.matchMedia(TOUCH_SCREEN).matches, width, height };
+  },
+
+  onDeviceScreenChange(listener) {
+    const query = window.matchMedia(TOUCH_SCREEN);
+    query.addEventListener("change", listener);
+    // No event tells of another screen; the window gets another size with it.
+    window.addEventListener("resize", listener);
+    return () => {
+      query.removeEventListener("change", listener);
+      window.removeEventListener("resize", listener);
+    };
+  },
+
   walkButtons: (panel, leave) => walkButtons(document, panel, leave),
 
   onWindowSignal: (listener) => onWindowSignal(listener),
@@ -85,7 +102,7 @@ export const browserPlatform: Platform = {
   // The browser draws its own window buttons (also over a PWA's window controls overlay).
   followTheme: () => undefined,
 
-  rememberTheme: (theme) => rememberTheme(theme),
+  showTheme: (theme) => showTheme(theme),
 
   async copyText(text) {
     try {

@@ -14,7 +14,7 @@ import { callValue } from "../../features/core-call.ts";
 import { useCoreClient } from "../../features/core-client-context.tsx";
 import { errorText } from "../../features/errors/error-text.ts";
 import { problemTexts, refusedFields } from "../../features/plugins/form-items.ts";
-import { pluginSettingsKey } from "../../features/plugins/use-plugin-settings.ts";
+import { pluginSettingsKey } from "../../features/plugins/plugin-settings-query.ts";
 import type { SaveResult, SettingsSaver } from "./use-settings-saver.ts";
 
 type FieldValues = Readonly<Record<string, FormValueDto | null>>;

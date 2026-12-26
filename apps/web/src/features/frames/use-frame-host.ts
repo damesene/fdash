@@ -4,6 +4,7 @@ import {
   type FrameCalls,
   type FrameContext,
   FrameHost,
+  type FrameSituation,
   type FrameStart,
   type PageFile,
   type Platform,
@@ -13,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export interface FrameHostOptions {
   readonly platform: Pick<Platform, "connectFrame">;
   /** What the page starts with; read once, when its frame is made. */
-  readonly start: Omit<FrameStart, "theme" | "locale" | "appKeys">;
+  readonly start: Omit<FrameStart, "theme" | keyof FrameSituation>;
   /** What may change while the page is open: it is told then (`context.changed`), never loaded again. */
   readonly context: FrameContext;
   readonly readsFiles: boolean;
@@ -78,7 +79,7 @@ export function useFrameHost(options: FrameHostOptions) {
     const known = size !== undefined && size.width > 0 && size.height > 0;
     created = new FrameHost({
       token: connection.token,
-      start: { ...start, locale: context.locale, appKeys: context.appKeys, theme: theme() },
+      start: { ...start, ...context, theme: theme() },
       readsFiles,
       ...(known ? { renditionFrame: size } : {}),
       usesSettings: settings,

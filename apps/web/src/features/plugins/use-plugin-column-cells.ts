@@ -12,6 +12,7 @@ import { useCallback, useMemo } from "react";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import type { Formatters } from "../panel/format.ts";
+import { useDeviceKind } from "../settings/device-kind-context.tsx";
 import { usePluginList } from "./use-plugin-list.ts";
 
 type Values = ReadonlyMap<string, string | number | null>;
@@ -34,6 +35,7 @@ export function usePluginColumnCells(
   blocks: readonly number[],
 ) {
   const client = useCoreClient();
+  const device = useDeviceKind();
   const plugins = usePluginList().data;
   const columns = useMemo(
     () => (variant === "details" && plugins !== undefined ? pluginColumns(plugins) : NO_COLUMNS),
@@ -50,7 +52,8 @@ export function usePluginColumnCells(
           (row) => `${formatPathText(row.path)}\u0000${row.size ?? ""}\u0000${row.mtimeMs}`,
         );
         return {
-          queryKey: ["plugin-column", column.id, keys],
+          // The plugin computes with its settings for this kind of device (ADR-0053).
+          queryKey: ["plugin-column", column.id, device, keys],
           enabled: entries.length > 0,
           retry: false,
           staleTime: 60_000,

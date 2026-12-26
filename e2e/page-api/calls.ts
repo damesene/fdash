@@ -57,9 +57,16 @@ async function settingsGet({ api }: Opened): Promise<void> {
   expect(await api.call("settings.get", {})).toEqual({ greeting: "Hello" });
 }
 
-/** The web app's part comes with step 8 of docs/progress/settings-plan.md. */
 async function settingsSet({ api }: Opened): Promise<void> {
-  expect(await api.refused("settings.set", { values: { greeting: "Hi" } })).toBe("UNSUPPORTED");
+  expect(await api.call("settings.set", { values: { greeting: "Hi" } })).toEqual({ greeting: "Hi" });
+  expect(await api.call("settings.get", {})).toEqual({ greeting: "Hi" });
+  // Neither a secret nor a field the plugin does not have; nothing changes then.
+  for (const field of ["key", "other"]) {
+    const values = { greeting: "No", [field]: "x" };
+    expect(await api.refused("settings.set", { values })).toBe("VALIDATION_ERROR");
+  }
+  // The server keeps it for the cases after this one.
+  expect(await api.call("settings.set", { values: { greeting: "Hello" } })).toEqual({ greeting: "Hello" });
 }
 
 async function stateSave({ page, api }: Opened): Promise<void> {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   askAgain,
   browserShows,
-  DEFAULT_SIZES,
   firstSource,
   fittedSize,
   LEVEL_EDGES,
@@ -13,6 +12,7 @@ import {
   sourceAfterRendition,
   upgradeFor,
 } from "./sources.ts";
+import type { Size } from "./zoom.ts";
 
 const PHOTO = { width: 4000, height: 3000 };
 const RENDITION = { url: "https://fdash/api/v1/fs/rendition?token=t", edge: 2048 };
@@ -22,44 +22,43 @@ const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 412, height: 839 };
 const PHONE_RATIO = 2.625;
 
-describe("the size settings (levels, mapped to rendition sizes in one table)", () => {
+describe("the size setting (levels, mapped to rendition sizes in one table)", () => {
   it("maps the levels to fdash's rendition sizes", () => {
     expect(LEVEL_EDGES).toEqual({ small: 512, medium: 1024, large: 2048 });
   });
 
-  it("reads the stored levels, unknown or absent ones as the defaults (auto)", () => {
-    expect(sizeSettings(undefined)).toEqual(DEFAULT_SIZES);
-    expect(DEFAULT_SIZES).toEqual({ small: "auto", large: "auto" });
-    expect(sizeSettings({ smallScreenSize: "large", largeScreenSize: "small" })).toEqual({
-      small: "large",
-      large: "small",
-    });
-    expect(sizeSettings({ smallScreenSize: "1024", largeScreenSize: 3 })).toEqual(DEFAULT_SIZES);
-  });
-
-  it("uses the small-screen level on a phone-sized stage, landscape or portrait", () => {
-    const on = (small: SizeLevel, source: typeof PHOTO | undefined) =>
-      fittedSize({ ...DEFAULT_SIZES, small }, PHONE, PHONE_RATIO, source);
-    for (const source of [PHOTO, PORTRAIT, undefined]) {
-      expect(on("small", source)).toBe(512);
-      expect(on("medium", source)).toBe(1024);
-      expect(on("large", source)).toBe(2048);
+  it("reads the stored level, an unknown or absent one as auto, and the device", () => {
+    expect(sizeSettings(undefined, "computer")).toEqual({ level: "auto", isPhone: false });
+    expect(sizeSettings({ imageSize: "large" }, "phone")).toEqual({ level: "large", isPhone: true });
+    for (const imageSize of ["1024", 3]) {
+      expect(sizeSettings({ imageSize }, "watch")).toEqual({ level: "auto", isPhone: false });
     }
-    // Auto: fdash's rule, at most 1024 on a phone (the landscape photo's 824 becomes 1024 too).
-    expect(on("auto", PHOTO)).toBe(824);
-    expect(on("auto", PORTRAIT)).toBe(1024);
-    expect(on("auto", undefined)).toBe(1024);
   });
 
-  it("uses the large-screen level elsewhere: auto fits the source in the stage", () => {
-    const on = (large: SizeLevel, source: typeof PHOTO | undefined) =>
-      fittedSize({ ...DEFAULT_SIZES, large }, DESKTOP, 1, source);
+  const on = (level: SizeLevel, isPhone: boolean, stage: Size, ratio: number, source: Size | undefined) =>
+    fittedSize({ level, isPhone }, stage, ratio, source);
+
+  it("uses the level on every device", () => {
+    for (const isPhone of [true, false]) {
+      for (const source of [PHOTO, PORTRAIT, undefined]) {
+        expect(on("small", isPhone, PHONE, PHONE_RATIO, source)).toBe(512);
+        expect(on("medium", isPhone, DESKTOP, 1, source)).toBe(1024);
+        expect(on("large", isPhone, PHONE, PHONE_RATIO, source)).toBe(2048);
+      }
+    }
+  });
+
+  it("asks with auto at most 1024 on a phone (the landscape photo's 824 becomes 1024 too)", () => {
+    expect(on("auto", true, PHONE, PHONE_RATIO, PHOTO)).toBe(824);
+    expect(on("auto", true, PHONE, PHONE_RATIO, PORTRAIT)).toBe(1024);
+    expect(on("auto", true, PHONE, PHONE_RATIO, undefined)).toBe(1024);
+  });
+
+  it("fits the source in the stage with auto elsewhere, also in a small panel", () => {
     // A 4:3 photo in 1280 x 720 is drawn 960 x 720: fdash makes 1024 for it, not 2048.
-    expect(on("auto", PHOTO)).toBe(960);
-    expect(on("auto", undefined)).toBe(1280);
-    expect(on("small", PHOTO)).toBe(512);
-    expect(on("medium", PHOTO)).toBe(1024);
-    expect(on("large", PHOTO)).toBe(2048);
+    expect(on("auto", false, DESKTOP, 1, PHOTO)).toBe(960);
+    expect(on("auto", false, DESKTOP, 1, undefined)).toBe(1280);
+    expect(on("auto", false, { width: 900, height: 700 }, 2, PHOTO)).toBe(1800);
   });
 });
 

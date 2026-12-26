@@ -78,15 +78,18 @@ export type PluginCommandGroups = (plugins: readonly PluginDto[]) => ReadonlyMap
 export type DrawerSwipe = (swipe: { readonly current: number; readonly fromLeftEdge: boolean }) => boolean;
 
 /**
- * A setting of this device the module declares (ADR-0031): an on/off choice the settings dialog
- * shows among the device's settings, under the module's string `labelKey`. Stored in the device
- * settings as `<module id>.<key>` only once the user changed it.
+ * A setting of the module (ADR-0031, ADR-0053): an on/off choice, one of the user's settings like the app's own. Its
+ * type and default are declared in contracts (`defineModuleSettings`); here is where it stands and what it is called.
  */
-export interface ModuleDeviceSetting {
+export interface ModuleSetting {
+  /** Its name in the module's declaration. */
   readonly key: string;
-  readonly default: boolean;
-  /** Key of the checkbox's text in the module's strings. */
+  /** Key of its name in the module's strings. */
   readonly labelKey: string;
+  /** The category of the settings it is shown in. */
+  readonly category: "appearance" | "files" | "input";
+  /** The section of that category, by the last part of its title's key (`settings.sections.<section>`). */
+  readonly section: string;
 }
 
 /** Top-level members of a web app manifest, as plain JSON. */
@@ -102,8 +105,8 @@ export interface CoreModule {
   readonly jobActions?: readonly JobActionContribution[];
   readonly pluginCommandGroups?: PluginCommandGroups;
   readonly drawerSwipe?: DrawerSwipe;
-  /** Settings of this device the module declares (shown in the settings dialog). */
-  readonly deviceSettings?: readonly ModuleDeviceSetting[];
+  /** The module's settings (shown among the app's). */
+  readonly settings?: readonly ModuleSetting[];
   /**
    * Members the module adds to the web app manifest (`share_target`, for example). The manifest is
    * generated when the app is built (`apps/web/vite.config.ts`), so they reach the browser only

@@ -79,6 +79,16 @@ describe("the desktop channel (CoreClient over IPC)", () => {
     expect(versions).toEqual([VERSIONS]);
   });
 
+  it("says that the device is a phone with each call", async () => {
+    const channel = new DesktopChannel();
+    const core = fakePort();
+    channel.attach(core.port);
+    const transport = new PortRouteTransport(channel, unusedBytes, () => "phone");
+    void createHttpCoreClient({ baseUrl: "", transport }).getSettings();
+    await tick();
+    expect(core.sent[0]).toMatchObject({ route: "getSettings", request: { device: "phone" } });
+  });
+
   it("maps error bodies, sends revisions and idempotency keys, and resends a call lost in a restart", async () => {
     const channel = new DesktopChannel();
     const first = fakePort();
