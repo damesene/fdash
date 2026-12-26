@@ -32,7 +32,7 @@ test("cells are edited with keys, and one step is taken back", async ({ page }) 
   await library.press(TRACKS, "Enter");
   await library.editor(TRACKS, "Title").fill("First");
   await library.editor(TRACKS, "Title").press("Enter");
-  await library.expectText("1 changed, 0 ticked");
+  await library.expectText("1 changed, 1 ticked");
   await expect(library.cell(TRACKS, "First")).toBeVisible();
   // The cursor went down.
   await expect(library.details("Track 1")).toBeVisible();
@@ -50,7 +50,7 @@ test("what was typed belongs to its row, however fast one goes on", async ({ pag
   await library.typeInDetails("Track 0", "Artist", "Typed for the first");
   await library.press(TRACKS, "ArrowDown", "ArrowDown", "ArrowUp");
   await expect(library.details("Track 1")).toBeVisible();
-  await library.expectText("1 changed, 0 ticked");
+  await library.expectText("1 changed, 1 ticked");
   await expect(library.row(TRACKS, "Track 0")).toContainText("Typed for the first");
   await library.expectInDetails("Track 1", "Artist", "Artist 0");
 });
@@ -68,7 +68,7 @@ test("a refused value stays in its cell with the reason", async ({ page }) => {
   // The cursor went down; back on the cell the reason stands below the table.
   await library.press(TRACKS, "ArrowUp");
   await library.expectText("Title: Not this one.");
-  await library.expectText("0 changed, 0 ticked");
+  await library.expectText("0 changed, 1 ticked");
 });
 
 test("rows are selected with Shift, filled together, and Escape lets them go", async ({ page }) => {
@@ -83,6 +83,78 @@ test("rows are selected with Shift, filled together, and Escape lets them go", a
   await library.expectText("4 changed, 4 ticked");
   await library.press(TRACKS, "Escape");
   await library.expectText("4 changed, 0 ticked");
+});
+
+/** What is chosen one after the other: "Total Commander" is what fdash begins with. */
+const MOUSE = { "Total Commander": ["Standard", "Total Commander"], Standard: ["Standard"] } as const;
+for (const [mouse, choices] of Object.entries(MOUSE)) {
+  test(`a click selects one row and nothing from before (${mouse})`, async ({ page }) => {
+    const app = new FdashApp(page);
+    const library = new DescribedScreen(page, "Library");
+    await app.open();
+    for (const choice of choices) {
+      await app.openSettings();
+      await app.settings.chooseMouseSelection(choice);
+      await app.settings.save();
+    }
+    await library.openFromList(app);
+    await library.cell(TRACKS, "Track 0").click();
+    await library.press(TRACKS, "Shift+ArrowDown", "Shift+ArrowDown");
+    await library.expectText("0 changed, 3 ticked");
+    await library.cell(TRACKS, "Track 5").click();
+    await library.expectText("0 changed, 1 ticked");
+    await library.cell(TRACKS, "Track 7").click({ modifiers: ["Control"] });
+    await library.expectText("0 changed, 2 ticked");
+  });
+}
+
+/** What nobody can read under it, in px at 14 px for a rem. */
+const LEAST_WIDTHS: Readonly<Record<string, number>> = {
+  "Album artist": 70,
+  Album: 140,
+  Year: 56,
+  Tracks: 56,
+  Format: 56,
+  Length: 56,
+  Genre: 70,
+  Folder: 70,
+  "To note": 64,
+};
+
+test("no column is narrower than one can read, however wide the tab is", async ({ page }) => {
+  const app = new FdashApp(page);
+  const albums = new DescribedScreen(page, "Albums");
+  await app.open();
+  await albums.openFromList(app);
+  const seen = new Set<number>();
+  // One panel in a small window, else half of it: tabs of 320 to 1,600 px.
+  const windows = Array.from({ length: 73 }, (_, at) => 320 + at * 40);
+  for (const width of windows) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(async () => {
+      const { widths, room } = await albums.columns("Albums");
+      for (const [title, one] of Object.entries(widths))
+        expect(one, `${title} at ${width}`).toBeGreaterThanOrEqual(LEAST_WIDTHS[title] ?? 0);
+      expect(room, `the end at ${width}`).toBeGreaterThanOrEqual(0);
+      expect(Object.keys(widths)).toContain("Album artist");
+      seen.add(Object.keys(widths).length);
+    }).toPass({ timeout: 5_000 });
+  }
+  expect(Math.min(...seen)).toBeLessThan(4);
+  expect(Math.max(...seen)).toBe(9);
+});
+
+test("a step that shows too much says so and leaves the screen as it was", async ({ page }) => {
+  const app = new FdashApp(page);
+  const albums = new DescribedScreen(page, "Albums");
+  await app.open();
+  await albums.openFromList(app);
+  await albums.press("Albums", "End");
+  await albums.button("Show every file").click();
+  await albums.expectText("and a screen can take 512 KiB at once");
+  await expect(albums.row("Albums", "The Sample Orchestra 39")).toBeVisible();
+  await albums.button("Show albums").click();
+  await expect(albums.root).not.toContainText("512 KiB");
 });
 
 test("the last of 10,000 rows is one key away", async ({ page }) => {

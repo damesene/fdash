@@ -72,6 +72,9 @@ These are in the shared cases. Reading them is the quickest way to begin another
   error while drawing (`ScreenBoundary`). The rest of fdash goes on, and so it does after the page is loaded again.
 - **Lengths are checked before sending.** A text that is too long stays in its field with the reason. When the core refuses a message all the same, only
   that one is given up, and what was typed is told as lost; only `NOT_FOUND` means that the session is gone.
+- **An update has a limit** (`SCREEN_LIMITS.updateBytes`). The SDK measures before it sends (`told-screen.ts`): a drawing that is too large leaves the one
+  before with the reason above it, a call that is too large fails in its handler, and the log says how much it was. The core ends the screen of a plugin
+  made without the SDK that sends more (`details.tooMany`), logs it, and the user reads why the screen was opened again.
 - **Whoever lost something asks for all of it** (`repeat`), after each reconnect too. The SDK sends every call without an answer again with it, and the user
   interface passes over numbers of calls it knows.
 - **`seen` and `n`.** What the user does names the version of the drawing they saw. The plugin drops what was meant for another element,
@@ -81,13 +84,15 @@ These are in the shared cases. Reading them is the quickest way to begin another
 - **One main button at a time**: that of the open dialog, else of the details, else of the footer, else of the rest (`arranged`). Others with
   `style: "primary"` are drawn as usual ones.
 - **Bars and grids come from the order**: buttons that follow each other are a bar, fields that follow each other a grid (`blocksOf`).
-- **What keys do** is `tableStep`, `shortcutOf`, `numberedCards` and `buttonOfEnter`; clicks are `rowClick`, which follows the device setting "Mouse
-  selection". A drawing asks and does what the answer says. In a table `TableHands` does it: where a range begins, which cell is edited, paste and
+- **What keys do** is `tableStep`, `shortcutOf`, `numberedCards` and `buttonOfEnter`; clicks are `rowClick`: where rows are selected as in a file list
+  a plain click selects its row and nothing else, whatever the device setting "Mouse selection" says, and a tap leaves what was ticked. A drawing asks and does what the answer says. In a table `TableHands` does it: where a range begins, which cell is edited, paste and
   fill. An edited cell stays with its row, by the row's key.
 - **Escape** goes to the innermost: an open editor, a selection of rows, the dialog, then the details that cover the list. The details take
   the focus when they cover the list and give it back.
 - **The width that decides is the tab's**, not the window's, in rem, and only `room.ts` decides by it: from 64 the details stand beside the
-  list, below 34 columns go to a second line and quiet texts of a footer are left out. An author never writes a condition on the width.
+  list, below 34 columns go to a second line and quiet texts of a footer are left out. `tableRoom` (`table-room.ts`) gives each column a least width by
+  its kind and says which go when these do not fit, in any width: those marked `hide`, those marked `below`, then the others, of each the last one
+  first; the first column stays. A drawing takes what is missing from the `fit` columns before that. `decisions/columns.json` has the cases. An author never writes a condition on the width.
 - **Pictures** are names: a file in the plugin's `assets/`, or a `data:` URL that a task stored in `kv`. They are never recoloured; `dark` names another
   file for the dark theme. The room for one is kept while it loads.
 

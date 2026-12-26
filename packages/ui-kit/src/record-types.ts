@@ -10,9 +10,11 @@ export interface RecordColumn {
   readonly path?: boolean;
   readonly sortable?: boolean;
   /** `fit`: as wide as what it shows; `wide`: most of the room. */
-  readonly width?: "fit" | "wide";
-  /** In a narrow table: on the second line of the first column, or left out. */
-  readonly narrow?: "below" | "hide";
+  readonly width: "fit" | "usual" | "wide";
+  /** It never gets narrower, in rem. */
+  readonly least: number;
+  /** There is no room for it: it stands on the second line of the first column, or is left out. */
+  readonly away: "below" | "hide" | undefined;
 }
 
 export interface RecordCell {

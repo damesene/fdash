@@ -354,6 +354,7 @@ export const EN = {
     notStored: "This was not stored: {{text}}",
     notStoredIn: "This was not stored in “{{label}}”: {{text}}",
     cellProblem: "Problem of the row",
+    openedAgain: "This screen had to be opened again, and what you did last did not count. {{reason}}.",
     pasteCut: "Only the first {{taken}} of {{lines}} pasted lines were taken.",
     dialogOf: "From the plugin {{plugin}}",
     chooseFolder: "Choose a folder",

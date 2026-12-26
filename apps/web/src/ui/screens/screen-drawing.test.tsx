@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { ScreenElement, ScreenMessage, ScreenRow } from "@fdash-app/contracts";
 import {
+  type InputMode,
   OpenScreens,
   type ScreenClient,
   type ScreenOption,
@@ -36,6 +37,10 @@ function Drawn(props: {
 
 /** Draws the screen of a session whose plugin is the test. */
 function show(...elements: ScreenElement[]) {
+  return showOn("fine", ...elements);
+}
+
+function showOn(input: InputMode, ...elements: ScreenElement[]) {
   const said: ScreenMessage[] = [];
   const drawn = new Set<() => void>();
   const session = new ScreenSession(
@@ -61,7 +66,7 @@ function show(...elements: ScreenElement[]) {
   const context = {
     screenOf: () => SCREEN,
     open: new OpenScreens(() => client),
-    mouse: "standard" as const,
+    input,
     splits: { get: () => undefined, set: () => undefined },
   };
   const subscribe = (draw: () => void) => {
@@ -174,6 +179,25 @@ describe("a described screen", () => {
     expect(screen.getByRole("alert").textContent).toContain("This was not stored in “Title”: Aliens");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it.each([
+    { input: "fine" as const, said: [{ type: "select", row: "b", only: true }] },
+    { input: "coarse" as const, said: [] },
+  ])("begins a new selection with a click, but not with a tap ($input)", ({ input, said }) => {
+    const table: ScreenElement = {
+      type: "table",
+      id: "songs",
+      label: "Songs",
+      columns: [{ key: "t", title: "Title" }],
+      rowCount: 2,
+      selection: "rows",
+    };
+    const drawn = showOn(input, table, root("songs"));
+    const row = (key: string, selected: boolean) => ({ key, cells: [key], selected });
+    drawn.update([], [row("a", true), row("b", false)]);
+    fireEvent.click(screen.getByRole("gridcell", { name: "b" }));
+    expect(drawn.said.filter(({ type }) => type === "select")).toMatchObject(said);
   });
 
   it("says below a table what is wrong with the cell under the cursor", () => {

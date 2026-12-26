@@ -1,18 +1,22 @@
 import { SCREEN_LIMITS, type ScreenColumn, type ScreenRow } from "@fdash-app/contracts";
-import type { MouseSelection } from "../listing/pointer-policy.ts";
+import type { InputMode } from "../layout/layout-policy.ts";
 import type { UserAction } from "./screen-session.ts";
 
 /** What a click on a row does besides moving the cursor there. `only`: the row, or the group of a heading, and nothing else. */
 export type RowClick = "nothing" | "only" | "toggle" | "range";
 
-/** The mouse in a table whose rows are selected as in a file list; it follows the same device setting. */
+/**
+ * A table whose rows are selected as in a file list. The selection says what the form beside it changes, and a row forgotten from
+ * before would be changed too, so a plain click always begins anew; the device setting "Mouse selection" is for files. A tap opens a
+ * row and leaves what was ticked.
+ */
 export function rowClick(
-  mouse: MouseSelection,
+  input: InputMode,
   { ctrl, shift }: { readonly ctrl: boolean; readonly shift: boolean },
 ): RowClick {
   if (shift) return "range";
   if (ctrl) return "toggle";
-  return mouse === "standard" ? "only" : "nothing";
+  return input === "fine" ? "only" : "nothing";
 }
 
 type Paste = Omit<Extract<UserAction, { type: "paste" }>, "id">;

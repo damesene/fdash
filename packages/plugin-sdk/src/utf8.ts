@@ -3,6 +3,18 @@
  * Node, so it converts text itself (HTTP bodies, the test harness). Invalid input decodes to U+FFFD.
  */
 
+/** How many bytes a text has, without making them. */
+export function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const unit = text.charCodeAt(at);
+    // Two units of a pair are four bytes together.
+    if (unit < 0x80) bytes += 1;
+    else bytes += unit < 0x800 || (unit >= 0xd800 && unit <= 0xdfff) ? 2 : 3;
+  }
+  return bytes;
+}
+
 export function utf8Bytes(text: string): Uint8Array {
   const bytes: number[] = [];
   for (const char of text) {

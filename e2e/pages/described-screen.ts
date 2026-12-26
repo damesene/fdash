@@ -18,6 +18,23 @@ export class DescribedScreen {
     return this.#page.getByRole("group", { name: this.#name, exact: true });
   }
 
+  /** How wide each column of a table is that has a place of its own, by its title, and what is left between the last one and the end. */
+  async columns(
+    table: string,
+  ): Promise<{ readonly widths: Readonly<Record<string, number>>; readonly room: number }> {
+    const headers = await this.table(table).getByRole("columnheader").all();
+    const all = await Promise.all(
+      headers.map(async (header) => ({ title: await header.innerText(), box: await header.boundingBox() })),
+    );
+    const outer = await this.table(table).boundingBox();
+    const end = Math.max(...all.map(({ box }) => (box === null ? 0 : box.x + box.width)));
+    const titled = all.filter(({ title }) => title !== "");
+    return {
+      widths: Object.fromEntries(titled.map(({ title, box }) => [title, Math.ceil(box?.width ?? 0)])),
+      room: outer === null ? -1 : outer.x + outer.width - end,
+    };
+  }
+
   /** Opens it from the menu of the file that `writeScreensFile` made. */
   async openFromList(app: FdashApp): Promise<void> {
     await app.left.goTo("/work/screens");

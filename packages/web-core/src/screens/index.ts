@@ -24,7 +24,7 @@ export {
 export { drawnName } from "./field-places.ts";
 export type { ScreenNews, ScreenNotice } from "./notices.ts";
 export { OpenScreens, type ScreenPreview, type ScreenTab } from "./open-screens.ts";
-export { detailsBorder, fitting, isNarrowTable, standBeside } from "./room.ts";
+export { detailsBorder, fitting, standBeside } from "./room.ts";
 export {
   ScreenClient,
   type ScreenClientDeps,
@@ -42,6 +42,7 @@ export {
   type TableStep,
   tableStep,
 } from "./table-keys.ts";
+export { type ColumnAway, isFitColumn, type TableRoom, tableRoom } from "./table-room.ts";
 export { pastedCells, type RowClick, rowClick } from "./table-selection.ts";
 export type { TableView } from "./table-view.ts";
 export type { TypedAt } from "./typed-ahead.ts";

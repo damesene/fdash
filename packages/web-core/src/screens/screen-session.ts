@@ -10,6 +10,7 @@ import {
 } from "./description.ts";
 import { type ClosedDialogs, stillClosed, unaskedDialogs, withoutClosed } from "./dialogs.ts";
 import type { Draft, DraftValue, ScreenCellPlace } from "./drafts.ts";
+import { EnteredField } from "./entered-field.ts";
 import { detailsPlaces } from "./field-places.ts";
 import { type ScreenNews, type ScreenNotice, withNews } from "./notices.ts";
 import type { Unnumbered } from "./outbox.ts";
@@ -20,16 +21,15 @@ import {
   isThereStill,
   placeOfTyped,
   StepsAhead,
-  shownIn,
   type TypedElsewhere,
   textOf,
 } from "./steps-ahead.ts";
 import { structureProblem } from "./structure.ts";
 import type { TableView } from "./table-view.ts";
 import { TablesTold } from "./tables-told.ts";
-import { editOf, type TypedAt } from "./typed-ahead.ts";
+import type { TypedAt } from "./typed-ahead.ts";
 import { TypedTexts } from "./typed-texts.ts";
-import type { GoneTo, Unstored } from "./unstored.ts";
+import { type GoneTo, isRowGoneTo, type Unstored } from "./unstored.ts";
 
 /** What a user interface draws. A new object for every change, so a drawing may compare. */
 export interface ScreenView {
@@ -139,7 +139,7 @@ export class ScreenSession {
       this.#goneTo = pushed;
       if (pushed !== undefined && this.isAhead) this.#moved(pushed.table, pushed.row);
     }
-    if (typeof this.#goneTo === "object") this.#goneTo = this.#tables.withCursorNow(this.#goneTo);
+    if (isRowGoneTo(this.#goneTo)) this.#goneTo = this.#tables.withCursorNow(this.#goneTo);
     this.#described = screen;
     this.#answers = answers;
     this.#pastes.answered(answers);
@@ -212,13 +212,10 @@ export class ScreenSession {
     const element = screen.elements.get(id);
     if (element === undefined) return;
     this.#before.isOver();
-    const { placeOf, recordOf } = detailsPlaces(screen);
-    const place = placeOf.get(id);
+    const place = detailsPlaces(screen).placeOf.get(id);
     if (place !== undefined && (this.isAhead || this.#isUnderWay)) {
-      const isText = element.type === "textField" && typeof value === "string";
-      const typed = isText ? [editOf(String(shownIn(screen, drafts, id)), value, at)] : { value };
-      const record = recordOf.get(place);
-      this.#ahead.add({ kind: "typed", place, label: labelOf(element), typed, record, goneTo: this.#goneTo });
+      this.#ahead.type(screen, drafts, { element, place, value, at, goneTo: this.#goneTo });
+      this.#goOn();
     } else this.#type(id, value);
     this.#changed();
   }
@@ -237,24 +234,23 @@ export class ScreenSession {
     this.#before.isOver();
     const isRow = (type === "select" || type === "open") && screen.elements.get(id)?.type === "table";
     const row = !isRow ? undefined : type === "select" ? (action.to ?? action.row) : action.row;
+    const place = type === "submit" ? detailsPlaces(screen).placeOf.get(id) : undefined;
+    const entered =
+      place !== undefined && this.#isUnderWay ? new EnteredField(screen, place, this.#goneTo) : undefined;
     const isOnTheWay = (this.isAhead || this.#isUnderWay) && this.#goneTo !== "anywhere";
-    const elsewhere = isOnTheWay ? "unclear" : "anywhere";
+    const elsewhere = entered?.next ?? (isOnTheWay ? "unclear" : "anywhere");
     this.#goneTo =
       row === undefined ? elsewhere : { table: id, row, cursor: this.#tables.views.get(id)?.cursor.row };
     const isDialog = type === "dismiss" && elementOf(screen, id, "dialog") !== undefined;
     if (isDialog) this.#close(id, Number.POSITIVE_INFINITY);
-    // Enter in a field of the details is for the record they will show.
-    const place = type === "submit" ? detailsPlaces(screen).placeOf.get(id) : undefined;
-    const waits = place !== undefined && this.#isUnderWay;
-    const now = (): UserAction => {
-      const there = place === undefined ? undefined : detailsPlaces(this.#view.screen).idAt.get(place);
-      return !waits || there === undefined ? action : { type: "submit", id: there };
-    };
     const paste = action.type === "paste" ? this.#pastes.add(id, action.lines) : undefined;
-    this.#step(waits, () => {
-      const known = now();
-      const seen = known === action ? screen.version : this.#view.screen.version;
-      const n = this.#sayStep({ ...known, seen });
+    this.#step(entered !== undefined, () => {
+      const field = entered?.arrived(this.#view.screen);
+      const n = this.#sayStep(
+        field === undefined
+          ? { ...action, seen: screen.version }
+          : { type: "submit", id: field, seen: this.#view.screen.version },
+      );
       if (type === "press" || type === "open" || type === "submit") this.#pressed = n;
       if (paste !== undefined) paste.n = n;
       if (isDialog && this.#closed.has(id)) this.#close(id, n);

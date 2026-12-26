@@ -1,0 +1,59 @@
+{
+  "about": "Which columns of a table have no place of their own in a width in rem, and where they go. The first one always stays.",
+  "columns": [
+    { "key": "artist", "title": "Album artist" },
+    { "key": "album", "title": "Album", "width": "wide" },
+    { "key": "year", "title": "Year", "kind": "number" },
+    { "key": "tracks", "title": "Tracks", "kind": "number", "narrow": "below" },
+    { "key": "format", "title": "Format", "width": "fit", "narrow": "hide" },
+    { "key": "length", "title": "Length", "width": "fit", "narrow": "hide" },
+    { "key": "genre", "title": "Genre", "narrow": "below" },
+    { "key": "folder", "title": "Folder", "kind": "path", "narrow": "hide" },
+    { "key": "note", "title": "To note", "width": "fit" }
+  ],
+  "cases": [
+    { "what": "all of them", "width": 60, "away": {} },
+    { "what": "the last one that may be hidden goes first", "width": 47, "away": { "folder": "hide" } },
+    {
+      "what": "then the others that may be hidden",
+      "width": 42,
+      "away": { "length": "hide", "folder": "hide" }
+    },
+    {
+      "what": "then those that may stand below, the last one first",
+      "width": 34.2,
+      "away": { "format": "hide", "length": "hide", "genre": "below", "folder": "hide" }
+    },
+    {
+      "what": "a narrow table has none of them",
+      "width": 33,
+      "away": { "tracks": "below", "format": "hide", "length": "hide", "genre": "below", "folder": "hide" }
+    },
+    {
+      "what": "with still less room the others stand below too",
+      "width": 24,
+      "away": {
+        "tracks": "below",
+        "format": "hide",
+        "length": "hide",
+        "genre": "below",
+        "folder": "hide",
+        "note": "below"
+      }
+    },
+    {
+      "what": "the first one stays however narrow it is",
+      "width": 6,
+      "away": {
+        "album": "below",
+        "tracks": "below",
+        "format": "hide",
+        "length": "hide",
+        "genre": "below",
+        "folder": "hide",
+        "note": "below",
+        "year": "below"
+      }
+    }
+  ]
+}

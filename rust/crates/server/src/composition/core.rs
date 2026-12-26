@@ -185,6 +185,7 @@ fn screens(deps: &CoreDeps, plugin_hosts: &PluginHostCoordinator) -> PluginScree
         events: Arc::clone(&deps.events),
         clock: Arc::clone(&deps.clock),
         tasks: Arc::clone(&deps.tasks),
+        logger: Arc::clone(&deps.logger),
     })
 }
 

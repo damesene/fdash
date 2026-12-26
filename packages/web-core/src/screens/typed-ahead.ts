@@ -3,6 +3,8 @@ export interface TypedAt {
   /** The first letter that was chosen, or where the caret stood. */
   readonly from: number;
   readonly caret: number;
+  /** It was not typed: the user took back what was typed before. */
+  readonly isUndo?: true;
 }
 
 /** A place in a text by the letters before it or behind it: who types at the end does so however long the text is. */

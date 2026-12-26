@@ -28,7 +28,7 @@ export function useShellScreens(deps: ShellScreensDeps): ScreensView {
     jobs: data.knownJobs,
     preview: shell.plugins.preview,
     platform,
-    mouse: shellState.shape.deviceSettings.mouseSelection,
+    input: shellState.shape.input,
     shell: screenShell({ shellState, startTask, isAttended }),
   });
 }

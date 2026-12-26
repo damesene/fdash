@@ -204,6 +204,13 @@ fn ends_a_screen_that_tells_too_much() {
     let told = test.told();
     let first = told.first().unwrap();
     assert!(ended(Some(DomainErrorCode::PluginError))(first));
+    let said = test.core.logger.records.all();
+    let last = said.last().unwrap();
+    assert_eq!(
+        last.message,
+        "The plugin told 513 KiB of its screen, and a screen can take 512 KiB at once"
+    );
+    assert_eq!(last.fields.get("screenId"), Some(&SCREEN.1.into()));
 
     test.open("one", SCREEN.1).unwrap();
     test.told();

@@ -1,18 +1,12 @@
-import type {
-  MouseSelection,
-  OpenScreens,
-  ScreenClient,
-  ScreenOption,
-  ScreenSplits,
-} from "@fdash-app/web-core";
+import type { InputMode, OpenScreens, ScreenClient, ScreenOption, ScreenSplits } from "@fdash-app/web-core";
 import { createContext, useContext, useSyncExternalStore } from "react";
 
 /** The described screens of plugins in this window (ADR-0050), for the tabs that show them. */
 export interface ScreensView {
   readonly screenOf: (pageId: string) => ScreenOption | undefined;
   readonly open: OpenScreens;
-  /** The device setting "Mouse selection", which tables follow too. */
-  readonly mouse: MouseSelection;
+  /** What tables are worked in with. */
+  readonly input: InputMode;
   readonly splits: ScreenSplits;
 }
 
@@ -26,11 +20,11 @@ export function useScreenOf(pageId: string | undefined): ScreenOption | undefine
   return pageId === undefined ? undefined : view?.screenOf(pageId);
 }
 
-/** What a click selects in a table. */
-export function useScreenMouse(): MouseSelection {
+/** A mouse or a finger, which select rows in their own ways. */
+export function useScreenInput(): InputMode {
   const view = useContext(ScreensContext);
-  if (view === null) throw new Error("useScreenMouse must be used inside ScreensProvider");
-  return view.mouse;
+  if (view === null) throw new Error("useScreenInput must be used inside ScreensProvider");
+  return view.input;
 }
 
 /** The borders the user moved, by `Drawing.screenKey`. */

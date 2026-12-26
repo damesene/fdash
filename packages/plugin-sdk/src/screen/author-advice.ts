@@ -9,17 +9,22 @@ interface Look {
   readonly told: Description | undefined;
   /** How everything is by now. */
   readonly now: () => Description | undefined;
-  /** The last message. */
-  readonly heard: number;
 }
 
 /** What the log tells the author of a screen that works, but loses what users do. Each once, as it comes again and again. */
 export class AuthorAdvice {
   readonly #warn: (advice: string) => void;
   readonly #told = new Set<string>();
+  /** The last thing the user did that may lead to another record. */
+  #step = 0;
 
   constructor(warn: (advice: string) => void) {
     this.#warn = warn;
+  }
+
+  /** The user did something. */
+  done({ type, n }: ScreenMessage): void {
+    if (type !== "change" && type !== "edit") this.#step = n;
   }
 
   /** The label of an element changes, so it wants a name. */
@@ -43,10 +48,10 @@ export class AuthorAdvice {
     if (handler === undefined || this.#told.has("late")) return;
     // The answer is drawn before anything else goes on.
     await Promise.resolve();
-    const { told, heard } = look();
+    const step = this.#step;
+    const { told } = look();
     await Promise.resolve(handled).catch(() => undefined);
-    const after = look();
-    const now = after.heard === heard ? after.now() : undefined;
+    const now = this.#step === step ? look().now() : undefined;
     if (now === undefined || recordsOf(told) === recordsOf(now) || this.#told.has("late")) return;
     this.#told.add("late");
     const what = `${handler} waited for something before it changed the \`key\` of the details`;

@@ -1,11 +1,11 @@
 {
-  "about": "What a click does to the selection where rows are selected as in a file list, by the device setting `Mouse selection`.",
+  "about": "What a click does to the selection where rows are selected as in a file list. A finger ticks boxes instead, so a tap leaves the selection alone.",
   "cases": [
-    { "mouse": "standard", "keys": { "ctrl": false, "shift": false }, "click": "only" },
-    { "mouse": "standard", "keys": { "ctrl": true, "shift": false }, "click": "toggle" },
-    { "mouse": "standard", "keys": { "ctrl": false, "shift": true }, "click": "range" },
-    { "mouse": "totalCommander", "keys": { "ctrl": false, "shift": false }, "click": "nothing" },
-    { "mouse": "totalCommander", "keys": { "ctrl": true, "shift": false }, "click": "toggle" },
-    { "mouse": "totalCommander", "keys": { "ctrl": false, "shift": true }, "click": "range" }
+    { "input": "fine", "keys": { "ctrl": false, "shift": false }, "click": "only" },
+    { "input": "fine", "keys": { "ctrl": true, "shift": false }, "click": "toggle" },
+    { "input": "fine", "keys": { "ctrl": false, "shift": true }, "click": "range" },
+    { "input": "coarse", "keys": { "ctrl": false, "shift": false }, "click": "nothing" },
+    { "input": "coarse", "keys": { "ctrl": true, "shift": false }, "click": "toggle" },
+    { "input": "coarse", "keys": { "ctrl": false, "shift": true }, "click": "range" }
   ]
 }

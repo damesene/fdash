@@ -327,6 +327,9 @@ export class ScreenClient {
   #failed(error: ErrorBody): void {
     const retryAfter = error.details?.retryAfterMs;
     const isDrawn = this.#snapshot.phase.kind === "open";
+    // What the plugin did wrong may come again with the same press, so the user has to know of it.
+    if (isDrawn && error.details?.tooMany !== undefined)
+      this.#now?.session.tell({ kind: "openedAgain", reason: error.message });
     // The process of the plugin ended under a screen that worked, or rests after that.
     if (isDrawn || typeof retryAfter === "number")
       this.#again(error, typeof retryAfter === "number" ? retryAfter : AGAIN_MS);

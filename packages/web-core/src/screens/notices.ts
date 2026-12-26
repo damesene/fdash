@@ -11,6 +11,8 @@ export type ScreenNews =
       readonly text: string;
       readonly problem?: DraftProblem | undefined;
     }
+  /** The screen ended because of something it did, and was opened again. */
+  | { readonly kind: "openedAgain"; readonly reason: string }
   /** Only the first `taken` of the pasted lines counted. */
   | { readonly kind: "pasteCut"; readonly taken: number; readonly lines: number };
 

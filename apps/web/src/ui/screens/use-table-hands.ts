@@ -1,28 +1,28 @@
 import type { ScreenElementOf, ScreenRow } from "@fdash-app/contracts";
 import type { MenuAnchor, RecordEditor } from "@fdash-app/ui-kit";
-import { TableHands } from "@fdash-app/web-core";
+import { TableHands, type TableRoom } from "@fdash-app/web-core";
 import { type KeyboardEvent, useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { draftProblemText } from "../../features/screens/draft-problem.ts";
-import { useScreenMouse } from "../../features/screens/screens-context.ts";
+import { useScreenInput } from "../../features/screens/screens-context.ts";
 import { useDrawing } from "./drawing.ts";
 
 /** Hands the keys and clicks of a table to web-core (`TableHands`), which knows what they do. */
 export function useTableHands(options: {
   readonly table: ScreenElementOf<"table">;
   readonly rows: ReadonlyMap<number, ScreenRow>;
-  readonly isNarrow: boolean;
+  readonly room: TableRoom;
   /** Where the menu of a row opens when a key asked for it. */
   readonly anchorOf: (index: number) => MenuAnchor | null;
   readonly onMenu: (row: ScreenRow, anchor: MenuAnchor) => void;
 }) {
-  const { table, rows, isNarrow } = options;
+  const { table, rows, room } = options;
   const { t } = useTranslation();
   const { view, session } = useDrawing();
-  const mouse = useScreenMouse();
+  const input = useScreenInput();
   const [, drawAgain] = useReducer((times: number) => times + 1, 0);
-  const latest = useRef({ view, isNarrow, mouse });
-  latest.current = { view, isNarrow, mouse };
+  const latest = useRef({ view, room, input });
+  latest.current = { view, room, input };
   const [hands] = useState(
     () =>
       new TableHands(

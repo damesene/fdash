@@ -289,6 +289,17 @@ describe("ScreenClient", () => {
     expect(bench.phase.kind).toBe("open");
   });
 
+  it("says why a screen that told too much was opened again", async () => {
+    const bench = await started();
+    const message = "The plugin told 600 KiB";
+    const error = { code: "PLUGIN_ERROR" as const, message, details: { tooMany: "bytes" } };
+    bench.tell("s1", { ended: { error } });
+    await bench.pass(500);
+    bench.draw("s2");
+    expect(bench.phase.kind).toBe("open");
+    expect(bench.client.session?.view.notices).toEqual([{ n: 1, kind: "openedAgain", reason: message }]);
+  });
+
   it("stops after four times and offers to begin anew without what it saved", async () => {
     const bench = await started();
     bench.state = { step: 9 };

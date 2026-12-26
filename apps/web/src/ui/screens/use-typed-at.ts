@@ -14,14 +14,16 @@ export function useTypedAt(options: {
   readonly draft: Draft | undefined;
 }) {
   const { control, id, isMultiline, draft } = options;
-  const from = useRef<number | null>(null);
+  const from = useRef<{ readonly at: number; readonly isUndo: boolean } | null>(null);
   const isAll = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a field of several lines is another control.
   useEffect(() => {
     const field = control.current;
     // React has no event for every kind of input that comes before it.
-    const remember = () => {
-      from.current = field?.selectionStart ?? null;
+    const remember = (event: Event) => {
+      const at = field?.selectionStart ?? null;
+      const isUndo = event instanceof InputEvent && event.inputType === "historyUndo";
+      from.current = at === null ? null : { at, isUndo };
     };
     field?.addEventListener("beforeinput", remember);
     return () => field?.removeEventListener("beforeinput", remember);
@@ -43,12 +45,13 @@ export function useTypedAt(options: {
     },
     /** Where the change was made that was just heard of; `undefined` when nobody can say. */
     typedAt: (field: TextControl): TypedAt | undefined => {
-      const at = from.current;
+      const began = from.current;
       from.current = null;
       isAll.current = false;
       // After an undo what came back is chosen, and the caret stands behind it.
       const { selectionEnd: after } = field;
-      return at === null || after === null ? undefined : { from: at, caret: after };
+      if (began === null || after === null) return undefined;
+      return { from: began.at, caret: after, ...(began.isUndo ? { isUndo: true } : {}) };
     },
   };
 }

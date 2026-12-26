@@ -1,18 +1,19 @@
 import type { ScreenCell, ScreenElementOf, ScreenPicture, ScreenRow } from "@fdash-app/contracts";
 import type { PictureSource, RecordCell, RecordColumn, RecordParts, RecordRow } from "@fdash-app/ui-kit";
-import { cellKey, type Draft, type DraftProblem } from "@fdash-app/web-core";
+import { cellKey, type Draft, type DraftProblem, isFitColumn, type TableRoom } from "@fdash-app/web-core";
 
 type Table = ScreenElementOf<"table">;
 
-export const recordColumns = ({ columns }: Table): readonly RecordColumn[] =>
-  columns.map(({ key, title, kind, sortable, width, narrow }) => ({
+export const recordColumns = ({ columns }: Table, { least, away }: TableRoom): readonly RecordColumn[] =>
+  columns.map(({ key, title, kind, sortable, width }) => ({
     id: key,
     title,
     ...(kind === "number" ? { numeric: true } : {}),
     ...(kind === "path" ? { path: true } : {}),
     ...(sortable === true ? { sortable } : {}),
-    ...(width === undefined ? {} : { width }),
-    ...(narrow === undefined ? {} : { narrow }),
+    width: isFitColumn({ kind, width }) ? "fit" : (width ?? "usual"),
+    least: least.get(key) ?? 0,
+    away: away.get(key),
   }));
 
 /** What the rows that are known need beside their cells. */

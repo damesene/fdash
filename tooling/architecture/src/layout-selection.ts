@@ -37,6 +37,8 @@ export const INPUT_ALLOW_LIST: AllowList = {
     "decides the input (`decideInput`, `InputMode`, `DEFAULT_INPUT`) and what follows from it alone (`needsTouchLayout`)",
   "packages/web-core/src/commands/inline-rename.ts":
     "decides where a rename is edited on each input (`renameUi`): inline or in the dialog",
+  "packages/web-core/src/screens/table-selection.ts":
+    "decides what a click selects in a table (`rowClick`): a finger ticks boxes, so a tap must not drop them",
   "packages/web-core/src/ports/platform.ts": "declares `Platform.coarsePointer`, the policy's input",
   "packages/ui-kit/src/ui-root.tsx":
     "defines the input context (`data-input` for the tokens, `useInputDensity`)",
