@@ -1062,3 +1062,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-26: Steps 3 and 5 of the large text viewer are one commit. Reason: classes nobody uses yet fail `knip`.
 - 2026-12-26: A small text file is read whole before its first paint, with its parts asked for side by side (before: 256 KiB first). Reason: all of it decides the encoding, and the text never changes under the reader.
 - 2026-12-26: The bar of a large file has the name "Place in the file", and the position beside the status line is no live region. Reason: a screen reader would speak at every step of scrolling.
+- 2026-12-26: Following a file has the key Alt+O. Reason: with two panels Tab leaves a viewer, so each button needs a key; Alt+F opens the menu of Chrome and Edge on Windows.
+- 2026-12-26: A text file whose time changed while its size and the compared bytes did not is the same file. Reason: Windows writes the time later than the size, and a followed log would start anew.

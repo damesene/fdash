@@ -23,6 +23,10 @@ measured for it: [plan](../progress/large-text-viewer-plan.md).
   the file is open, or the text would jump when a wide line is let go.
 - **Options** (`view-options.ts`): "Word wrap" is a setting of the plugin that a button in the viewer switches (`page.saveSettings`, ADR-0052): at once, back with a note
   when it cannot be saved. All open viewers follow. The options are known before the first paint. The row at the top stays, as its place is a byte.
+- **A file that changes.** One that grew goes on, its last line drawn again when it went on. Any answer that does not fit what is known (shorter, or other bytes at a place
+  that is compared) drops everything: "The file has changed." with Retry, which reads the same place. Another time with the same bytes is no change, but what is kept is read again.
+- **Follow** (`follow.ts`, a button, Alt+O): while the end is in view and the page can be seen, it asks once a second for the bytes from 1 KiB before the known end on, and stays at
+  the end. Scrolled up it pauses and asks nothing. A new file under the old name is shown from its end with a note; one that is missing is asked for ten times.
 - **Selection** (`text-selection.ts`): "Select all" takes what is loaded and a note under the text (`role="status"`) says so, with the sizes. Selected blocks stay loaded up to 4 MiB.
   Copy takes the text of the file, without the breaks of long lines.
 - **The place** saved for a reload (`page.saveState`) is the byte at the top. The first paint is there, never at the beginning.

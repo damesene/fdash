@@ -15,6 +15,8 @@ export interface TextWindowOptions {
 }
 
 const MARGIN = 8000;
+/** More than this is not added at the end but gone to. */
+const MOST_ADDED = 256 * 1024;
 const MOST_BYTES = 4 * 1024 * 1024;
 
 /** Where to go: `byte` is shown at `fraction` of the height of the view, 0 at its top and 1 at its bottom. */
@@ -61,6 +63,27 @@ export class TextWindow {
   /** Whether a read failed and was not tried again. */
   get hasFailed(): boolean {
     return this.#failed !== undefined;
+  }
+
+  /** Whether the text is scrolled down to `end`, which the file ended with when that was asked. */
+  isAt(end: number): boolean {
+    return !this.isGoing && (this.#view.blocks.at(-1)?.to ?? 0) >= end && this.#view.margins().below < 2;
+  }
+
+  /** Goes to the end of the file; what is missing of it is only added when it is little. */
+  async goToEnd(): Promise<void> {
+    const { blocks } = this.#view;
+    const missing = this.#file.end - (blocks.at(-1)?.to ?? 0);
+    if (blocks.length === 0 || missing > MOST_ADDED || this.isGoing) {
+      await this.goTo({ byte: this.#file.end, fraction: 1 });
+      return;
+    }
+    let reached: number;
+    do {
+      reached = this.#view.blocks.at(-1)?.to ?? 0;
+      await this.fill();
+      this.#view.moveTo({ byte: this.#file.end, y: 0 });
+    } while ((this.#view.blocks.at(-1)?.to ?? 0) > reached);
   }
 
   /** Whether it is on its way to another place. */

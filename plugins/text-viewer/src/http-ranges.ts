@@ -30,7 +30,7 @@ export function httpRanges(access: FileAccess): ReadRange {
     });
     signal?.throwIfAborted();
     if (!(response instanceof Response)) throw new Error("The read was given up");
-    const version = response.headers.get("last-modified") ?? "";
+    const version = response.headers.get("last-modified") ?? undefined;
     const total = contentRangeTotal(response.headers.get("content-range"));
     if (response.status === 416) return { bytes: new Uint8Array(), size: total ?? 0, version };
     if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);

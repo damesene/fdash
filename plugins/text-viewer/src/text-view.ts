@@ -31,6 +31,8 @@ export interface TextView {
   prepend(block: Block): void;
   replaceLast(block: Block): void;
   drop(block: Block): void;
+  /** Scrolls so that the row with `byte` is `y` pixels under the top. */
+  moveTo(place: Place): void;
   /** Whether the user selected something in it. */
   isSelected(block: Block): boolean;
 }

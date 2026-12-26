@@ -1,4 +1,5 @@
 import { openViewer, pageElement, READING_TEXT, viewerChrome } from "@fdash-app/plugin-sdk/web";
+import { Follow } from "./follow.ts";
 import { isLetter } from "./keys.ts";
 import { TextPage } from "./text-page.ts";
 import { type OptionName, ViewOptions } from "./view-options.ts";
@@ -22,6 +23,7 @@ const OPTIONS: Record<OptionName, { button: HTMLElement; letter: string; classNa
   {
     wordWrap: { button: element("wrap"), letter: "z", className: "nowrap", when: false },
   };
+const followButton = element("follow");
 const OPTION_NAMES = Object.keys(OPTIONS) as OptionName[];
 
 async function start(): Promise<void> {
@@ -55,9 +57,30 @@ async function start(): Promise<void> {
     if (event.target instanceof HTMLInputElement) return;
     const option = OPTION_NAMES.find((name) => isLetter(event, OPTIONS[name].letter, "Alt"));
     if (option !== undefined) void options.toggle(option);
+    else if (isLetter(event, "o", "Alt")) void follow.toggle();
     else if (!page.key(event)) return;
     event.preventDefault();
   });
+  const follow = new Follow({
+    end: () => page.file.end,
+    isAt: (end) => page.window.isAt(end),
+    isSeen: () => isShown && document.visibilityState === "visible",
+    refresh: () => page.bytes.refresh(),
+    toEnd: () => page.window.goToEnd(),
+    startAnew: () => page.open({ byte: Number.MAX_SAFE_INTEGER, fraction: 1 }),
+    tell: (news) => page.tell(news),
+    fail: (error) => page.fail(error),
+  });
+  page.onReplaced = () => follow.takeReplaced();
+  let isShown = opened.page.shown;
+  opened.page.onContext(({ shown }) => {
+    isShown = shown;
+    follow.look();
+  });
+  document.addEventListener("visibilitychange", () => follow.look());
+  page.onSeen(() => follow.look());
+  follow.onChanged = (isOn) => followButton.setAttribute("aria-pressed", String(isOn));
+  followButton.addEventListener("click", () => void follow.toggle());
   // How the text looks is known before it is painted.
   await options.load();
   for (const name of OPTION_NAMES) show(name, options.isOn(name));

@@ -69,6 +69,29 @@ describe("FileBytes", () => {
     }
   });
 
+  it("takes another time of the same file for no change, but reads it again", async () => {
+    const file = TestFile.of("0123456789abcdefghij");
+    const bytes = new FileBytes(file.read, SMALL_PARTS);
+    await bytes.read(0, 20);
+    file.version = "2";
+    expect(await bytes.refresh()).toBe(20);
+    const asked = file.asked.length;
+    await bytes.read(0, 8);
+    expect(file.asked).toHaveLength(asked + 1);
+  });
+
+  it("says the size of a file that ends before what is asked for", async () => {
+    const file = TestFile.of("0123456789");
+    const bytes = new FileBytes(async (from, to) => {
+      const answer = await file.read(from, to);
+      return answer.bytes.length === 0 ? { ...answer, version: undefined } : answer;
+    }, SMALL_PARTS);
+    expect(await bytes.read(5000, 6000)).toHaveLength(0);
+    expect(bytes.size).toBe(10);
+    expect(text(await bytes.read(0, 10))).toBe("0123456789");
+    expect(await bytes.look(5000, 6000)).toHaveLength(0);
+  });
+
   it("notices it by any read as well", async () => {
     const file = TestFile.of("0123456789abcdefghijklmnopqrstuvwxyz");
     const bytes = new FileBytes(file.read, SMALL_PARTS);

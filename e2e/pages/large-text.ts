@@ -83,9 +83,14 @@ export class LargeText {
     expect(await this.firstLine()).toBeLessThanOrEqual(to);
   }
 
+  /** The text of the row at the bottom of the view. */
+  lastRow(): Promise<string> {
+    return this.#rowAt(-14);
+  }
+
   /** The line at the bottom of the view starts with this. */
   async expectLastRow(text: string): Promise<void> {
-    await expect.poll(() => this.#rowAt(-14)).toBe(text);
+    await expect.poll(() => this.lastRow()).toBe(text);
   }
 
   /** Drags the thumb from where it is by a part of the bar's length. */

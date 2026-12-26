@@ -10,8 +10,8 @@ export interface RangeAnswer {
   readonly bytes: Uint8Array;
   /** The size of the whole file now. */
   readonly size: number;
-  /** Any text that is another one when the file was changed (`Last-Modified`). */
-  readonly version: string;
+  /** Any text that is another one when the file was changed (`Last-Modified`); not every answer says it. */
+  readonly version: string | undefined;
 }
 
 export interface FileBytesOptions {
@@ -179,20 +179,24 @@ export class FileBytes {
     const { bytes, size, version } = await this.#ask(from, to, signal);
     if (generation !== this.#generation) throw new FileReplaced();
     const [known, knownVersion] = [this.#size, this.#version];
-    if (known === undefined) {
+    const isSameTime = version === undefined || knownVersion === undefined || version === knownVersion;
+    if (known === undefined || (size === known && isSameTime)) {
       this.#size = size;
-      this.#version = version;
+      this.#version = version ?? knownVersion;
       return bytes;
     }
-    if (size === known && version === knownVersion) return bytes;
     // Overtaken by the answer that told of a larger file.
     if (size === askedSize && version === askedVersion) return bytes;
-    const isSame = size > known && this.#fits(from, bytes) && (await this.#isUnchanged(from, signal));
+    const isSame = size >= known && this.#fits(from, bytes) && (await this.#isUnchanged(from, signal));
     if (!isSame) {
       this.forget();
       throw new FileReplaced();
     }
-    if (size > this.size) {
+    if (size === known) {
+      // Its time changed but nothing that was compared: what else is kept may be old.
+      this.#version = version;
+      this.#dropParts();
+    } else if (size > this.size) {
       this.#size = size;
       this.#version = version;
       this.#grown(size);
@@ -236,12 +240,16 @@ export class FileBytes {
     return part;
   }
 
-  /** Drops all that is known of the file. */
-  forget(): void {
-    this.#generation += 1;
+  #dropParts(): void {
     this.#parts.clear();
     this.#asked.clear();
     this.#held = 0;
+  }
+
+  /** Drops all that is known of the file. */
+  forget(): void {
+    this.#generation += 1;
+    this.#dropParts();
     this.#size = undefined;
     this.#version = undefined;
   }

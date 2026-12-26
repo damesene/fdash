@@ -30,8 +30,7 @@ class RowView implements TextView {
   replace(blocks: readonly Block[], { byte, y }: Place) {
     this.blocks = [...blocks];
     this.replaced += 1;
-    const over = blocks.flatMap(({ lines }) => lines).filter((line) => line.to <= byte).length;
-    this.scrollTo(over * ROW - y);
+    this.moveTo({ byte, y });
   }
   scrollTo(top: number) {
     this.top = Math.max(0, Math.min(top, this.#total - this.height));
@@ -45,6 +44,10 @@ class RowView implements TextView {
   drop(block: Block) {
     if (this.blocks[0] === block) this.top -= this.heightOf(block);
     this.blocks = this.blocks.filter((each) => each !== block);
+  }
+  moveTo({ byte, y }: Place) {
+    const over = this.blocks.flatMap(({ lines }) => lines).filter((line) => line.to <= byte).length;
+    this.scrollTo(over * ROW - y);
   }
   isSelected = (block: Block) => this.selected.has(block);
   get seen(): string[] {
@@ -190,6 +193,28 @@ describe("TextWindow", () => {
       "two\n",
       "three",
     ]);
+  });
+
+  it("stays at the end of a file that grows, by little and by much", async () => {
+    const file = TestFile.numbered(100_000);
+    const { bytes, view, window } = await shown(file);
+    await window.goTo({ byte: file.size, fraction: 1 });
+    let lines = 100_000;
+    for (const [added, replaced] of [
+      [1, 1],
+      [2500, 1],
+      [50_000, 2],
+    ] as const) {
+      expect(window.isAt(bytes.size)).toBe(true);
+      lines += added;
+      file.size = lines * LINE_BYTES;
+      file.version += "+";
+      await bytes.refresh();
+      expect(window.isAt(bytes.size)).toBe(false);
+      await window.goToEnd();
+      expect(view.seen.at(-1)).toBe(numberedLine(lines));
+      expect(view.replaced).toBe(replaced);
+    }
   });
 
   it("stops after a failed read until it is tried again", async () => {

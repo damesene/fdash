@@ -44,6 +44,8 @@ export class TextPage {
   readonly #listeners: (() => void)[] = [];
   /** Where the first paint will be. */
   #first: Target;
+  /** Called when the file is another one; answers whether that is taken care of. */
+  onReplaced: () => boolean = () => false;
   #isShown = false;
   #isUpdating = false;
   #news: string | undefined;
@@ -98,6 +100,7 @@ export class TextPage {
   /** A failure to be said; with `FileReplaced` the file is read anew on Retry. */
   fail(error: unknown): void {
     if (error instanceof FileReplaced) {
+      if (this.onReplaced()) return;
       this.#startAt({ byte: this.view.place.byte, fraction: 0 });
       this.#chrome.fail("The file has changed.", { retry: true });
       return;
@@ -108,13 +111,15 @@ export class TextPage {
   }
 
   /** Reads the file and shows it where the reader was, or at `target`. */
-  async open(target?: Target): Promise<void> {
+  async open(target?: Target, tries = 3): Promise<void> {
     if (target !== undefined) this.#startAt(target);
     this.view.hasBroken = false;
     try {
       await this.file.open(this.#first.byte);
     } catch (error) {
-      this.fail(error);
+      // It changed while it was read.
+      if (error instanceof FileReplaced && tries > 1) await this.open(undefined, tries - 1);
+      else this.fail(error);
       return;
     }
     const { byte, fraction } = this.#first;
@@ -136,7 +141,7 @@ export class TextPage {
       this.fail(error);
       return;
     }
-    await this.window.goTo({ byte: this.file.end, fraction: 1 });
+    await this.window.goToEnd();
   }
 
   /** What is seen may be another part of the file now. */
@@ -165,6 +170,7 @@ export class TextPage {
   #listen(): void {
     const { scroller } = this.#elements;
     this.view.onChanged = () => this.update();
+    this.bytes.onGrown(() => this.update());
     this.window.onFailed = (error) => this.fail(error);
     this.window.onSelectionDropped = () => this.#selection.dropped();
     this.#chrome.onRetry(() => void this.#retry());

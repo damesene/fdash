@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures/test.ts";
-import { HUGE_LINE_BYTES, HUGE_LINES, hugeLine, writeHugeText, writeWideText } from "./fixtures/work-root.ts";
+import {
+  HUGE_LINE_BYTES,
+  HUGE_LINES,
+  hugeLine,
+  writeHugeText,
+  writeText,
+  writeWideText,
+} from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { LargeText } from "./pages/large-text.ts";
 import { ViewerPlace } from "./pages/viewer-place.ts";
@@ -143,4 +150,68 @@ test("word wrap is switched in the viewer, keeps the place and holds in every vi
   await text.expectPressed("Wrap", true);
   await text.expectFirstLine(line);
   await expect(text.lowerBar).toBeHidden();
+});
+
+test("Follow keeps the end of a growing file in view, pauses for the reader and starts anew with a new file", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  await app.stopTime();
+  await text.button("Follow").click();
+  await app.passTime(50);
+  await text.expectLastRow(hugeLine(HUGE_LINES));
+
+  let last = HUGE_LINES;
+  const grow = (lines: number) => {
+    const added = Array.from({ length: lines }, (_, index) => `${hugeLine(last + index + 1)}\n`);
+    writeText(HUGE, added.join(""), "append");
+    last += lines;
+  };
+  for (const lines of [1, 3, 5000, 1]) {
+    grow(lines);
+    await expect(async () => {
+      await app.passTime(1000);
+      expect(await text.lastRow()).toBe(hugeLine(last));
+    }).toPass();
+  }
+
+  await app.mouse.wheelOver(text.text, -3000);
+  await expect.poll(() => text.lastRow()).not.toBe(hugeLine(last));
+  await app.passTime(1000);
+  const line = await text.firstLine();
+  grow(10);
+  const ranges = text.recordRanges();
+  await app.passTime(5000);
+  expect(await text.firstLine()).toBe(line);
+  expect(ranges).toEqual([]);
+  await text.expectPressed("Follow", true);
+
+  // End goes on with it.
+  await app.viewers.pressInPage(HUGE, "Text viewer", "End");
+  await app.passTime(50);
+  await text.expectLastRow(hugeLine(last));
+
+  writeText(HUGE, `${hugeLine(1)}\n${hugeLine(2)}\n`);
+  await expect(async () => {
+    await app.passTime(1000);
+    await expect(app.viewers.noteOf(HUGE)).toHaveText("The file was started anew.", { timeout: 100 });
+  }).toPass();
+  await expect(app.viewers.textOf(HUGE)).toHaveText(`${hugeLine(1)}\n${hugeLine(2)}\n`);
+  await text.button("Follow").click();
+  await expect(app.viewers.noteOf(HUGE)).toBeHidden();
+});
+
+test("a large file that was changed says so, and Retry shows it at the same place", async ({ page }) => {
+  const app = new FdashApp(page);
+  const text = await view(app, page);
+  await text.expectFirstLine(1);
+  writeText(HUGE, `${"another text\n".repeat(300_000)}`);
+  await app.viewers.pressInPage(HUGE, "Text viewer", "End");
+  await expect(app.viewers.noteOf(HUGE)).toHaveText("The file has changed.");
+  await expect(app.viewers.textOf(HUGE)).toContainText(hugeLine(1));
+  await app.viewers.retryOf(HUGE).click();
+  await expect(app.viewers.textOf(HUGE)).toContainText("another text");
+  await expect(app.viewers.noteOf(HUGE)).toBeHidden();
 });
