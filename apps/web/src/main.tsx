@@ -6,7 +6,7 @@ import { appEnvironment } from "./infrastructure/app-environment.ts";
 import { browserDragEnvironment } from "./infrastructure/browser-drag-environment.ts";
 import { browserWindowHost } from "./infrastructure/browser-windows.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
-import { localDeviceSettings } from "./infrastructure/local-device-settings.ts";
+import { localDeviceState } from "./infrastructure/local-device-state.ts";
 import { localSettingsCopy } from "./infrastructure/local-settings-copy.ts";
 import { localWorkspaceLayout } from "./infrastructure/local-workspace-layout.ts";
 import { sessionStore } from "./infrastructure/session-storage.ts";
@@ -56,7 +56,7 @@ function Root() {
       platform={platform}
       dragEnvironment={browserDragEnvironment}
       windows={windows}
-      deviceSettings={deviceSettings}
+      deviceState={deviceState}
       settingsCopy={settingsCopy}
       workspaceLayout={workspaceLayout}
       i18n={i18n}
@@ -67,7 +67,7 @@ function Root() {
 }
 
 const i18n = createI18n();
-const deviceSettings = localDeviceSettings();
+const deviceState = localDeviceState();
 const windows = browserWindowHost();
 const workspaceLayout = localWorkspaceLayout();
 createRoot(container).render(

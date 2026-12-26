@@ -5,7 +5,7 @@ import { useLayoutEffect } from "react";
 /**
  * Shows the theme of the settings around the app too, once they are here. The defaults that stand in until then say nothing. In the layout phase, as the theme tokens are read after it.
  */
-export function useRememberedTheme(
+export function useShowTheme(
   platform: Pick<Platform, "showTheme">,
   settings: Pick<UserSettingsDto, "theme"> | undefined,
 ): void {

@@ -23,7 +23,7 @@ import { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../jobs/use-job-corner.ts";
 import { useKeyboard } from "../keyboard/use-keyboard.ts";
 import { useKeymap } from "../keyboard/use-keymap.ts";
-import { type LayoutState, useLayout } from "../layout/use-layout.ts";
+import { useLayout } from "../layout/use-layout.ts";
 import { createFormatters } from "../panel/format.ts";
 import { usePanelViews } from "../panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
@@ -50,15 +50,15 @@ import { useShellNotices } from "./use-shell-notices.ts";
  * what this returns; behaviour stays in web-core commands.
  */
 export function useShell(inputs: ShellInputs) {
-  const { store, navigation, platform, deviceSettings, dragEnvironment, windows } = inputs;
+  const { store, navigation, platform, deviceState, dragEnvironment, windows } = inputs;
   const { t, i18n } = useTranslation();
   const workspace = useWorkspace(store);
-  const measured = useLayout(deviceSettings, platform);
+  const shape = useLayout(deviceState, platform);
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
-  const { layout } = measured;
+  const { layout } = shape;
   const data = useShellData(platform);
   const { settingsQuery, settings, save, roots, jobs, jobActions } = data;
-  useOldDeviceSettings(deviceSettings, save);
+  useOldDeviceSettings(deviceState, save);
   useDocumentTitle(platform, workspace, roots);
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const signals = usePanelSignals(workspace.activePanel);
@@ -74,22 +74,11 @@ export function useShell(inputs: ShellInputs) {
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const hasDraft = clipboardDrafts(jobs).length > 0;
   const formatters = useMemo(() => createFormatters(settings), [settings]);
-  const actionBar = useActionBar(settings.actionBar, measured.width);
+  const actionBar = useActionBar(settings.actionBar, shape.width);
   const picker = useFolderPicker();
   const notices = useShellNotices({ t, store, save, now: platform.now, size: formatters.size });
-  const { saveDeviceSettings } = measured;
-  const shape: LayoutState = {
-    ...measured,
-    saveDeviceSettings: (next) => saveDeviceSettings(next, notices.settingsNotSaved),
-  };
   const clipboard = useClipboard(notices.clipboardEvents);
-  const dialogs = useShellDialogActions({
-    t,
-    save,
-    saveDeviceSettings: shape.saveDeviceSettings,
-    setNotice: notices.setNotice,
-    platform,
-  });
+  const dialogs = useShellDialogActions(notices.setNotice, platform);
   const homeFolder = settings.homeFolder ?? null;
   const post = notices.setNotice;
   const detached = useDetachedWindows({ t, windows, store, platform, tabDefaults, homeFolder, post });
@@ -155,7 +144,7 @@ export function useShell(inputs: ShellInputs) {
     pageSizes,
     run,
     downloadFile: shell.downloadFile,
-    mouse: mouseSettings(shape.deviceSettings),
+    mouse: mouseSettings(settings),
     menus,
   });
   const drag = useShellDrag({
@@ -168,7 +157,8 @@ export function useShell(inputs: ShellInputs) {
     events: notices.fileEvents,
     files,
     environment: dragEnvironment,
-    device: { settings: shape.deviceSettings, save: shape.saveDeviceSettings },
+    touchDrop: settings.touchDrop,
+    device: { state: shape.state, save: shape.saveState },
     context: shell.context,
     menus,
   });

@@ -2,7 +2,6 @@
 export { type DeviceKind, type DeviceScreen, deviceKind, settingsSetOf } from "./device-kind.ts";
 export {
   type ChoiceField,
-  changedSettings,
   type SettingField,
   type SettingOption,
   settingValue,
@@ -14,6 +13,7 @@ export {
   effectivePluginValues,
   effectiveValues,
   patchToSend,
+  pluginValuesIn,
   type SettingsTarget,
   sameSetting,
   settingsTargetOf,

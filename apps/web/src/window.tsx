@@ -6,7 +6,7 @@ import { appEnvironment } from "./infrastructure/app-environment.ts";
 import { appRoot } from "./infrastructure/app-root.ts";
 import { browserWindowOwnerLink } from "./infrastructure/browser-windows.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
-import { localDeviceSettings } from "./infrastructure/local-device-settings.ts";
+import { localDeviceState } from "./infrastructure/local-device-state.ts";
 import { localSettingsCopy } from "./infrastructure/local-settings-copy.ts";
 import { sessionStore } from "./infrastructure/session-storage.ts";
 import { applyStartTheme } from "./infrastructure/start-theme.ts";
@@ -22,7 +22,7 @@ createRoot(appRoot()).render(
     <DetachedApp
       client={client}
       platform={platform}
-      deviceSettings={localDeviceSettings()}
+      deviceState={localDeviceState()}
       settingsCopy={settingsCopy}
       link={browserWindowOwnerLink()}
       i18n={createI18n()}

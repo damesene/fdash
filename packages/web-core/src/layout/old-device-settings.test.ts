@@ -1,12 +1,17 @@
 import { USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { StoredUserSettings } from "../settings/stored-user-settings.ts";
-import { DEFAULT_DEVICE_SETTINGS, DEVICE_SETTING_FIELDS, type DeviceSettings } from "./device-settings.ts";
-import { decodeDeviceSettings, settingsToTakeOver } from "./old-device-settings.ts";
+import { USER_SETTING_FIELDS } from "../settings/user-setting-fields.ts";
+import {
+  DEFAULT_OLD_SETTINGS,
+  decodeDeviceSettings,
+  type OldDeviceSettings,
+  settingsToTakeOver,
+} from "./old-device-settings.ts";
 
 describe("settings a browser kept itself", () => {
   it("read back what was stored", () => {
-    const settings: DeviceSettings = {
+    const settings: OldDeviceSettings = {
       layout: "single",
       input: "touch",
       newTabStart: "homeRoot",
@@ -23,26 +28,24 @@ describe("settings a browser kept itself", () => {
   });
 
   it("fall back to defaults field by field for missing, unknown or foreign values", () => {
-    expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ schemaVersion: 10, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_OLD_SETTINGS);
+    expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_OLD_SETTINGS);
+    expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_OLD_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 10, layout: "dual" })).toEqual(DEFAULT_OLD_SETTINGS);
     expect(decodeDeviceSettings({ schemaVersion: 11, layout: "dual", split: 20 })).toEqual(
-      DEFAULT_DEVICE_SETTINGS,
+      DEFAULT_OLD_SETTINGS,
     );
     expect(
       decodeDeviceSettings({ schemaVersion: 3, layout: "dual", mouseSelection: "left", split: 140 }),
-    ).toEqual({ ...DEFAULT_DEVICE_SETTINGS, layout: "dual" });
+    ).toEqual({ ...DEFAULT_OLD_SETTINGS, layout: "dual" });
     expect(decodeDeviceSettings({ schemaVersion: 2, layout: "dual", density: "huge" })).toEqual({
-      ...DEFAULT_DEVICE_SETTINGS,
+      ...DEFAULT_OLD_SETTINGS,
       layout: "dual",
     });
     // Version 8 knew viewers over the whole window.
-    expect(decodeDeviceSettings({ schemaVersion: 8, viewerFullWindow: true })).toEqual(
-      DEFAULT_DEVICE_SETTINGS,
-    );
+    expect(decodeDeviceSettings({ schemaVersion: 8, viewerFullWindow: true })).toEqual(DEFAULT_OLD_SETTINGS);
     expect(decodeDeviceSettings({ schemaVersion: 2, layout: "dual", input: "stylus" })).toEqual({
-      ...DEFAULT_DEVICE_SETTINGS,
+      ...DEFAULT_OLD_SETTINGS,
       layout: "dual",
     });
   });
@@ -110,7 +113,7 @@ describe("settings a browser kept itself", () => {
       modules: {},
     });
     expect(decodeDeviceSettings({ schemaVersion: 4, touchDrop: "always", lastTouchDrop: "link" })).toEqual(
-      DEFAULT_DEVICE_SETTINGS,
+      DEFAULT_OLD_SETTINGS,
     );
   });
 
@@ -139,10 +142,10 @@ describe("settings a browser kept itself", () => {
       lastTouchDrop: "move",
       modules: {},
     });
-    expect(decodeDeviceSettings({ schemaVersion: 5, rightButton: "both" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 5, rightButton: "both" })).toEqual(DEFAULT_OLD_SETTINGS);
     // Versions 5 and 6 had no module settings: every module's default applies.
     expect(decodeDeviceSettings({ schemaVersion: 6, layout: "dual", thumbnails: false })).toEqual({
-      ...DEFAULT_DEVICE_SETTINGS,
+      ...DEFAULT_OLD_SETTINGS,
       layout: "dual",
     });
   });
@@ -158,14 +161,17 @@ describe("settings a browser kept itself", () => {
   });
 
   it("have every choice the settings offer, and the default for an unknown value", () => {
-    for (const candidate of DEVICE_SETTING_FIELDS) {
+    const old = USER_SETTING_FIELDS.filter(({ key }) => key in DEFAULT_OLD_SETTINGS);
+    expect(old).toHaveLength(7);
+    for (const candidate of old) {
+      const key = candidate.key as "layout";
       if (candidate.kind !== "choice") continue;
       for (const option of candidate.options) {
         const stored = { schemaVersion: 9, [candidate.key]: option.value };
-        expect(decodeDeviceSettings(stored)[candidate.key]).toBe(option.value);
+        expect(decodeDeviceSettings(stored)[key]).toBe(option.value);
       }
       const unknown = { schemaVersion: 9, [candidate.key]: "unknown" };
-      expect(decodeDeviceSettings(unknown)[candidate.key]).toBe(DEFAULT_DEVICE_SETTINGS[candidate.key]);
+      expect(decodeDeviceSettings(unknown)[key]).toBe(DEFAULT_OLD_SETTINGS[key]);
     }
   });
 });
@@ -173,7 +179,7 @@ describe("settings a browser kept itself", () => {
 describe("taking them over to the server", () => {
   const old = {
     schemaVersion: 9,
-    ...DEFAULT_DEVICE_SETTINGS,
+    ...DEFAULT_OLD_SETTINGS,
     layout: "single",
     density: "comfortable",
     split: 30,

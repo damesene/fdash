@@ -1,7 +1,7 @@
 import { BackEntryProvider } from "@fdash-app/ui-kit";
 import type {
   CoreClient,
-  DeviceSettingsStore,
+  DeviceStateStore,
   Platform,
   SettingsCopyStore,
   WindowHost,
@@ -22,7 +22,7 @@ export interface AppProps {
   readonly client: CoreClient;
   readonly platform: Platform;
   /** Where this device keeps the state of its windows. */
-  readonly deviceSettings: DeviceSettingsStore;
+  readonly deviceState: DeviceStateStore;
   /** Where this device keeps a copy of the user's settings. */
   readonly settingsCopy?: SettingsCopyStore;
   /** Where this device keeps the workspace across reloads (brief 10.5). */
@@ -37,7 +37,7 @@ export interface AppProps {
 }
 
 export function App(props: AppProps) {
-  const { client, platform, deviceSettings, workspaceLayout, i18n, reloadSuggested, onReload } = props;
+  const { client, platform, deviceState, workspaceLayout, i18n, reloadSuggested, onReload } = props;
   // The stored workspace comes back before the navigation controller starts, so restoring it adds
   // no history entries; the loaded address's folder then opens in the active tab as before.
   const [store] = useState(() => WorkspaceStore.restored(workspaceLayout.load()));
@@ -52,7 +52,7 @@ export function App(props: AppProps) {
             store={store}
             navigation={navigation}
             platform={platform}
-            deviceSettings={deviceSettings}
+            deviceState={deviceState}
             dragEnvironment={props.dragEnvironment}
             windows={props.windows}
             reloadSuggested={reloadSuggested}

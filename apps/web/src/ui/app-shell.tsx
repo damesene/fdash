@@ -34,13 +34,13 @@ export function AppShell({
   store,
   navigation,
   platform,
-  deviceSettings,
+  deviceState,
   dragEnvironment,
   windows,
   reloadSuggested,
   onReload,
 }: AppShellProps) {
-  const shellState = useShell({ store, navigation, platform, deviceSettings, dragEnvironment, windows });
+  const shellState = useShell({ store, navigation, platform, deviceState, dragEnvironment, windows });
   const { t, workspace, shape, layout, data, settingsQuery, settings, roots, jobs } = shellState;
   const { collator, signals, modules, views, tabDefaults, surface, corner, menus, questions } = shellState;
   const { setQuestions, hasDraft, formatters, actionBar, picker, notices, clipboard, dialogs } = shellState;
@@ -84,7 +84,7 @@ export function AppShell({
       ref={shape.measure}
       input={shape.input}
       theme={settings.theme}
-      density={shape.deviceSettings.density}
+      density={settings.density}
       className="overscroll-none"
     >
       <FrameDeskProvider value={desk}>
@@ -108,7 +108,7 @@ export function AppShell({
                   drag,
                   hold,
                   rowDecorations: (props) =>
-                    modules.rowDecorators({ ...props, device: shape.deviceSettings }),
+                    modules.rowDecorators({ ...props, settings }),
                   inlineEditor,
                 }}
                 status={{
@@ -134,8 +134,8 @@ export function AppShell({
                   views,
                   roots,
                   settings,
-                  deviceSettings: shape.deviceSettings,
-                  saveDeviceSettings: shape.saveDeviceSettings,
+                  deviceState: shape.state,
+                  saveDeviceState: shape.saveState,
                   tabDefaults,
                   collator,
                   narrowing: modules.narrowing,
@@ -208,9 +208,6 @@ export function AppShell({
             onOpenFolder={panels.openFolder}
             clipboard={clipboard}
             dialogs={dialogs}
-            settings={settings}
-            deviceSettings={shape.deviceSettings}
-            onDeviceSettings={shape.saveDeviceSettings}
             info={menus.info}
             formats={formatters}
             onInfoClose={() => menus.setInfo(null)}

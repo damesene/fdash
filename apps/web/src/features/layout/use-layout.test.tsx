@@ -3,7 +3,7 @@ import { USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contrac
 import {
   type CoreClient,
   DEFAULT_DEVICE_STATE,
-  type DeviceSettingsStore,
+  type DeviceStateStore,
   encodeDeviceState,
 } from "@fdash-app/web-core";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
@@ -65,7 +65,7 @@ function shell(width: number) {
   };
 }
 
-function memoryStore(stored?: unknown): DeviceSettingsStore & { saved: unknown[] } {
+function memoryStore(stored?: unknown): DeviceStateStore & { saved: unknown[] } {
   const saved: unknown[] = [];
   return { saved, load: () => stored, save: (settings) => void saved.push(settings) };
 }

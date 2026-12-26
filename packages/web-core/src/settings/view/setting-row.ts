@@ -1,5 +1,5 @@
-import type { RouteBody, routes, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
-import type { DeviceSettings } from "../../layout/device-settings.ts";
+import type { UserSettingsDto, UserSettingsSetDto, VfsPathDto } from "@fdash-app/contracts";
+import type { UserSettingsPatch } from "../settings-sets.ts";
 
 /** A text of a row: a key of the app's strings, or the words themselves (a plugin's own). */
 export type SettingText = { readonly key: string } | { readonly words: string };
@@ -34,22 +34,15 @@ export interface SettingRowModel {
   readonly control: SettingControl;
 }
 
-/** The values the app's own rows read. */
-export interface SettingsValues {
-  readonly user: UserSettingsDto;
-  readonly device: DeviceSettings;
-}
-
-/** What one change sends: a part of the user's settings, or of this device's. */
-export type SettingsEdit =
-  | { readonly target: "user"; readonly patch: RouteBody<typeof routes.updateSettings> }
-  | { readonly target: "device"; readonly patch: Partial<DeviceSettings> };
-
-/** A row of the app itself. */
+/** A row of the app itself: a part of the user's settings. */
 export interface AppSettingRow extends SettingRowModel {
-  readonly read: (values: SettingsValues) => SettingValue;
-  /** The change that sets the value; `null` for a value the setting cannot have. */
-  readonly change: (values: SettingsValues, value: SettingValue) => SettingsEdit | null;
+  readonly read: (values: UserSettingsDto) => SettingValue;
+  /** What to send so that values that were `values` have `value`; `null` for one the setting cannot have. */
+  readonly change: (values: UserSettingsDto, value: SettingValue) => UserSettingsPatch | null;
+  /** What puts it back: Everywhere to the default, for the phone to the value of Everywhere. */
+  readonly back: (values: UserSettingsDto) => UserSettingsPatch;
+  /** Whether a set has a value of its own for it. */
+  readonly isIn: (set: UserSettingsSetDto) => boolean;
   /** Whether it applies now; one that does not is shown, but cannot be changed. */
-  readonly applies: (values: SettingsValues) => boolean;
+  readonly applies: (values: UserSettingsDto) => boolean;
 }

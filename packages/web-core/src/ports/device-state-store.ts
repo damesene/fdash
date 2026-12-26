@@ -5,7 +5,7 @@ import type { StoredDeviceState } from "../layout/device-state.ts";
  * because the layout must be known before the first render; an implementation that cannot read
  * returns `undefined` and the defaults apply.
  */
-export interface DeviceSettingsStore {
+export interface DeviceStateStore {
   load(): unknown;
   save(state: StoredDeviceState): void;
 }

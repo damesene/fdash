@@ -4,7 +4,7 @@
  * separator, the second panel's tabs) and as horizontally paged tabs followed by the phantom
  * "New tab" page. Nothing here changes the panels' structure, so switching back to the dual layout shows both panels as they were.
  */
-import type { NewTabStart } from "../layout/device-settings.ts";
+import type { UserSettingsDto } from "@fdash-app/contracts";
 import {
   activeTab,
   canOpenTab,
@@ -86,7 +86,7 @@ export function pagesToRender(
 export interface NewTabOptions {
   readonly newTabId: () => string;
   readonly tabDefaults: TabDefaults;
-  readonly newTabStart: NewTabStart;
+  readonly newTabStart: UserSettingsDto["newTabStart"];
   /** The home root's location; `null` (the roots overview) when no home is set. */
   readonly home: TabLocation;
 }

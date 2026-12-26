@@ -3,7 +3,7 @@ import { USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contrac
 import {
   type CoreClient,
   type DeviceScreen,
-  type DeviceSettingsStore,
+  type DeviceStateStore,
   encodeSettingsCopy,
   type StoredUserSettings,
   type UserSettingsPatch,
@@ -62,7 +62,7 @@ interface Seen {
   readonly themes: (string | undefined)[];
 }
 
-function Probe({ device, seen }: { readonly device: DeviceSettingsStore; readonly seen: Seen }) {
+function Probe({ device, seen }: { readonly device: DeviceStateStore; readonly seen: Seen }) {
   const save = useSaveSettings();
   const shown = useSettings().data?.settings;
   useOldDeviceSettings(device, save);
@@ -91,7 +91,7 @@ function start(options: {
   });
   const copies: unknown[] = [];
   let kept = options.old;
-  const device: DeviceSettingsStore = {
+  const device: DeviceStateStore = {
     load: () => kept,
     save: (state) => {
       kept = state;

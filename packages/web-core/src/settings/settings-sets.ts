@@ -41,13 +41,20 @@ export function effectiveValues(stored: StoredUserSettings, kind: DeviceKind): U
   return valuesIn(stored, settingsTargetOf(kind));
 }
 
+/** The settings of a plugin as the core answers them, as far as their values go. */
+export interface StoredPluginValues {
+  readonly values: FormValuesDto;
+  readonly sets: Readonly<Record<SettingsSet, FormValuesDto>>;
+}
+
 /** The values of a plugin's settings that hold on this kind of device, without defaults. */
-export function effectivePluginValues(
-  stored: { readonly values: FormValuesDto; readonly sets: Readonly<Record<SettingsSet, FormValuesDto>> },
-  kind: DeviceKind,
-): FormValuesDto {
-  const set = settingsSetOf(kind);
-  return set === undefined ? stored.values : { ...stored.values, ...stored.sets[set] };
+export function effectivePluginValues(stored: StoredPluginValues, kind: DeviceKind): FormValuesDto {
+  return pluginValuesIn(stored, settingsTargetOf(kind));
+}
+
+/** The values of a plugin's settings that hold in `target`, without defaults. */
+export function pluginValuesIn(stored: StoredPluginValues, target: SettingsTarget): FormValuesDto {
+  return target === "everywhere" ? stored.values : { ...stored.values, ...stored.sets[target] };
 }
 
 /**

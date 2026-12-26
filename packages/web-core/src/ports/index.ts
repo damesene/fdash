@@ -12,7 +12,7 @@ export {
   type RouteCalls,
   type UploadFile,
 } from "./core-client.ts";
-export type { DeviceSettingsStore } from "./device-settings-store.ts";
+export type { DeviceStateStore } from "./device-state-store.ts";
 export type { NavigationHistory, NavigationHistoryEntry } from "./navigation-history.ts";
 export type { FrameConnection, KeyEventLike, Platform, ThemeSetting, WindowSignal } from "./platform.ts";
 export type { SettingsCopyStore } from "./settings-copy-store.ts";

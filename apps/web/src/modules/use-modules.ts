@@ -2,7 +2,6 @@ import type { PluginDto } from "@fdash-app/contracts";
 import {
   type CommandRegistry,
   DEFAULT_INPUT,
-  type DeviceSettings,
   type ListingNarrowing,
   moduleSetting,
   type PanelIndex,
@@ -125,9 +124,9 @@ export interface Modules {
   readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   /**
    * The modules' decorators of a file list's rows, to render inside the list; each reads its own
-   * device settings from `device` and reports its decorations with its module's index.
+   * settings from `settings` and reports its decorations with its module's index.
    */
-  readonly rowDecorators: (props: RowDecoratorsProps & { readonly device: DeviceSettings }) => ReactNode;
+  readonly rowDecorators: (props: RowDecoratorsProps & { readonly settings: UserSettingsDto }) => ReactNode;
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -232,7 +231,7 @@ export function useModules(
       },
     },
     listOverlay: (props) => each((instance) => instance.listOverlay?.(props)),
-    rowDecorators: ({ rows, blocks, device, report }) =>
+    rowDecorators: ({ rows, blocks, settings, report }) =>
       started.map(({ id, instance }, index) =>
         createElement(
           Fragment,
@@ -240,7 +239,7 @@ export function useModules(
           instance.rowDecorator?.({
             rows,
             blocks,
-            setting: (key) => moduleSetting(device, id, key),
+            setting: (key) => moduleSetting(settings, id, key),
             report: boundReport(report, index),
           }) ?? null,
         ),

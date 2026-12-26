@@ -1,14 +1,4 @@
-/** Layout and input policies, the settings they follow and the state of a device's windows. */
-export {
-  DEFAULT_DEVICE_SETTINGS,
-  DEVICE_SETTING_FIELDS,
-  type DensitySetting,
-  type DeviceSettings,
-  deviceSettingsOf,
-  deviceSettingsPatch,
-  mouseSettings,
-  type NewTabStart,
-} from "./device-settings.ts";
+/** Layout and input policies, and the state of a device's windows. */
 export {
   DEFAULT_DEVICE_STATE,
   type DeviceState,

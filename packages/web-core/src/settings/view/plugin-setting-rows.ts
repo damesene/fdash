@@ -7,13 +7,15 @@ import {
   formDraft,
   formFields,
 } from "../../plugins/plugin-form.ts";
-import type { SettingControl, SettingRowModel, SettingValue } from "./setting-row.ts";
+import { pluginValuesIn, type SettingsTarget } from "../settings-sets.ts";
+import type { SettingControl, SettingRowModel } from "./setting-row.ts";
+import { type SettingStanding, standingIn } from "./setting-standing.ts";
 
 /** A setting of a plugin, drawn like the app's own. */
 export interface PluginSettingRow extends SettingRowModel {
   /** The field in the plugin's settings. */
   readonly field: string;
-  readonly value: SettingValue;
+  readonly standing: SettingStanding;
 }
 
 /** A secret of a plugin (an API key): only whether it is stored is known, never what it is. */
@@ -51,9 +53,16 @@ function controlOf(field: FormFieldModel): SettingControl {
   }
 }
 
-/** The keys and settings of a plugin from what the core answers (`GET /plugins/:id/settings`). */
-export function pluginRows(pluginId: string, stored: PluginSettingsResponseDto): PluginRows {
-  const values = formDraft(stored.schema, stored.values);
+/** The keys and settings of a plugin from what the core answers (`GET /plugins/:id/settings`), as they are in `target`. */
+export function pluginRows(
+  pluginId: string,
+  stored: PluginSettingsResponseDto,
+  target: SettingsTarget,
+): PluginRows {
+  const everywhere = formDraft(stored.schema, stored.values);
+  const initial = formDraft(stored.schema);
+  const { phone } = stored.sets;
+  const onPhone = formDraft(stored.schema, pluginValuesIn(stored, "phone"));
   const fields = formFields(stored.schema, stored.secrets).filter(
     (field) => clearedSecretOf(field.id) === undefined,
   );
@@ -70,7 +79,11 @@ export function pluginRows(pluginId: string, stored: PluginSettingsResponseDto):
       .map((field) => ({
         ...{ id: id(field.id), field: field.id, label: { words: field.label }, control: controlOf(field) },
         ...(field.description === undefined ? {} : { description: { words: field.description } }),
-        value: values[field.id] ?? null,
+        standing: standingIn(target, {
+          everywhere: everywhere[field.id] ?? null,
+          initial: initial[field.id] ?? null,
+          own: Object.hasOwn(phone, field.id) ? { value: onPhone[field.id] ?? null } : undefined,
+        }),
       })),
   };
 }
@@ -80,13 +93,14 @@ export type PluginSettingChange =
   | { readonly ok: true; readonly values: Readonly<Record<string, FormValueDto | null>> }
   | { readonly ok: false; readonly problem: FormProblemCode };
 
-/** The change of one field; an emptied one goes back to its default. Without a difference nothing is sent. */
+/** The change of one field in `target`; an emptied one is put back. Without a difference nothing is sent. */
 export function pluginSettingChange(
   stored: PluginSettingsResponseDto,
+  target: SettingsTarget,
   field: string,
   value: string | boolean | readonly string[],
 ): PluginSettingChange {
-  const before = formDraft(stored.schema, stored.values);
+  const before = formDraft(stored.schema, pluginValuesIn(stored, target));
   const answer = formAnswer(stored.schema, { ...before, [field]: value }, "settings", before);
   const problem = answer.problems[field];
   if (problem !== undefined) return { ok: false, problem };

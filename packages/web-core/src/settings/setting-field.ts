@@ -1,12 +1,9 @@
 /**
- * Settings the settings dialog edits, as data (m6-change-amplification B1): each field names its
- * key, its label string and, for a choice, its options with their strings. The dialog draws the
- * tables (`USER_SETTING_FIELDS` in `user-setting-fields.ts`, `DEVICE_SETTING_FIELDS` next to
- * `DeviceSettings`), its draft,
- * patch and "changed" test are computed from them, and the device settings decoder reads a stored
- * choice by the same options. A new choice setting is its type, its default and one table line
- * (plus its strings); `settings-fields.test.ts` in tooling/architecture fails when the dialog names
- * a field itself.
+ * The settings that are a choice or a switch, as data (m6-change-amplification B1): each field names its key, the string
+ * of its name and, for a choice, its options with their strings (`USER_SETTING_FIELDS`). The rows of the settings
+ * (`view/setting-rows.ts`) are made from them. A new one is its type and default in contracts, one line of the table,
+ * its place among the rows and its strings; `settings-fields.test.ts` in tooling/architecture fails when the window
+ * names a field itself.
  */
 
 /** One value of a choice setting and the string key of its text. */
@@ -15,7 +12,7 @@ export interface SettingOption<V extends string = string> {
   readonly textKey: string;
 }
 
-/** A setting chosen from a list (a select). */
+/** A setting chosen from a list . */
 export interface ChoiceField<S> {
   readonly kind: "choice";
   readonly key: keyof S & string;
@@ -25,7 +22,7 @@ export interface ChoiceField<S> {
   readonly disabledWhen?: (values: S) => boolean;
 }
 
-/** A setting that is on or off (a checkbox). */
+/** A setting that is on or off . */
 export interface ToggleField<S> {
   readonly kind: "toggle";
   readonly key: keyof S & string;
@@ -75,10 +72,4 @@ export function withSettingValue<S>(values: S, field: SettingField<S>, value: st
   if (field.kind === "choice" && !field.options.some((option) => option.value === value)) return values;
   if (field.kind === "toggle" && typeof value !== "boolean") return values;
   return { ...values, [field.key]: value };
-}
-
-/** The fields whose values differ between two settings objects, as a patch of the edited values. */
-export function changedSettings<S>(fields: readonly SettingField<S>[], shown: S, edited: S): Partial<S> {
-  const changed = fields.filter((field) => settingValue(shown, field) !== settingValue(edited, field));
-  return Object.fromEntries(changed.map((field) => [field.key, edited[field.key]])) as Partial<S>;
 }

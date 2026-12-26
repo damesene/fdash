@@ -2,7 +2,7 @@ import { SPLIT_DEFAULT } from "./split.ts";
 
 /**
  * What this device remembers of its windows. No settings (ADR-0053): the browser keeps it, through the
- * `DeviceSettingsStore` port (`ports/`).
+ * `DeviceStateStore` port (`ports/`).
  */
 export interface DeviceState {
   /** The left panel's share of the dual layout's width in percent (the splitter, `split.ts`). */

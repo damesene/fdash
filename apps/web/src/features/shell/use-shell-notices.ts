@@ -63,12 +63,12 @@ export function useShellNotices(options: {
     onFailed: (error) => setNotice(t("clipboard.failed", { message: errorText(t, error) }), "error"),
   };
 
-  const settingsNotSaved = (error: Error) =>
-    setNotice(t("settings.failed", { message: failureText(t, error) }), "error");
-
   /** Saves a settings change and says so (or why not). */
   const saveSettingsPatch = (patch: SettingsPatch, done: string) =>
-    save(patch, { onSuccess: () => setNotice(done), onError: settingsNotSaved });
+    save(patch, { 
+      onSuccess: () => setNotice(done),
+      onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
+    });
 
-  return { status, setNotice, fileEvents, clipboardEvents, saveSettingsPatch, settingsNotSaved };
+  return { status, setNotice, fileEvents, clipboardEvents, saveSettingsPatch };
 }

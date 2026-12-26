@@ -1,5 +1,5 @@
 import {
-  type DeviceSettingsStore,
+  type DeviceStateStore,
   decodeDeviceState,
   encodeDeviceState,
   hasOldSettings,
@@ -14,7 +14,7 @@ import { type SaveSettings, useSettings } from "./use-settings.ts";
  * Takes the settings this browser kept itself over to the server, once (ADR-0053). They stay here until the core has
  * them, so a failure is tried again at the next start. Goes before 1.0, with web-core's `old-device-settings.ts`.
  */
-export function useOldDeviceSettings(store: DeviceSettingsStore, save: SaveSettings): void {
+export function useOldDeviceSettings(store: DeviceStateStore, save: SaveSettings): void {
   const query = useSettings();
   const target = settingsTargetOf(useDeviceKind());
   const answered = query.dataUpdatedAt > 0 ? query.data?.stored : undefined;

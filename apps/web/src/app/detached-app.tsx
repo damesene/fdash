@@ -2,7 +2,7 @@ import {
   type CoreClient,
   type DetachedNotice,
   DetachedTabWindow,
-  type DeviceSettingsStore,
+  type DeviceStateStore,
   type Platform,
   type SettingsCopyStore,
   tabFromWindow,
@@ -18,7 +18,7 @@ import { AppProviders } from "./app-providers.tsx";
 export interface DetachedAppProps {
   readonly client: CoreClient;
   readonly platform: Platform;
-  readonly deviceSettings: DeviceSettingsStore;
+  readonly deviceState: DeviceStateStore;
   /** Where this device keeps a copy of the user's settings. */
   readonly settingsCopy?: SettingsCopyStore;
   /** `undefined` for a window that no tab was given, as when its address was opened by hand. */
@@ -35,7 +35,7 @@ interface Shown {
 export function DetachedApp({
   client,
   platform,
-  deviceSettings,
+  deviceState,
   settingsCopy,
   link,
   i18n,
@@ -75,7 +75,7 @@ export function DetachedApp({
           store={shown.store}
           notice={notice}
           platform={platform}
-          deviceSettings={deviceSettings}
+          deviceState={deviceState}
         />
       )}
     </AppProviders>
