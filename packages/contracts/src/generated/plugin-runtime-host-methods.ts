@@ -150,6 +150,20 @@ export const HttpFetchParamsSchema = z.object({
 /** Result of `http.fetch` when it succeeds. */
 export const HttpFetchResultSchema = HttpResponseSchema;
 
+/** Named parameters of `screen.next`. */
+export const ScreenNextParamsSchema = z.object({
+  call: CallIdSchema,
+  waitMs: z.int().min(0).max(4294967295).optional(),
+});
+/** Result of `screen.next` when it succeeds. */
+export const ScreenNextResultSchema = z.array(JsonValueSchema);
+
+/** Named parameters of `screen.update`. */
+export const ScreenUpdateParamsSchema = z.object({
+  call: CallIdSchema,
+  update: JsonValueSchema,
+});
+
 /** Requests and notifications a plugin sends to the host, by method name. */
 export const HOST_METHODS = {
   /** One-way. Never log file content or secrets. */
@@ -267,5 +281,24 @@ export const HOST_METHODS = {
     params: ["call", "request"],
     paramsSchema: HttpFetchParamsSchema,
     resultSchema: HttpFetchResultSchema,
+  },
+  /**
+   * Waits for messages of the user interface and takes all there are; an empty list after `wait-ms` without one.
+   * Fails with `cancelled` once the screen is closed. One at a time for each call.
+   */
+  "screen.next": {
+    interface: "screen",
+    func: "next",
+    params: ["call", "waitMs"],
+    paramsSchema: ScreenNextParamsSchema,
+    resultSchema: ScreenNextResultSchema,
+  },
+  /** One-way: what changed on the screen. */
+  "screen.update": {
+    interface: "screen",
+    func: "update",
+    params: ["call", "update"],
+    paramsSchema: ScreenUpdateParamsSchema,
+    resultSchema: null,
   },
 } as const satisfies Readonly<Record<string, RuntimeMethod>>;

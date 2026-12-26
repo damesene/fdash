@@ -7,6 +7,10 @@ import { HIT_AREA } from "./hit-area.ts";
 import { PRESS_FEEDBACK } from "./press-feedback.ts";
 import { NO_DRAG_REGION } from "./window-region.ts";
 
+/** A filled button that is off looks like any other one that is: dark text on a faded accent is hard to read. */
+const OFF =
+  "disabled:border-border disabled:bg-surface disabled:text-fg aria-disabled:border-border aria-disabled:bg-surface aria-disabled:text-fg";
+
 /** Classes of a button by variant and size; also used by toolbar buttons and menu items. */
 export const buttonVariants = cva(
   [
@@ -23,8 +27,8 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: "border-border bg-surface text-fg hover:bg-hover-bg",
-        primary: "border-accent bg-accent text-accent-fg hover:bg-accent/90",
-        danger: "border-danger bg-danger text-danger-fg hover:bg-danger/90",
+        primary: `border-accent bg-accent text-accent-fg hover:bg-accent/90 ${OFF}`,
+        danger: `border-danger bg-danger text-danger-fg hover:bg-danger/90 ${OFF}`,
         ghost: "border-transparent bg-transparent text-fg hover:bg-hover-bg",
       },
       size: {

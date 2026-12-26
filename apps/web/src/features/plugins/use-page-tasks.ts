@@ -24,6 +24,8 @@ export function usePageTasks(options: {
   readonly plugins: Pick<ReturnType<typeof usePlugins>, "preview" | "reviewPlan">;
   /** The job's card has nothing more to say: its preview is open. */
   readonly dismissCard: (jobId: string) => void;
+  /** The plan of such a task does not show by itself: it waits on its job's card. */
+  readonly onPlanWaits: (planId: string) => void;
 }): { readonly start: StartPageTask } {
   const { jobs, plugins } = options;
   const client = useCoreClient();
@@ -41,6 +43,10 @@ export function usePageTasks(options: {
     const step = pageTaskStep(jobs, started, (tabId) => !busy && latest.current.isAttended(tabId));
     if (step.settled.length === 0) return;
     setStarted((known) => new Map([...known].filter(([jobId]) => !step.settled.includes(jobId))));
+    for (const id of step.settled) {
+      const waiting = jobs.find((job) => job.id === id)?.result?.planId;
+      if (waiting !== undefined && id !== step.preview?.jobId) latest.current.onPlanWaits(waiting);
+    }
     if (step.preview === undefined) return;
     const { jobId, planId } = step.preview;
     const tabId = started.get(jobId);
@@ -50,6 +56,7 @@ export function usePageTasks(options: {
     void reviewPlan(planId, jobId, mayOpen)
       .then((shown) => {
         if (shown) latest.current.dismissCard(jobId);
+        else latest.current.onPlanWaits(planId);
       })
       .finally(() => {
         opening.current = false;

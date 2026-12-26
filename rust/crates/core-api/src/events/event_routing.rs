@@ -2,22 +2,23 @@
 
 use std::collections::HashSet;
 
-use fdash_application::{CoreEvent, MountsClosedReason};
+use fdash_application::{CoreEvent, MountsClosedReason, ScreenChange};
 use fdash_contracts::{
     WsServerMessage, WsServerMessageJobProgress, WsServerMessageJobProgressPayload,
     WsServerMessageJobQuestion, WsServerMessageJobQuestionPayload, WsServerMessageJobRemoved,
     WsServerMessageJobRemovedPayload, WsServerMessageJobUpdated, WsServerMessageJobUpdatedPayload,
     WsServerMessageMountsClosed, WsServerMessageMountsClosedPayload,
     WsServerMessageMountsClosedPayloadReason, WsServerMessagePluginsChanged,
-    WsServerMessagePluginsChangedPayload, WsServerMessageSettingsChanged,
-    WsServerMessageSettingsChangedPayload, WsServerMessageSystemRestart,
-    WsServerMessageSystemRestartPayload, WsServerMessageUserDataChanged,
-    WsServerMessageUserDataChangedPayload,
+    WsServerMessagePluginsChangedPayload, WsServerMessageScreenChanged,
+    WsServerMessageScreenChangedPayload, WsServerMessageScreenChangedPayloadEnded,
+    WsServerMessageSettingsChanged, WsServerMessageSettingsChangedPayload,
+    WsServerMessageSystemRestart, WsServerMessageSystemRestartPayload,
+    WsServerMessageUserDataChanged, WsServerMessageUserDataChangedPayload,
 };
 use fdash_domain::{RootKey, UserId};
 
 use crate::mapping::{map_values, restart_to_dto, to_job_dto};
-use crate::wire::{progress_to_dto, question_to_dto, to_path_dto};
+use crate::wire::{error_to_dto, progress_to_dto, question_to_dto, to_path_dto};
 
 map_values!(reason_to_dto: MountsClosedReason => WsServerMessageMountsClosedPayloadReason {
     PluginUnavailable, SourceChanged, ProviderFailed,
@@ -109,13 +110,40 @@ pub(super) fn route_event(
             let payload = WsServerMessageSystemRestartPayload { state };
             WsServerMessage::SystemRestart(WsServerMessageSystemRestart { seq, payload })
         }
+        CoreEvent::ScreenChanged {
+            owner_id,
+            session,
+            change,
+        } if owner_id == viewer => {
+            let payload = screen_to_payload(session, change);
+            WsServerMessage::ScreenChanged(WsServerMessageScreenChanged { seq, payload })
+        }
         // Someone else's.
         CoreEvent::JobUpdated { .. }
         | CoreEvent::JobRemoved { .. }
         | CoreEvent::JobProgress { .. }
         | CoreEvent::JobQuestion { .. }
         | CoreEvent::SettingsChanged { .. }
-        | CoreEvent::UserDataChanged { .. } => return None,
+        | CoreEvent::UserDataChanged { .. }
+        | CoreEvent::ScreenChanged { .. } => return None,
     };
     Some(message)
+}
+
+fn screen_to_payload(session: &str, change: &ScreenChange) -> WsServerMessageScreenChangedPayload {
+    let session = session.into();
+    match change {
+        ScreenChange::Update(update) => WsServerMessageScreenChangedPayload {
+            session,
+            update: Some(update.clone()),
+            ended: None,
+        },
+        ScreenChange::Ended(error) => WsServerMessageScreenChangedPayload {
+            session,
+            update: None,
+            ended: Some(WsServerMessageScreenChangedPayloadEnded {
+                error: error.as_ref().map(error_to_dto),
+            }),
+        },
+    }
 }

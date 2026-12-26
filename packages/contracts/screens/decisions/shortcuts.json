@@ -1,0 +1,13 @@
+{
+  "about": "What keys mean anywhere in a screen. While typing, undo and redo belong to the field.",
+  "cases": [
+    { "press": { "key": "z", "ctrl": true, "shift": false }, "typing": false, "shortcut": "undo" },
+    { "press": { "key": "Z", "ctrl": true, "shift": true }, "typing": false, "shortcut": "redo" },
+    { "press": { "key": "y", "ctrl": true, "shift": false }, "typing": false, "shortcut": "redo" },
+    { "press": { "key": "Enter", "ctrl": true, "shift": false }, "typing": false, "shortcut": "done" },
+    { "press": { "key": "Enter", "ctrl": true, "shift": false }, "typing": true, "shortcut": "done" },
+    { "press": { "key": "z", "ctrl": true, "shift": false }, "typing": true, "shortcut": null },
+    { "press": { "key": "z", "ctrl": false, "shift": false }, "typing": false, "shortcut": null },
+    { "press": { "key": "Enter", "ctrl": false, "shift": false }, "typing": false, "shortcut": null }
+  ]
+}

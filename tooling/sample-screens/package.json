@@ -1,0 +1,12 @@
+{
+  "name": "@fdash-app/sample-screens",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The sample screens of the plugin SDK as a plugin that works, for tests and for looking at them (docs/testing.md).",
+  "type": "module",
+  "dependencies": {
+    "@fdash-app/plugin-sdk": "workspace:*",
+    "rolldown": "1.5.1"
+  }
+}

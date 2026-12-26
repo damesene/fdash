@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { ErrorBodySchema, TimestampSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
+import { ErrorBodySchema, IdSchema, TimestampSchema, VfsPathSchema, VfsPathTextSchema } from "../common.ts";
 import { JobSchema } from "../jobs.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "../plans.ts";
+import { ScreenMessageSchema, ScreenOpeningSchema } from "../screens/screen-message.ts";
 import { PLUGIN_ID_PATTERN } from "./manifest-contributions.ts";
 import { FormSchemaSchema } from "./manifest-forms.ts";
 import { PageDataKeySchema } from "./page-data.ts";
@@ -176,6 +177,8 @@ export const PluginSchema = z.object({
   viewers: z.array(PluginViewerSchema).optional(),
   /** Pages for tabs of their own (ADR-0038); absent when it contributes none. */
   pages: z.array(PluginPageSchema).optional(),
+  /** Screens fdash draws in tabs of their own (API 6.3, ADR-0050); absent when it contributes none. */
+  screens: z.array(z.object({ id: z.string().min(1), title: z.string().min(1) })).optional(),
   /** File types with icons (API 4.1.0, OQ-7); absent when it contributes none. */
   fileTypes: z.array(PluginFileTypeSchema).optional(),
   /** Download formats (API 4.3.0, ADR-0033); absent when it offers none. */
@@ -305,6 +308,23 @@ export const PluginTaskParams = z.object({
   id: z.string().regex(PLUGIN_ID_PATTERN),
   taskId: z.string().min(1).max(130),
 });
+
+/** `:id` and `:screenId` of `/plugins/:id/screens/:screenId`. */
+export const PluginScreenParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  screenId: z.string().min(1).max(130),
+});
+
+/** `session` is a new id by the client, so that it knows the first events, which may come before the response. */
+export const OpenPluginScreenRequestSchema = z.object({ session: IdSchema, opening: ScreenOpeningSchema });
+
+export const SendScreenMessagesRequestSchema = z.object({
+  session: IdSchema,
+  /** Those with a number the core had already are left out, so a request may be repeated. */
+  messages: z.array(ScreenMessageSchema).max(500),
+});
+
+export const ClosePluginScreenQuery = z.object({ session: IdSchema });
 
 /** What a page's task gets, checked by the plugin alone, and what its job is called. */
 export const StartPluginTaskRequestSchema = z.object({

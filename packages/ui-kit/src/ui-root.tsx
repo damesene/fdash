@@ -14,11 +14,17 @@ export type ThemeChoice = "light" | "dark" | "system";
 interface UiRootContext {
   readonly input: InputDensity;
   readonly density: Density;
+  readonly theme: ThemeChoice;
   /** Where dialogs, sheets and menus are portalled, so they inherit the density and theme. */
   readonly container: HTMLElement | null;
 }
 
-const Context = createContext<UiRootContext>({ input: "fine", density: "compact", container: null });
+const Context = createContext<UiRootContext>({
+  input: "fine",
+  density: "compact",
+  theme: "system",
+  container: null,
+});
 
 export interface UiRootProps {
   readonly input: InputDensity;
@@ -72,7 +78,7 @@ export function UiRoot({ input, theme, density = "compact", className, children,
     >
       <DragCursorContext.Provider value={dragCursor.set}>
         <HeldEnterContext.Provider value={isHeldEnter}>
-          <Context.Provider value={{ input, density, container }}>{children}</Context.Provider>
+          <Context.Provider value={{ input, density, theme, container }}>{children}</Context.Provider>
         </HeldEnterContext.Provider>
       </DragCursorContext.Provider>
     </div>
@@ -87,6 +93,11 @@ export function useInputDensity(): InputDensity {
 /** The density of the nearest `UiRoot` ("compact" without one). */
 export function useDensity(): Density {
   return useContext(Context).density;
+}
+
+/** The theme of the nearest `UiRoot` ("system" without one). */
+export function useTheme(): ThemeChoice {
+  return useContext(Context).theme;
 }
 
 /** The element overlays are portalled into (`null` without a `UiRoot`: the document body). */

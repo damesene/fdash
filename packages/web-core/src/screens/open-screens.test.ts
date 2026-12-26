@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import type { ScreenOption } from "../plugins/viewers.ts";
+import { OpenScreens, type ScreenTab } from "./open-screens.ts";
+import type { ScreenClient } from "./screen-client.ts";
+
+const screenOf = (pluginId: string, pluginVersion = "1") =>
+  ({ id: `${pluginId}.main`, pluginId, pluginVersion }) as ScreenOption;
+const tab = (tabId: string, screen: ScreenOption, isShown = true): ScreenTab => ({ tabId, screen, isShown });
+
+/** What the clients of the tabs were told, in order. */
+function opened() {
+  const heard: string[] = [];
+  const open = new OpenScreens(({ tabId }) => {
+    const say = (what: string) => void heard.push(`${tabId} ${what}`);
+    return {
+      start: () => say("start"),
+      close: () => say("close"),
+      jobsChanged: () => undefined,
+      settingsChanged: () => say("settings"),
+      planChanged: (planId: string, state: string) => say(`${planId} ${state}`),
+    } as unknown as ScreenClient;
+  });
+  return { open, heard, take: () => heard.splice(0) };
+}
+
+describe("the open screens", () => {
+  it("start when their tab is seen, go on behind another one and end with it", () => {
+    const { open, take } = opened();
+    open.keep([tab("a", screenOf("x")), tab("b", screenOf("y"), false)]);
+    expect(take()).toEqual(["a start"]);
+    open.keep([tab("a", screenOf("x"), false), tab("b", screenOf("y"))]);
+    expect(take()).toEqual(["b start"]);
+    open.keep([tab("b", screenOf("y"))]);
+    expect(take()).toEqual(["a close"]);
+    expect(open.clientOf("a")).toBeUndefined();
+  });
+
+  it("begin anew with another version of their plugin", () => {
+    const { open, take } = opened();
+    open.keep([tab("a", screenOf("x"))]);
+    take();
+    open.keep([tab("a", screenOf("x", "2"))]);
+    expect(take()).toEqual(["a close", "a start"]);
+  });
+
+  it("tell who listens only when a screen came or went", () => {
+    const { open } = opened();
+    let told = 0;
+    const stop = open.subscribe(() => told++);
+    open.keep([tab("a", screenOf("x"))]);
+    open.keep([tab("a", screenOf("x"))]);
+    expect(told).toBe(1);
+    stop();
+    open.closeAll();
+    expect(told).toBe(1);
+  });
+
+  it("hear of the settings of their own plugin", () => {
+    const { open, take } = opened();
+    open.keep([tab("a", screenOf("x")), tab("b", screenOf("y"))]);
+    take();
+    open.settingsChanged("y");
+    expect(take()).toEqual(["b settings"]);
+  });
+
+  it("hear whether the preview of a plan became a job", () => {
+    const { open, take } = opened();
+    open.keep([tab("a", screenOf("x"))]);
+    take();
+    open.previewChanged({ planId: "one", isSending: false });
+    open.previewChanged({ planId: "one", isSending: true });
+    open.previewChanged(null);
+    open.previewChanged({ planId: "two", isSending: false });
+    open.previewChanged(null);
+    expect(take()).toEqual(["a one shown", "a one started", "a two shown", "a two closed"]);
+  });
+});

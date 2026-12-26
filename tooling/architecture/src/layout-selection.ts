@@ -46,6 +46,9 @@ export const INPUT_ALLOW_LIST: AllowList = {
     "a bottom sheet on touch, a dropdown or dialog with a mouse: different elements",
   "packages/ui-kit/src/file-list.tsx":
     "the virtualised list needs its row height as a number (`listMetrics`)",
+  "packages/ui-kit/src/record-table.tsx":
+    "the virtualised table needs its row height as a number (`listMetrics`); a tap opens what a double-click does",
+  "packages/ui-kit/src/use-is-dark.ts": "asks for the dark theme, not for the input",
   "packages/ui-kit/src/density.ts": "the row heights of each input as numbers, checked against the tokens",
   "apps/web/src/features/layout/use-layout.ts":
     "runs the input policy (`decideInput`) from the primary pointer",

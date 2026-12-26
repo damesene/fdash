@@ -43,6 +43,7 @@ pub fn test_plugin(manifest: PluginManifestInfo) -> PluginView {
         capabilities: Vec::new(),
         viewers: Vec::new(),
         pages: Vec::new(),
+        screens: Vec::new(),
         file_types: Vec::new(),
         downloads: Vec::new(),
         settings: None,
@@ -182,14 +183,23 @@ impl PluginHosts for FakePluginHosts {
         others_first().await;
         self.running.fetch_sub(1, Ordering::SeqCst);
         let behaviour = lock(&self.behaviour).clone();
-        match behaviour {
+        let screen = match &call {
+            PluginGuestCall::RunScreen(screen) => Some(Arc::clone(&screen.link)),
+            _ => None,
+        };
+        let answer = match behaviour {
             Some(behaviour) => behaviour(plugin_id, call, caller),
             None => Err(error(
                 DomainErrorCode::PluginError,
                 "No plugin hosts in this test",
                 plugin_id,
             )),
+        };
+        // A screen goes on until it is closed, unless its plugin fails.
+        if let Some(link) = screen.filter(|_| answer.is_ok()) {
+            link.closed().await;
         }
+        answer
     }
 
     fn lease(&self, _: &str) -> PluginLease {

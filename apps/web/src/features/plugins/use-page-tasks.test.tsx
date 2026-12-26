@@ -27,6 +27,7 @@ function setup() {
     isAttended: (tabId) => tabId === "tab",
     plugins: { preview: null, reviewPlan },
     dismissCard,
+    onPlanWaits: () => undefined,
   };
   let options = base;
   const { result, rerender } = renderHookWithApp(() => usePageTasks(options), {

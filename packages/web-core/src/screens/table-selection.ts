@@ -1,0 +1,46 @@
+import { SCREEN_LIMITS, type ScreenColumn, type ScreenRow } from "@fdash-app/contracts";
+import type { MouseSelection } from "../listing/pointer-policy.ts";
+import type { UserAction } from "./screen-session.ts";
+
+/** What a click on a row does besides moving the cursor there. `only`: the row, or the group of a heading, and nothing else. */
+export type RowClick = "nothing" | "only" | "toggle" | "range";
+
+/** The mouse in a table whose rows are selected as in a file list; it follows the same device setting. */
+export function rowClick(
+  mouse: MouseSelection,
+  { ctrl, shift }: { readonly ctrl: boolean; readonly shift: boolean },
+): RowClick {
+  if (shift) return "range";
+  if (ctrl) return "toggle";
+  return mouse === "standard" ? "only" : "nothing";
+}
+
+type Paste = Omit<Extract<UserAction, { type: "paste" }>, "id">;
+
+/**
+ * A text from the clipboard as values for cells, as spreadsheets write it: a line for each row, a tab between columns. They go
+ * into the cells from the cursor on, to the right and down. One line on a selected row goes into every selected row.
+ */
+export function pastedCells(
+  text: string,
+  row: ScreenRow,
+  columns: readonly Pick<ScreenColumn, "key">[],
+  column: number,
+): Paste | undefined {
+  const lines = text.replace(/\r?\n$/, "").split(/\r?\n/);
+  const cells = lines.slice(0, SCREEN_LIMITS.pastedRows).map((line) =>
+    line
+      .split("\t")
+      .slice(0, columns.length - column)
+      .map((value) => value.slice(0, SCREEN_LIMITS.label)),
+  );
+  const width = Math.max(...cells.map(({ length }) => length));
+  if (text === "" || width === 0) return undefined;
+  return {
+    type: "paste",
+    row: row.key,
+    columns: columns.slice(column, column + width).map(({ key }) => key),
+    lines: cells,
+    ...(cells.length === 1 && row.selected === true ? { everySelected: true } : {}),
+  };
+}

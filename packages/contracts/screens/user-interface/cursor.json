@@ -1,0 +1,330 @@
+{
+  "about": "The user moves the cursor and the plugin hears of it; the plugin moves it only when it knows where the user went last.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 5,
+            "followsCursor": true
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["1"]
+          }
+        ],
+        "rows": [
+          {
+            "table": "1",
+            "from": 0,
+            "rows": [
+              {
+                "key": "r0",
+                "cells": ["Song 0"]
+              },
+              {
+                "key": "r1",
+                "cells": ["Song 1"]
+              },
+              {
+                "key": "r2",
+                "cells": ["Song 2"]
+              },
+              {
+                "key": "r3",
+                "cells": ["Song 3"]
+              },
+              {
+                "key": "r4",
+                "cells": ["Song 4"]
+              }
+            ]
+          }
+        ]
+      },
+      "cursor": {
+        "1": {
+          "at": 0,
+          "row": "r0"
+        }
+      }
+    },
+    {
+      "what": "down",
+      "user": {
+        "do": "cursorTo",
+        "table": "1",
+        "at": 1
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "1",
+          "seen": 1,
+          "row": "r1",
+          "n": 1
+        }
+      ],
+      "cursor": {
+        "1": {
+          "at": 1,
+          "row": "r1"
+        }
+      }
+    },
+    {
+      "what": "down again before the answer",
+      "user": {
+        "do": "cursorTo",
+        "table": "1",
+        "at": 2
+      },
+      "says": [],
+      "cursor": {
+        "1": {
+          "at": 2,
+          "row": "r2"
+        }
+      }
+    },
+    {
+      "what": "the plugin takes over the first step: the cursor does not jump back",
+      "update": {
+        "version": 2,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 5,
+            "followsCursor": true,
+            "cursor": {
+              "row": "r1",
+              "at": 1
+            }
+          }
+        ]
+      },
+      "says": [
+        {
+          "type": "cursor",
+          "id": "1",
+          "seen": 2,
+          "row": "r2",
+          "n": 2
+        }
+      ],
+      "cursor": {
+        "1": {
+          "at": 2,
+          "row": "r2"
+        }
+      }
+    },
+    {
+      "what": "the plugin has caught up",
+      "update": {
+        "version": 3,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 5,
+            "followsCursor": true,
+            "cursor": {
+              "row": "r2",
+              "at": 2
+            }
+          }
+        ]
+      },
+      "says": [],
+      "cursor": {
+        "1": {
+          "at": 2,
+          "row": "r2"
+        }
+      }
+    },
+    {
+      "what": "the plugin moves it",
+      "update": {
+        "version": 4,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 5,
+            "followsCursor": true,
+            "cursor": {
+              "row": "r4",
+              "at": 4
+            }
+          }
+        ]
+      },
+      "says": [],
+      "cursor": {
+        "1": {
+          "at": 4,
+          "row": "r4"
+        }
+      }
+    },
+    {
+      "what": "a row went from above: the cursor stays on its row",
+      "update": {
+        "version": 5,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 4,
+            "followsCursor": true,
+            "cursor": {
+              "row": "r4",
+              "at": 3
+            }
+          }
+        ],
+        "rows": [
+          {
+            "table": "1",
+            "from": 0,
+            "rows": [
+              {
+                "key": "r1",
+                "cells": ["Song 1"]
+              },
+              {
+                "key": "r2",
+                "cells": ["Song 2"]
+              },
+              {
+                "key": "r3",
+                "cells": ["Song 3"]
+              },
+              {
+                "key": "r4",
+                "cells": ["Song 4"]
+              }
+            ]
+          }
+        ]
+      },
+      "cursor": {
+        "1": {
+          "at": 3,
+          "row": "r4"
+        }
+      }
+    },
+    {
+      "what": "its row went: the cursor stays at its place, on the last row",
+      "update": {
+        "version": 6,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 3,
+            "followsCursor": true
+          }
+        ]
+      },
+      "cursor": {
+        "1": {
+          "at": 2,
+          "row": "r3"
+        }
+      }
+    },
+    {
+      "what": "no rows",
+      "update": {
+        "version": 7,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 0,
+            "followsCursor": true
+          }
+        ]
+      },
+      "cursor": {
+        "1": {
+          "at": -1
+        }
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # ADR-0050: Described screens for plugins
 
-- **Status:** Proposed. A direction the owner likes (2026-12-25), not an approved plan: nothing is built before 0.9.0,
-  and the first step after it is a small trial.
+- **Status:** Proposed. A direction the owner likes (2026-12-25). The trial was built on 2026-12-26 (branch
+  `feat/described-screens`); the owner accepts, changes or rejects it.
 - **Date:** 2026-12-25
 
 ## Context
@@ -50,6 +50,23 @@ After 0.9.0, a trial with one real screen of an existing plugin that has a long,
 3. How much of the screen could not be described?
 
 Only then is this decision accepted, changed or rejected. The elements and the messages are designed in the trial.
+
+## What the trial showed
+
+Built on 2026-12-26: the elements, the SDK for JavaScript, the drawing in the web app, a preview, test support, and shared cases for
+other user interfaces ([Described screens](../architecture/described-screens.md)). Two real screens of a plugin outside this repository were
+written on it by an author who had no part in the design.
+
+1. **Good enough?** For these two screens it seems so: both work whole, on a computer and on a phone, and the author took the
+   pages out of the plugin. Nobody has lived with them yet, and the owner has not seen them. What the author missed at first (groups of rows, keys as in a sheet, paste) was added
+   during the trial; it is listed in [the notations compared](../architecture/described-screens-notation.md#findings-of-the-first-author).
+2. **How quick?** An edit of a cell shows its result from the plugin after 33 to 62 ms (median, two runs), the details follow the cursor after
+   32 ms, a filter over 10,000 rows takes 49 ms. First content comes after 58 ms, of a table with 10,000 rows after 85 ms, once the plugin runs.
+   What is typed shows at once. All in one machine with a debug build of the core; over a slow connection its delay comes on top.
+3. **What could not be described?** Of these screens nothing that stopped them. Left out were a picture beside facts, headings lower than
+   the rows, cards of one line and columns that the user hides. Tabs, dates, charts and rows moved by dragging do not exist; viewers and editors stay pages.
+
+Price: the interpreter has about 1,600 lines that a user interface in another language has to have again. The shared cases check it.
 
 ## Alternatives considered
 

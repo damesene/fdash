@@ -1,0 +1,145 @@
+{
+  "about": "A cell is a field: what was typed stands there until it is answered.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 2,
+            "followsCursor": true
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["1"]
+          }
+        ],
+        "rows": [
+          {
+            "table": "1",
+            "from": 0,
+            "rows": [
+              {
+                "key": "r0",
+                "cells": ["Song 0"]
+              },
+              {
+                "key": "r1",
+                "cells": ["Song 1"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "what": "edited",
+      "user": {
+        "do": "edit",
+        "cell": {
+          "table": "1",
+          "row": "r0",
+          "column": "Title"
+        },
+        "value": "New"
+      },
+      "says": [
+        {
+          "type": "edit",
+          "id": "1",
+          "row": "r0",
+          "column": "Title",
+          "seen": 1,
+          "value": "New",
+          "n": 1
+        }
+      ],
+      "cells": [
+        [
+          {
+            "table": "1",
+            "row": "r0",
+            "column": "Title"
+          },
+          "New"
+        ]
+      ]
+    },
+    {
+      "what": "another one meanwhile",
+      "user": {
+        "do": "edit",
+        "cell": {
+          "table": "1",
+          "row": "r1",
+          "column": "Title"
+        },
+        "value": "a/b"
+      },
+      "says": [
+        {
+          "type": "edit",
+          "id": "1",
+          "row": "r1",
+          "column": "Title",
+          "seen": 1,
+          "value": "a/b",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "what": "one taken, one refused",
+      "update": {
+        "version": 2,
+        "answers": 2,
+        "rows": [
+          {
+            "table": "1",
+            "from": 0,
+            "rows": [
+              {
+                "key": "r0",
+                "cells": ["New"]
+              },
+              {
+                "key": "r1",
+                "cells": [
+                  {
+                    "text": "Song 1",
+                    "error": "No slash",
+                    "refused": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "cells": [
+        [
+          {
+            "table": "1",
+            "row": "r1",
+            "column": "Title"
+          },
+          "a/b"
+        ]
+      ]
+    }
+  ]
+}

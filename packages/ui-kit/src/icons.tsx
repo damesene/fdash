@@ -30,6 +30,7 @@ import {
   ChevronsUp,
   ChevronUp,
   CircleAlert,
+  CircleCheck,
   CircleX,
   ClipboardCopy,
   ClipboardPaste,
@@ -121,6 +122,8 @@ const ICONS = {
   info: Info,
   // An error in the status line
   error: CircleAlert,
+  success: CircleCheck,
+  warning: TriangleAlert,
   // The clipboard
   copy: Copy,
   cut: Scissors,

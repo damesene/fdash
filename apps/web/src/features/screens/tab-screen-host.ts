@@ -1,0 +1,94 @@
+import { checkViewState, type ErrorBody, type ScreenFile, type VfsPathDto } from "@fdash-app/contracts";
+import {
+  type CoreClient,
+  findTab,
+  frameJob,
+  PANEL_FULL,
+  pageData,
+  type ScreenHost,
+  type ScreenOption,
+  savePageState,
+  viewedName,
+} from "@fdash-app/web-core";
+import type { StartPageTask } from "../plugins/use-page-tasks.ts";
+import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+
+/** What screens ask of the shell around them. */
+export interface ScreenShell {
+  readonly locale: string;
+  readonly startTask: StartPageTask;
+  readonly openPluginSettings: () => void;
+  /** Whether it is shown: the panel it belongs to may be full. */
+  readonly showFile: (tabId: string, path: VfsPathDto) => boolean;
+  readonly viewFile: (tabId: string, path: VfsPathDto) => void;
+  /** The user chooses a folder; `null`: none. */
+  readonly pickFolder: (title: string | undefined) => Promise<VfsPathDto | null>;
+  readonly closeTab: (tabId: string) => void;
+}
+
+/** What fdash does for the screen in a tab. `shell` answers with the shell as it is now. */
+export function tabScreenHost(options: {
+  readonly client: CoreClient;
+  readonly store: WorkspaceStore;
+  readonly tabId: string;
+  readonly screen: ScreenOption;
+  readonly shell: () => ScreenShell;
+}): ScreenHost {
+  const { client, store, tabId, screen, shell } = options;
+  const data = () => {
+    const tab = findTab(store.getState(), tabId);
+    return tab === undefined ? undefined : pageData(tab);
+  };
+  return {
+    opening: () => {
+      const known = data();
+      return {
+        locale: shell().locale,
+        ...(known?.files == null ? {} : { files: [...known.files] }),
+        ...(known?.state == null ? {} : { state: known.state }),
+      };
+    },
+    saveState: (state) => {
+      const checked = checkViewState(state);
+      if (!checked.ok) return refusal("VALIDATION_ERROR", checked.problem);
+      savePageState(
+        { workspace: store.getState(), dispatch: store.dispatch },
+        tabId,
+        screen.id,
+        checked.state,
+      );
+      return null;
+    },
+    startTask: (task) => shell().startTask(tabId, screen.pluginId, task),
+    cancelTask: (jobId) => client.cancelJob({ params: { id: jobId } }),
+    findJob: async (jobId) => {
+      const found = await client.getJob({ params: { id: jobId } });
+      if (found.ok) return frameJob(found.value, screen.pluginId) ?? "gone";
+      return found.error.kind === "api" && found.error.code === "NOT_FOUND" ? "gone" : "unknown";
+    },
+    openSettings: () => {
+      shell().openPluginSettings();
+      return null;
+    },
+    showFile: (path, isOpened) => {
+      if (!isOpened) return shell().showFile(tabId, path) ? null : PANEL_FULL;
+      shell().viewFile(tabId, path);
+      return null;
+    },
+    chooseFiles: async (title) => {
+      const path = await shell().pickFolder(title);
+      return path === null ? [] : [folderFile(path)];
+    },
+    close: () => shell().closeTab(tabId),
+  };
+}
+
+const refusal = (code: ErrorBody["code"], message: string): ErrorBody => ({ code, message });
+
+function folderFile(path: VfsPathDto): ScreenFile {
+  return {
+    path,
+    kind: "directory",
+    displayName: viewedName({ path }) || path.rootId,
+  };
+}

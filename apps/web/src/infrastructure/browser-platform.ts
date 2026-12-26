@@ -3,6 +3,7 @@ import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
 import { isWalked, walkButtons } from "./button-walk.ts";
 import { connectFrame, themeTokens } from "./frame-channel.ts";
+import { localScreenSplits } from "./local-screen-splits.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
 import { rememberTheme } from "./start-theme.ts";
@@ -49,6 +50,8 @@ export const browserPlatform: Platform = {
   },
 
   sharedFiles: new CacheStorageSharedFiles(),
+
+  screenSplits: localScreenSplits(),
 
   vibrate(durationMs) {
     // Not every browser has it (desktop Safari, Firefox on desktop): then there is no feedback.

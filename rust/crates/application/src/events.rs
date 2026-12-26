@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{Job, JobId, JobProgress, UserId, VfsPath, text_enum};
+use fdash_domain::{DomainError, Job, JobId, JobProgress, UserId, VfsPath, text_enum};
+use fdash_json::Json;
 
 use crate::{JobQuestion, RestartView};
 
@@ -44,6 +45,12 @@ pub enum CoreEvent {
         id: Option<String>,
         revision: Option<u64>,
     },
+    /// A screen of a plugin tells what changed, or ended (ADR-0050).
+    ScreenChanged {
+        owner_id: UserId,
+        session: String,
+        change: ScreenChange,
+    },
     /// The restart was scheduled, cancelled or is starting (brief 8.4); sent to every client.
     Restart(RestartView),
     /// Mounted roots were closed while possibly in use. Tabs showing them move to the folder of the
@@ -53,6 +60,15 @@ pub enum CoreEvent {
         roots: Vec<VfsPath>,
         reason: MountsClosedReason,
     },
+}
+
+/// What a plugin's screen tells.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ScreenChange {
+    /// The description of what changed, as the plugin sent it.
+    Update(Json),
+    /// Nothing more comes; with the error of the plugin when it was not closed.
+    Ended(Option<DomainError>),
 }
 
 text_enum! {

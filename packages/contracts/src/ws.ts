@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IdSchema, VfsPathSchema } from "./common.ts";
+import { ErrorBodySchema, IdSchema, VfsPathSchema } from "./common.ts";
 import { JobProgressSchema, JobQuestionSchema, JobSchema } from "./jobs.ts";
 import { RestartStateSchema } from "./system.ts";
 
@@ -96,6 +96,18 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   ),
   /** Restart scheduled, cancelled or starting; on `restarting` the client shows its overlay. */
   envelope("system.restart", z.object({ state: RestartStateSchema })),
+  /**
+   * A screen of a plugin tells what changed (API 6.3, ADR-0050; `ScreenUpdateSchema`, which the client checks), or
+   * ended: closed, or with an `error` of the plugin. Clients pass over a `session` they did not open.
+   */
+  envelope(
+    "screen.changed",
+    z.object({
+      session: IdSchema,
+      update: z.json().optional(),
+      ended: z.object({ error: ErrorBodySchema.optional() }).optional(),
+    }),
+  ),
   /** Mounted roots closed while possibly in use; tabs move to the outermost source's folder. */
   envelope(
     "mounts.closed",

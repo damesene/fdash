@@ -31,6 +31,7 @@
     "build": "tsc -b && turbo run build",
     "dev": "node --conditions=@fdash-app/source tooling/dev/src/dev.ts",
     "format": "biome check --write .",
+    "preview:screens": "node tooling/screen-preview/preview.mjs",
     "icons": "node tooling/icon/generate-icons.mjs",
     "gen:plugin-runtime": "node tooling/wit-codegen/src/cli.ts",
     "gen:rust-contracts": "node --conditions=@fdash-app/source tooling/rust-codegen/src/cli.ts",

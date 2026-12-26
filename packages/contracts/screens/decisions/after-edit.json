@@ -1,0 +1,22 @@
+{
+  "about": "Where the cursor stands after a cell was edited; the columns 1 and 3 of 4 can be edited, there are 3 rows.",
+  "rowCount": 3,
+  "columns": [
+    { "key": "a" },
+    { "key": "b", "editable": true },
+    { "key": "c" },
+    { "key": "d", "editable": true }
+  ],
+  "cases": [
+    { "how": "enter", "from": [0, 1], "to": [1, 1] },
+    { "how": "enter", "from": [2, 1], "to": [2, 1] },
+    { "how": "tab", "from": [0, 1], "to": [0, 3] },
+    { "how": "tab", "from": [0, 3], "to": [1, 1] },
+    { "how": "tab", "from": [2, 3], "to": [2, 3] },
+    { "how": "backTab", "from": [1, 3], "to": [1, 1] },
+    { "how": "backTab", "from": [1, 1], "to": [0, 3] },
+    { "how": "backTab", "from": [0, 1], "to": [0, 1] },
+    { "how": "escape", "from": [1, 1], "to": [1, 1] },
+    { "how": "blur", "from": [1, 1], "to": [1, 1] }
+  ]
+}

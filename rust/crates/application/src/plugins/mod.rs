@@ -34,9 +34,9 @@ pub use manifest::{
     ColumnType, FileSignature, ManifestCategory, ManifestColumn, ManifestCommand,
     ManifestCommandVariant, ManifestContentRule, ManifestFileType, ManifestForm, ManifestIcon,
     ManifestMagic, ManifestOperation, ManifestPage, ManifestRendition, ManifestReport,
-    ManifestVfsProvider, ManifestViewer, PluginCapabilities, PluginCommandPlacement,
-    PluginContributions, PluginDownloadRole, PluginEntry, PluginFileAccess, PluginHostOffer,
-    PluginManifestInfo, PluginPermissions, PluginRuntime,
+    ManifestScreen, ManifestVfsProvider, ManifestViewer, PluginCapabilities,
+    PluginCommandPlacement, PluginContributions, PluginDownloadRole, PluginEntry, PluginFileAccess,
+    PluginHostOffer, PluginManifestInfo, PluginPermissions, PluginRuntime,
 };
 pub use pending_forms::{NewForm, PendingForm, PendingForms};
 pub use shutdown::{PluginShutdownDeps, StoppingPluginDirectory, stop_plugin_work};

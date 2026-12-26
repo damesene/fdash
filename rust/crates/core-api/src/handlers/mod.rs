@@ -7,6 +7,7 @@ mod jobs;
 mod plans;
 mod plugin_data;
 mod plugin_repositories;
+mod plugin_screens;
 mod plugin_settings;
 mod plugins;
 mod renditions;
@@ -78,6 +79,9 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         RouteName::DisablePlugin => plugins::disable(api, input).boxed(),
         RouteName::InvokePluginCommand => plugins::invoke_command(api, input).boxed(),
         RouteName::StartPluginTask => plugins::start_task(api, input).boxed(),
+        RouteName::OpenPluginScreen => plugin_screens::open(api, input).boxed(),
+        RouteName::SendScreenMessages => plugin_screens::send(api, input).boxed(),
+        RouteName::ClosePluginScreen => plugin_screens::close(api, input).boxed(),
         RouteName::GetPluginData => plugin_data::get(api, input).boxed(),
         RouteName::SetPluginData => plugin_data::set(api, input).boxed(),
         RouteName::DeletePluginData => plugin_data::delete(api, input).boxed(),

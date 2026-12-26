@@ -1,6 +1,7 @@
 //! The calls into plugin code and what each answers (ADR-0023).
 
 use std::fmt;
+use std::sync::Arc;
 
 use fdash_domain::{
     DomainError, DomainErrorCode, EntryKind, EntryName, PixelSize, RenditionFormat, VfsPath,
@@ -10,6 +11,7 @@ use fdash_json::Json;
 use super::{ByteRange, ByteSource, Placeholder};
 use crate::mounts::{MountEntryInfo, MountHandle, MountPage};
 use crate::plugins::{PluginAction, PluginCommandContext};
+use crate::screens::ScreenLink;
 
 /// A guest export of the plugin runtime interface (ADR-0023) and what it answers. In TypeScript the
 /// type of the answer follows from the method's name.
@@ -81,6 +83,8 @@ guest_exports! {
     /// One JSON value per entry; the core checks them against the column's type.
     ComputeColumn("columns.compute") -> Vec<Json>;
     Render("renditions.render") -> PluginRendition;
+    /// Runs as long as the screen is open (ADR-0050).
+    RunScreen("screens.run") -> ();
 }
 
 #[derive(Debug, Clone)]
@@ -147,6 +151,15 @@ pub struct Render {
     pub source_size: u64,
     pub max_edge: u32,
     pub formats: Vec<RenditionFormat>,
+}
+
+/// An opened screen (ADR-0050): while the call runs, the process serves the plugin's `screen.next` and hears its
+/// `screen.update` at `link`, whose end ends the call.
+#[derive(Debug, Clone)]
+pub struct RunScreen {
+    pub screen_id: String,
+    pub opening: Json,
+    pub link: Arc<ScreenLink>,
 }
 
 /// An entry a plugin column is computed for.

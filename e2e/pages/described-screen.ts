@@ -1,0 +1,120 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import type { FdashApp } from "./fdash-app.ts";
+import { pointOn } from "./mouse.ts";
+
+type Key = Parameters<Locator["press"]>[0];
+
+/** A described screen of the plugin `tooling/sample-screens` in its tab (ADR-0050). */
+export class DescribedScreen {
+  readonly #page: Page;
+  readonly #name: string;
+
+  constructor(page: Page, name: string) {
+    this.#page = page;
+    this.#name = name;
+  }
+
+  get root(): Locator {
+    return this.#page.getByRole("group", { name: this.#name, exact: true });
+  }
+
+  /** Opens it from the menu of the file that `writeScreensFile` made. */
+  async openFromList(app: FdashApp): Promise<void> {
+    await app.left.goTo("/work/screens");
+    await app.left.click("sample.screens");
+    await app.left.list.press("Shift+F10");
+    await app.menus.choosePluginCommand("File actions", `Open ${this.#name}`);
+    await expect(this.root).toBeVisible();
+  }
+
+  async openOnPhone(app: FdashApp): Promise<void> {
+    await app.single.goTo("/work/screens");
+    await app.single.expectFolder("screens");
+    await app.single.longPressRow("sample.screens");
+    await app.single.action("More actions");
+    await app.menus.choosePluginCommand("More actions", `Open ${this.#name}`, "tap");
+    await expect(this.root).toBeVisible();
+  }
+
+  button(name: string): Locator {
+    return this.root.getByRole("button", { name, exact: true });
+  }
+
+  field(name: string): Locator {
+    return this.root.getByLabel(name, { exact: true });
+  }
+
+  table(name: string): Locator {
+    return this.root
+      .getByRole("treegrid", { name, exact: true })
+      .or(this.root.getByRole("grid", { name, exact: true }));
+  }
+
+  row(table: string, text: string): Locator {
+    return this.table(table).getByRole("row", { name: text });
+  }
+
+  cell(table: string, text: string): Locator {
+    return this.table(table).getByRole("gridcell", { name: text, exact: true });
+  }
+
+  /** The field over the edited cell of a column. */
+  editor(table: string, column: string): Locator {
+    return this.table(table).getByRole("textbox", { name: column, exact: true });
+  }
+
+  async press(table: string, ...keys: readonly Key[]): Promise<void> {
+    for (const key of keys) await this.table(table).press(key);
+  }
+
+  /** The details of what was chosen, by their title. */
+  details(title: string): Locator {
+    return this.root.getByRole("region", { name: title, exact: true });
+  }
+
+  /** The border between the screen and the details, by its share in percent. */
+  get border(): Locator {
+    return this.root.getByRole("separator", { name: "Width of the details" });
+  }
+
+  async dragBorder(dx: number): Promise<void> {
+    const start = await pointOn(this.border);
+    await this.#page.mouse.move(start.x, start.y);
+    await this.#page.mouse.down();
+    await this.#page.mouse.move(start.x + dx, start.y, { steps: 8 });
+    await this.#page.mouse.up();
+  }
+
+  async expectBorder(percent: string): Promise<void> {
+    await expect(this.border).toHaveAttribute("aria-valuenow", percent);
+  }
+
+  /** Text of the screen that is no name of a control. */
+  async expectText(text: string): Promise<void> {
+    await expect(this.root).toContainText(text);
+  }
+
+  /** The sign in a cell that says what is wrong. */
+  async expectProblem(table: string, reason: string): Promise<void> {
+    await expect(this.table(table).getByRole("img", { name: reason })).toBeVisible();
+  }
+
+  async typeInDetails(title: string, field: string, value: string): Promise<void> {
+    await this.details(title).getByLabel(field, { exact: true }).fill(value);
+  }
+
+  /** A tap on the row, as on a phone. */
+  async tapRow(table: string, text: string): Promise<void> {
+    await this.row(table, text).tap();
+  }
+
+  async goBackFrom(title: string): Promise<void> {
+    await this.details(title).getByRole("button", { name: "Back" }).tap();
+  }
+
+  /** A button that stands in the menu of the toolbar. */
+  async chooseRare(name: string): Promise<void> {
+    await this.button("More").click();
+    await this.#page.getByRole("menuitem", { name, exact: true }).click();
+  }
+}

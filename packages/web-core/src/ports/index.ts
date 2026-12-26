@@ -15,6 +15,7 @@ export {
 export type { DeviceSettingsStore } from "./device-settings-store.ts";
 export type { NavigationHistory, NavigationHistoryEntry } from "./navigation-history.ts";
 export type { FrameConnection, KeyEventLike, Platform, ThemeSetting, WindowSignal } from "./platform.ts";
+export type { ScreenSplits } from "./screen-splits.ts";
 export type { SharedFilesSource } from "./shared-files.ts";
 export type { OpenedWindow, WindowHost, WindowOwnerLink } from "./window-host.ts";
 export type { WorkspaceLayoutStore } from "./workspace-layout-store.ts";

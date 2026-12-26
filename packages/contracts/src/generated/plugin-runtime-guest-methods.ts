@@ -21,6 +21,7 @@ import {
   PathSegmentSchema,
   RenditionRequestSchema,
   RenditionSchema,
+  ScreenRequestSchema,
   StreamIdSchema,
   TaskRequestSchema,
   TaskResultSchema,
@@ -132,6 +133,14 @@ export const RenditionsRenderParamsSchema = z.object({
 /** Result of `renditions.render` when it succeeds. */
 export const RenditionsRenderResultSchema = RenditionSchema;
 
+/** Named parameters of `screens.run`. */
+export const ScreensRunParamsSchema = z.object({
+  call: CallInfoSchema,
+  request: ScreenRequestSchema,
+});
+/** Result of `screens.run` when it succeeds. */
+export const ScreensRunResultSchema = z.null();
+
 /** Requests and notifications the host sends to a plugin, by method name. */
 export const GUEST_METHODS = {
   "lifecycle.hello": {
@@ -232,5 +241,13 @@ export const GUEST_METHODS = {
     params: ["call", "request"],
     paramsSchema: RenditionsRenderParamsSchema,
     resultSchema: RenditionsRenderResultSchema,
+  },
+  /** Ends when the screen is closed (the call is cancelled). An error is shown in place of the screen. */
+  "screens.run": {
+    interface: "screens",
+    func: "run",
+    params: ["call", "request"],
+    paramsSchema: ScreensRunParamsSchema,
+    resultSchema: ScreensRunResultSchema,
   },
 } as const satisfies Readonly<Record<string, RuntimeMethod>>;

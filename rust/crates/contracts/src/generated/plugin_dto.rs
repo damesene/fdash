@@ -3,7 +3,7 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, WireText};
-use super::{common, jobs, manifest_forms, page_data, plans, plugin_settings_dto};
+use super::{common, jobs, manifest_forms, page_data, plans, plugin_settings_dto, screen_message};
 
 pub const MAX_FILE_URL_SECONDS: u64 = 3_600;
 
@@ -21,6 +21,20 @@ wire_object!(CapabilityQuery = CAPABILITY_QUERY, [], {
 
 pub static CAPABILITY_QUERY: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "token", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }, TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 65_536, message: None })] } },
+] };
+
+/// `ClosePluginScreenQuery`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClosePluginScreenQuery {
+    pub session: common::Id,
+}
+
+wire_object!(ClosePluginScreenQuery = CLOSE_PLUGIN_SCREEN_QUERY, [], {
+    required session "session",
+});
+
+pub static CLOSE_PLUGIN_SCREEN_QUERY: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "session", required: true, schema: &common::ID_SCHEMA },
 ] };
 
 /// `ConfirmPluginInstallQuery`.
@@ -97,6 +111,23 @@ wire_object!(ListPluginsResponse = LIST_PLUGINS_RESPONSE_SCHEMA, [], {
 pub static LIST_PLUGINS_RESPONSE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "plugins", required: true, schema: &Schema::List { item: &PLUGIN_SCHEMA, checks: &[] } },
     Field { name: "restartRequired", required: true, schema: &Schema::Bool },
+] };
+
+/// `OpenPluginScreenRequestSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenPluginScreenRequest {
+    pub session: common::Id,
+    pub opening: screen_message::ScreenOpening,
+}
+
+wire_object!(OpenPluginScreenRequest = OPEN_PLUGIN_SCREEN_REQUEST_SCHEMA, [], {
+    required session "session",
+    required opening "opening",
+});
+
+pub static OPEN_PLUGIN_SCREEN_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "session", required: true, schema: &common::ID_SCHEMA },
+    Field { name: "opening", required: true, schema: &screen_message::SCREEN_OPENING_SCHEMA },
 ] };
 
 /// `PluginAssetParams`.
@@ -823,6 +854,7 @@ pub struct PluginDto {
     pub categories: Option<Vec<PluginCategoryDto>>,
     pub viewers: Option<Vec<PluginViewerDto>>,
     pub pages: Option<Vec<PluginPageDto>>,
+    pub screens: Option<Vec<PluginScreensItem>>,
     pub file_types: Option<Vec<PluginFileTypeDto>>,
     pub downloads: Option<Vec<PluginDownloadDto>>,
     pub has_settings: Option<bool>,
@@ -848,6 +880,7 @@ wire_object!(PluginDto = PLUGIN_SCHEMA, [], {
     optional categories "categories",
     optional viewers "viewers",
     optional pages "pages",
+    optional screens "screens",
     optional file_types "fileTypes",
     optional downloads "downloads",
     optional has_settings "hasSettings",
@@ -873,6 +906,7 @@ pub static PLUGIN_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped
     Field { name: "categories", required: false, schema: &Schema::List { item: &PLUGIN_CATEGORY_SCHEMA, checks: &[] } },
     Field { name: "viewers", required: false, schema: &Schema::List { item: &PLUGIN_VIEWER_SCHEMA, checks: &[] } },
     Field { name: "pages", required: false, schema: &Schema::List { item: &PLUGIN_PAGE_SCHEMA, checks: &[] } },
+    Field { name: "screens", required: false, schema: &Schema::List { item: &PLUGIN_SCREENS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "fileTypes", required: false, schema: &Schema::List { item: &PLUGIN_FILE_TYPE_SCHEMA, checks: &[] } },
     Field { name: "downloads", required: false, schema: &Schema::List { item: &PLUGIN_DOWNLOAD_SCHEMA, checks: &[] } },
     Field { name: "hasSettings", required: false, schema: &Schema::Bool },
@@ -913,6 +947,39 @@ PluginPermissionsFs = PLUGIN_PERMISSIONS_FS_SCHEMA {
 });
 
 pub static PLUGIN_PERMISSIONS_FS_SCHEMA: Schema = Schema::Values(&[Literal::Text("none"), Literal::Text("read")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginScreensItem {
+    pub id: WireText,
+    pub title: WireText,
+}
+
+wire_object!(PluginScreensItem = PLUGIN_SCREENS_ITEM_SCHEMA, [], {
+    required id "id",
+    required title "title",
+});
+
+pub static PLUGIN_SCREENS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+] };
+
+/// `PluginScreenParams`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginScreenParams {
+    pub id: String,
+    pub screen_id: WireText,
+}
+
+wire_object!(PluginScreenParams = PLUGIN_SCREEN_PARAMS, [], {
+    required id "id",
+    required screen_id "screenId",
+});
+
+pub static PLUGIN_SCREEN_PARAMS: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
+    Field { name: "screenId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 130, message: None })] } },
+] };
 
 wire_values!(
 /// `PluginStatusSchema`.
@@ -1015,6 +1082,23 @@ RemovePluginQueryDeleteData = REMOVE_PLUGIN_QUERY_DELETE_DATA_SCHEMA {
 });
 
 pub static REMOVE_PLUGIN_QUERY_DELETE_DATA_SCHEMA: Schema = Schema::Values(&[Literal::Text("true"), Literal::Text("false")]);
+
+/// `SendScreenMessagesRequestSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SendScreenMessagesRequest {
+    pub session: common::Id,
+    pub messages: Vec<screen_message::ScreenMessage>,
+}
+
+wire_object!(SendScreenMessagesRequest = SEND_SCREEN_MESSAGES_REQUEST_SCHEMA, [], {
+    required session "session",
+    required messages "messages",
+});
+
+pub static SEND_SCREEN_MESSAGES_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "session", required: true, schema: &common::ID_SCHEMA },
+    Field { name: "messages", required: true, schema: &Schema::List { item: &screen_message::SCREEN_MESSAGE_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 500, message: None }] } },
+] };
 
 /// `SetPluginDataRequestSchema`.
 #[derive(Debug, Clone, PartialEq)]

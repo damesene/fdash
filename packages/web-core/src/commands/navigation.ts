@@ -1,10 +1,13 @@
+import type { VfsPathDto } from "@fdash-app/contracts";
 import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   archiveHolder,
   type EntryNameDto,
   listedFolder,
+  otherPanel,
   type PanelIndex,
+  panelOf,
   type TabLocation,
 } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
@@ -73,4 +76,16 @@ export function parentOf(
     return { location: folder, cursor: archive };
   }
   return { location: null, cursor: location.rootId };
+}
+
+/** Shows a file in its folder, beside the tab that asked for it: in the other panel, or in a tab of its own where one shows. */
+export function showFileFrom(
+  context: Parameters<typeof navigateIn>[0] & Pick<BrowseContext, "layout">,
+  tabId: string,
+  file: VfsPathDto,
+): boolean {
+  const own = panelOf(context.workspace, tabId) ?? context.workspace.activePanel;
+  const panel = context.layout === "single" ? own : otherPanel(own);
+  const parent = parentOf(file);
+  return parent !== undefined && navigateIn(context, panel, parent.location, parent.cursor);
 }

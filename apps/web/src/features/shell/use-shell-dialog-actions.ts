@@ -93,6 +93,11 @@ export function useShellDialogActions(options: {
       savePage({ actionBar }, t("actionBarSettings.saved")),
     pickFiles: () => options.platform.pickFiles(),
     notify: setNotice,
+    /** The plugins page by itself, without the settings dialog behind it. */
+    openPlugins: () => {
+      setSettingsDraft(null);
+      setOpen("plugins");
+    },
     openAbout: () => setOpen("about"),
     closeAbout: () => setOpen(null),
     /** The desktop app's version for About, `undefined` in a browser. */

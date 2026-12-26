@@ -21,6 +21,7 @@ export {
   buttonVariants,
 } from "./button.tsx";
 export { buttonArea, buttonsOfPanel } from "./button-rows.ts";
+export { type CardItem, CardList, type CardListProps } from "./card-list.tsx";
 export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { clicksAfterDrag } from "./clicks-after-drag.ts";
 export { cn } from "./cn.ts";
@@ -36,8 +37,11 @@ export {
   type ListMetrics,
   listMetrics,
   PANEL_MIN_WIDTH_PX,
+  PICTURE_ROW_HEIGHT_PX,
 } from "./density.ts";
+export { type DescribedControl, DescribedField, type DescribedFieldProps } from "./described-field.tsx";
 export { DetailList, type DetailListProps } from "./detail-list.tsx";
+export { DetailsPane, type DetailsPaneProps } from "./details-pane.tsx";
 export { Dialog, type DialogProps } from "./dialog.tsx";
 export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
@@ -50,6 +54,7 @@ export {
   type EmbeddedButtonProps,
 } from "./embedded-button.tsx";
 export { ExternalLink, type ExternalLinkProps } from "./external-link.tsx";
+export { type Fact, FactList } from "./fact-list.tsx";
 export {
   FileList,
   type FileListColumn,
@@ -67,7 +72,10 @@ export {
   type RowLeading,
 } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
+export { FilterBar, type FilterBarProps, type FilterChoice } from "./filter-bar.tsx";
+export { focusFirst } from "./focus-first.ts";
 export { focusIsFree } from "./focus-return.ts";
+export { FoldSection, type FoldSectionProps } from "./fold-section.tsx";
 export {
   Checkbox,
   type CheckboxProps,
@@ -104,10 +112,21 @@ export { LongList, type LongListProps } from "./long-list.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
 export { MENU_BOUNDARY_MARK } from "./menu-boundary.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
+export { Notice, type NoticeProps } from "./notice.tsx";
+export { OverflowBar, type OverflowBarItem, type OverflowBarProps } from "./overflow-bar.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
+export { Picture, type PictureProps, type PictureShape, type PictureSource } from "./picture.tsx";
 export { type FrameRect, PluginFrame, type PluginFrameProps } from "./plugin-frame.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
+export { type RecordEditor, RecordTable, type RecordTableProps } from "./record-table.tsx";
+export type {
+  RecordCell,
+  RecordColumn,
+  RecordParts,
+  RecordRow,
+  RecordStrings,
+} from "./record-types.ts";
 export { type RowThumbnailImage, thumbnailLeading } from "./row-thumbnail.tsx";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
@@ -137,6 +156,7 @@ export {
 } from "./tab-strip-geometry.ts";
 export type { TileAction } from "./tile-action.tsx";
 export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
+export { type Tone, ToneIcon, toneText } from "./tone-icon.tsx";
 export {
   Toolbar,
   ToolbarButton,
@@ -152,6 +172,7 @@ export {
   type UiRootProps,
   usePortalContainer,
 } from "./ui-root.tsx";
+export { useWidthInRem } from "./use-width.ts";
 export { type ViewTab, ViewTabs, type ViewTabsProps } from "./view-tabs.tsx";
 export { focusFrameHeader, ViewerFrame, type ViewerFrameProps } from "./viewer-frame.tsx";
 export { TITLE_BAR_INSETS } from "./window-region.ts";

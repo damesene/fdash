@@ -28,6 +28,7 @@ import type {
   Question,
   Rendition,
   RenditionRequest,
+  ScreenRequest,
   StreamId,
   TaskRequest,
   TaskResult,
@@ -159,6 +160,23 @@ export interface HostBytes {
 }
 
 /**
+ * What a running `screens.run` and its user interface tell each other (API 0.6.1, plugin host only). The messages
+ * and updates are `ScreenMessage` and `ScreenUpdate` of the contracts.
+ *
+ * Host interface `screen` (a plugin import).
+ * Requests fail with a `PluginError` (a rejected promise, or an error thrown by a plugin).
+ */
+export interface HostScreen {
+  /**
+   * Waits for messages of the user interface and takes all there are; an empty list after `wait-ms` without one.
+   * Fails with `cancelled` once the screen is closed. One at a time for each call.
+   */
+  next(call: CallId, waitMs?: number): Promise<JsonValue[]>;
+  /** One-way: what changed on the screen. */
+  update(call: CallId, update: JsonValue): void;
+}
+
+/**
  * Handshake and activation (ADR-0020). `hello` is the first call in every plugin process.
  *
  * Guest interface `lifecycle` (a plugin export).
@@ -257,6 +275,19 @@ export interface GuestRenditions {
   render(call: CallInfo, request: RenditionRequest): Rendition | Promise<Rendition>;
 }
 
+/**
+ * Screens fdash draws from a description (manifest `contributes.screens`, API 0.6.1, capability
+ * `screens`, ADR-0050). One call is one opened screen: it runs as long as the screen is open, takes what
+ * happened with `screen.next` and tells what changed with `screen.update`.
+ *
+ * Guest interface `screens` (a plugin export).
+ * Requests fail with a `PluginError` (a rejected promise, or an error thrown by a plugin).
+ */
+export interface GuestScreens {
+  /** Ends when the screen is closed (the call is cancelled). An error is shown in place of the screen. */
+  run(call: CallInfo, request: ScreenRequest): void | Promise<void>;
+}
+
 /** Everything the host offers a plugin (imports of the world `base`). */
 export interface PluginHostImports {
   log: HostLog;
@@ -268,6 +299,7 @@ export interface PluginHostImports {
   job: HostJob;
   http: HostHttp;
   bytes: HostBytes;
+  screen: HostScreen;
 }
 
 /** What a plugin implements (exports of the world `plugin`); only the base world's exports are required. */
@@ -279,4 +311,5 @@ export interface PluginGuestExports {
   vfs?: GuestVfs;
   operations?: GuestOperations;
   renditions?: GuestRenditions;
+  screens?: GuestScreens;
 }

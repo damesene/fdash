@@ -10,10 +10,11 @@ wit_bindgen::generate!({
         package fdash:test-plugin;
 
         world test-plugin {
-            include fdash:plugin/base@0.6.0;
-            export fdash:plugin/commands@0.6.0;
-            export fdash:plugin/tasks@0.6.0;
-            export fdash:plugin/operations@0.6.0;
+            include fdash:plugin/base@0.6.1;
+            export fdash:plugin/commands@0.6.1;
+            export fdash:plugin/tasks@0.6.1;
+            export fdash:plugin/operations@0.6.1;
+            export fdash:plugin/screens@0.6.1;
         }
     "#,
     path: "../../packages/contracts/wit",
@@ -25,6 +26,7 @@ use exports::fdash::plugin::{
     commands::{self, Action, CommandRequest, Message, MessageLevel, TaskStart},
     lifecycle::{self, Activation, HelloReply, HostHello},
     operations::{self, OperationRequest},
+    screens::{self, ScreenRequest},
     tasks::{self, TaskRequest, TaskResult},
 };
 use fdash::plugin::job::{self, Choice, ProgressUpdate, Question};
@@ -35,7 +37,7 @@ use fdash::plugin::types::{
 };
 use fdash::plugin::log::{self, LogLevel};
 use fdash::plugin::http::{self, HttpRequest};
-use fdash::plugin::{bytes, files, outputs, settings, source};
+use fdash::plugin::{bytes, files, outputs, screen, settings, source};
 use serde_json::{Value, json};
 use std::cell::Cell;
 
@@ -62,7 +64,7 @@ fn hog() -> ! {
 
 // Imports called without waiting for them, which the bindings do not offer: the memory they share is the plugin's,
 // but the host has a copy for each call.
-#[link(wasm_import_module = "fdash:plugin/bytes@0.6.0")]
+#[link(wasm_import_module = "fdash:plugin/bytes@0.6.1")]
 unsafe extern "C" {
     #[link_name = "[async-lower]open"]
     fn begin_open(call: u32, result: *mut u8) -> i32;
@@ -95,7 +97,7 @@ fn pile_reads() -> ! {
     hang()
 }
 
-#[link(wasm_import_module = "fdash:plugin/kv@0.6.0")]
+#[link(wasm_import_module = "fdash:plugin/kv@0.6.1")]
 unsafe extern "C" {
     #[link_name = "[async-lower]get"]
     fn begin_get(call: u32, scope: u32, key: *const u8, length: usize, result: *mut u8) -> i32;
@@ -243,7 +245,7 @@ fn report(title: Option<&str>, columns: &[(&str, &str, ColumnKind)], rows: Value
 
 impl lifecycle::Guest for Plugin {
     async fn hello(_hello: HostHello) -> Result<HelloReply, PluginError> {
-        Ok(HelloReply { api_version: "0.6.0".into(), requires: vec![], uses: vec![] })
+        Ok(HelloReply { api_version: "0.6.1".into(), requires: vec![], uses: vec![] })
     }
 
     async fn activate(_activation: Activation) -> Result<(), PluginError> {
@@ -436,6 +438,7 @@ fn code_name(code: ErrorCode) -> &'static str {
         ErrorCode::NoSpace => "noSpace",
         ErrorCode::Busy => "busy",
         ErrorCode::Changed => "changed",
+        ErrorCode::Cancelled => "cancelled",
         _ => "another error",
     }
 }
@@ -536,6 +539,10 @@ async fn functions(call: &CallInfo, selection: &[VfsPath], url: &str) -> Result<
     let begun = outputs::begin(call.id, file.clone(), output, None).await;
     bytes::abort(output);
     tell("outputs.begin", told(begun, |_| "done".into()));
+    // Only for an opened screen, which this task is not.
+    tell("screen.next", told(screen::next(call.id, Some(1)).await, |said| said.len().to_string()));
+    screen::update(call.id, "{}");
+    tell("screen.update", "told".into());
     tell("source.read", told(source::read(call.id, 1, 0, 1).await, |_| "a stream".into()));
     let columns = [("function", "Function", ColumnKind::Text), ("answer", "Answer", ColumnKind::Text)];
     Ok(report(None, &columns, Value::Array(rows)))
@@ -600,6 +607,35 @@ impl operations::Guest for Plugin {
         let mut inside = folder.ok_or_else(|| error(ErrorCode::InvalidInput, "no output"))?;
         inside.segments.push(PathSegment::Text("inside".into()));
         outputs::mkdir(call.id, inside).await
+    }
+}
+
+/// Shows what it was opened with and every message it got, as the JavaScript plugin `screens` of the conformance suite does.
+impl screens::Guest for Plugin {
+    async fn run(call: CallInfo, request: ScreenRequest) -> Result<(), PluginError> {
+        let mut version = 0;
+        let mut show = |id: &str, said: Value, answers: &Value| {
+            version += 1;
+            let element = json!({ "type": "text", "id": id, "text": said.to_string() });
+            let update = json!({ "version": version, "answers": answers, "elements": [element] });
+            screen::update(call.id, &update.to_string());
+        };
+        let none = screen::next(call.id, Some(10)).await?;
+        let opening: Value = serde_json::from_str(&request.opening).unwrap_or_default();
+        show("opened", json!({ "screenId": request.screen_id, "opening": opening, "none": none }), &json!(0));
+        loop {
+            for said in screen::next(call.id, None).await? {
+                let message: Value = serde_json::from_str(&said).unwrap_or_default();
+                show("said", message.clone(), &message["n"]);
+                match (message["type"].as_str(), message["id"].as_str()) {
+                    (Some("press"), Some("crash")) => panic!("crash requested"),
+                    (Some("press"), Some("fail")) => return Err(error(ErrorCode::NotFound, "No more")),
+                    (Some("press"), Some("hang")) => std::future::pending::<()>().await,
+                    (Some("press"), Some("end")) => return Ok(()),
+                    _ => {}
+                }
+            }
+        }
     }
 }
 

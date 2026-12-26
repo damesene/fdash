@@ -1,0 +1,156 @@
+{
+  "about": "What is typed stays the user's until the plugin has answered it. One change is on the way at a time.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "a"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      },
+      "shows": {
+        "0": "a"
+      }
+    },
+    {
+      "what": "the first letter goes at once",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "ab"
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 1,
+          "value": "ab",
+          "n": 1
+        }
+      ],
+      "shows": {
+        "0": "ab"
+      }
+    },
+    {
+      "what": "the next ones wait",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "abc"
+      },
+      "says": [],
+      "shows": {
+        "0": "abc"
+      }
+    },
+    {
+      "what": "only the newest waits",
+      "user": {
+        "do": "change",
+        "id": "0",
+        "value": "abcd"
+      },
+      "says": [],
+      "shows": {
+        "0": "abcd"
+      }
+    },
+    {
+      "what": "an update that does not know of it changes nothing in the field",
+      "update": {
+        "version": 2,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "other"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0": "abcd"
+      }
+    },
+    {
+      "what": "the answer to the first lets the newest go",
+      "update": {
+        "version": 3,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "ab"
+          }
+        ]
+      },
+      "says": [
+        {
+          "type": "change",
+          "id": "0",
+          "seen": 3,
+          "value": "abcd",
+          "n": 2
+        }
+      ],
+      "shows": {
+        "0": "abcd"
+      }
+    },
+    {
+      "what": "the last answer gives the field back: the plugin wrote it in capitals",
+      "update": {
+        "version": 4,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "ABCD"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0": "ABCD"
+      }
+    },
+    {
+      "what": "after that the plugin may change it",
+      "update": {
+        "version": 5,
+        "answers": 2,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": ""
+          }
+        ]
+      },
+      "shows": {
+        "0": ""
+      }
+    }
+  ]
+}

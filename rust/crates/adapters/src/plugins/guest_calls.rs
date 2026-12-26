@@ -66,6 +66,10 @@ impl PluginProcess {
             PluginGuestCall::Render(render) => {
                 PluginGuestAnswer::Render(self.render(render, caller, limit).await?)
             }
+            PluginGuestCall::RunScreen(screen) => {
+                self.run_screen(screen, caller, limit).await?;
+                PluginGuestAnswer::RunScreen(())
+            }
         })
     }
 }

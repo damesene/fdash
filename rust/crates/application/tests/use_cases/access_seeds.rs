@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use fdash_application::plugins::{
     ColumnType, ManifestColumn, ManifestCommand, ManifestOperation, ManifestRendition,
-    ManifestViewer, PluginAction, PluginCommandContext, PluginCommandPlacement,
+    ManifestScreen, ManifestViewer, PluginAction, PluginCommandContext, PluginCommandPlacement,
     PluginContributions, PluginDownloadRole, PluginFileAccess, PluginFormRequest,
     PluginManifestInfo, ReportCell, ReportColumn, ReportTable,
 };
@@ -13,6 +13,7 @@ use fdash_application::ports::{
     PluginGuestAnswer, PluginGuestCall, PluginPackageManager as _, PluginPackageUpload,
     PluginRendition, UploadScheduler as _, UserDataStore as _, byte_source,
 };
+use fdash_application::screens::NewScreen;
 use fdash_application::testing::{
     FixedAccessPolicy, InMemoryPluginPackageManager, TestCore, indexed_plugin, offered_version,
     plugin_index, test_manifest, test_path,
@@ -24,6 +25,8 @@ use fdash_domain::{
     TextField, UploadConflictPolicy, UploadFileSpec, UploadRun, UserIdentity, create_download_job,
     create_draft_job, create_plan_job, create_upload_job,
 };
+
+use fdash_json::Json;
 
 use super::plugin_core::{PluginCore, builtin};
 use super::support::{bytes, job_id, name};
@@ -45,6 +48,8 @@ pub(crate) const COLUMN: &str = "checksum.size";
 pub(crate) const RENDITION: &str = "text";
 pub(crate) const FORM: &str = "plan-000001";
 pub(crate) const NEW_PACKAGE: &str = "new.fdplug";
+pub(crate) const SCREEN: &str = "checksum.screen";
+pub(crate) const OPEN_SCREEN: &str = "session-open";
 pub(crate) const STAGED_TOKEN: &str = "staged-token-0001";
 
 fn new_job(id: &str) -> NewJob {
@@ -90,6 +95,7 @@ fn plugin() -> PluginManifestInfo {
         "renditions",
         "frame.tasks",
         "frame.kv",
+        "screens",
     ]
     .map(str::to_owned)
     .into();
@@ -140,6 +146,10 @@ fn plugin() -> PluginManifestInfo {
             mime_types: Vec::new(),
             mobile: true,
         }],
+        screens: vec![ManifestScreen {
+            id: SCREEN.to_owned(),
+            title: "Screen".into(),
+        }],
         ..PluginContributions::default()
     };
     manifest
@@ -173,6 +183,7 @@ fn answer(call: &PluginGuestCall) -> PluginGuestAnswer {
             placeholder: None,
             bytes: GuestBytes(byte_source(vec![1])),
         }),
+        PluginGuestCall::RunScreen(_) => PluginGuestAnswer::RunScreen(()),
         other => panic!("no probe leads to {other:?}"),
     }
 }
@@ -205,6 +216,13 @@ async fn seed_waiting(test: &PluginCore) -> Result<(), DomainError> {
     if let Ok(PluginCommandOutcome::Form(form)) = opened.await {
         assert_eq!(form.id, FORM);
     }
+    let screen = NewScreen {
+        session: OPEN_SCREEN.to_owned(),
+        plugin_id: PLUGIN.to_owned(),
+        screen_id: SCREEN.to_owned(),
+        opening: Json::Null,
+    };
+    test.core.screens.open(&test.owner, screen)?;
     Ok(())
 }
 

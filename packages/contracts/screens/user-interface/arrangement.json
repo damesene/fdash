@@ -1,0 +1,188 @@
+{
+  "about": "Bars and grids come from what stands beside each other. One button is the main one, and Enter presses the nearest.",
+  "steps": [
+    {
+      "what": "fields and buttons",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "a"
+          },
+          {
+            "type": "textField",
+            "id": "2",
+            "label": "Name",
+            "value": "long",
+            "multiline": true
+          },
+          {
+            "type": "button",
+            "id": "3",
+            "label": "Back"
+          },
+          {
+            "type": "button",
+            "id": "4",
+            "label": "Next",
+            "style": "primary"
+          },
+          {
+            "type": "link",
+            "id": "5",
+            "label": "Help",
+            "url": "https://example.com/"
+          },
+          {
+            "type": "table",
+            "id": "1",
+            "label": "Songs",
+            "columns": [
+              {
+                "key": "Title",
+                "title": "Title",
+                "editable": true
+              }
+            ],
+            "rowCount": 0,
+            "followsCursor": true
+          },
+          {
+            "type": "footer",
+            "id": "6",
+            "children": ["6.0"]
+          },
+          {
+            "type": "button",
+            "id": "6.0",
+            "label": "Go",
+            "style": "primary"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0", "2", "3", "4", "5", "1", "6"]
+          }
+        ]
+      },
+      "arranged": {
+        "blocks": [
+          {
+            "kind": "fields",
+            "ids": ["0"]
+          },
+          {
+            "kind": "one",
+            "id": "2",
+            "fills": false
+          },
+          {
+            "kind": "buttons",
+            "ids": ["3", "4", "5"]
+          },
+          {
+            "kind": "one",
+            "id": "1",
+            "fills": true
+          }
+        ],
+        "footer": "6",
+        "primary": "6.0"
+      },
+      "enter": {
+        "0": "4"
+      }
+    },
+    {
+      "what": "details have the main button while they show",
+      "update": {
+        "version": 2,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "split",
+            "id": "s",
+            "main": ["1"],
+            "details": {
+              "title": "Song",
+              "children": ["d0", "d1"]
+            }
+          },
+          {
+            "type": "textField",
+            "id": "d0",
+            "label": "Name",
+            "value": "x"
+          },
+          {
+            "type": "button",
+            "id": "d1",
+            "label": "Use",
+            "style": "primary",
+            "disabled": true
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["s", "6"]
+          }
+        ]
+      },
+      "arranged": {
+        "blocks": [
+          {
+            "kind": "one",
+            "id": "s",
+            "fills": true
+          }
+        ],
+        "footer": "6",
+        "primary": "d1"
+      },
+      "enter": {
+        "d0": null
+      }
+    },
+    {
+      "what": "a dialog is before everything",
+      "update": {
+        "version": 3,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "dialog",
+            "id": "q",
+            "title": "Sure?",
+            "children": ["q0"]
+          },
+          {
+            "type": "button",
+            "id": "q0",
+            "label": "Yes"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["s", "6", "q"]
+          }
+        ]
+      },
+      "arranged": {
+        "blocks": [
+          {
+            "kind": "one",
+            "id": "s",
+            "fills": true
+          }
+        ],
+        "footer": "6",
+        "dialog": "q"
+      }
+    }
+  ]
+}

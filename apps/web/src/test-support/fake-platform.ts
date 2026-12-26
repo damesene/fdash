@@ -18,6 +18,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     onKeyDown: () => () => undefined,
     pickFiles: () => Promise.resolve([]),
     sharedFiles: noShares,
+    screenSplits: { get: () => undefined, set: () => undefined },
     vibrate: () => undefined,
     coarsePointer: () => coarse,
     onCoarsePointerChange: (listener) => {

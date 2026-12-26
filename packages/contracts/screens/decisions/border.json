@@ -1,0 +1,32 @@
+{
+  "about": "Where the border to the details stands, in percent from the left, and between what it moves. `moved` is where the user put it.",
+  "cases": [
+    { "what": "half each", "width": 80, "ratio": 50, "min": 25, "max": 75 },
+    {
+      "what": "details that want more",
+      "width": 90,
+      "share": "more",
+      "ratio": 33.3,
+      "min": 22.2,
+      "max": 77.8
+    },
+    {
+      "what": "details that want less",
+      "width": 90,
+      "share": "less",
+      "ratio": 66.7,
+      "min": 22.2,
+      "max": 77.8
+    },
+    {
+      "what": "the user decides",
+      "width": 80,
+      "share": "less",
+      "moved": 40,
+      "ratio": 40,
+      "min": 25,
+      "max": 75
+    },
+    { "what": "each side keeps 20 rem", "width": 64, "moved": 90, "ratio": 68.8, "min": 31.3, "max": 68.8 }
+  ]
+}

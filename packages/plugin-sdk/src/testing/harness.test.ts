@@ -7,7 +7,7 @@ const manifest = {
   id: "demo",
   name: "Demo",
   version: "1.0.0",
-  api: "^0.6.0",
+  api: "^0.6.1",
   capabilities: { requires: ["commands", "tasks"], uses: ["kv.user"] },
   permissions: { fs: "read", network: ["api.example.org"] },
   contributes: {
@@ -128,7 +128,7 @@ describe("plugin test harness", () => {
   it("runs the handshake and refuses a plugin whose required capability is not offered", async () => {
     const harness = createPluginHarness(plugin, { manifest });
     expect(await harness.hello("task")).toEqual({
-      apiVersion: "0.6.0",
+      apiVersion: "0.6.1",
       requires: ["commands", "tasks"],
       uses: ["kv.user"],
     });
@@ -143,7 +143,7 @@ describe("plugin test harness", () => {
   });
 
   it("refuses an API range that does not begin at the version of the SDK", () => {
-    for (const api of ["^0.5.0", "^0.6.1"])
+    for (const api of ["^0.5.0", "^0.6.0", "^0.6.2"])
       expect(() => createPluginHarness(plugin, { manifest: { ...manifest, api } })).toThrow(
         "The manifest does not fit this SDK",
       );

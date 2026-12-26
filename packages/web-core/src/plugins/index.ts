@@ -88,6 +88,8 @@ export { reportCells, reportTsv } from "./report.ts";
 export { VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
 export {
   pageById,
+  type ScreenOption,
+  screenById,
   type ViewerMatches,
   type ViewerOption,
   type ViewerQuery,

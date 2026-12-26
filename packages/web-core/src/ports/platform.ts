@@ -2,6 +2,7 @@ import type { UserSettingsDto } from "@fdash-app/contracts";
 import type { PanelIndex } from "../workspace/workspace-state.ts";
 import type { UploadFile } from "./core-client.ts";
 import type { NavigationHistory } from "./navigation-history.ts";
+import type { ScreenSplits } from "./screen-splits.ts";
 import type { SharedFilesSource } from "./shared-files.ts";
 
 /**
@@ -20,6 +21,8 @@ export interface Platform {
   pickFiles(): Promise<readonly UploadFile[]>;
   /** Files shared with fdash by other apps (the PWA share target). */
   readonly sharedFiles: SharedFilesSource;
+  /** The borders the user moved in described screens (ADR-0050). */
+  readonly screenSplits: ScreenSplits;
   /**
    * Short haptic feedback (brief 11.7 item 12: entering selection mode, a drop); does nothing
    * where the environment has none.

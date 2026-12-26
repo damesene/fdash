@@ -171,6 +171,7 @@ export function useShell(inputs: ShellInputs) {
 
   return {
     t,
+    i18n,
     store,
     platform,
     workspace,

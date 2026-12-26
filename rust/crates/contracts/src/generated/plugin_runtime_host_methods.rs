@@ -22,6 +22,8 @@ pub static HOST_METHODS: &[RuntimeMethod] = &[
     RuntimeMethod { name: "job.progress", params: &JOB_PROGRESS_PARAMS_SCHEMA, result: None },
     RuntimeMethod { name: "job.ask", params: &JOB_ASK_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::ANSWER_SCHEMA) },
     RuntimeMethod { name: "http.fetch", params: &HTTP_FETCH_PARAMS_SCHEMA, result: Some(&HTTP_FETCH_RESULT_SCHEMA) },
+    RuntimeMethod { name: "screen.next", params: &SCREEN_NEXT_PARAMS_SCHEMA, result: Some(&SCREEN_NEXT_RESULT_SCHEMA) },
+    RuntimeMethod { name: "screen.update", params: &SCREEN_UPDATE_PARAMS_SCHEMA, result: None },
 ];
 
 /// `FilesListDirParamsSchema`.
@@ -344,6 +346,45 @@ pub static OUTPUTS_MKDIR_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherF
 pub type OutputsMkdirResult = ();
 
 pub static OUTPUTS_MKDIR_RESULT_SCHEMA: Schema = Schema::Null;
+
+/// `ScreenNextParamsSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScreenNextParams {
+    pub call: plugin_runtime_schemas::CallId,
+    pub wait_ms: Option<u64>,
+}
+
+wire_object!(ScreenNextParams = SCREEN_NEXT_PARAMS_SCHEMA, [], {
+    required call "call",
+    optional wait_ms "waitMs",
+});
+
+pub static SCREEN_NEXT_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
+    Field { name: "waitMs", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }, NumberCheck { bound: Bound::Max, limit: 4_294_967_295.0, inclusive: true }] } },
+] };
+
+/// `ScreenNextResultSchema`.
+pub type ScreenNextResult = Vec<plugin_runtime_schemas::JsonValue>;
+
+pub static SCREEN_NEXT_RESULT_SCHEMA: Schema = Schema::List { item: &plugin_runtime_schemas::JSON_VALUE_SCHEMA, checks: &[] };
+
+/// `ScreenUpdateParamsSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScreenUpdateParams {
+    pub call: plugin_runtime_schemas::CallId,
+    pub update: plugin_runtime_schemas::JsonValue,
+}
+
+wire_object!(ScreenUpdateParams = SCREEN_UPDATE_PARAMS_SCHEMA, [], {
+    required call "call",
+    required update "update",
+});
+
+pub static SCREEN_UPDATE_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_ID_SCHEMA },
+    Field { name: "update", required: true, schema: &plugin_runtime_schemas::JSON_VALUE_SCHEMA },
+] };
 
 /// `SettingsGetParamsSchema`.
 #[derive(Debug, Clone, PartialEq)]

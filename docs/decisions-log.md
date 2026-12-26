@@ -1038,3 +1038,7 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: The debug builds of CI have only the lines in their debug information (`CARGO_PROFILE_DEV_DEBUG`). Reason: panics keep their places, and builds, links and caches get smaller.
 - 2026-12-25: `cargo-deny` runs in every CI run in a job of its own. Reason: an advisory appears without a change of the content, so no record may stand for it.
 - 2026-12-25: The two stages of the image that run cargo have a registry cache each. Reason: they run at the same time and cargo locks a file outside the folder, so one stopped with "File exists" when both unpacked the same crate.
+- 2026-12-26: The border that the user moved in a described screen is kept per screen in a `localStorage` entry of its own (`fdash.screenSplits`), not in the device settings. Reason: it is no setting anybody looks for, and the settings are being rebuilt.
+- 2026-12-26: The state that a described screen saves is kept with its tab, at most 16 KiB. Reason: it comes back where the tab does, and the workspace of a browser stays small.
+- 2026-12-26: Described screens are read by the web app in JavaScript (web-core), not by the core. Reason: typing must not wait for a request; the shared cases in `packages/contracts/screens` check another interpreter.
+- 2026-12-26: The preview of described screens listens on port 4190. Reason: Windows reserves ranges around the usual ports of Vite.

@@ -1,0 +1,113 @@
+{
+  "about": "When an update is missing the whole screen is asked for, once.",
+  "steps": [
+    {
+      "what": "the first drawing",
+      "update": {
+        "version": 1,
+        "answers": 0,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "a"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      }
+    },
+    {
+      "what": "the second was lost",
+      "update": {
+        "version": 3,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "c"
+          }
+        ]
+      },
+      "says": [
+        {
+          "type": "repeat",
+          "n": 1
+        }
+      ],
+      "shows": {
+        "0": "a"
+      }
+    },
+    {
+      "what": "so what follows is of no use",
+      "update": {
+        "version": 4,
+        "answers": 0,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "d"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0": "a"
+      }
+    },
+    {
+      "what": "all of it",
+      "update": {
+        "version": 5,
+        "answers": 1,
+        "whole": true,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "d"
+          },
+          {
+            "type": "screen",
+            "id": "root",
+            "children": ["0"]
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0": "d"
+      }
+    },
+    {
+      "what": "an old one is passed over",
+      "update": {
+        "version": 4,
+        "answers": 1,
+        "elements": [
+          {
+            "type": "textField",
+            "id": "0",
+            "label": "Name",
+            "value": "x"
+          }
+        ]
+      },
+      "says": [],
+      "shows": {
+        "0": "d"
+      }
+    }
+  ]
+}

@@ -72,5 +72,6 @@ describe("generated plugin runtime types", () => {
     expectTypeOf<z.infer<typeof schemas.PlaceholderSchema>>().toEqualTypeOf<types.Placeholder>();
     expectTypeOf<z.infer<typeof schemas.PixelSizeSchema>>().toEqualTypeOf<types.PixelSize>();
     expectTypeOf<z.infer<typeof schemas.RenditionSchema>>().toEqualTypeOf<types.Rendition>();
+    expectTypeOf<z.infer<typeof schemas.ScreenRequestSchema>>().toEqualTypeOf<types.ScreenRequest>();
   });
 });

@@ -1,6 +1,7 @@
 //! One request to each use case of plugins, for `access.rs`.
 
 use fdash_application::ports::{Clock as _, PluginPackageUpload, UrlSigner as _};
+use fdash_application::screens::NewScreen;
 use fdash_application::testing::{FakeClock, FakeUrlSigner, test_path};
 use fdash_application::use_cases::*;
 use fdash_domain::UserIdentity;
@@ -10,8 +11,8 @@ use futures_util::future::BoxFuture;
 
 use super::access_probes::{Probe, Seen, probe};
 use super::access_seeds::{
-    COLUMN, COMMAND, FILE, FINISHED, FORM, NEW_PACKAGE, PLUGIN, RENDITION, STAGED_TOKEN,
-    command_context,
+    COLUMN, COMMAND, FILE, FINISHED, FORM, NEW_PACKAGE, OPEN_SCREEN, PLUGIN, RENDITION, SCREEN,
+    STAGED_TOKEN, command_context,
 };
 use super::support::{bytes, job_id};
 
@@ -57,6 +58,24 @@ probe!(InvokePluginCommand, |it, owner| {
 probe!(StartPluginTask, |it, owner| {
     let task = "scan".to_owned();
     Seen::of(it.execute(owner, PLUGIN, task, Json::Null, None).await)
+});
+probe!(OpenPluginScreen, |it, owner| {
+    let screen = NewScreen {
+        session: "session-new".to_owned(),
+        plugin_id: PLUGIN.to_owned(),
+        screen_id: SCREEN.to_owned(),
+        opening: Json::Null,
+    };
+    Seen::of(it.execute(owner, screen).await)
+});
+probe!(SendScreenMessages, |it, owner| {
+    let screen = (PLUGIN, SCREEN);
+    let sent = it.execute(owner, screen, OPEN_SCREEN, vec![(1, Json::Null)]);
+    Seen::of(sent.await)
+});
+probe!(ClosePluginScreen, |it, owner| {
+    let screen = (PLUGIN, SCREEN);
+    Seen::of(it.execute(owner, screen, OPEN_SCREEN).await)
 });
 probe!(UsePluginData, |it, owner| {
     let key = "a".into();

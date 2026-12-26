@@ -1,0 +1,130 @@
+import type { ScreenElementOf, ScreenRow } from "@fdash-app/contracts";
+import { cn, type MenuAnchor, RecordTable, useWidthInRem } from "@fdash-app/ui-kit";
+import { elementOf, isNarrowTable } from "@fdash-app/web-core";
+import { useCallback, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useListPlaces } from "../../features/panel/list-places-context.tsx";
+import { draftProblemText } from "./draft-problem.ts";
+import { type Drawn, useDrawing } from "./drawing.ts";
+import { ScreenButton } from "./screen-buttons.tsx";
+import { TableMenu } from "./table-menu.tsx";
+import { recordColumns, recordParts, recordRow } from "./table-rows.ts";
+import { useTableSteps } from "./use-table-steps.ts";
+
+type Table = ScreenElementOf<"table">;
+const NO_PLACES = { get: () => undefined, set: () => undefined };
+const NO_ROWS: ReadonlyMap<number, ScreenRow> = new Map();
+/** A table among other parts shows all of its rows, up to so many. */
+const MOST_AMONG_OTHERS = 20;
+
+/** A table of the plugin's rows; what keys and clicks do is in `useTableSteps`. */
+export function ScreenTable({ element, fills }: Drawn<Table> & { readonly fills: boolean }) {
+  const { t } = useTranslation();
+  const { tabId, view, session, picture } = useDrawing();
+  const { id, rowCount, sort } = element;
+  const box = useRef<HTMLDivElement>(null);
+  const width = useWidthInRem(box);
+  const places = useListPlaces() ?? NO_PLACES;
+  const [menu, setMenu] = useState<{ readonly row: ScreenRow; readonly anchor: MenuAnchor } | null>(null);
+
+  const rows = view.screen.rows.get(id) ?? NO_ROWS;
+  const isNarrow = width !== undefined && isNarrowTable(width);
+  const steps = useTableSteps({
+    table: element,
+    rows,
+    isNarrow,
+    anchorOf: (index) => box.current?.querySelector(`[aria-rowindex="${index + 2}"]`) ?? null,
+    onMenu: (row, anchor) => setMenu({ row, anchor }),
+  });
+  const drawing = {
+    table: element,
+    drafts: view.drafts,
+    picture,
+    problemText: (problem: Parameters<typeof draftProblemText>[1]) => draftProblemText(t, problem),
+  };
+  const onVisibleRange = useCallback(
+    (first: number, end: number) => session()?.showRows(id, first, end),
+    [session, id],
+  );
+
+  const isEmpty = rowCount === 0 && element.empty !== undefined;
+  return (
+    <div
+      ref={box}
+      className={cn("min-w-0 border-border", fills ? "min-h-0 flex-1 border-t" : "rounded-sm border")}
+    >
+      {isEmpty ? (
+        <EmptyTable element={element} />
+      ) : (
+        <RecordTable
+          label={element.label}
+          columns={recordColumns(element)}
+          rowCount={rowCount}
+          rowAt={(index) => {
+            const row = rows.get(index);
+            return row === undefined ? undefined : recordRow(row, drawing);
+          }}
+          parts={recordParts(element, rows.values())}
+          selectsRows={element.selection === "rows"}
+          tall={view.tables.get(id)?.isTall === true}
+          narrow={isNarrow}
+          mostRows={fills ? undefined : MOST_AMONG_OTHERS}
+          cursor={steps.cursor}
+          sort={
+            sort === undefined ? undefined : { column: sort.column, dir: sort.descending ? "desc" : "asc" }
+          }
+          strings={{
+            tick: t("screens.tick"),
+            collapse: t("screens.collapse"),
+            expand: t("screens.expand"),
+            actions: t("screens.rowActions"),
+            was: (text) => t("screens.was", { text }),
+          }}
+          editor={steps.editor}
+          place={{ id: `${tabId} ${id}`, content: id, places }}
+          focusToken={0}
+          onSort={(key) =>
+            session()?.act({
+              type: "sort",
+              id,
+              column: key,
+              descending: sort?.column === key && !sort.descending,
+            })
+          }
+          onKey={steps.onKey}
+          onPress={steps.onPress}
+          onOpen={steps.onOpen}
+          onTick={steps.tick}
+          onFold={(index) => steps.fold(index, rows.get(index)?.collapsed !== true)}
+          onMenu={steps.openMenu}
+          onCopy={steps.onCopy}
+          onPaste={steps.onPaste}
+          onVisibleRange={onVisibleRange}
+        />
+      )}
+      {menu === null ? null : <TableMenu table={element} {...menu} onClose={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+function EmptyTable({ element: { empty } }: Drawn<Table>) {
+  const { view } = useDrawing();
+  if (empty === undefined) return null;
+  const { title, text, children = [] } = typeof empty === "string" ? { title: empty } : empty;
+  const buttons = children.flatMap((id) => elementOf(view.screen, id, "button") ?? []);
+  return (
+    <div className="grid h-full place-content-center justify-items-center gap-2 p-4 text-center">
+      <span className={cn(typeof empty === "string" ? "text-muted-fg" : "font-semibold")}>{title}</span>
+      {text === undefined ? null : (
+        <span className="max-w-(--fd-prose-width) whitespace-pre-line text-muted-fg">{text}</span>
+      )}
+      {buttons.length === 0 ? null : (
+        <span className="flex flex-wrap justify-center gap-2">
+          {buttons.map((button) => (
+            <ScreenButton key={button.id} element={button} />
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}

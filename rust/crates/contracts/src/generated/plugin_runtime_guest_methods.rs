@@ -20,6 +20,7 @@ pub static GUEST_METHODS: &[RuntimeMethod] = &[
     RuntimeMethod { name: "vfs.close", params: &VFS_CLOSE_PARAMS_SCHEMA, result: Some(&VFS_CLOSE_RESULT_SCHEMA) },
     RuntimeMethod { name: "operations.run", params: &OPERATIONS_RUN_PARAMS_SCHEMA, result: Some(&OPERATIONS_RUN_RESULT_SCHEMA) },
     RuntimeMethod { name: "renditions.render", params: &RENDITIONS_RENDER_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::RENDITION_SCHEMA) },
+    RuntimeMethod { name: "screens.run", params: &SCREENS_RUN_PARAMS_SCHEMA, result: Some(&SCREENS_RUN_RESULT_SCHEMA) },
 ];
 
 /// `ColumnsComputeParamsSchema`.
@@ -148,6 +149,28 @@ pub static RENDITIONS_RENDER_PARAMS_SCHEMA: Schema = Schema::Object { others: Ot
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_INFO_SCHEMA },
     Field { name: "request", required: true, schema: &plugin_runtime_schemas::RENDITION_REQUEST_SCHEMA },
 ] };
+
+/// `ScreensRunParamsSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScreensRunParams {
+    pub call: plugin_runtime_schemas::CallInfo,
+    pub request: plugin_runtime_schemas::ScreenRequest,
+}
+
+wire_object!(ScreensRunParams = SCREENS_RUN_PARAMS_SCHEMA, [], {
+    required call "call",
+    required request "request",
+});
+
+pub static SCREENS_RUN_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_INFO_SCHEMA },
+    Field { name: "request", required: true, schema: &plugin_runtime_schemas::SCREEN_REQUEST_SCHEMA },
+] };
+
+/// `ScreensRunResultSchema`.
+pub type ScreensRunResult = ();
+
+pub static SCREENS_RUN_RESULT_SCHEMA: Schema = Schema::Null;
 
 /// `TasksRunParamsSchema`.
 #[derive(Debug, Clone, PartialEq)]

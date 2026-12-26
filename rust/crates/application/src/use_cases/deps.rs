@@ -14,6 +14,7 @@ use crate::ports::{
     UrlSigner, UserDataKey, UserDataStore, UserSettingsRepository,
 };
 use crate::repositories::PluginRepositories;
+use crate::screens::PluginScreens;
 
 /// Everything the use cases need. They share one instance; each takes from it what it uses.
 #[derive(Debug, Clone)]
@@ -61,6 +62,8 @@ pub struct UseCaseDeps {
     pub plugin_assets: Arc<dyn PluginAssetReader>,
     /// Signs capability URLs for file content (C-33).
     pub url_signer: Arc<dyn UrlSigner>,
+    /// The opened screens of plugins (ADR-0050).
+    pub screens: PluginScreens,
     /// Renditions and their placeholders (ADR-0034).
     pub rendition_cache: Arc<dyn RenditionCache>,
 }

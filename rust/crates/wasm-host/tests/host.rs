@@ -35,7 +35,7 @@ const PATIENCE: Duration = Duration::from_secs(60);
 
 /// The test plugin as if it had been built for another version (of the same length) of the plugin API.
 fn test_plugin_for(api_version: &str) -> &'static [u8] {
-    test_plugin_naming("@0.6.0", &format!("@{api_version}"))
+    test_plugin_naming("@0.6.1", &format!("@{api_version}"))
 }
 
 /// The test plugin as if the API it was built for had another name (of the same length) for something.
@@ -151,7 +151,7 @@ impl Core {
         let hello = core.answer("lifecycle.hello", &hello("test"));
         assert_eq!(
             hello,
-            result(r#"{"apiVersion":"0.6.0","requires":[],"uses":[]}"#)
+            result(r#"{"apiVersion":"0.6.1","requires":[],"uses":[]}"#)
         );
         core
     }
@@ -202,7 +202,7 @@ fn result(result: &str) -> String {
 
 fn hello(plugin: &str) -> String {
     format!(
-        r#"{{"hello":{{"hostVersion":"1","apiVersions":["0.6.0"],"capabilities":[],"context":"host","pluginId":"{plugin}"}}}}"#
+        r#"{{"hello":{{"hostVersion":"1","apiVersions":["0.6.1"],"capabilities":[],"context":"host","pluginId":"{plugin}"}}}}"#
     )
 }
 
@@ -411,7 +411,7 @@ fn a_file_that_cannot_run_here_is_named_in_the_answer() {
     );
     let empty = of(Core::with(&compiled(EMPTY)));
     assert!(
-        empty.contains("The component must export fdash:plugin/lifecycle@0.6.0")
+        empty.contains("The component must export fdash:plugin/lifecycle@0.6.1")
             && empty.contains("it exports none of them"),
         "{empty}"
     );
@@ -442,12 +442,12 @@ fn a_component_built_for_an_older_patch_version_runs() {
 
 #[test]
 fn a_component_built_for_a_newer_patch_or_another_line_is_refused() {
-    let newer = compiled(test_plugin_for("0.6.1"));
+    let newer = compiled(test_plugin_for("0.6.2"));
     let older_line = compiled(test_plugin_for("0.5.0"));
     for (api_version, compiled, name) in [
-        ("0.6.0", newer.as_slice(), "/kv@0.6.1"),
-        ("0.6.0", &older_line, "/kv@0.5.0"),
-        ("0.7.0", test_plugin(), "/kv@0.6.0"),
+        ("0.6.1", newer.as_slice(), "/kv@0.6.2"),
+        ("0.6.1", &older_line, "/kv@0.5.0"),
+        ("0.7.0", test_plugin(), "/kv@0.6.1"),
     ] {
         let core = Core::start_on(api_version, MEMORY, compiled, |link| Arc::new(link));
         let answer = core.answer("lifecycle.hello", &hello("test"));
@@ -459,7 +459,7 @@ fn a_component_built_for_a_newer_patch_or_another_line_is_refused() {
             "{answer}"
         );
     }
-    let core = Core::start_on("0.6.1", MEMORY, &newer, |link| Arc::new(link));
+    let core = Core::start_on("0.6.2", MEMORY, &newer, |link| Arc::new(link));
     let answer = core.answer("lifecycle.hello", &hello("test"));
     assert!(answer.contains("apiVersion"), "{answer}");
 }

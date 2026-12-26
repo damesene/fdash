@@ -1,0 +1,45 @@
+{
+  "about": "A text from the clipboard as values for the cells of the columns a, b, c, from the cursor on.",
+  "cases": [
+    { "what": "one value", "text": "x", "column": 1, "paste": { "columns": ["b"], "lines": [["x"]] } },
+    {
+      "what": "lines and columns",
+      "text": "1\t2\r\n3\t4\r\n",
+      "column": 0,
+      "paste": { "columns": ["a", "b"], "lines": [["1", "2"], ["3", "4"]] }
+    },
+    {
+      "what": "what does not fit to the right is left out",
+      "text": "1\t2\t3",
+      "column": 1,
+      "paste": { "columns": ["b", "c"], "lines": [["1", "2"]] }
+    },
+    {
+      "what": "lines of different length",
+      "text": "1\n2\t3",
+      "column": 0,
+      "paste": { "columns": ["a", "b"], "lines": [["1"], ["2", "3"]] }
+    },
+    {
+      "what": "an empty line in the middle",
+      "text": "1\n\n3",
+      "column": 0,
+      "paste": { "columns": ["a"], "lines": [["1"], [""], ["3"]] }
+    },
+    {
+      "what": "one line on a selected row goes into all of them",
+      "text": "x\ty",
+      "column": 0,
+      "selected": true,
+      "paste": { "columns": ["a", "b"], "lines": [["x", "y"]], "everySelected": true }
+    },
+    {
+      "what": "several lines on a selected row do not",
+      "text": "x\ny",
+      "column": 0,
+      "selected": true,
+      "paste": { "columns": ["a"], "lines": [["x"], ["y"]] }
+    },
+    { "what": "nothing", "text": "", "column": 0, "paste": null }
+  ]
+}

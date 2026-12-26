@@ -137,6 +137,7 @@ pub struct PluginManifestContributes {
     pub operations: Vec<PluginManifestContributesOperationsItem>,
     pub viewers: Vec<PluginManifestContributesViewersItem>,
     pub pages: Vec<PluginManifestContributesPagesItem>,
+    pub screens: Option<Vec<PluginManifestContributesScreensItem>>,
     pub renditions: Vec<PluginManifestContributesRenditionsItem>,
     pub settings: Option<manifest_forms::FormSchema>,
 }
@@ -152,6 +153,7 @@ wire_object!(PluginManifestContributes = PLUGIN_MANIFEST_CONTRIBUTES_SCHEMA, [],
     or_default operations "operations" ("[]"),
     or_default viewers "viewers" ("[]"),
     or_default pages "pages" ("[]"),
+    optional screens "screens",
     or_default renditions "renditions" ("[]"),
     optional settings "settings",
 });
@@ -167,6 +169,7 @@ pub static PLUGIN_MANIFEST_CONTRIBUTES_SCHEMA: Schema = Schema::Object { others:
     Field { name: "operations", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_OPERATIONS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "viewers", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_VIEWERS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "pages", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_PAGES_ITEM_SCHEMA, checks: &[] } },
+    Field { name: "screens", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_SCREENS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "renditions", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_RENDITIONS_ITEM_SCHEMA, checks: &[] } },
     Field { name: "settings", required: false, schema: &manifest_forms::FORM_SCHEMA_SCHEMA },
 ] };
@@ -560,6 +563,22 @@ pub static PLUGIN_MANIFEST_CONTRIBUTES_PAGES_ITEM_SCHEMA: Schema = Schema::Objec
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "page", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_13, message: Some("Relative .html path expected") }] } },
     Field { name: "mobile", required: true, schema: &Schema::Bool },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginManifestContributesScreensItem {
+    pub id: String,
+    pub title: WireText,
+}
+
+wire_object!(PluginManifestContributesScreensItem = PLUGIN_MANIFEST_CONTRIBUTES_SCREENS_ITEM_SCHEMA, [], {
+    required id "id",
+    required title "title",
+});
+
+pub static PLUGIN_MANIFEST_CONTRIBUTES_SCREENS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
+    Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

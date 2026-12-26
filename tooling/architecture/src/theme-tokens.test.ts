@@ -147,6 +147,15 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   // Hidden files (m6-accessibility item 5): their name and second line on the list and row states.
   ["--fd-hidden-fg", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg", "--fd-drop-bg"], 4.5],
   ["--fd-hidden-muted-fg", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg", "--fd-drop-bg"], 4.5],
+  // What a text of a plugin's screen means (ADR-0050), in rows of every state too.
+  ...["info", "success", "warning", "error"].map(
+    (tone) =>
+      [
+        `--fd-tone-${tone}`,
+        ["--fd-surface", "--fd-list-bg", "--fd-header-bg", "--fd-selected-bg", "--fd-cursor-bg"],
+        4.5,
+      ] as const,
+  ),
   // Form field borders (m6-accessibility item 6) on the areas fields sit on.
   [
     "--fd-control-border",
