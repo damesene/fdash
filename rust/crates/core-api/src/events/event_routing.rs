@@ -8,14 +8,15 @@ use fdash_contracts::{
     WsServerMessageJobQuestion, WsServerMessageJobQuestionPayload, WsServerMessageJobRemoved,
     WsServerMessageJobRemovedPayload, WsServerMessageJobUpdated, WsServerMessageJobUpdatedPayload,
     WsServerMessageMountsClosed, WsServerMessageMountsClosedPayload,
-    WsServerMessageMountsClosedPayloadReason, WsServerMessagePluginsChanged,
+    WsServerMessageMountsClosedPayloadReason, WsServerMessagePluginSettingsChanged,
+    WsServerMessagePluginSettingsChangedPayload, WsServerMessagePluginsChanged,
     WsServerMessagePluginsChangedPayload, WsServerMessageScreenChanged,
     WsServerMessageScreenChangedPayload, WsServerMessageScreenChangedPayloadEnded,
     WsServerMessageSettingsChanged, WsServerMessageSettingsChangedPayload,
     WsServerMessageSystemRestart, WsServerMessageSystemRestartPayload,
     WsServerMessageUserDataChanged, WsServerMessageUserDataChangedPayload,
 };
-use fdash_domain::{RootKey, UserId};
+use fdash_domain::{RootKey, UserId, VfsPath};
 
 use crate::mapping::{map_values, restart_to_dto, to_job_dto};
 use crate::wire::{error_to_dto, progress_to_dto, question_to_dto, to_path_dto};
@@ -93,16 +94,21 @@ pub(super) fn route_event(
             let payload = WsServerMessagePluginsChangedPayload {};
             WsServerMessage::PluginsChanged(WsServerMessagePluginsChanged { seq, payload })
         }
+        CoreEvent::PluginSettingsChanged {
+            plugin_id,
+            revision,
+        } => {
+            let payload = WsServerMessagePluginSettingsChangedPayload {
+                plugin_id: plugin_id.as_str().into(),
+                revision: *revision,
+            };
+            WsServerMessage::PluginSettingsChanged(WsServerMessagePluginSettingsChanged {
+                seq,
+                payload,
+            })
+        }
         CoreEvent::MountsClosed { roots, reason } => {
-            let shown = roots
-                .iter()
-                .filter(|root| mounts_in_use.contains(root.root_key()));
-            let roots: Vec<_> = shown.map(to_path_dto).collect();
-            if roots.is_empty() {
-                return None;
-            }
-            let reason = reason_to_dto(*reason);
-            let payload = WsServerMessageMountsClosedPayload { roots, reason };
+            let payload = shown_mounts_to_payload(roots, *reason, mounts_in_use)?;
             WsServerMessage::MountsClosed(WsServerMessageMountsClosed { seq, payload })
         }
         CoreEvent::Restart(state) => {
@@ -128,6 +134,20 @@ pub(super) fn route_event(
         | CoreEvent::ScreenChanged { .. } => return None,
     };
     Some(message)
+}
+
+/// The closed mounts that the connection shows; nothing when it shows none of them.
+fn shown_mounts_to_payload(
+    roots: &[VfsPath],
+    reason: MountsClosedReason,
+    mounts_in_use: &HashSet<RootKey>,
+) -> Option<WsServerMessageMountsClosedPayload> {
+    let shown = roots
+        .iter()
+        .filter(|root| mounts_in_use.contains(root.root_key()));
+    let roots: Vec<_> = shown.map(to_path_dto).collect();
+    let reason = reason_to_dto(reason);
+    (!roots.is_empty()).then_some(WsServerMessageMountsClosedPayload { roots, reason })
 }
 
 fn screen_to_payload(session: &str, change: &ScreenChange) -> WsServerMessageScreenChangedPayload {

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use fdash_domain::RenditionLimits;
+use fdash_json::JsonObject;
 
 use crate::RestartControl;
 use crate::mounts::RootResolver;
@@ -34,6 +35,8 @@ pub struct UseCaseDeps {
     pub resolver: RootResolver,
 
     pub settings: Arc<dyn UserSettingsRepository>,
+    /// What each personal setting is until the user chooses (ADR-0053).
+    pub settings_defaults: JsonObject,
     pub user_data: Arc<dyn UserDataStore>,
     /// The keys the modules of the app declared (ADR-0032).
     pub user_data_keys: Vec<UserDataKey>,

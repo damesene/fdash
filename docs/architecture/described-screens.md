@@ -39,6 +39,13 @@ The last drawing stays, and nothing reaches the plugin. The screen is opened aga
 tab, at most 16 KiB). The core refuses to open a plugin that just crashed with `details: { reason: "restarting", retryAfterMs }`. After
 four attempts in a row the user is asked: again, or without the saved state, which may be what is wrong.
 
+### Settings of the plugin
+
+`settings` in the code of a screen answers the values for the kind of device the screen was opened on (ADR-0053): the core remembers it with the
+session. A change, in whatever window, reaches the screen as the message `settings`, which `ScreenClient` makes from the event
+`plugin.settings.changed`. When a foldable becomes a phone or back, an open screen keeps the values of before until it is opened again.
+`openSettings` shows the plugin's own page of the settings.
+
 ## Elements and updates
 
 A screen is a **flat list of elements**. One that holds others names them by id, and `root` holds all. An update carries the elements

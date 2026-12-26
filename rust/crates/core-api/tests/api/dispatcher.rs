@@ -128,6 +128,25 @@ fn a_change_needs_the_revision_it_is_based_on() {
 }
 
 #[test]
+fn a_device_is_named_by_a_short_word_known_or_not() {
+    let api = api_with(FixedAccessPolicy::allow());
+    let me = |device: &str| {
+        let request = ApiRequest {
+            device: Some(device.to_owned()),
+            ..ApiRequest::default()
+        };
+        api.call(RouteName::Me, request)
+    };
+    for known_or_not in ["phone", "watch-2"] {
+        assert!(me(known_or_not).is_ok(), "{known_or_not}");
+    }
+    for malformed in ["", "Phone", "a phone", "phone, phone"] {
+        let error = error_of(me(malformed));
+        assert_eq!(error.error.code.as_str(), "VALIDATION_ERROR", "{malformed}");
+    }
+}
+
+#[test]
 fn a_request_without_a_caller_is_refused_but_the_health_check_answers() {
     let api = TestApi::with(FixedAccessPolicy::allow(), None);
     let me = error_of(api.call(RouteName::Me, ApiRequest::default()));

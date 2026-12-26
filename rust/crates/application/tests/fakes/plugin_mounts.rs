@@ -9,7 +9,7 @@ use fdash_application::mounts::{
     MOUNT_CLOSED_REASON, MountEntryInfo, MountPage, PluginMountFactory, PluginMountFactoryDeps,
     RootResolver, RootResolverOptions,
 };
-use fdash_application::plugins::{PluginHosts, PluginLease, VfsProviderDeclaration};
+use fdash_application::plugins::{PluginCaller, PluginHosts, PluginLease, VfsProviderDeclaration};
 use fdash_application::ports::{
     ByteSource, GuestBytes, ListOptions, OpenMount, PluginGuestAnswer, PluginGuestCall,
     ReadOptions, VfsProvider, byte_source,
@@ -92,7 +92,7 @@ impl PluginHosts for FakeHosts {
         &self,
         _: &str,
         call: PluginGuestCall,
-        _: &UserIdentity,
+        _: &PluginCaller,
     ) -> Result<PluginGuestAnswer, DomainError> {
         self.methods.push(call.method());
         match call {

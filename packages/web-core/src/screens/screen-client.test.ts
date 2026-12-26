@@ -76,6 +76,11 @@ class Bench {
     this.#listener({ type: "event", message: message as WsServerMessage });
   }
 
+  settingsChanged(pluginId: string): void {
+    const message = { type: "plugin.settings.changed", version: 1, seq: 1, payload: { pluginId } };
+    this.#listener({ type: "event", message: message as WsServerMessage });
+  }
+
   draw(session: string, calls?: ScreenUpdate["calls"]): void {
     const elements: ScreenUpdate["elements"] = [
       { type: "screen", id: "root", children: ["0"] },
@@ -124,6 +129,14 @@ describe("ScreenClient", () => {
     expect(bench.said).toEqual([{ type: "change", id: "0", seen: 1, value: "Ada", n: 1 }]);
     bench.client.close();
     expect(bench.closed).toEqual(["s1"]);
+  });
+
+  it("tells the plugin that its settings changed, whoever changed them, and not those of another", async () => {
+    const bench = await started();
+    bench.settingsChanged("other");
+    bench.settingsChanged("demo");
+    await bench.settle();
+    expect(bench.said).toEqual([{ type: "settings", n: 1 }]);
   });
 
   it("does not take what is told to another session", async () => {

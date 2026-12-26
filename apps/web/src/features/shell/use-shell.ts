@@ -27,6 +27,7 @@ import { useLayout } from "../layout/use-layout.ts";
 import { createFormatters } from "../panel/format.ts";
 import { usePanelViews } from "../panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
+import { useOldDeviceSettings } from "../settings/use-old-device-settings.ts";
 import { useTabDefaultsSync } from "../settings/use-tab-defaults-sync.ts";
 import { useDetachedWindows } from "../windows/use-detached-windows.ts";
 import { useWorkspace } from "../workspace/workspace-store.ts";
@@ -49,14 +50,15 @@ import { useShellNotices } from "./use-shell-notices.ts";
  * what this returns; behaviour stays in web-core commands.
  */
 export function useShell(inputs: ShellInputs) {
-  const { store, navigation, platform, deviceSettings, dragEnvironment, windows } = inputs;
+  const { store, navigation, platform, deviceState, dragEnvironment, windows } = inputs;
   const { t, i18n } = useTranslation();
   const workspace = useWorkspace(store);
-  const shape = useLayout(deviceSettings, platform);
+  const shape = useLayout(deviceState, platform);
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
   const { layout } = shape;
   const data = useShellData(platform);
   const { settingsQuery, settings, save, roots, jobs, jobActions } = data;
+  useOldDeviceSettings(deviceState, save);
   useDocumentTitle(platform, workspace, roots);
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const signals = usePanelSignals(workspace.activePanel);
@@ -76,13 +78,7 @@ export function useShell(inputs: ShellInputs) {
   const picker = useFolderPicker();
   const notices = useShellNotices({ t, store, save, now: platform.now, size: formatters.size });
   const clipboard = useClipboard(notices.clipboardEvents);
-  const dialogs = useShellDialogActions({
-    t,
-    save,
-    saveDeviceSettings: shape.saveDeviceSettings,
-    setNotice: notices.setNotice,
-    platform,
-  });
+  const dialogs = useShellDialogActions(notices.setNotice, platform);
   const homeFolder = settings.homeFolder ?? null;
   const post = notices.setNotice;
   const detached = useDetachedWindows({ t, windows, store, platform, tabDefaults, homeFolder, post });
@@ -108,7 +104,7 @@ export function useShell(inputs: ShellInputs) {
     corner,
     status: notices.status,
     setQuestions,
-    saveSettingsPatch: notices.saveSettingsPatch,
+    saveSettingsChange: notices.saveSettingsChange,
     homeFolder,
     views: {
       showPlaces: () => menus.setMenu({ kind: "places" }),
@@ -148,7 +144,7 @@ export function useShell(inputs: ShellInputs) {
     pageSizes,
     run,
     downloadFile: shell.downloadFile,
-    mouse: mouseSettings(shape.deviceSettings),
+    mouse: mouseSettings(settings),
     menus,
   });
   const drag = useShellDrag({
@@ -161,7 +157,8 @@ export function useShell(inputs: ShellInputs) {
     events: notices.fileEvents,
     files,
     environment: dragEnvironment,
-    device: { settings: shape.deviceSettings, save: shape.saveDeviceSettings },
+    touchDrop: settings.touchDrop,
+    device: { state: shape.state, save: shape.saveState },
     context: shell.context,
     menus,
   });

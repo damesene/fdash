@@ -1,4 +1,4 @@
-import { browserStorage, type KeyValueStorage } from "./local-device-settings.ts";
+import { browserStorage, type KeyValueStorage } from "./browser-storage.ts";
 
 /** Key of the last size of a window with a detached tab, in `localStorage`. */
 export const WINDOW_SIZE_KEY = "fdash.windowSize";

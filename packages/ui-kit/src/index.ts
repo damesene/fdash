@@ -53,6 +53,7 @@ export {
   EmbeddedButton,
   type EmbeddedButtonProps,
 } from "./embedded-button.tsx";
+export { EntryRow, type EntryRowProps } from "./entry-row.tsx";
 export { ExternalLink, type ExternalLinkProps } from "./external-link.tsx";
 export { type Fact, FactList } from "./fact-list.tsx";
 export {
@@ -109,6 +110,7 @@ export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
 export type { ListPlace, ListPlaces } from "./list-place.ts";
 export { LongList, type LongListProps } from "./long-list.tsx";
+export { MarkedText, type TextRange } from "./marked-text.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
 export { MENU_BOUNDARY_MARK } from "./menu-boundary.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
@@ -129,6 +131,21 @@ export type {
 } from "./record-types.ts";
 export { type RowThumbnailImage, thumbnailLeading } from "./row-thumbnail.tsx";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
+export { SegmentedChoice, type SegmentedChoiceProps, type SegmentedOption } from "./segmented-choice.tsx";
+export { SettingNote, type SettingNoteText } from "./setting-note.tsx";
+export {
+  type SettingControlProps,
+  SettingRow,
+  type SettingRowProps,
+  SettingSection,
+  type SettingSectionProps,
+} from "./setting-row.tsx";
+export {
+  SettingsFrame,
+  type SettingsFrameItem,
+  type SettingsFramePage,
+  type SettingsFrameProps,
+} from "./settings-frame.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export {
   SortableList,
@@ -146,6 +163,7 @@ export {
   type StatusNote,
 } from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
+export { Switch, type SwitchProps } from "./switch.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
 export {
   STRIP_DROP_REGION_MARK,
@@ -154,6 +172,7 @@ export {
   stripGeometry,
   stripTabAt,
 } from "./tab-strip-geometry.ts";
+export { Tag, type TagProps } from "./tag.tsx";
 export type { TileAction } from "./tile-action.tsx";
 export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
 export { type Tone, ToneIcon, toneText } from "./tone-icon.tsx";

@@ -16,13 +16,14 @@ use fdash_application::ports::{
     PluginPackageUpload, StagedPluginPackage, byte_source,
 };
 use fdash_application::testing::{FakeClock, RecordingLogger};
+use fdash_contracts::plugin_runtime::PLUGIN_API_VERSION;
 use fdash_domain::{DomainError, DomainErrorCode, PluginSource};
 use futures_util::{StreamExt as _, stream};
 
 use crate::folder::{Folder, run};
 use crate::zip_writer::{Entry, entry, file, zip};
 
-/// The WebAssembly test plugin, built for the version 0.6.1 of the plugin API.
+/// The WebAssembly test plugin, built for the current version of the plugin API.
 const COMPONENT: &[u8] = include_bytes!("../../../../../tooling/wasm-test-plugin/plugin.wasm");
 
 /// A clock that can hold up who asks it for the time.
@@ -655,7 +656,7 @@ fn a_package_is_judged_by_its_content_and_not_by_its_name() {
 
 /// The component as if it had been built for another version of the same length.
 fn component_for(api_version: &str) -> Vec<u8> {
-    let (built, other) = ("@0.6.1", format!("@{api_version}"));
+    let (built, other) = (format!("@{PLUGIN_API_VERSION}"), format!("@{api_version}"));
     let mut component = COMPONENT.to_vec();
     let named = COMPONENT.windows(built.len()).enumerate();
     for (at, _) in named.filter(|(_, bytes)| *bytes == built.as_bytes()) {

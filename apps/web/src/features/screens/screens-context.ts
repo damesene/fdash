@@ -1,11 +1,12 @@
-import type {
-  MouseSelection,
-  OpenScreens,
-  ScreenClient,
-  ScreenOption,
-  ScreenSplits,
-} from "@fdash-app/web-core";
+import type { MouseSelection, OpenScreens, ScreenClient, ScreenOption } from "@fdash-app/web-core";
 import { createContext, useContext, useSyncExternalStore } from "react";
+
+/** The borders to the details that the user moved on this device, by `Drawing.screenKey`. */
+export interface ScreenSplits {
+  readonly shares: Readonly<Record<string, number>>;
+  /** `undefined`: back to where the plugin wants it. */
+  readonly onMoved: (screen: string, share: number | undefined) => void;
+}
 
 /** The described screens of plugins in this window (ADR-0050), for the tabs that show them. */
 export interface ScreensView {
@@ -33,7 +34,6 @@ export function useScreenMouse(): MouseSelection {
   return view.mouse;
 }
 
-/** The borders the user moved, by `Drawing.screenKey`. */
 export function useScreenSplits(): ScreenSplits {
   const view = useContext(ScreensContext);
   if (view === null) throw new Error("useScreenSplits must be used inside ScreensProvider");

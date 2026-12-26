@@ -9,20 +9,20 @@ import { useDrawing } from "./drawing.ts";
 export function useDetailsSplit(share: ScreenElementOf<"split">["share"]) {
   const { screenKey, width } = useDrawing();
   const splits = useScreenSplits();
-  const [moved, setMoved] = useState(() => splits.get(screenKey));
-  const { ratio, min, max, least } = detailsBorder(width, share, moved);
-  const keep = (next: number | undefined) => {
-    setMoved(next);
-    splits.set(screenKey, next);
-  };
+  const [dragged, setDragged] = useState<number | undefined>();
+  const { ratio, min, max, least } = detailsBorder(width, share, dragged ?? splits.shares[screenKey]);
+  const keep = (next: number | undefined) => splits.onMoved(screenKey, next);
   return {
     value: ratio,
     min,
     max,
     valueText: splitLabel(ratio),
     onDrag: (offset: number, total: number) =>
-      setMoved(splitFromOffset(offset, total, (least / width) * total)),
-    onDragEnd: () => keep(moved),
+      setDragged(splitFromOffset(offset, total, (least / width) * total)),
+    onDragEnd: () => {
+      if (dragged !== undefined) keep(dragged);
+      setDragged(undefined);
+    },
     onKey: (key: SplitterKey) => keep(key === "reset" ? undefined : splitAfterKey(ratio, key, width, least)),
     onReset: () => keep(undefined),
   };

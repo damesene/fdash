@@ -1,8 +1,8 @@
 import type { UserSettingsDto } from "@fdash-app/contracts";
+import type { DeviceScreen } from "../settings/device-kind.ts";
 import type { PanelIndex } from "../workspace/workspace-state.ts";
 import type { UploadFile } from "./core-client.ts";
 import type { NavigationHistory } from "./navigation-history.ts";
-import type { ScreenSplits } from "./screen-splits.ts";
 import type { SharedFilesSource } from "./shared-files.ts";
 
 /**
@@ -21,8 +21,6 @@ export interface Platform {
   pickFiles(): Promise<readonly UploadFile[]>;
   /** Files shared with fdash by other apps (the PWA share target). */
   readonly sharedFiles: SharedFilesSource;
-  /** The borders the user moved in described screens (ADR-0050). */
-  readonly screenSplits: ScreenSplits;
   /**
    * Short haptic feedback (brief 11.7 item 12: entering selection mode, a drop); does nothing
    * where the environment has none.
@@ -35,6 +33,10 @@ export interface Platform {
    * a mouse docked); returns a function that stops it.
    */
   onCoarsePointerChange(listener: (coarse: boolean) => void): () => void;
+  /** The device's screen, which decides whether it is a phone (`deviceKind`). */
+  deviceScreen(): DeviceScreen;
+  /** Calls `listener` when the screen may be another one (a device unfolded); returns a function that stops it. */
+  onDeviceScreenChange(listener: () => void): () => void;
   /**
    * Puts the focus on the first button of a panel (its tabs, then the row under them). Until it goes elsewhere the arrow
    * keys, Home and End walk through them all and Escape calls `leave`.
@@ -89,11 +91,8 @@ export interface Platform {
    * a browser does nothing.
    */
   followTheme(element: object | null): void;
-  /**
-   * Shows the theme of the settings on the whole page and keeps it on this device, so the next start has it from
-   * its first paint, before the settings are here.
-   */
-  rememberTheme(theme: ThemeSetting): void;
+  /** Shows the theme of the settings on the whole page, also around the app. */
+  showTheme(theme: ThemeSetting): void;
 }
 
 /** The theme a user chose; "system" follows the operating system. */

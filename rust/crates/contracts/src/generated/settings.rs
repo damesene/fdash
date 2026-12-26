@@ -89,18 +89,26 @@ pub static USER_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, 
 /// `UserSettingsPatchSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserSettingsPatch {
-    pub theme: Option<UserSettingsPatchTheme>,
-    pub date_format: Option<UserSettingsPatchDateFormat>,
-    pub size_format: Option<UserSettingsPatchSizeFormat>,
-    pub keymap: Option<Record<Vec<WireText>>>,
-    pub default_conflict_policy: Option<common::ConflictPolicyDto>,
-    pub new_tab_location: Option<UserSettingsPatchNewTabLocation>,
-    pub default_view_mode: Option<UserSettingsPatchDefaultViewMode>,
-    pub default_sort: Option<UserSettingsPatchDefaultSort>,
-    pub show_hidden: Option<bool>,
+    pub theme: Option<Option<UserSettingsPatchTheme>>,
+    pub date_format: Option<Option<UserSettingsPatchDateFormat>>,
+    pub size_format: Option<Option<UserSettingsPatchSizeFormat>>,
+    pub keymap: Option<Option<Record<Vec<WireText>>>>,
+    pub default_conflict_policy: Option<Option<common::ConflictPolicyDto>>,
+    pub new_tab_location: Option<Option<UserSettingsPatchNewTabLocation>>,
+    pub default_view_mode: Option<Option<UserSettingsPatchDefaultViewMode>>,
+    pub default_sort: Option<Option<UserSettingsPatchDefaultSort>>,
+    pub show_hidden: Option<Option<bool>>,
     pub home_folder: Option<Option<common::VfsPathDto>>,
-    pub action_bar: Option<ActionBarOrderDto>,
-    pub default_viewers: Option<DefaultViewers>,
+    pub action_bar: Option<Option<ActionBarOrderDto>>,
+    pub default_viewers: Option<Option<DefaultViewers>>,
+    pub layout: Option<Option<UserSettingsPatchLayout>>,
+    pub input: Option<Option<UserSettingsPatchInput>>,
+    pub density: Option<Option<UserSettingsPatchDensity>>,
+    pub mouse_selection: Option<Option<UserSettingsPatchMouseSelection>>,
+    pub right_button: Option<Option<UserSettingsPatchRightButton>>,
+    pub new_tab_start: Option<Option<UserSettingsPatchNewTabStart>>,
+    pub touch_drop: Option<Option<UserSettingsPatchTouchDrop>>,
+    pub modules: Option<Record<Option<UserSettingsPatchModulesValue>>>,
 }
 
 wire_object!(UserSettingsPatch = USER_SETTINGS_PATCH_SCHEMA, [], {
@@ -116,21 +124,37 @@ wire_object!(UserSettingsPatch = USER_SETTINGS_PATCH_SCHEMA, [], {
     optional home_folder "homeFolder",
     optional action_bar "actionBar",
     optional default_viewers "defaultViewers",
+    optional layout "layout",
+    optional input "input",
+    optional density "density",
+    optional mouse_selection "mouseSelection",
+    optional right_button "rightButton",
+    optional new_tab_start "newTabStart",
+    optional touch_drop "touchDrop",
+    optional modules "modules",
 });
 
 pub static USER_SETTINGS_PATCH_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "theme", required: false, schema: &USER_SETTINGS_PATCH_THEME_SCHEMA },
-    Field { name: "dateFormat", required: false, schema: &USER_SETTINGS_PATCH_DATE_FORMAT_SCHEMA },
-    Field { name: "sizeFormat", required: false, schema: &USER_SETTINGS_PATCH_SIZE_FORMAT_SCHEMA },
-    Field { name: "keymap", required: false, schema: &Schema::Record { key: &Schema::Text { format: None, checks: &[] }, value: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } } },
-    Field { name: "defaultConflictPolicy", required: false, schema: &common::CONFLICT_POLICY_SCHEMA },
-    Field { name: "newTabLocation", required: false, schema: &USER_SETTINGS_PATCH_NEW_TAB_LOCATION_SCHEMA },
-    Field { name: "defaultViewMode", required: false, schema: &USER_SETTINGS_PATCH_DEFAULT_VIEW_MODE_SCHEMA },
-    Field { name: "defaultSort", required: false, schema: &USER_SETTINGS_PATCH_DEFAULT_SORT_SCHEMA },
-    Field { name: "showHidden", required: false, schema: &Schema::Bool },
+    Field { name: "theme", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_THEME_SCHEMA) },
+    Field { name: "dateFormat", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_DATE_FORMAT_SCHEMA) },
+    Field { name: "sizeFormat", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_SIZE_FORMAT_SCHEMA) },
+    Field { name: "keymap", required: false, schema: &Schema::Nullable(&Schema::Record { key: &Schema::Text { format: None, checks: &[] }, value: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } }) },
+    Field { name: "defaultConflictPolicy", required: false, schema: &Schema::Nullable(&common::CONFLICT_POLICY_SCHEMA) },
+    Field { name: "newTabLocation", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_NEW_TAB_LOCATION_SCHEMA) },
+    Field { name: "defaultViewMode", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_DEFAULT_VIEW_MODE_SCHEMA) },
+    Field { name: "defaultSort", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_DEFAULT_SORT_SCHEMA) },
+    Field { name: "showHidden", required: false, schema: &Schema::Nullable(&Schema::Bool) },
     Field { name: "homeFolder", required: false, schema: &Schema::Nullable(&common::VFS_PATH_SCHEMA) },
-    Field { name: "actionBar", required: false, schema: &ACTION_BAR_ORDER_SCHEMA },
-    Field { name: "defaultViewers", required: false, schema: &DEFAULT_VIEWERS_SCHEMA },
+    Field { name: "actionBar", required: false, schema: &Schema::Nullable(&ACTION_BAR_ORDER_SCHEMA) },
+    Field { name: "defaultViewers", required: false, schema: &Schema::Nullable(&DEFAULT_VIEWERS_SCHEMA) },
+    Field { name: "layout", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_LAYOUT_SCHEMA) },
+    Field { name: "input", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_INPUT_SCHEMA) },
+    Field { name: "density", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_DENSITY_SCHEMA) },
+    Field { name: "mouseSelection", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_MOUSE_SELECTION_SCHEMA) },
+    Field { name: "rightButton", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_RIGHT_BUTTON_SCHEMA) },
+    Field { name: "newTabStart", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_NEW_TAB_START_SCHEMA) },
+    Field { name: "touchDrop", required: false, schema: &Schema::Nullable(&USER_SETTINGS_PATCH_TOUCH_DROP_SCHEMA) },
+    Field { name: "modules", required: false, schema: &Schema::Record { key: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_3, message: None }] }, value: &Schema::Nullable(&USER_SETTINGS_PATCH_MODULES_VALUE_SCHEMA) } },
 ] };
 
 wire_values!(
@@ -208,21 +232,111 @@ UserSettingsPatchDefaultSortDir = USER_SETTINGS_PATCH_DEFAULT_SORT_DIR_SCHEMA {
 
 pub static USER_SETTINGS_PATCH_DEFAULT_SORT_DIR_SCHEMA: Schema = Schema::Values(&[Literal::Text("asc"), Literal::Text("desc")]);
 
+wire_values!(
+UserSettingsPatchLayout = USER_SETTINGS_PATCH_LAYOUT_SCHEMA {
+    Auto = "auto",
+    Single = "single",
+    Dual = "dual",
+});
+
+pub static USER_SETTINGS_PATCH_LAYOUT_SCHEMA: Schema = Schema::Values(&[Literal::Text("auto"), Literal::Text("single"), Literal::Text("dual")]);
+
+wire_values!(
+UserSettingsPatchInput = USER_SETTINGS_PATCH_INPUT_SCHEMA {
+    Auto = "auto",
+    Touch = "touch",
+    Mouse = "mouse",
+});
+
+pub static USER_SETTINGS_PATCH_INPUT_SCHEMA: Schema = Schema::Values(&[Literal::Text("auto"), Literal::Text("touch"), Literal::Text("mouse")]);
+
+wire_values!(
+UserSettingsPatchDensity = USER_SETTINGS_PATCH_DENSITY_SCHEMA {
+    Compact = "compact",
+    Comfortable = "comfortable",
+});
+
+pub static USER_SETTINGS_PATCH_DENSITY_SCHEMA: Schema = Schema::Values(&[Literal::Text("compact"), Literal::Text("comfortable")]);
+
+wire_values!(
+UserSettingsPatchMouseSelection = USER_SETTINGS_PATCH_MOUSE_SELECTION_SCHEMA {
+    TotalCommander = "totalCommander",
+    Standard = "standard",
+});
+
+pub static USER_SETTINGS_PATCH_MOUSE_SELECTION_SCHEMA: Schema = Schema::Values(&[Literal::Text("totalCommander"), Literal::Text("standard")]);
+
+wire_values!(
+UserSettingsPatchRightButton = USER_SETTINGS_PATCH_RIGHT_BUTTON_SCHEMA {
+    Marks = "marks",
+    Menu = "menu",
+});
+
+pub static USER_SETTINGS_PATCH_RIGHT_BUTTON_SCHEMA: Schema = Schema::Values(&[Literal::Text("marks"), Literal::Text("menu")]);
+
+wire_values!(
+UserSettingsPatchNewTabStart = USER_SETTINGS_PATCH_NEW_TAB_START_SCHEMA {
+    CurrentFolder = "currentFolder",
+    HomeRoot = "homeRoot",
+});
+
+pub static USER_SETTINGS_PATCH_NEW_TAB_START_SCHEMA: Schema = Schema::Values(&[Literal::Text("currentFolder"), Literal::Text("homeRoot")]);
+
+wire_values!(
+UserSettingsPatchTouchDrop = USER_SETTINGS_PATCH_TOUCH_DROP_SCHEMA {
+    Ask = "ask",
+    Copy = "copy",
+    Move = "move",
+});
+
+pub static USER_SETTINGS_PATCH_TOUCH_DROP_SCHEMA: Schema = Schema::Values(&[Literal::Text("ask"), Literal::Text("copy"), Literal::Text("move")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum UserSettingsPatchModulesValue {
+    Bool(bool),
+    Number(f64),
+    Text(WireText),
+}
+
+wire_union!(UserSettingsPatchModulesValue = USER_SETTINGS_PATCH_MODULES_VALUE_SCHEMA, [Bool, Number, Text]);
+
+pub static USER_SETTINGS_PATCH_MODULES_VALUE_SCHEMA: Schema = Schema::Union(&[
+    &Schema::Bool,
+    &Schema::Number { whole: false, checks: &[] },
+    &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] },
+]);
+
 /// `UserSettingsResponseSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct UserSettingsResponse {
     pub revision: Revision,
     pub settings: UserSettingsDto,
+    pub sets: UserSettingsResponseSets,
 }
 
 wire_object!(UserSettingsResponse = USER_SETTINGS_RESPONSE_SCHEMA, [], {
     required revision "revision",
     required settings "settings",
+    required sets "sets",
 });
 
 pub static USER_SETTINGS_RESPONSE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "revision", required: true, schema: &REVISION_SCHEMA },
     Field { name: "settings", required: true, schema: &USER_SETTINGS_SCHEMA },
+    Field { name: "sets", required: true, schema: &USER_SETTINGS_RESPONSE_SETS_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct UserSettingsResponseSets {
+    pub phone: UserSettingsSetDto,
+}
+
+wire_object!(UserSettingsResponseSets = USER_SETTINGS_RESPONSE_SETS_SCHEMA, [], {
+    required phone "phone",
+});
+
+pub static USER_SETTINGS_RESPONSE_SETS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "phone", required: true, schema: &USER_SETTINGS_SET_SCHEMA },
 ] };
 
 /// `UserSettingsSchema`.
@@ -240,6 +354,14 @@ pub struct UserSettingsDto {
     pub home_folder: Option<common::VfsPathDto>,
     pub action_bar: ActionBarOrderDto,
     pub default_viewers: DefaultViewers,
+    pub layout: UserSettingsLayout,
+    pub input: UserSettingsInput,
+    pub density: UserSettingsDensity,
+    pub mouse_selection: UserSettingsMouseSelection,
+    pub right_button: UserSettingsRightButton,
+    pub new_tab_start: UserSettingsNewTabStart,
+    pub touch_drop: UserSettingsTouchDrop,
+    pub modules: Record<UserSettingsModulesValue>,
 }
 
 wire_object!(UserSettingsDto = USER_SETTINGS_SCHEMA, [], {
@@ -255,6 +377,14 @@ wire_object!(UserSettingsDto = USER_SETTINGS_SCHEMA, [], {
     optional home_folder "homeFolder",
     required action_bar "actionBar",
     required default_viewers "defaultViewers",
+    required layout "layout",
+    required input "input",
+    required density "density",
+    required mouse_selection "mouseSelection",
+    required right_button "rightButton",
+    required new_tab_start "newTabStart",
+    required touch_drop "touchDrop",
+    required modules "modules",
 });
 
 pub static USER_SETTINGS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -270,6 +400,14 @@ pub static USER_SETTINGS_SCHEMA: Schema = Schema::Object { others: OtherFields::
     Field { name: "homeFolder", required: false, schema: &common::VFS_PATH_SCHEMA },
     Field { name: "actionBar", required: true, schema: &ACTION_BAR_ORDER_SCHEMA },
     Field { name: "defaultViewers", required: true, schema: &DEFAULT_VIEWERS_SCHEMA },
+    Field { name: "layout", required: true, schema: &USER_SETTINGS_LAYOUT_SCHEMA },
+    Field { name: "input", required: true, schema: &USER_SETTINGS_INPUT_SCHEMA },
+    Field { name: "density", required: true, schema: &USER_SETTINGS_DENSITY_SCHEMA },
+    Field { name: "mouseSelection", required: true, schema: &USER_SETTINGS_MOUSE_SELECTION_SCHEMA },
+    Field { name: "rightButton", required: true, schema: &USER_SETTINGS_RIGHT_BUTTON_SCHEMA },
+    Field { name: "newTabStart", required: true, schema: &USER_SETTINGS_NEW_TAB_START_SCHEMA },
+    Field { name: "touchDrop", required: true, schema: &USER_SETTINGS_TOUCH_DROP_SCHEMA },
+    Field { name: "modules", required: true, schema: &Schema::Record { key: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_3, message: None }] }, value: &USER_SETTINGS_MODULES_VALUE_SCHEMA } },
 ] };
 
 wire_values!(
@@ -347,5 +485,300 @@ UserSettingsDefaultSortDir = USER_SETTINGS_DEFAULT_SORT_DIR_SCHEMA {
 
 pub static USER_SETTINGS_DEFAULT_SORT_DIR_SCHEMA: Schema = Schema::Values(&[Literal::Text("asc"), Literal::Text("desc")]);
 
+wire_values!(
+UserSettingsLayout = USER_SETTINGS_LAYOUT_SCHEMA {
+    Auto = "auto",
+    Single = "single",
+    Dual = "dual",
+});
+
+pub static USER_SETTINGS_LAYOUT_SCHEMA: Schema = Schema::Values(&[Literal::Text("auto"), Literal::Text("single"), Literal::Text("dual")]);
+
+wire_values!(
+UserSettingsInput = USER_SETTINGS_INPUT_SCHEMA {
+    Auto = "auto",
+    Touch = "touch",
+    Mouse = "mouse",
+});
+
+pub static USER_SETTINGS_INPUT_SCHEMA: Schema = Schema::Values(&[Literal::Text("auto"), Literal::Text("touch"), Literal::Text("mouse")]);
+
+wire_values!(
+UserSettingsDensity = USER_SETTINGS_DENSITY_SCHEMA {
+    Compact = "compact",
+    Comfortable = "comfortable",
+});
+
+pub static USER_SETTINGS_DENSITY_SCHEMA: Schema = Schema::Values(&[Literal::Text("compact"), Literal::Text("comfortable")]);
+
+wire_values!(
+UserSettingsMouseSelection = USER_SETTINGS_MOUSE_SELECTION_SCHEMA {
+    TotalCommander = "totalCommander",
+    Standard = "standard",
+});
+
+pub static USER_SETTINGS_MOUSE_SELECTION_SCHEMA: Schema = Schema::Values(&[Literal::Text("totalCommander"), Literal::Text("standard")]);
+
+wire_values!(
+UserSettingsRightButton = USER_SETTINGS_RIGHT_BUTTON_SCHEMA {
+    Marks = "marks",
+    Menu = "menu",
+});
+
+pub static USER_SETTINGS_RIGHT_BUTTON_SCHEMA: Schema = Schema::Values(&[Literal::Text("marks"), Literal::Text("menu")]);
+
+wire_values!(
+UserSettingsNewTabStart = USER_SETTINGS_NEW_TAB_START_SCHEMA {
+    CurrentFolder = "currentFolder",
+    HomeRoot = "homeRoot",
+});
+
+pub static USER_SETTINGS_NEW_TAB_START_SCHEMA: Schema = Schema::Values(&[Literal::Text("currentFolder"), Literal::Text("homeRoot")]);
+
+wire_values!(
+UserSettingsTouchDrop = USER_SETTINGS_TOUCH_DROP_SCHEMA {
+    Ask = "ask",
+    Copy = "copy",
+    Move = "move",
+});
+
+pub static USER_SETTINGS_TOUCH_DROP_SCHEMA: Schema = Schema::Values(&[Literal::Text("ask"), Literal::Text("copy"), Literal::Text("move")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum UserSettingsModulesValue {
+    Bool(bool),
+    Number(f64),
+    Text(WireText),
+}
+
+wire_union!(UserSettingsModulesValue = USER_SETTINGS_MODULES_VALUE_SCHEMA, [Bool, Number, Text]);
+
+pub static USER_SETTINGS_MODULES_VALUE_SCHEMA: Schema = Schema::Union(&[
+    &Schema::Bool,
+    &Schema::Number { whole: false, checks: &[] },
+    &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] },
+]);
+
+/// `UserSettingsSetSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UserSettingsSetDto {
+    pub theme: Option<UserSettingsSetTheme>,
+    pub date_format: Option<UserSettingsSetDateFormat>,
+    pub size_format: Option<UserSettingsSetSizeFormat>,
+    pub keymap: Option<Record<Vec<WireText>>>,
+    pub default_conflict_policy: Option<common::ConflictPolicyDto>,
+    pub new_tab_location: Option<UserSettingsSetNewTabLocation>,
+    pub default_view_mode: Option<UserSettingsSetDefaultViewMode>,
+    pub default_sort: Option<UserSettingsSetDefaultSort>,
+    pub show_hidden: Option<bool>,
+    pub home_folder: Option<common::VfsPathDto>,
+    pub action_bar: Option<ActionBarOrderDto>,
+    pub default_viewers: Option<DefaultViewers>,
+    pub layout: Option<UserSettingsSetLayout>,
+    pub input: Option<UserSettingsSetInput>,
+    pub density: Option<UserSettingsSetDensity>,
+    pub mouse_selection: Option<UserSettingsSetMouseSelection>,
+    pub right_button: Option<UserSettingsSetRightButton>,
+    pub new_tab_start: Option<UserSettingsSetNewTabStart>,
+    pub touch_drop: Option<UserSettingsSetTouchDrop>,
+    pub modules: Option<Record<UserSettingsSetModulesValue>>,
+}
+
+wire_object!(UserSettingsSetDto = USER_SETTINGS_SET_SCHEMA, [], {
+    optional theme "theme",
+    optional date_format "dateFormat",
+    optional size_format "sizeFormat",
+    optional keymap "keymap",
+    optional default_conflict_policy "defaultConflictPolicy",
+    optional new_tab_location "newTabLocation",
+    optional default_view_mode "defaultViewMode",
+    optional default_sort "defaultSort",
+    optional show_hidden "showHidden",
+    optional home_folder "homeFolder",
+    optional action_bar "actionBar",
+    optional default_viewers "defaultViewers",
+    optional layout "layout",
+    optional input "input",
+    optional density "density",
+    optional mouse_selection "mouseSelection",
+    optional right_button "rightButton",
+    optional new_tab_start "newTabStart",
+    optional touch_drop "touchDrop",
+    optional modules "modules",
+});
+
+pub static USER_SETTINGS_SET_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "theme", required: false, schema: &USER_SETTINGS_SET_THEME_SCHEMA },
+    Field { name: "dateFormat", required: false, schema: &USER_SETTINGS_SET_DATE_FORMAT_SCHEMA },
+    Field { name: "sizeFormat", required: false, schema: &USER_SETTINGS_SET_SIZE_FORMAT_SCHEMA },
+    Field { name: "keymap", required: false, schema: &Schema::Record { key: &Schema::Text { format: None, checks: &[] }, value: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } } },
+    Field { name: "defaultConflictPolicy", required: false, schema: &common::CONFLICT_POLICY_SCHEMA },
+    Field { name: "newTabLocation", required: false, schema: &USER_SETTINGS_SET_NEW_TAB_LOCATION_SCHEMA },
+    Field { name: "defaultViewMode", required: false, schema: &USER_SETTINGS_SET_DEFAULT_VIEW_MODE_SCHEMA },
+    Field { name: "defaultSort", required: false, schema: &USER_SETTINGS_SET_DEFAULT_SORT_SCHEMA },
+    Field { name: "showHidden", required: false, schema: &Schema::Bool },
+    Field { name: "homeFolder", required: false, schema: &common::VFS_PATH_SCHEMA },
+    Field { name: "actionBar", required: false, schema: &ACTION_BAR_ORDER_SCHEMA },
+    Field { name: "defaultViewers", required: false, schema: &DEFAULT_VIEWERS_SCHEMA },
+    Field { name: "layout", required: false, schema: &USER_SETTINGS_SET_LAYOUT_SCHEMA },
+    Field { name: "input", required: false, schema: &USER_SETTINGS_SET_INPUT_SCHEMA },
+    Field { name: "density", required: false, schema: &USER_SETTINGS_SET_DENSITY_SCHEMA },
+    Field { name: "mouseSelection", required: false, schema: &USER_SETTINGS_SET_MOUSE_SELECTION_SCHEMA },
+    Field { name: "rightButton", required: false, schema: &USER_SETTINGS_SET_RIGHT_BUTTON_SCHEMA },
+    Field { name: "newTabStart", required: false, schema: &USER_SETTINGS_SET_NEW_TAB_START_SCHEMA },
+    Field { name: "touchDrop", required: false, schema: &USER_SETTINGS_SET_TOUCH_DROP_SCHEMA },
+    Field { name: "modules", required: false, schema: &Schema::Record { key: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_3, message: None }] }, value: &USER_SETTINGS_SET_MODULES_VALUE_SCHEMA } },
+] };
+
+wire_values!(
+UserSettingsSetTheme = USER_SETTINGS_SET_THEME_SCHEMA {
+    System = "system",
+    Light = "light",
+    Dark = "dark",
+});
+
+pub static USER_SETTINGS_SET_THEME_SCHEMA: Schema = Schema::Values(&[Literal::Text("system"), Literal::Text("light"), Literal::Text("dark")]);
+
+wire_values!(
+UserSettingsSetDateFormat = USER_SETTINGS_SET_DATE_FORMAT_SCHEMA {
+    Locale = "locale",
+    Iso = "iso",
+});
+
+pub static USER_SETTINGS_SET_DATE_FORMAT_SCHEMA: Schema = Schema::Values(&[Literal::Text("locale"), Literal::Text("iso")]);
+
+wire_values!(
+UserSettingsSetSizeFormat = USER_SETTINGS_SET_SIZE_FORMAT_SCHEMA {
+    Binary = "binary",
+    Decimal = "decimal",
+});
+
+pub static USER_SETTINGS_SET_SIZE_FORMAT_SCHEMA: Schema = Schema::Values(&[Literal::Text("binary"), Literal::Text("decimal")]);
+
+wire_values!(
+UserSettingsSetNewTabLocation = USER_SETTINGS_SET_NEW_TAB_LOCATION_SCHEMA {
+    Home = "home",
+    Current = "current",
+});
+
+pub static USER_SETTINGS_SET_NEW_TAB_LOCATION_SCHEMA: Schema = Schema::Values(&[Literal::Text("home"), Literal::Text("current")]);
+
+wire_values!(
+UserSettingsSetDefaultViewMode = USER_SETTINGS_SET_DEFAULT_VIEW_MODE_SCHEMA {
+    Details = "details",
+    Compact = "compact",
+});
+
+pub static USER_SETTINGS_SET_DEFAULT_VIEW_MODE_SCHEMA: Schema = Schema::Values(&[Literal::Text("details"), Literal::Text("compact")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct UserSettingsSetDefaultSort {
+    pub key: UserSettingsSetDefaultSortKey,
+    pub dir: UserSettingsSetDefaultSortDir,
+}
+
+wire_object!(UserSettingsSetDefaultSort = USER_SETTINGS_SET_DEFAULT_SORT_SCHEMA, [], {
+    required key "key",
+    required dir "dir",
+});
+
+pub static USER_SETTINGS_SET_DEFAULT_SORT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "key", required: true, schema: &USER_SETTINGS_SET_DEFAULT_SORT_KEY_SCHEMA },
+    Field { name: "dir", required: true, schema: &USER_SETTINGS_SET_DEFAULT_SORT_DIR_SCHEMA },
+] };
+
+wire_values!(
+UserSettingsSetDefaultSortKey = USER_SETTINGS_SET_DEFAULT_SORT_KEY_SCHEMA {
+    Name = "name",
+    Ext = "ext",
+    Size = "size",
+    Mtime = "mtime",
+});
+
+pub static USER_SETTINGS_SET_DEFAULT_SORT_KEY_SCHEMA: Schema = Schema::Values(&[Literal::Text("name"), Literal::Text("ext"), Literal::Text("size"), Literal::Text("mtime")]);
+
+wire_values!(
+UserSettingsSetDefaultSortDir = USER_SETTINGS_SET_DEFAULT_SORT_DIR_SCHEMA {
+    Asc = "asc",
+    Desc = "desc",
+});
+
+pub static USER_SETTINGS_SET_DEFAULT_SORT_DIR_SCHEMA: Schema = Schema::Values(&[Literal::Text("asc"), Literal::Text("desc")]);
+
+wire_values!(
+UserSettingsSetLayout = USER_SETTINGS_SET_LAYOUT_SCHEMA {
+    Auto = "auto",
+    Single = "single",
+    Dual = "dual",
+});
+
+pub static USER_SETTINGS_SET_LAYOUT_SCHEMA: Schema = Schema::Values(&[Literal::Text("auto"), Literal::Text("single"), Literal::Text("dual")]);
+
+wire_values!(
+UserSettingsSetInput = USER_SETTINGS_SET_INPUT_SCHEMA {
+    Auto = "auto",
+    Touch = "touch",
+    Mouse = "mouse",
+});
+
+pub static USER_SETTINGS_SET_INPUT_SCHEMA: Schema = Schema::Values(&[Literal::Text("auto"), Literal::Text("touch"), Literal::Text("mouse")]);
+
+wire_values!(
+UserSettingsSetDensity = USER_SETTINGS_SET_DENSITY_SCHEMA {
+    Compact = "compact",
+    Comfortable = "comfortable",
+});
+
+pub static USER_SETTINGS_SET_DENSITY_SCHEMA: Schema = Schema::Values(&[Literal::Text("compact"), Literal::Text("comfortable")]);
+
+wire_values!(
+UserSettingsSetMouseSelection = USER_SETTINGS_SET_MOUSE_SELECTION_SCHEMA {
+    TotalCommander = "totalCommander",
+    Standard = "standard",
+});
+
+pub static USER_SETTINGS_SET_MOUSE_SELECTION_SCHEMA: Schema = Schema::Values(&[Literal::Text("totalCommander"), Literal::Text("standard")]);
+
+wire_values!(
+UserSettingsSetRightButton = USER_SETTINGS_SET_RIGHT_BUTTON_SCHEMA {
+    Marks = "marks",
+    Menu = "menu",
+});
+
+pub static USER_SETTINGS_SET_RIGHT_BUTTON_SCHEMA: Schema = Schema::Values(&[Literal::Text("marks"), Literal::Text("menu")]);
+
+wire_values!(
+UserSettingsSetNewTabStart = USER_SETTINGS_SET_NEW_TAB_START_SCHEMA {
+    CurrentFolder = "currentFolder",
+    HomeRoot = "homeRoot",
+});
+
+pub static USER_SETTINGS_SET_NEW_TAB_START_SCHEMA: Schema = Schema::Values(&[Literal::Text("currentFolder"), Literal::Text("homeRoot")]);
+
+wire_values!(
+UserSettingsSetTouchDrop = USER_SETTINGS_SET_TOUCH_DROP_SCHEMA {
+    Ask = "ask",
+    Copy = "copy",
+    Move = "move",
+});
+
+pub static USER_SETTINGS_SET_TOUCH_DROP_SCHEMA: Schema = Schema::Values(&[Literal::Text("ask"), Literal::Text("copy"), Literal::Text("move")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum UserSettingsSetModulesValue {
+    Bool(bool),
+    Number(f64),
+    Text(WireText),
+}
+
+wire_union!(UserSettingsSetModulesValue = USER_SETTINGS_SET_MODULES_VALUE_SCHEMA, [Bool, Number, Text]);
+
+pub static USER_SETTINGS_SET_MODULES_VALUE_SCHEMA: Schema = Schema::Union(&[
+    &Schema::Bool,
+    &Schema::Number { whole: false, checks: &[] },
+    &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 1_000, message: None })] },
+]);
+
 static PATTERN_1: Pattern = Pattern::new(r"^\.[a-z0-9]{1,32}$");
 static PATTERN_2: Pattern = Pattern::new(r"^[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9.-]{0,63}$");
+static PATTERN_3: Pattern = Pattern::new(r"^[a-z][a-z0-9-]{0,63}\.[A-Za-z][A-Za-z0-9]{0,63}$");

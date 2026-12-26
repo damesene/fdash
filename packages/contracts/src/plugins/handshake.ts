@@ -59,6 +59,8 @@ export const PLUGIN_CAPABILITIES = [
   "frame.kv",
   // plugin API 0.6.1 (ADR-0050): screens fdash draws from a description (`screens` export, `screen` import).
   "screens",
+  // plugin API 0.6.1 (ADR-0052): a page changes its plugin's settings (frame call `settings.set`).
+  "frame.settings.set",
 ] as const;
 
 /**

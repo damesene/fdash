@@ -20,7 +20,7 @@ pub(super) async fn open(api: &Context, mut input: Input) -> Handled {
         opening: opening.to_json(),
     };
     let screens = &api.use_cases.open_plugin_screen;
-    screens.execute(input.caller()?, screen).await?;
+    screens.execute(&input.plugin_caller()?, screen).await?;
     Ok(Reply::empty())
 }
 

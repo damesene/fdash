@@ -10,13 +10,11 @@ import {
   type TabState,
   type WorkspaceState,
 } from "@fdash-app/web-core";
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCoreClient } from "../core-client-context.tsx";
 import type { ShownPlan } from "../plugins/use-plan-preview.ts";
-import { pluginSettingsKey } from "../plugins/use-plugin-settings.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
-import type { ScreensView } from "./screens-context.ts";
+import type { ScreenSplits, ScreensView } from "./screens-context.ts";
 import { type ScreenShell, tabScreenHost } from "./tab-screen-host.ts";
 
 const schedule = (ms: number, run: () => void) => {
@@ -35,8 +33,9 @@ export interface ScreensDeps {
   /** The plan the user is asked about now. */
   readonly preview: ShownPlan | null;
   readonly shell: ScreenShell;
-  readonly platform: Pick<Platform, "newId" | "screenSplits">;
+  readonly platform: Pick<Platform, "newId">;
   readonly mouse: MouseSelection;
+  readonly splits: ScreenSplits;
 }
 
 /**
@@ -44,11 +43,9 @@ export interface ScreensDeps {
  * ask of it is done by the shell as it is then.
  */
 export function useScreens(deps: ScreensDeps): ScreensView {
-  const { workspace, shown, screenOf, jobs, preview, mouse } = deps;
+  const { workspace, shown, screenOf, jobs, preview, mouse, splits } = deps;
   const { locale } = deps.shell;
-  const { screenSplits: splits } = deps.platform;
   const client = useCoreClient();
-  const queryClient = useQueryClient();
   const latest = useRef(deps);
   latest.current = deps;
   const [open] = useState(
@@ -86,17 +83,6 @@ export function useScreens(deps: ScreensDeps): ScreensView {
     () =>
       open.previewChanged(preview === null ? null : { planId: preview.plan.id, isSending: preview.sending }),
     [open, preview],
-  );
-  useEffect(
-    () =>
-      queryClient.getQueryCache().subscribe(({ type, query }) => {
-        if (type !== "updated" || query.state.status !== "success") return;
-        const [, pluginId] = query.queryKey as readonly unknown[];
-        const isSettings =
-          JSON.stringify(query.queryKey) === JSON.stringify(pluginSettingsKey(String(pluginId)));
-        if (isSettings && query.state.fetchStatus === "idle") open.settingsChanged(String(pluginId));
-      }),
-    [open, queryClient],
   );
   return useMemo(() => ({ screenOf, open, mouse, splits }), [screenOf, open, mouse, splits]);
 }

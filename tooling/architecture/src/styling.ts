@@ -204,6 +204,8 @@ const OUTLINE_NONE_ALLOW_LIST: Readonly<Record<string, string>> = {
   "packages/ui-kit/src/dialog.tsx":
     "the dialog's content takes focus only on open; its controls draw the ring",
   "packages/ui-kit/src/sheet.tsx": "the sheet's content takes focus only on open; its controls draw the ring",
+  "packages/ui-kit/src/settings-frame.tsx":
+    "the window of the settings takes focus only on open; its controls draw the ring",
   "packages/ui-kit/src/menu.tsx": "the popup takes focus only on open; its items draw the ring",
   "packages/ui-kit/src/menu-submenu.tsx":
     "the submenu popup takes focus only on open; its items draw the ring",

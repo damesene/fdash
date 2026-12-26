@@ -1,5 +1,6 @@
 //! One request to each use case of plugins, for `access.rs`.
 
+use fdash_application::SettingsChange;
 use fdash_application::ports::{Clock as _, PluginPackageUpload, UrlSigner as _};
 use fdash_application::screens::NewScreen;
 use fdash_application::testing::{FakeClock, FakeUrlSigner, test_path};
@@ -53,11 +54,17 @@ probe!(DownloadPlugin, |it, owner| {
     Seen::of(it.execute(owner, "fdash", "tidy", "1.0.0").await)
 });
 probe!(InvokePluginCommand, |it, owner| {
-    Seen::of(it.execute(owner, PLUGIN, COMMAND, command_context()).await)
+    Seen::of(
+        it.execute(&owner.into(), PLUGIN, COMMAND, command_context())
+            .await,
+    )
 });
 probe!(StartPluginTask, |it, owner| {
     let task = "scan".to_owned();
-    Seen::of(it.execute(owner, PLUGIN, task, Json::Null, None).await)
+    Seen::of(
+        it.execute(&owner.into(), PLUGIN, task, Json::Null, None)
+            .await,
+    )
 });
 probe!(OpenPluginScreen, |it, owner| {
     let screen = NewScreen {
@@ -66,7 +73,7 @@ probe!(OpenPluginScreen, |it, owner| {
         screen_id: SCREEN.to_owned(),
         opening: Json::Null,
     };
-    Seen::of(it.execute(owner, screen).await)
+    Seen::of(it.execute(&owner.into(), screen).await)
 });
 probe!(SendScreenMessages, |it, owner| {
     let screen = (PLUGIN, SCREEN);
@@ -84,11 +91,11 @@ probe!(UsePluginData, |it, owner| {
 });
 probe!(ComputePluginColumn, |it, owner| {
     let paths = [test_path(FILE)];
-    Seen::of(it.execute(owner, PLUGIN, COLUMN, &paths).await)
+    Seen::of(it.execute(&owner.into(), PLUGIN, COLUMN, &paths).await)
 });
 probe!(SubmitPluginForm, |it, owner| {
     let values = Json::Object(JsonObject::default());
-    Seen::of(it.execute(owner, PLUGIN, FORM, &values).await)
+    Seen::of(it.execute(&owner.into(), PLUGIN, FORM, &values).await)
 });
 probe!(CancelPluginForm, |it, owner| Seen::of(
     it.execute(owner, PLUGIN, FORM).await
@@ -102,15 +109,16 @@ probe!(ReadPluginAsset, |it, owner| {
 probe!(CreateFileUrl, |it, owner| Seen::of(
     it.execute(owner, PLUGIN, &test_path(FILE)).await
 ));
+probe!(ListPluginSettings, |it, owner| {
+    Seen::count(it.execute(owner).await, Vec::len)
+});
 probe!(GetPluginSettings, |it, owner| Seen::of(
     it.execute(owner, PLUGIN).await
 ));
 probe!(UpdatePluginSettings, |it, owner| {
-    let patch = PluginSettingsPatch {
-        set: [("greeting", Json::from("Hi"))].into_iter().collect(),
-        clear: Vec::new(),
-    };
-    Seen::of(it.execute(owner, PLUGIN, patch, 0).await)
+    let greeting = [("greeting", Json::from("Hi"))].into_iter().collect();
+    let change = SettingsChange::of(None, greeting);
+    Seen::of(it.execute(owner, PLUGIN, change, 0).await)
 });
 probe!(GetFileHints, |it, owner| {
     let items = [FileHintRequest {

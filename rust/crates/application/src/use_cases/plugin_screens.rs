@@ -3,6 +3,7 @@
 use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 use fdash_json::Json;
 
+use crate::plugins::PluginCaller;
 use crate::ports::AccessAction;
 use crate::screens::NewScreen;
 
@@ -17,19 +18,20 @@ use_case! {
 impl OpenPluginScreen {
     pub async fn execute(
         &self,
-        identity: &UserIdentity,
+        caller: &PluginCaller,
         screen: NewScreen,
     ) -> Result<(), DomainError> {
         let deps = &self.deps;
         let plugin_id = &screen.plugin_id;
         let action = AccessAction::Control;
+        let identity = &caller.identity;
         deps.check_plugin(identity, action, plugin_id).await?;
         let plugin = deps.plugin_of_page(plugin_id, &[SCREENS]).await?;
         if !plugin.screens.iter().any(|own| own.id == screen.screen_id) {
             let message = format!("Plugin '{plugin_id}' has no screen '{}'", screen.screen_id);
             return Err(DomainError::new(DomainErrorCode::NotFound, message));
         }
-        deps.screens.open(identity, screen)
+        deps.screens.open(caller, screen)
     }
 }
 

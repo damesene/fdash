@@ -5,6 +5,7 @@ use std::sync::Arc;
 use fdash_json::{Json, WireText};
 
 use crate::conflict::ConflictPolicy;
+use crate::device_kind::DeviceKind;
 use crate::entry_name::EntryName;
 use crate::errors::DomainError;
 use crate::ids::{JobId, PlanId, RootId, UserId};
@@ -133,6 +134,8 @@ pub struct JobTask {
     pub plugin_version: String,
     /// A plugin's page started it (ADR-0045).
     pub is_quiet: bool,
+    /// The kind of device it was started on: its settings hold for the task (ADR-0053).
+    pub device: Option<DeviceKind>,
 }
 
 /// What a finished job produced.

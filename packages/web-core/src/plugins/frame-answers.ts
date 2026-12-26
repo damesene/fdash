@@ -3,6 +3,7 @@ import {
   checkTaskInput,
   checkViewState,
   type ErrorBody,
+  type FormValuesDto,
   FRAME_RPC,
   type FrameRpcMethod,
   formatPathText,
@@ -58,7 +59,7 @@ export class FrameAnswers {
     this.#rendition =
       file === undefined || renditionFrame === undefined
         ? undefined
-        : new Prefetched(file.path, fittedRendition(calls, file.path, renditionFrame));
+        : new Prefetched(file.path, fittedRendition(calls, file.path, renditionFrame, start.device));
     this.#settings = deps.usesSettings === true ? calls.settings() : undefined;
   }
 
@@ -72,9 +73,9 @@ export class FrameAnswers {
     };
   }
 
-  /** The settings changed: the page's first call for them asks the app again. */
-  forgetSettings(): void {
-    this.#settings = undefined;
+  /** The settings may have changed before the page asked: its first call gets these, or asks the app again. */
+  settingsChanged(settings: FormValuesDto | undefined): void {
+    this.#settings = settings === undefined ? undefined : Promise.resolve({ ok: true, value: settings });
   }
 
   /** Answers a call, whatever happens. */
@@ -156,6 +157,10 @@ export class FrameAnswers {
         this.#settings = undefined;
         return read;
       }
+      case "settings.set":
+        // What was read while the page loaded is old now.
+        this.#settings = undefined;
+        return calls.saveSettings(params.values as FormValuesDto);
       case "state.save": {
         const path = params.path as VfsPathDto | undefined;
         if ((path === undefined) !== (slot === "tab")) {

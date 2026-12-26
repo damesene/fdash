@@ -1,3 +1,4 @@
+import { SettingsSetQuery } from "../device-kind.ts";
 import { MeResponseSchema, UserSettingsPatchSchema, UserSettingsResponseSchema } from "../settings.ts";
 import type { RouteContract } from "./route.ts";
 
@@ -8,6 +9,7 @@ export const userRoutes = {
   updateSettings: {
     method: "PATCH",
     path: "/me/settings",
+    query: SettingsSetQuery,
     body: UserSettingsPatchSchema,
     response: UserSettingsResponseSchema,
     mutating: true,

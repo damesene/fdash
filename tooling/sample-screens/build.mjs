@@ -11,6 +11,7 @@ const SCREENS = {
   duplicates: "Duplicates",
   rename: "Rename",
   "hard-cases": "Hard cases",
+  covers: "Covers",
 };
 
 /** `when`: where the menu offers its commands; without it everywhere. */
@@ -31,6 +32,15 @@ const manifestOf = (when) => ({
       page: `sample-screens.${id}`,
     })),
     screens: Object.entries(SCREENS).map(([id, title]) => ({ id: `sample-screens.${id}`, title })),
+    settings: {
+      type: "object",
+      properties: {
+        size: {
+          ...{ type: "string", title: "Size of covers", default: "small" },
+          ...{ enum: ["small", "large"], enumTitles: ["Small", "Large"] },
+        },
+      },
+    },
   },
 });
 

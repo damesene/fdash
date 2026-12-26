@@ -12,6 +12,8 @@ import type { DownloadState, PluginDownloads } from "./plugin-downloads.ts";
  */
 const repositoriesQueryKey = [...pluginsQueryKey, "repositories"] as const;
 
+export const repositoryCheckKey = ["plugin-repositories", "check"] as const;
+
 /** The repositories as the core read them last; asks no repository. */
 export function useRepositories() {
   const client = useCoreClient();
@@ -26,6 +28,7 @@ export function useRepositoryCheck() {
   const client = useCoreClient();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: repositoryCheckKey,
     mutationFn: ({ ids, when }: { readonly ids: readonly string[]; readonly when: "now" | "ifOld" }) =>
       Promise.all(
         ids.map((id) => callValue(client.refreshPluginRepository({ params: { id }, body: { when } }))),

@@ -5,7 +5,9 @@ Part of the [architecture overview](../architecture.md).
 Every stored JSON format has a `schemaVersion` and migrations (`VersionedFormat`, ADR-0018);
 `fdash.yaml` has `version: 1`. User settings carry a revision, and a stale change fails with
 `CONFLICT` (ADR-0019). Per user, they live in `/config/users/<userId>/settings.json`; an invalid
-file stops startup. Features keep per-user data in the generic store (ADR-0032): each declares a key with
+file stops startup. That file has only what was chosen: `values` for every device and in `sets.phone` what differs on a phone (ADR-0053),
+each field on its own and a module's as `<module>.<name>`; defaults come from the contracts (`USER_SETTINGS_DEFAULTS`) with the answer, and a
+module's value it no longer takes is left out there. Plugin settings have the same form, and `SettingsDocument` (`fdash-application`) changes both. Features keep per-user data in the generic store (ADR-0032): each declares a key with
 `defineUserData` (contracts `modules/<name>/`, one line in `USER_DATA_REGISTRY`), a `document` (one
 value, one revision) or a `collection` (items by id, a revision per item from a counter of the
 file, `maxItems`). `JsonUserDataStore` keeps `/config/users/<userId>/<key>.json` (envelope
@@ -125,3 +127,22 @@ like clipboard drafts; the stored `draft_json` (format 2) carries `kind`, and `j
 payload version 2. In the web, `jobs/waiting-jobs.ts` lists every waiting job; `job.start` (through
 `/start`) and `job.discard` act on any of them, while `clipboardDrafts` and Ctrl+V see only
 clipboard drafts. The zip plugin's "Unpack" is the first such command.
+
+## Settings in the web app
+
+What the window shows is in [Settings](settings.md).
+
+The core answers the user's settings as two sets, Everywhere (`settings`) and what differs on a phone (`sets.phone`,
+ADR-0053). web-core `settings/` holds the rules: `deviceKind` (a screen under 600 CSS px on its shorter side with a finger as
+the main pointer is a phone), `effectiveValues` and `valuesIn` (which values hold), `patchToSend` and `withChange` (what a change sends, and what
+shows until the core answers). A change names only the entries of the maps (shortcuts, viewers) it is about; the maps the core
+takes are made from its latest answer. An answer that a newer revision overtook is dropped (`newestAnswer`). The app reads settings only through `useSettings` and changes them only through
+`useSaveSettings`, which writes to the set of this kind of device unless the caller names one. Every call tells the core the
+kind of device (header `x-fdash-device`, in the desktop app `device` of the call), only on a phone.
+
+A browser keeps in `localStorage`: a copy of the settings as the core answered them last (`fdash.settings`, port
+`SettingsCopyStore`), which stands in the query cache from the first render on and is asked for anew at once; and the state of
+its windows (`fdash.deviceSettings`, `DeviceState`: the splitter and the last choice of the drop menu). Up to version 9 that
+second entry had settings too: `useOldDeviceSettings` sends those that differ from the default and have no value on the server
+yet, then stores the state alone as version 10 and a mark that it is done (`fdash.settingsTakenOver`), which a tab with an older fdash
+does not touch. After a `CONFLICT` it asks again what is left to take over. That code goes before 1.0.

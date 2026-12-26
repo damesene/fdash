@@ -23,7 +23,7 @@ import { useSplit } from "./use-split.ts";
 export function DualLayout({ frame, header, workspace: model, bar, status, jobs }: LayoutProps) {
   const { t } = useTranslation();
   const { workspace, views, signals } = model;
-  const split = useSplit(model.deviceSettings, model.saveDeviceSettings, model.viewportWidth);
+  const split = useSplit(model.deviceState, model.saveDeviceState, model.viewportWidth);
   const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
   const statusAt = (panel: 0 | 1) => (
     <PanelStatusLine

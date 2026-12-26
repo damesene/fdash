@@ -9,7 +9,8 @@ use crate::{JobQuestion, RestartView};
 
 /// Events the core publishes. The transport forwards each only to the clients allowed to see it
 /// (G23): job, settings and per-user data events to their owner's connections, `MountsClosed` to
-/// connections that hold one of the roots in use, and `PluginsChanged` and `Restart` to everyone.
+/// connections that hold one of the roots in use, and `PluginsChanged`, `PluginSettingsChanged` and
+/// `Restart` to everyone.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CoreEvent {
     JobUpdated {
@@ -35,6 +36,11 @@ pub enum CoreEvent {
     PluginsChanged,
     SettingsChanged {
         user_id: UserId,
+        revision: u64,
+    },
+    /// The settings of a plugin changed (ADR-0052): they are the same for every user, and the event says no value.
+    PluginSettingsChanged {
+        plugin_id: String,
         revision: u64,
     },
     /// A feature's per-user data changed (ADR-0032): a document (`revision`), an item stored (`id` and

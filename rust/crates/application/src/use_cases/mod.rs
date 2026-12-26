@@ -96,7 +96,7 @@ pub use plugin_repositories::{
 };
 pub use plugin_screens::{ClosePluginScreen, OpenPluginScreen, SendScreenMessages};
 pub use plugin_settings::{
-    GetPluginSettings, PluginSettingsPatch, PluginSettingsView, UpdatePluginSettings,
+    GetPluginSettings, ListPluginSettings, PluginSettingsView, UpdatePluginSettings,
 };
 pub use plugin_tasks::{MAX_TASK_INPUT_BYTES, MAX_TASK_INPUT_LEVELS, StartPluginTask};
 pub use plugins::{DisablePlugin, EnablePlugin, ListPlugins, PluginList};

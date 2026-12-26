@@ -1,8 +1,13 @@
+import { patchPluginSettings } from "./fixtures/plugin-settings.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { writeScreensFile } from "./fixtures/work-root.ts";
 import { AccessibilityScan } from "./pages/accessibility-scan.ts";
 import { DescribedScreen } from "./pages/described-screen.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { PluginsPage } from "./pages/plugins-page.ts";
+import { SettingsValues } from "./pages/settings-values.ts";
+
+const PLUGIN = "Sample screens";
 
 /** Screens that a plugin describes and fdash draws (ADR-0050), with a real plugin process behind them. */
 const TRACKS = "Tracks";
@@ -107,6 +112,34 @@ test("the border to the details stays where it was put", async ({ page }) => {
   await library.expectBorder(String(Number(moved) + 5));
   await library.border.dblclick();
   await library.expectBorder("67");
+});
+
+test("it leads to the settings of its plugin and follows what is changed there", async ({
+  page,
+  request,
+}) => {
+  const app = new FdashApp(page);
+  const plugins = new PluginsPage(page);
+  const values = new SettingsValues(app.settings, "click");
+  const covers = new DescribedScreen(page, "Covers");
+  await app.open();
+  await covers.openFromList(app);
+  await covers.expectText("The covers are small.");
+  await covers.button("Settings").click();
+  await expect(plugins.settingsOf(PLUGIN)).toBeVisible();
+  // What phones have is not what this screen gets.
+  await values.showFor("Phone");
+  await plugins.chooseSetting(PLUGIN, "Size of covers", "Large");
+  await app.settings.expectSaved();
+  await covers.expectText("The covers are small.");
+  await values.showFor("Everywhere");
+  await plugins.chooseSetting(PLUGIN, "Size of covers", "Large");
+  await app.settings.expectSaved();
+  await app.settings.close();
+  await covers.expectText("The covers are large.");
+  // As from another device.
+  await patchPluginSettings(request, "sample-screens", { size: null });
+  await covers.expectText("The covers are small.");
 });
 
 test("the digits choose cards", async ({ page }) => {

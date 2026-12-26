@@ -5,6 +5,7 @@ mod host_imports;
 mod job_calls;
 mod link;
 mod running_call;
+mod served_mounts;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -12,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use fdash_application::mounts::MountSource;
-use fdash_application::plugins::PluginStoreAccess;
+use fdash_application::plugins::{PluginCaller, PluginStoreAccess};
 use fdash_application::ports::{
     IncomingStream, KillSignal, LogLevel, ManagedProcess, PluginHelloAnswer, PluginHostExitReason,
     StartedProcess,
@@ -21,7 +22,7 @@ use fdash_application::screens::ScreenLink;
 use fdash_contracts::plugin_runtime::{
     CallInfo, ErrorCode, HostHello, LifecycleHelloParams, PluginError, RunContext,
 };
-use fdash_domain::{DomainError, DomainErrorCode, UserId, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::{JsonObject, WireText};
 use tokio::sync::watch;
 use tokio::time::timeout;
@@ -86,7 +87,7 @@ struct State {
     /// Mounts opened in this process: `source.read` reads through them.
     mounts: HashMap<u64, Arc<dyn MountSource>>,
     /// Callers of the guest calls still running, by call id; host imports act for them.
-    callers: HashMap<u64, UserId>,
+    callers: HashMap<u64, PluginCaller>,
     /// The screens that run, by the id of their call: `screen.next` and `screen.update` name it.
     screens: HashMap<u64, Arc<ScreenLink>>,
     /// How the process broke the protocol; it is ended for that.
@@ -222,7 +223,7 @@ impl PluginProcess {
     /// error code (`timeout` when no answer came in time).
     pub async fn call<M: GuestMethod>(
         &self,
-        caller: &UserIdentity,
+        caller: impl Into<PluginCaller>,
         limit: Option<Duration>,
         params: impl FnOnce(CallInfo) -> M,
     ) -> Result<M::Answer, DomainError> {
@@ -237,7 +238,7 @@ impl PluginProcess {
     /// at most for `limit`. Fails with `protocolError` when a named stream never arrives.
     pub(super) async fn call_with_stream<M: GuestMethod>(
         &self,
-        caller: &UserIdentity,
+        caller: impl Into<PluginCaller>,
         limit: Duration,
         params: impl FnOnce(CallInfo) -> M,
         stream_of: impl FnOnce(&M::Answer) -> Option<u64>,
@@ -272,20 +273,6 @@ impl PluginProcess {
         id: u64,
     ) -> impl Future<Output = Option<Box<dyn IncomingStream>>> + Send + use<'_> {
         self.0.streams.take(id)
-    }
-
-    /// Whether mount `id` was opened in this process (a restarted process has none).
-    pub(super) fn has_mount(&self, id: u64) -> bool {
-        self.0.state().mounts.contains_key(&id)
-    }
-
-    /// Serves `source.read` of mount `id` from `source` until [`Self::forget_mount`].
-    pub(super) fn remember_mount(&self, id: u64, source: Arc<dyn MountSource>) {
-        self.0.state().mounts.insert(id, source);
-    }
-
-    pub(super) fn forget_mount(&self, id: u64) {
-        self.0.state().mounts.remove(&id);
     }
 
     /// Asks the process to end by closing the link; the caller escalates with [`Self::kill`].

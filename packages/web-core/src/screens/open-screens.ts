@@ -74,11 +74,6 @@ export class OpenScreens {
     for (const { client } of this.#clients.values()) client.localeChanged(locale);
   }
 
-  settingsChanged(pluginId: string): void {
-    for (const { screen, client } of this.#clients.values())
-      if (screen.pluginId === pluginId) client.settingsChanged();
-  }
-
   previewChanged(preview: ScreenPreview | null): void {
     const before = this.#preview;
     this.#preview = preview;

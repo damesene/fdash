@@ -176,7 +176,9 @@ async fn seed(core: &TestCore) {
         screen_id: SCREEN.into(),
         opening: Json::Null,
     };
-    core.screens.open(&UserIdentity::owner(), screen).unwrap();
+    core.screens
+        .open(&(&UserIdentity::owner()).into(), screen)
+        .unwrap();
 }
 
 fn seed_plugin(core: &TestCore) {

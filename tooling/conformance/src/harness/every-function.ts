@@ -20,8 +20,14 @@ const at = (...names: string[]) => ({
 });
 
 /** Starts a task of the plugin as its page does and answers the rows of its report. It uses `frame.tasks`. */
-export async function rowsOfTask(core: TestedCore, plugin: string, task: string, input: object) {
-  const key = { "idempotency-key": `${plugin}-${task}` };
+export async function rowsOfTask(
+  core: TestedCore,
+  plugin: string,
+  task: string,
+  input: object,
+  headers: Readonly<Record<string, string>> = {},
+) {
+  const key = { "idempotency-key": `${plugin}-${task}`, ...headers };
   const started = await change(core, "POST", `/plugins/${plugin}/tasks/${task}`, { input }, key);
   expect(started.status).toBe(200);
   const { id } = JobSchema.parse(await started.json());
@@ -60,8 +66,13 @@ export const EVERY_FUNCTION: Readonly<Record<string, string>> = {
 };
 
 /** Lets the WebAssembly test plugin call every function it knows and answers what each said. */
-export async function answersOfEveryFunction(core: TestedCore, plugin: string, echoHost: string) {
+export async function answersOfEveryFunction(
+  core: TestedCore,
+  plugin: string,
+  echoHost: string,
+  headers?: Readonly<Record<string, string>>,
+) {
   const input = { selection: [at(), at("a.txt")], url: `http://${echoHost}/` };
-  const rows = await rowsOfTask(core, plugin, "functions", input);
+  const rows = await rowsOfTask(core, plugin, "functions", input, headers);
   return Object.fromEntries(rows.map((row) => [String(row.function), row.answer]));
 }

@@ -4,7 +4,7 @@ What a plugin of [fdash](https://github.com/fdash-app/fdash) in Rust is written 
 use any licence. fdash's own plugins `checksum`, `renditions` and `archive-zip` use it.
 
 It is not on crates.io yet, and its API may still change. Its version counts its own changes. The version of the
-plugin API it is made for is `PLUGIN_API_VERSION`; the `api` range in a plugin's manifest starts there (`^0.6.0`).
+plugin API it is made for is `PLUGIN_API_VERSION`; the `api` range in a plugin's manifest starts there (`^0.6.1`).
 
 A type implements `Plugin` and the trait of each interface it offers, and `export!` makes a component of it:
 

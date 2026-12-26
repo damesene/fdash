@@ -29,7 +29,7 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   await app.actionBarSettings.moveToEnd("While browsing", "Refresh");
   await app.actionBarSettings.expectMarkerAfter("While browsing", "Delete");
   await app.actionBarSettings.save();
-  await app.settings.cancel();
+  await app.settings.close();
 
   await app.single.expectActionShown("Refresh", false);
   await app.single.action("More actions");
@@ -65,7 +65,7 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
   expect(reset[5]).toBe("Refresh");
   expect(reset.at(-1)).toBe("Show hidden files");
   await app.actionBarSettings.save();
-  await app.settings.cancel();
+  await app.settings.close();
   await app.single.expectActionShown("Refresh", true);
 });
 
@@ -85,7 +85,7 @@ test("a finger drags an item by its handle to another place", async ({ page }) =
     .poll(() => app.actionBarSettings.items("In selection mode"))
     .toEqual(["Copy to clipboard", "Cut to clipboard", "Delete", ...before.slice(3)]);
   await app.actionBarSettings.save();
-  await app.settings.cancel();
+  await app.settings.close();
 
   // In selection mode the bar follows the new order.
   await app.single.goTo("/work/src");
@@ -116,7 +116,7 @@ test("a plugin command put on the bar shows on a zip only, with the plugin badge
   await app.actionBarSettings.expectPluginBadge("In selection mode", "Unpack here");
   await app.actionBarSettings.moveToTop("In selection mode", "Unpack here");
   await app.actionBarSettings.save();
-  await app.settings.cancel();
+  await app.settings.close();
 
   await app.single.longPressRow("a.txt");
   await app.single.expectActionShown("Done", true);

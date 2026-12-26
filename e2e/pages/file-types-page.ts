@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { SettingsDialog } from "./settings-dialog.ts";
 
 /**
  * The read-only "File types" page of the settings (OQ-11): each file type a region named after
@@ -8,7 +9,7 @@ export class FileTypesPage {
   readonly dialog: Locator;
 
   constructor(page: Page) {
-    this.dialog = page.getByRole("dialog", { name: "File types" });
+    this.dialog = new SettingsDialog(page).page("File types");
   }
 
   /** A file type, or a module's section: a region named by its heading. */
@@ -31,10 +32,5 @@ export class FileTypesPage {
   async expectAbsent(section: string): Promise<void> {
     await expect(this.dialog).toBeVisible();
     await expect(this.section(section)).toHaveCount(0);
-  }
-
-  async close(): Promise<void> {
-    await this.dialog.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(this.dialog).toHaveCount(0);
   }
 }

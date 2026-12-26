@@ -2,10 +2,11 @@
 
 use std::time::Duration;
 
+use fdash_application::plugins::PluginCaller;
 use fdash_application::ports::RunScreen;
 use fdash_application::screens::ScreenLink;
 use fdash_contracts::plugin_runtime::{ErrorCode, ScreenRequest, ScreensRunParams};
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::DomainError;
 use tokio::time::timeout;
 
 use super::PluginProcess;
@@ -19,7 +20,7 @@ impl PluginProcess {
     pub(super) async fn run_screen(
         &self,
         screen: RunScreen,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
         limit: Duration,
     ) -> Result<(), DomainError> {
         let link = &*screen.link;

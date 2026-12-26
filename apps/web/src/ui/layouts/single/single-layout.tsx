@@ -116,7 +116,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
             const actions = snapToPage(store.getState(), index, {
               newTabId: store.newTabId,
               tabDefaults: model.tabDefaults,
-              newTabStart: model.deviceSettings.newTabStart,
+              newTabStart: model.settings.newTabStart,
               home: model.settings.homeFolder ?? null,
             });
             for (const action of actions) store.dispatch(action);

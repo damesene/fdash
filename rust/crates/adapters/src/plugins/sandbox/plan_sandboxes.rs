@@ -7,14 +7,15 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use fdash_application::plugins::{
-    PluginHosts, PluginLease, PluginOperationDeclaration, PluginView, VfsProviderDeclaration,
+    PluginCaller, PluginHosts, PluginLease, PluginOperationDeclaration, PluginView,
+    VfsProviderDeclaration,
 };
 use fdash_application::ports::{
     CancelSignal, KillSignal, PluginGuestAnswer, PluginGuestCall, PluginRegistry, ProcessLauncher,
 };
 use fdash_contracts::plugin_runtime::RunContext;
 use fdash_contracts::{WorkerPluginCode, WorkerPluginSandbox};
-use fdash_domain::{DomainError, DomainErrorCode, ProviderId, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode, ProviderId};
 use futures_util::future::join_all;
 use tokio::sync::Mutex;
 
@@ -149,7 +150,7 @@ impl PluginHosts for PlanSandboxes {
         &self,
         plugin_id: &str,
         call: PluginGuestCall,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
     ) -> Result<PluginGuestAnswer, DomainError> {
         let is_provider_call = matches!(
             call,

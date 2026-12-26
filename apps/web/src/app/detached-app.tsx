@@ -2,8 +2,9 @@ import {
   type CoreClient,
   type DetachedNotice,
   DetachedTabWindow,
-  type DeviceSettingsStore,
+  type DeviceStateStore,
   type Platform,
+  type SettingsCopyStore,
   tabFromWindow,
   type WindowOwnerLink,
 } from "@fdash-app/web-core";
@@ -17,7 +18,9 @@ import { AppProviders } from "./app-providers.tsx";
 export interface DetachedAppProps {
   readonly client: CoreClient;
   readonly platform: Platform;
-  readonly deviceSettings: DeviceSettingsStore;
+  readonly deviceState: DeviceStateStore;
+  /** Where this device keeps a copy of the user's settings. */
+  readonly settingsCopy?: SettingsCopyStore;
   /** `undefined` for a window that no tab was given, as when its address was opened by hand. */
   readonly link: WindowOwnerLink | undefined;
   readonly i18n: i18n;
@@ -29,7 +32,7 @@ interface Shown {
 }
 
 /** The app in a window with one tab (ADR-0038): empty until the app's window sent the tab, or says that none comes. */
-export function DetachedApp({ client, platform, deviceSettings, link, i18n }: DetachedAppProps) {
+export function DetachedApp({ client, platform, deviceState, settingsCopy, link, i18n }: DetachedAppProps) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [notice, setNotice] = useState<{ readonly notice: DetachedNotice } | null>(
     link === undefined ? { notice: "empty" } : null,
@@ -57,7 +60,7 @@ export function DetachedApp({ client, platform, deviceSettings, link, i18n }: De
     return () => owner.dispose();
   }, [link]);
   return (
-    <AppProviders client={client} i18n={i18n}>
+    <AppProviders client={client} platform={platform} settingsCopy={settingsCopy} i18n={i18n}>
       {shown === null && notice !== null ? <DetachedNote notice={notice.notice} /> : null}
       {shown === null ? null : (
         <DetachedShell
@@ -65,7 +68,7 @@ export function DetachedApp({ client, platform, deviceSettings, link, i18n }: De
           store={shown.store}
           notice={notice}
           platform={platform}
-          deviceSettings={deviceSettings}
+          deviceState={deviceState}
         />
       )}
     </AppProviders>

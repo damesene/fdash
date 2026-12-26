@@ -215,6 +215,16 @@ async fn serves_the_json_routes_of_a_window_and_no_others() {
         let expected = format!(r#"{{"ok":false,"error":{{"error":{{"code":"{code}""#);
         assert!(refused.contains(&expected), "{refused}");
     }
+    // The kind of device, which HTTP has in a header.
+    for (device, answer) in [
+        ("phone", r#""ok":true"#),
+        ("a phone", r#""code":"VALIDATION_ERROR""#),
+    ] {
+        let call = r#"{"type":"call","id":3,"route":"me","request":{"device":"#;
+        core.say("1", &format!(r#"{call}"{device}"}}}}"#));
+        let answered = core.window_text("1").await;
+        assert!(answered.contains(answer), "{answered}");
+    }
 }
 
 /// The drives are those of this machine, which are only asked for their names.

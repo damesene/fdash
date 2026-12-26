@@ -26,14 +26,22 @@ export const PluginSettingsResponseSchema = z.object({
   revision: RevisionSchema,
   schema: FormSchemaSchema,
   values: FormValuesSchema,
+  /** What differs on a phone, without defaults (API 6.3.0, ADR-0053); a secret never does. */
+  sets: z.object({ phone: FormValuesSchema }),
   secrets: z.record(z.string(), z.boolean()),
+});
+
+/** `GET /plugins/settings` (API 6.3.0): the settings of every plugin that has some, in the order of the plugins. */
+export const ListPluginSettingsResponseSchema = z.object({
+  items: z.array(z.object({ pluginId: z.string().min(1), settings: PluginSettingsResponseSchema })),
 });
 
 /**
  * `PATCH /plugins/:id/settings` with `If-Match: "<revision>"`: the fields to change; `null`
  * clears a field (back to its default; a secret is no longer set). A secret is changed only by
  * sending a new value. Unknown fields and values the schema does not allow are `VALIDATION_ERROR`
- * with `details.problems` (`{ key, message }`).
+ * with `details.problems` (`{ key, message }`). With `?set=phone` (API 6.3.0) the change is one of that set:
+ * `null` puts a field back to Everywhere, and a secret is refused.
  */
 export const PluginSettingsPatchSchema = z.object({
   values: z.record(z.string().min(1).max(64), FormValueSchema.nullable()),
@@ -42,4 +50,5 @@ export const PluginSettingsPatchSchema = z.object({
 export type FormValueDto = z.infer<typeof FormValueSchema>;
 export type FormValuesDto = z.infer<typeof FormValuesSchema>;
 export type PluginSettingsResponseDto = z.infer<typeof PluginSettingsResponseSchema>;
+export type ListPluginSettingsResponseDto = z.infer<typeof ListPluginSettingsResponseSchema>;
 export type PluginSettingsPatchDto = z.infer<typeof PluginSettingsPatchSchema>;

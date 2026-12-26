@@ -58,6 +58,7 @@ impl UsePluginData {
         let caller = PluginStoreCaller {
             plugin_id: plugin.plugin.id.clone(),
             user_id: identity.id.clone(),
+            device: None,
         };
         deps.plugin_store.handle(&caller, request).await
     }

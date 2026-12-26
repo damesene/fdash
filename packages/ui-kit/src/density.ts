@@ -4,7 +4,7 @@
  * classes; `tooling/architecture/src/density-tokens.test.ts` compares both, so a size is changed in both places of one commit.
  *
  * Density follows the input (brief 11.3): fine input (a mouse) is the compact desktop; coarse
- * input (a finger) is `compact` by default or `comfortable` (a device setting, owner decision
+ * input (a finger) is `compact` by default or `comfortable` (a setting, owner decision
  * 2026-12-20). Only token values differ between densities.
  */
 

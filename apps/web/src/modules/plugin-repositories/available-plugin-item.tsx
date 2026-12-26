@@ -1,4 +1,4 @@
-import { Button } from "@fdash-app/ui-kit";
+import { Button, EntryRow } from "@fdash-app/ui-kit";
 import { type AvailablePlugin, pendingChangeText } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
@@ -25,40 +25,50 @@ export function AvailablePluginItem({ available, formats, state, onInstall }: Av
   const { plugin, repository, action } = available;
   const installed = installedText(t, available);
   const pending = available.installed === undefined ? null : pendingChangeText(available.installed);
+  const now =
+    pending !== null
+      ? ({ text: t(pending.key, pending.values ?? {}), tone: "waiting" } as const)
+      : installed !== null
+        ? ({ text: installed, tone: "muted" } as const)
+        : undefined;
   const busy = state.running !== null;
+  const about = [plugin.description, t("pluginRepositories.from", { repository: repository.name })];
   return (
-    <li>
-      <section aria-label={plugin.name} className="flex flex-col gap-1 border-b border-border py-2">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <h3 className="m-0 min-w-0 text-base font-semibold wrap-anywhere">{plugin.name}</h3>
-          <span className="text-meta text-muted-fg wrap-anywhere">
-            {plugin.offered === undefined
-              ? t("pluginRepositories.noStable")
-              : t("pluginRepositories.offered", { version: plugin.offered })}
-            {` · ${t("pluginRepositories.from", { repository: repository.name })}`}
-          </span>
-        </div>
-        {plugin.description === undefined ? null : <p className="m-0 wrap-anywhere">{plugin.description}</p>}
-        {installed === null ? null : <p className="m-0 text-muted-fg">{installed}</p>}
-        {pending === null ? null : (
-          <p className="m-0 font-semibold">{t(pending.key, pending.values ?? {})}</p>
-        )}
-        <DownloadNote state={state} entry={available.key} />
-        <div className="flex flex-wrap gap-2 pt-1">
-          {action === null ? null : (
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => onInstall(action.version)}>
-              {t(`pluginRepositories.${action.kind}`, { version: action.version })}
-            </Button>
-          )}
-          <Button size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {t("pluginRepositories.versions")}
-          </Button>
-        </div>
-        {open ? (
-          <VersionList available={available} formats={formats} busy={busy} onInstall={onInstall} />
-        ) : null}
-      </section>
-    </li>
+    <EntryRow
+      label={plugin.name}
+      detail={plugin.offered}
+      description={about.filter((part) => part !== undefined).join(" · ")}
+      state={now}
+      open={{
+        label: t("pluginRepositories.versionsOf", { name: plugin.name }),
+        onOpen: () => setOpen(!open),
+        expanded: open,
+      }}
+      below={
+        <>
+          <DownloadNote state={state} entry={available.key} />
+          {plugin.offered === undefined ? (
+            <p className="m-0 pb-2 text-sm text-muted-fg">{t("pluginRepositories.noStable")}</p>
+          ) : null}
+          {open ? (
+            <div className="pb-2">
+              <VersionList available={available} formats={formats} busy={busy} onInstall={onInstall} />
+            </div>
+          ) : null}
+        </>
+      }
+    >
+      {action === null ? null : (
+        <Button
+          variant="primary"
+          disabled={busy}
+          aria-label={t(`pluginRepositories.${action.kind}`, { version: action.version })}
+          onClick={() => onInstall(action.version)}
+        >
+          {t(`pluginRepositories.${action.kind}Short`)}
+        </Button>
+      )}
+    </EntryRow>
   );
 }
 

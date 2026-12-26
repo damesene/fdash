@@ -1,13 +1,7 @@
 import type { ScreenDefinition } from "@fdash-app/plugin-sdk/screen";
 import type { OpenScreenOptions } from "@fdash-app/plugin-sdk/testing";
 import { Button, useWidthInRem } from "@fdash-app/ui-kit";
-import {
-  type CoreClient,
-  OpenScreens,
-  ScreenClient,
-  type ScreenOption,
-  type ScreenSplits,
-} from "@fdash-app/web-core";
+import { type CoreClient, OpenScreens, ScreenClient, type ScreenOption } from "@fdash-app/web-core";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CoreClientProvider } from "../../../apps/web/src/features/core-client-context.tsx";
 import { ScreensProvider } from "../../../apps/web/src/features/screens/screens-context.ts";
@@ -15,13 +9,6 @@ import { ScreenDrawing } from "../../../apps/web/src/ui/screens/screen-drawing.t
 import { PreviewCore } from "./preview-core.ts";
 
 const SCREEN = { id: "preview", pluginId: "preview", pluginVersion: "0" } as ScreenOption;
-
-const moved = new Map<string, number | undefined>();
-/** As long as the page lives, also when the author saves the file. */
-const SPLITS: ScreenSplits = {
-  get: (screen) => moved.get(screen),
-  set: (screen, share) => moved.set(screen, share),
-};
 
 /** One screen with one sample, drawn by the same components as in fdash. */
 export function PreviewScreen(props: {
@@ -39,14 +26,19 @@ export function PreviewScreen(props: {
   const { phase, view } = useSyncExternalStore(screen.subscribe, screen.snapshot);
   const place = useRef<HTMLDivElement>(null);
   const width = useWidthInRem(place);
+  const [shares, setShares] = useState<Readonly<Record<string, number>>>({});
   const context = useMemo(
     () => ({
       screenOf: () => SCREEN,
       open: new OpenScreens(() => screen),
       mouse: "standard" as const,
-      splits: SPLITS,
+      splits: {
+        shares,
+        onMoved: (key: string, share: number | undefined) =>
+          setShares(share === undefined ? {} : { [key]: share }),
+      },
     }),
-    [screen],
+    [screen, shares],
   );
   return (
     <CoreClientProvider client={core.client as CoreClient}>

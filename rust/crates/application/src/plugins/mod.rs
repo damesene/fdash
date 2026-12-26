@@ -3,6 +3,7 @@
 mod admin;
 mod api_version;
 mod applied_changes;
+mod caller;
 mod catalog;
 mod check_manifest;
 mod compatibility;
@@ -24,6 +25,7 @@ mod types;
 
 pub use admin::{PluginAdmin, PluginHosts, PluginLease};
 pub use api_version::{ComponentApi, ComponentInterfaces};
+pub use caller::PluginCaller;
 pub use check_manifest::check_manifest;
 pub(crate) use check_manifest::missing_capability_names;
 pub use compatibility::incompatibility;

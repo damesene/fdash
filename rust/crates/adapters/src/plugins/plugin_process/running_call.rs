@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
+use fdash_application::plugins::PluginCaller;
 use fdash_application::screens::ScreenLink;
 use fdash_contracts::plugin_runtime::CallInfo;
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::DomainError;
 
 use super::super::runtime_peer::GuestCall;
 use super::{GuestMethod, PluginProcess, Shared, to_runtime_caller};
@@ -13,15 +14,17 @@ impl PluginProcess {
     /// Sends a guest call that acts for `caller`, who is remembered until the second value is dropped.
     pub(super) fn begin<M: GuestMethod>(
         &self,
-        caller: &UserIdentity,
+        caller: impl Into<PluginCaller>,
         params: impl FnOnce(CallInfo) -> M,
     ) -> (GuestCall<'_, M>, RunningCall<'_>) {
+        let caller = caller.into();
         let call = self.0.peer.start(|id| {
-            self.0.state().callers.insert(id, caller.id.clone());
+            let runtime_caller = to_runtime_caller(&caller.identity);
+            self.0.state().callers.insert(id, caller);
             self.0.streams.call_started(id);
             params(CallInfo {
                 id,
-                caller: to_runtime_caller(caller),
+                caller: runtime_caller,
             })
         });
         let running = RunningCall {
@@ -34,7 +37,7 @@ impl PluginProcess {
     /// Sends the guest call of a screen, whose host imports `link` serves until the second value is dropped.
     pub(in crate::plugins) fn begin_screen<M: GuestMethod>(
         &self,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
         link: &Arc<ScreenLink>,
         params: impl FnOnce(CallInfo) -> M,
     ) -> Result<(GuestCall<'_, M>, RunningCall<'_>), DomainError> {

@@ -23,21 +23,32 @@ test("installs a plugin package after a restart and removes it after another", a
   await app.open();
   await app.header.expectAttention(null);
   await openPlugins();
-  await plugins.expectListed("Checksum", ["Enabled", "Built in"]);
+  await plugins.expectEnabled("Checksum", true);
+  await plugins.expectBuiltIn("Checksum", true);
+  await plugins.expectFacts("Checksum", { Source: "Built in", State: "Enabled" });
   await plugins.expectRestartNotice(false);
 
   await plugins.install(POSTERS_PACKAGE);
-  await plugins.expectListed(POSTERS_PACKAGE.name, ["Installs after restart", "Read your files"]);
+  await plugins.expectListed(POSTERS_PACKAGE.name, ["Installs after restart"]);
+  await plugins.expectFacts(POSTERS_PACKAGE.name, {
+    "Allowed to": "Read your files; Connect to posters.example.org from the server",
+    State: "Installs after restart",
+  });
   await plugins.expectRestartNotice(true);
-  await plugins.close();
-  await app.settings.cancel();
+  await app.settings.close();
   await app.header.expectAttention(WAITING);
 
   await openPlugins();
   await plugins.restartNow();
   await app.header.expectAttention(null);
   await openPlugins();
-  await plugins.expectListed(POSTERS_PACKAGE.name, ["Enabled", "Version 1.0.0"]);
+  await plugins.expectEnabled(POSTERS_PACKAGE.name, true);
+  await plugins.expectBuiltIn(POSTERS_PACKAGE.name, false);
+  await plugins.expectFacts(POSTERS_PACKAGE.name, {
+    Version: "1.0.0",
+    Source: "Installed from a file",
+    State: "Enabled",
+  });
   await plugins.expectRestartNotice(false);
 
   await plugins.remove(POSTERS_PACKAGE.name, true);

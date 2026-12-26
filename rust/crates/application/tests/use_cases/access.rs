@@ -83,6 +83,7 @@ probes! {
     read_plugin_asset,
     create_file_url,
     read_content_by_capability,
+    list_plugin_settings,
     get_plugin_settings,
     update_plugin_settings,
     get_restart_state,

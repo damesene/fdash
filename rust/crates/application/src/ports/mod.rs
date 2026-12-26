@@ -85,9 +85,7 @@ pub use plugin_package_manager::{
 };
 pub use plugin_registry::PluginRegistry;
 pub use plugin_repository_client::{IndexAnswer, PluginRepositoryClient, RepositoryProblem};
-pub use plugin_settings_repository::{
-    PluginSettingsChange, PluginSettingsRepository, PluginSettingsValues,
-};
+pub use plugin_settings_repository::PluginSettingsRepository;
 pub use plugin_state_repository::{DisabledBy, PluginStateRecord, PluginStateRepository};
 pub use plugin_vfs_provider_factory::{MountOpenRequest, PluginVfsProviderFactory};
 pub use process_launcher::{

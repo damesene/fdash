@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Button } from "./button.tsx";
+import { Icon } from "./icons.tsx";
 
 /** A key press as the recorder reports it (the fields of `KeyboardEvent` a chord is built from). */
 export interface RecordedKey {
@@ -26,7 +27,7 @@ export interface KeyRecorderProps {
 }
 
 /**
- * A button that records the next key chord (the keyboard shortcuts page). While it waits, every
+ * A small button with a plus that records the next key chord (the keyboard shortcuts page). While it waits, every
  * key press goes to `onKey` and to nothing else: not to the page's shortcuts, not to the dialog
  * (Escape does not close it), not to the browser where it lets a page take the key (F5, Tab).
  */
@@ -62,11 +63,13 @@ export function KeyRecorder({
       ref={button}
       size="sm"
       variant={recording ? "primary" : "default"}
+      className={recording ? undefined : "aspect-square px-0"}
       aria-pressed={recording}
+      {...(recording ? {} : { "aria-label": label, title: label })}
       onClick={recording ? onCancel : onStart}
       onBlur={recording ? onCancel : undefined}
     >
-      {recording ? recordingLabel : label}
+      {recording ? recordingLabel : <Icon name="add" className="size-(--fd-icon-size)" />}
     </Button>
   );
 }

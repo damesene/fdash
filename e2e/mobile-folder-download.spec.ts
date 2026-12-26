@@ -60,8 +60,7 @@ test("offers no Download for a folder while Zip archives is disabled", async ({ 
   await app.openSettings();
   await app.settings.openPlugins();
   await plugins.setEnabled("Zip archives", false);
-  await plugins.close();
-  await app.settings.cancel();
+  await app.settings.close();
 
   await openMoreOnTwoFiles();
   await app.menus.expectNoItem(MORE, "Download");
@@ -74,6 +73,5 @@ test("the File types page lists the download formats on a phone", async ({ page 
   await app.openSettings();
   await app.settings.openFileTypes();
   await fileTypes.expectFacts("Download formats", { "Zip archive (Zip archives)": ".zip, used by Download" });
-  await fileTypes.close();
-  await app.settings.cancel();
+  await app.settings.close();
 });

@@ -23,6 +23,7 @@ use fdash_application::ports::{
 use fdash_application::testing::{
     InMemoryPluginKvStore, InMemoryPluginSettingsRepository, Recording, RecordingLogger,
 };
+use fdash_contracts::plugin_runtime::PLUGIN_API_VERSION;
 use fdash_contracts::{CompileRequest, CompiledPlugin, Wire as _};
 use fdash_domain::{DomainError, UserIdentity};
 use fdash_json::{Json, WireText};
@@ -82,7 +83,7 @@ fn hosts(max_megabytes: u64) -> Hosts {
         host_read_paths: Vec::new(),
         hello: SandboxHello {
             host_version: "1.2.3".to_owned(),
-            api_versions: vec!["0.6.0".to_owned()],
+            api_versions: vec![PLUGIN_API_VERSION.to_owned()],
             capabilities: vec!["commands".to_owned(), "tasks".to_owned()],
         },
         logger,
@@ -193,7 +194,9 @@ async fn a_plugin_in_an_endless_loop_ends_with_its_link() {
     say(
         r#""id":1,"#,
         "lifecycle.hello",
-        r#"{"hello":{"hostVersion":"1","apiVersions":["0.6.0"],"capabilities":[],"context":"host","pluginId":"test"}}"#,
+        &format!(
+            r#"{{"hello":{{"hostVersion":"1","apiVersions":["{PLUGIN_API_VERSION}"],"capabilities":[],"context":"host","pluginId":"test"}}}}"#
+        ),
     );
     let hello = started.events.recv().await;
     let Some(LinkEvent::Message(hello, ..)) = hello else {

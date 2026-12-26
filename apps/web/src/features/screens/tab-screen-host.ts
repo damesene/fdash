@@ -17,7 +17,7 @@ import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 export interface ScreenShell {
   readonly locale: string;
   readonly startTask: StartPageTask;
-  readonly openPluginSettings: () => void;
+  readonly openPluginSettings: (pluginId: string) => void;
   /** Whether it is shown: the panel it belongs to may be full. */
   readonly showFile: (tabId: string, path: VfsPathDto) => boolean;
   readonly viewFile: (tabId: string, path: VfsPathDto) => void;
@@ -67,7 +67,7 @@ export function tabScreenHost(options: {
       return found.error.kind === "api" && found.error.code === "NOT_FOUND" ? "gone" : "unknown";
     },
     openSettings: () => {
-      shell().openPluginSettings();
+      shell().openPluginSettings(screen.pluginId);
       return null;
     },
     showFile: (path, isOpened) => {

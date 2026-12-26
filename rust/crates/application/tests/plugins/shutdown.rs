@@ -82,6 +82,7 @@ fn setup() -> Setup {
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
         is_quiet: false,
+        device: None,
     };
     let label = JobLabel::Plugin {
         plugin_id: "echo".to_owned(),

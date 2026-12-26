@@ -57,6 +57,18 @@ async function settingsGet({ api }: Opened): Promise<void> {
   expect(await api.call("settings.get", {})).toEqual({ greeting: "Hello" });
 }
 
+async function settingsSet({ api }: Opened): Promise<void> {
+  expect(await api.call("settings.set", { values: { greeting: "Hi" } })).toEqual({ greeting: "Hi" });
+  expect(await api.call("settings.get", {})).toEqual({ greeting: "Hi" });
+  // Neither a secret nor a field the plugin does not have; nothing changes then.
+  for (const field of ["key", "other"]) {
+    const values = { greeting: "No", [field]: "x" };
+    expect(await api.refused("settings.set", { values })).toBe("VALIDATION_ERROR");
+  }
+  // The server keeps it for the cases after this one.
+  expect(await api.call("settings.set", { values: { greeting: "Hello" } })).toEqual({ greeting: "Hello" });
+}
+
 async function stateSave({ page, api }: Opened): Promise<void> {
   expect((await api.init()).state).toBeUndefined();
   expect(await api.call("state.save", { path: SHOWN, state: { line: 7 } })).toBeNull();
@@ -116,6 +128,7 @@ export const CALLS: Readonly<Record<FrameRpcMethod, PageCase>> = {
   "viewer.showing": { slot: "viewer", run: viewerShowing },
   "rendition.url": { slot: "viewer", run: renditionUrl },
   "settings.get": { slot: "viewer", run: settingsGet },
+  "settings.set": { slot: "viewer", run: settingsSet },
   "state.save": { slot: "viewer", run: stateSave },
   "task.start": { slot: "tab", run: taskStart },
   "task.cancel": { slot: "tab", run: taskCancel },

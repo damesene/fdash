@@ -16,7 +16,6 @@ function opened() {
       start: () => say("start"),
       close: () => say("close"),
       jobsChanged: () => undefined,
-      settingsChanged: () => say("settings"),
       planChanged: (planId: string, state: string) => say(`${planId} ${state}`),
     } as unknown as ScreenClient;
   });
@@ -53,14 +52,6 @@ describe("the open screens", () => {
     stop();
     open.closeAll();
     expect(told).toBe(1);
-  });
-
-  it("hear of the settings of their own plugin", () => {
-    const { open, take } = opened();
-    open.keep([tab("a", screenOf("x")), tab("b", screenOf("y"))]);
-    take();
-    open.settingsChanged("y");
-    expect(take()).toEqual(["b settings"]);
   });
 
   it("hear whether the preview of a plan became a job", () => {

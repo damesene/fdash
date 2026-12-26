@@ -26,7 +26,7 @@ impl PluginCore {
     fn start_with(&self, input: Json, title: Option<WireText>) -> Result<JobView, DomainError> {
         let start = &self.use_cases.start_plugin_task;
         let task = "scan".to_owned();
-        self.run(start.execute(&self.owner, "shelf", task, input, title))
+        self.run(start.execute(&(&self.owner).into(), "shelf", task, input, title))
     }
 }
 

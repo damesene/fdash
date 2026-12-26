@@ -84,6 +84,11 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   envelope("job.question", z.object({ id: IdSchema, question: JobQuestionSchema })),
   envelope("plugins.changed", z.object({})),
   envelope("settings.changed", z.object({ revision: z.int().nonnegative() })),
+  /** The settings of a plugin changed (API 6.3.0, ADR-0052): read them again when the revision is newer. */
+  envelope(
+    "plugin.settings.changed",
+    z.object({ pluginId: z.string().min(1), revision: z.int().nonnegative() }),
+  ),
   /** A saved tab set was stored (with its new `revision`) or deleted (no `revision`): reload the list. */
   /**
    * Per-user data of a feature changed (ADR-0032): a document (`revision`), a collection item stored

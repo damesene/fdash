@@ -118,10 +118,6 @@ export class ScreenClient {
     this.#now?.outbox.add({ type: "locale", locale });
   }
 
-  settingsChanged(): void {
-    this.#now?.outbox.add({ type: "settings" });
-  }
-
   planChanged(planId: string, state: Extract<ScreenMessage, { type: "plan" }>["state"]): void {
     this.#now?.outbox.add({ type: "plan", planId, state });
   }
@@ -186,8 +182,12 @@ export class ScreenClient {
 
   #hear(signal: CoreSignal): void {
     if (signal.type === "resync") this.#now?.session.repeat();
-    if (signal.type !== "event" || signal.message.type !== "screen.changed") return;
-    const { payload } = signal.message;
+    if (signal.type !== "event") return;
+    const { message } = signal;
+    if (message.type === "plugin.settings.changed" && message.payload.pluginId === this.#deps.pluginId)
+      this.#now?.outbox.add({ type: "settings" });
+    if (message.type !== "screen.changed") return;
+    const { payload } = message;
     if (payload.session === this.#now?.id) this.#changed(payload, this.#now);
   }
 

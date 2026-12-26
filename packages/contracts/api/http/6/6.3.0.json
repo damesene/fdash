@@ -7,6 +7,7 @@
       "header of a change": "x-fdash: 1",
       "header of a repeated change": "idempotency-key: ^[A-Za-z0-9_-]{8,128}$",
       "header of a revision": "if-match: \"7\"",
+      "header of the kind of device": "x-fdash-device: ^[a-z][a-z0-9-]{0,31}$",
       "headers of versions": "x-fdash-api-version, x-fdash-build",
       "GET /health": "a question, answers JSON, identity none",
       "GET /me": "a question, answers JSON",
@@ -58,6 +59,7 @@
       "DELETE /plugins/:id": "a change, answers JSON",
       "DELETE /plugins/:id/pending": "a change, answers nothing",
       "GET /plugins/:id/settings": "a question, answers JSON",
+      "GET /plugins/settings": "a question, answers JSON",
       "PATCH /plugins/:id/settings": "a change, answers JSON, revision required",
       "POST /plugins/:id/commands/:commandId": "a change, answers JSON",
       "POST /plugins/:id/tasks/:taskId": "a change, answers JSON",
@@ -88,6 +90,9 @@
     },
     "demands": {},
     "takes": {
+      "PATCH /me/settings, query": {
+        "$ref": "#/types/SettingsSetQuery"
+      },
       "PATCH /me/settings, body": {
         "$ref": "#/types/UserSettingsPatch"
       },
@@ -363,6 +368,9 @@
       },
       "PATCH /plugins/:id/settings, params": {
         "$ref": "#/types/PluginIdParams"
+      },
+      "PATCH /plugins/:id/settings, query": {
+        "$ref": "#/types/SettingsSetQuery"
       },
       "PATCH /plugins/:id/settings, body": {
         "$ref": "#/types/PluginSettingsPatch"
@@ -758,6 +766,9 @@
       "GET /plugins/:id/settings, answer": {
         "$ref": "#/types/PluginSettingsResponse"
       },
+      "GET /plugins/settings, answer": {
+        "$ref": "#/types/ListPluginSettingsResponse"
+      },
       "PATCH /plugins/:id/settings, answer": {
         "$ref": "#/types/PluginSettingsResponse"
       },
@@ -947,6 +958,24 @@
           "required": ["revision"]
         }
       },
+      "plugin.settings.changed": {
+        "version": 1,
+        "payload": {
+          "type": "object",
+          "properties": {
+            "pluginId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["pluginId", "revision"]
+        }
+      },
       "userData.changed": {
         "version": 1,
         "payload": {
@@ -1129,9 +1158,18 @@
           },
           "settings": {
             "$ref": "#/types/UserSettings"
+          },
+          "sets": {
+            "type": "object",
+            "properties": {
+              "phone": {
+                "$ref": "#/types/UserSettingsSet"
+              }
+            },
+            "required": ["phone"]
           }
         },
-        "required": ["revision", "settings"]
+        "required": ["revision", "settings", "sets"]
       },
       "Revision": {
         "type": "integer",
@@ -1201,6 +1239,55 @@
           },
           "defaultViewers": {
             "$ref": "#/types/DefaultViewers"
+          },
+          "layout": {
+            "type": "string",
+            "enum": ["auto", "single", "dual"]
+          },
+          "input": {
+            "type": "string",
+            "enum": ["auto", "touch", "mouse"]
+          },
+          "density": {
+            "type": "string",
+            "enum": ["compact", "comfortable"]
+          },
+          "mouseSelection": {
+            "type": "string",
+            "enum": ["totalCommander", "standard"]
+          },
+          "rightButton": {
+            "type": "string",
+            "enum": ["marks", "menu"]
+          },
+          "newTabStart": {
+            "type": "string",
+            "enum": ["currentFolder", "homeRoot"]
+          },
+          "touchDrop": {
+            "type": "string",
+            "enum": ["ask", "copy", "move"]
+          },
+          "modules": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}\\.[A-Za-z][A-Za-z0-9]{0,63}$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              ]
+            }
           }
         },
         "required": [
@@ -1214,7 +1301,15 @@
           "defaultSort",
           "showHidden",
           "actionBar",
-          "defaultViewers"
+          "defaultViewers",
+          "layout",
+          "input",
+          "density",
+          "mouseSelection",
+          "rightButton",
+          "newTabStart",
+          "touchDrop",
+          "modules"
         ]
       },
       "ConflictPolicy": {
@@ -1321,7 +1416,7 @@
           "pattern": "^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9.-]{0,63}$"
         }
       },
-      "UserSettingsPatch": {
+      "UserSettingsSet": {
         "type": "object",
         "properties": {
           "theme": {
@@ -1377,6 +1472,186 @@
             "type": "boolean"
           },
           "homeFolder": {
+            "$ref": "#/types/VfsPath"
+          },
+          "actionBar": {
+            "$ref": "#/types/ActionBarOrder"
+          },
+          "defaultViewers": {
+            "$ref": "#/types/DefaultViewers"
+          },
+          "layout": {
+            "type": "string",
+            "enum": ["auto", "single", "dual"]
+          },
+          "input": {
+            "type": "string",
+            "enum": ["auto", "touch", "mouse"]
+          },
+          "density": {
+            "type": "string",
+            "enum": ["compact", "comfortable"]
+          },
+          "mouseSelection": {
+            "type": "string",
+            "enum": ["totalCommander", "standard"]
+          },
+          "rightButton": {
+            "type": "string",
+            "enum": ["marks", "menu"]
+          },
+          "newTabStart": {
+            "type": "string",
+            "enum": ["currentFolder", "homeRoot"]
+          },
+          "touchDrop": {
+            "type": "string",
+            "enum": ["ask", "copy", "move"]
+          },
+          "modules": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}\\.[A-Za-z][A-Za-z0-9]{0,63}$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              ]
+            }
+          }
+        }
+      },
+      "SettingsSetQuery": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "string",
+            "enum": ["phone"]
+          }
+        }
+      },
+      "UserSettingsPatch": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["system", "light", "dark"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateFormat": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["locale", "iso"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sizeFormat": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["binary", "decimal"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keymap": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaultConflictPolicy": {
+            "anyOf": [
+              {
+                "$ref": "#/types/ConflictPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "newTabLocation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["home", "current"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaultViewMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["details", "compact"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaultSort": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "enum": ["name", "ext", "size", "mtime"]
+                  },
+                  "dir": {
+                    "type": "string",
+                    "enum": ["asc", "desc"]
+                  }
+                },
+                "required": ["key", "dir"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showHidden": {
+            "type": ["boolean", "null"]
+          },
+          "homeFolder": {
             "anyOf": [
               {
                 "$ref": "#/types/VfsPath"
@@ -1387,10 +1662,129 @@
             ]
           },
           "actionBar": {
-            "$ref": "#/types/ActionBarOrder"
+            "anyOf": [
+              {
+                "$ref": "#/types/ActionBarOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "defaultViewers": {
-            "$ref": "#/types/DefaultViewers"
+            "anyOf": [
+              {
+                "$ref": "#/types/DefaultViewers"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["auto", "single", "dual"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["auto", "touch", "mouse"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "density": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["compact", "comfortable"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mouseSelection": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["totalCommander", "standard"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rightButton": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["marks", "menu"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "newTabStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["currentFolder", "homeRoot"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "touchDrop": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["ask", "copy", "move"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modules": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}\\.[A-Za-z][A-Za-z0-9]{0,63}$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
           }
         },
         "additionalProperties": false
@@ -3407,6 +3801,15 @@
           "values": {
             "$ref": "#/types/FormValues"
           },
+          "sets": {
+            "type": "object",
+            "properties": {
+              "phone": {
+                "$ref": "#/types/FormValues"
+              }
+            },
+            "required": ["phone"]
+          },
           "secrets": {
             "type": "object",
             "propertyNames": {
@@ -3417,7 +3820,7 @@
             }
           }
         },
-        "required": ["revision", "schema", "values", "secrets"]
+        "required": ["revision", "schema", "values", "sets", "secrets"]
       },
       "FormSchema": {
         "type": "object",
@@ -3622,6 +4025,28 @@
             }
           }
         ]
+      },
+      "ListPluginSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pluginId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "settings": {
+                  "$ref": "#/types/PluginSettingsResponse"
+                }
+              },
+              "required": ["pluginId", "settings"]
+            }
+          }
+        },
+        "required": ["items"]
       },
       "PluginSettingsPatch": {
         "type": "object",

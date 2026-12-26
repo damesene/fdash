@@ -42,6 +42,8 @@ export const INPUT_ALLOW_LIST: AllowList = {
     "defines the input context (`data-input` for the tokens, `useInputDensity`)",
   "packages/ui-kit/src/modal.tsx":
     "a bottom sheet on touch, a dialog with a mouse: different elements, not styles",
+  "packages/ui-kit/src/settings-frame.tsx":
+    "the focus starts in the search with a mouse and on the heading with a finger, whose keyboard would cover the page",
   "packages/ui-kit/src/menu.tsx":
     "a bottom sheet on touch, a dropdown or dialog with a mouse: different elements",
   "packages/ui-kit/src/file-list.tsx":

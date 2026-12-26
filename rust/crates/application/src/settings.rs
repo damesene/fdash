@@ -1,170 +1,122 @@
-//! The personal settings of a user, their defaults and a change of them.
+//! A document of settings: the values of Everywhere and what differs in a set (ADR-0053). It is the same for a
+//! user and for a plugin; the core does not know what a field means.
 
-use fdash_domain::{ConflictPolicy, VfsPath, text_enum};
-use fdash_json::{Record, WireText};
+use fdash_domain::DeviceKind;
+use fdash_json::{Json, JsonObject, Record, WireText};
 
-text_enum! {
-    Theme {
-        System = "system",
-        Light = "light",
-        Dark = "dark",
-    }
-}
-
-text_enum! {
-    DateFormat {
-        Locale = "locale",
-        Iso = "iso",
-    }
-}
-
-text_enum! {
-    SizeFormat {
-        Binary = "binary",
-        Decimal = "decimal",
-    }
-}
-
-text_enum! {
-    /// Where a new tab starts.
-    NewTabLocation {
-        Home = "home",
-        /// A copy of the current folder.
-        Current = "current",
-    }
-}
-
-text_enum! {
-    ViewMode {
-        Details = "details",
-        Compact = "compact",
-    }
-}
-
-text_enum! {
-    SortKey {
-        Name = "name",
-        Ext = "ext",
-        Size = "size",
-        Mtime = "mtime",
-    }
-}
-
-text_enum! {
-    SortDirection {
-        Asc = "asc",
-        Desc = "desc",
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Sort {
-    pub key: SortKey,
-    pub dir: SortDirection,
-}
-
-/// The phone's action bar as the user ordered it: command ids for browsing and for selection mode; an
-/// empty list is the default order. The web app interprets the ids.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ActionBarOrder {
-    pub browsing: Vec<WireText>,
-    pub selection: Vec<WireText>,
-}
-
-/// Personal settings of one user. Layout and input overrides are per device and live in browser
-/// storage, not here.
-#[derive(Debug, Clone, PartialEq)]
-pub struct UserSettings {
-    pub theme: Theme,
-    pub date_format: DateFormat,
-    pub size_format: SizeFormat,
-    /// Keymap overrides: command id to key chords. Commands not listed use the default keymap.
-    pub keymap: Record<Vec<WireText>>,
-    pub default_conflict_policy: ConflictPolicy,
-    pub new_tab_location: NewTabLocation,
-    pub default_view_mode: ViewMode,
-    pub default_sort: Sort,
-    pub show_hidden: bool,
-    /// Home folder; when absent the first root is used.
-    pub home_folder: Option<VfsPath>,
-    pub action_bar: ActionBarOrder,
-    /// The viewer chosen per extension (`.log` to a viewer id); the web app interprets the ids.
-    pub default_viewers: Record<WireText>,
-}
-
-impl Default for UserSettings {
-    fn default() -> Self {
-        Self {
-            theme: Theme::System,
-            date_format: DateFormat::Locale,
-            size_format: SizeFormat::Binary,
-            keymap: Record::default(),
-            default_conflict_policy: ConflictPolicy::Ask,
-            new_tab_location: NewTabLocation::Home,
-            default_view_mode: ViewMode::Details,
-            default_sort: Sort {
-                key: SortKey::Name,
-                dir: SortDirection::Asc,
-            },
-            show_hidden: false,
-            home_folder: None,
-            action_bar: ActionBarOrder::default(),
-            default_viewers: Record::default(),
-        }
-    }
-}
-
-/// Settings to change: each given one replaces the stored one.
+/// Settings as they are stored: only what was chosen, by field. What a field is until then is up to whoever
+/// declares it.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct UserSettingsPatch {
-    pub theme: Option<Theme>,
-    pub date_format: Option<DateFormat>,
-    pub size_format: Option<SizeFormat>,
-    pub keymap: Option<Record<Vec<WireText>>>,
-    pub default_conflict_policy: Option<ConflictPolicy>,
-    pub new_tab_location: Option<NewTabLocation>,
-    pub default_view_mode: Option<ViewMode>,
-    pub default_sort: Option<Sort>,
-    pub show_hidden: Option<bool>,
-    pub home_folder: HomeFolderChange,
-    pub action_bar: Option<ActionBarOrder>,
-    pub default_viewers: Option<Record<WireText>>,
+pub struct SettingsDocument {
+    /// Everywhere.
+    pub values: JsonObject,
+    /// What differs, by the name of the set. One this fdash does not know is kept.
+    pub sets: Record<JsonObject>,
 }
 
-/// What a patch does with the home folder (`null` on the wire removes it, API 5.2.0).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum HomeFolderChange {
-    #[default]
-    Keep,
-    Remove,
-    Set(VfsPath),
+/// A change of one set, or of Everywhere without one.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SettingsChange {
+    /// A set is for the kind of device it is named after.
+    pub set: Option<DeviceKind>,
+    /// `None` puts a field back: in a set to Everywhere, else to its default.
+    pub fields: Record<Option<Json>>,
 }
 
-impl UserSettings {
-    /// The settings after a change.
+impl SettingsChange {
+    /// The change that sets fields to values; `null` puts one back.
+    pub fn of(set: Option<DeviceKind>, values: JsonObject) -> Self {
+        let fields = values.into_iter();
+        let fields = fields.map(|(key, value)| (key, (value != Json::Null).then_some(value)));
+        let fields = fields.collect();
+        Self { set, fields }
+    }
+}
+
+impl SettingsDocument {
+    /// What differs in a set.
+    pub fn set(&self, set: DeviceKind) -> Option<&JsonObject> {
+        self.sets.get(set.as_str())
+    }
+
+    /// The chosen values that hold on a device: those of its set, else those of Everywhere. A field of a set
+    /// stands for the whole one.
     #[must_use]
-    pub fn with(self, patch: &UserSettingsPatch) -> Self {
-        let patch = patch.clone();
+    pub fn on_device(&self, device: Option<DeviceKind>) -> JsonObject {
+        let own = device.and_then(|set| self.set(set)).cloned();
+        let values = self.values.clone().into_iter();
+        values.chain(own.unwrap_or_default()).collect()
+    }
+
+    /// The document without these fields in any set: a field that became a secret may have been stored for one
+    /// before, and a secret is the same for every device.
+    #[must_use]
+    pub fn only_everywhere<'a>(self, fields: impl Iterator<Item = &'a WireText>) -> Self {
+        let fields: Vec<&WireText> = fields.collect();
+        let sets = self.sets.into_iter().map(|(name, own)| {
+            let own = own.into_iter().filter(|(key, _)| !fields.contains(&key));
+            (name, own.collect::<JsonObject>())
+        });
         Self {
-            theme: patch.theme.unwrap_or(self.theme),
-            date_format: patch.date_format.unwrap_or(self.date_format),
-            size_format: patch.size_format.unwrap_or(self.size_format),
-            keymap: patch.keymap.unwrap_or(self.keymap),
-            default_conflict_policy: patch
-                .default_conflict_policy
-                .unwrap_or(self.default_conflict_policy),
-            new_tab_location: patch.new_tab_location.unwrap_or(self.new_tab_location),
-            default_view_mode: patch.default_view_mode.unwrap_or(self.default_view_mode),
-            default_sort: patch.default_sort.unwrap_or(self.default_sort),
-            show_hidden: patch.show_hidden.unwrap_or(self.show_hidden),
-            home_folder: match patch.home_folder {
-                HomeFolderChange::Keep => self.home_folder,
-                HomeFolderChange::Remove => None,
-                HomeFolderChange::Set(folder) => Some(folder),
-            },
-            action_bar: patch.action_bar.unwrap_or(self.action_bar),
-            default_viewers: patch.default_viewers.unwrap_or(self.default_viewers),
+            values: self.values,
+            sets: sets.filter(|(_, own)| !own.is_empty()).collect(),
         }
+    }
+
+    /// The document after a change. In a set, what equals Everywhere is not kept, so that "differs" is true when
+    /// it is chosen and choosing something twice leaves nothing behind. `defaults` are the values of the fields
+    /// never chosen; one that is an empty object there is a record, which differs entry by entry.
+    #[must_use]
+    pub fn changed(self, change: SettingsChange, defaults: &JsonObject) -> Self {
+        let Self { values, sets } = self;
+        let Some(set) = change.set else {
+            let values = with_fields(values, change.fields);
+            return Self { values, sets };
+        };
+        let fields = change.fields.into_iter().map(|(key, value)| {
+            let default = find(defaults, &key);
+            let everywhere = find(&values, &key).or(default);
+            let is_record = default.is_some_and(|value| *value == Json::Object(Record::default()));
+            let value = value.and_then(|value| difference(value, everywhere, is_record));
+            (key, value)
+        });
+        let fields = fields.collect();
+        let name = set.as_str();
+        let own = sets.get(name).cloned().unwrap_or_default();
+        let own = with_fields(own, fields);
+        let others = sets.into_iter().filter(|(other, _)| *other != *name);
+        let own = (!own.is_empty()).then(|| (name.into(), own));
+        let sets = others.chain(own).collect();
+        Self { values, sets }
+    }
+}
+
+fn find<'a>(values: &'a JsonObject, key: &WireText) -> Option<&'a Json> {
+    let mut values = values.iter();
+    values.find(|(name, _)| name == key).map(|(_, value)| value)
+}
+
+fn with_fields(values: JsonObject, fields: Record<Option<Json>>) -> JsonObject {
+    let all = values.into_iter().map(|(key, value)| (key, Some(value)));
+    let all: Record<Option<Json>> = all.chain(fields).collect();
+    let kept = all.into_iter();
+    kept.filter_map(|(key, value)| Some((key, value?)))
+        .collect()
+}
+
+/// What of `value` is not in `everywhere`, if anything.
+fn difference(value: Json, everywhere: Option<&Json>, is_record: bool) -> Option<Json> {
+    match value {
+        Json::Object(entries) if is_record => {
+            let same = everywhere.and_then(Json::as_object);
+            let differs = |key: &WireText, value: &Json| {
+                same.and_then(|entries| find(entries, key)) != Some(value)
+            };
+            let entries = entries.into_iter();
+            let entries: JsonObject = entries.filter(|(key, value)| differs(key, value)).collect();
+            (!entries.is_empty()).then_some(Json::Object(entries))
+        }
+        value => (everywhere != Some(&value)).then_some(value),
     }
 }
 
@@ -179,28 +131,125 @@ pub struct Revisioned<T> {
 
 #[cfg(test)]
 mod tests {
-    use fdash_domain::VfsPath;
+    use fdash_json::{Json, JsonObject};
 
-    use super::{HomeFolderChange, Theme, UserSettings, UserSettingsPatch};
+    use super::{SettingsChange, SettingsDocument};
+    use fdash_domain::DeviceKind;
+
+    fn object(text: &str) -> JsonObject {
+        let Json::Object(object) = Json::parse(text).unwrap() else {
+            panic!("{text} is no object");
+        };
+        object
+    }
+
+    fn defaults() -> JsonObject {
+        object(r#"{"theme":"system","keys":{},"bar":{"left":[]}}"#)
+    }
+
+    /// The document after changes, each of a set or of Everywhere; `null` puts a field back.
+    fn after(changes: &[(Option<DeviceKind>, &str)]) -> SettingsDocument {
+        let mut document = SettingsDocument::default();
+        for (set, fields) in changes {
+            let change = SettingsChange::of(*set, object(fields));
+            document = document.changed(change, &defaults());
+        }
+        document
+    }
+
+    const PHONE: Option<DeviceKind> = Some(DeviceKind::Phone);
+
+    fn phone(document: &SettingsDocument) -> Option<&JsonObject> {
+        document.set(DeviceKind::Phone)
+    }
 
     #[test]
-    fn a_patch_changes_what_it_gives_and_can_remove_the_home_folder() {
-        let home = VfsPath::parse_text("/media/home").unwrap();
-        let set = UserSettingsPatch {
-            theme: Some(Theme::Dark),
-            home_folder: HomeFolderChange::Set(home.clone()),
-            ..UserSettingsPatch::default()
-        };
-        let settings = UserSettings::default().with(&set);
-        assert_eq!(settings.theme, Theme::Dark);
-        assert_eq!(settings.home_folder, Some(home));
+    fn a_set_keeps_only_what_differs_from_everywhere() {
+        let document = after(&[(PHONE, r#"{"theme":"dark"}"#)]);
+        assert_eq!(phone(&document), Some(&object(r#"{"theme":"dark"}"#)));
+        assert!(document.values.is_empty());
+        // The default counts as the value of Everywhere.
+        let same = after(&[
+            (PHONE, r#"{"theme":"dark"}"#),
+            (PHONE, r#"{"theme":"system"}"#),
+        ]);
+        assert_eq!(same, SettingsDocument::default());
+        let same = after(&[
+            (None, r#"{"theme":"dark"}"#),
+            (PHONE, r#"{"theme":"dark"}"#),
+        ]);
+        assert_eq!(phone(&same), None);
+        let back = after(&[(PHONE, r#"{"theme":"dark"}"#), (PHONE, r#"{"theme":null}"#)]);
+        assert_eq!(back, SettingsDocument::default());
+    }
 
-        let kept = settings.clone().with(&UserSettingsPatch::default());
-        assert_eq!(kept, settings);
-        let remove = UserSettingsPatch {
-            home_folder: HomeFolderChange::Remove,
-            ..UserSettingsPatch::default()
+    #[test]
+    fn a_value_of_a_set_stays_when_everywhere_becomes_equal() {
+        let document = after(&[
+            (PHONE, r#"{"theme":"dark"}"#),
+            (None, r#"{"theme":"dark"}"#),
+        ]);
+        assert_eq!(phone(&document), Some(&object(r#"{"theme":"dark"}"#)));
+        assert_eq!(document.values, object(r#"{"theme":"dark"}"#));
+    }
+
+    #[test]
+    fn a_record_differs_by_entry_and_any_other_value_as_a_whole() {
+        let everywhere = (
+            None,
+            r#"{"keys":{"a":["F1"],"b":["F2"]},"bar":{"left":["x"]}}"#,
+        );
+        let document = after(&[
+            everywhere,
+            (
+                PHONE,
+                r#"{"keys":{"a":["F1"],"b":["F9"]},"bar":{"left":[]}}"#,
+            ),
+        ]);
+        let expected = object(r#"{"keys":{"b":["F9"]},"bar":{"left":[]}}"#);
+        assert_eq!(phone(&document), Some(&expected));
+        let same = after(&[everywhere, (PHONE, r#"{"keys":{"a":["F1"]}}"#)]);
+        assert_eq!(phone(&same), None);
+    }
+
+    #[test]
+    fn a_device_gets_its_own_values_before_those_of_everywhere() {
+        let document = after(&[
+            (None, r#"{"theme":"dark","size":1}"#),
+            (PHONE, r#"{"theme":"light"}"#),
+        ]);
+        let on_phone = document.on_device(PHONE);
+        assert_eq!(on_phone, object(r#"{"theme":"light","size":1}"#));
+        assert_eq!(document.on_device(None), document.values);
+    }
+
+    #[test]
+    fn a_field_that_belongs_to_everywhere_alone_leaves_the_sets() {
+        let document = after(&[
+            (None, r#"{"key":"a"}"#),
+            (PHONE, r#"{"key":"b","theme":"dark"}"#),
+        ]);
+        let left = document.only_everywhere([&"key".into()].into_iter());
+        assert_eq!(left.values, object(r#"{"key":"a"}"#));
+        assert_eq!(phone(&left), Some(&object(r#"{"theme":"dark"}"#)));
+        let left = left.only_everywhere([&"theme".into()].into_iter());
+        assert_eq!(phone(&left), None);
+    }
+
+    #[test]
+    fn a_set_this_fdash_does_not_know_is_kept() {
+        let mut document = after(&[(PHONE, r#"{"theme":"dark"}"#)]);
+        document.sets = document
+            .sets
+            .into_iter()
+            .chain([("watch".into(), object(r#"{"theme":"light"}"#))])
+            .collect();
+        let change = SettingsChange {
+            set: PHONE,
+            fields: [("theme", None)].into_iter().collect(),
         };
-        assert_eq!(settings.with(&remove).home_folder, None);
+        let document = document.changed(change, &defaults());
+        assert_eq!(document.sets.len(), 1);
+        assert!(document.sets.get("watch").is_some());
     }
 }

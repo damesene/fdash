@@ -10,6 +10,20 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 ### Added
 
 - For plugin authors: a plugin can describe a screen as data instead of shipping a web page, and fdash draws it: tables with editable cells, forms, cards, details beside a list, dialogs. It follows the theme and works on a phone. A preview (`pnpm preview:screens`) and test support come with the SDK. The API is new and may still change.
+- The server starts its output with the name fdash in large letters and its version. It goes to the standard error; the log on the standard output stays JSON, one object per line.
+
+### Changed
+
+- Settings are one window with categories and a search over everything, keyboard shortcuts and plugins included. The window keeps its size, and on a phone it fills the screen.
+- Every change in the settings is saved at once; there is no Save button any more. A change that could not be saved is marked at its category until you try it again or change it.
+- The plugins page shows one short row for each plugin, with a switch and the label "Built in" where it applies. Version, source, permissions, settings and "Remove…" are on the plugin's own page.
+- Panels, controls, touch sizes, mouse, right button, new tabs by swiping, drop on touch and thumbnails are now settings of yours on the server, no longer of one browser. fdash takes over what you chose in a browser the first time you open it there; where two browsers differ, the first one wins.
+- A phone can have values of its own, for every setting, the settings of plugins, shortcuts and the action bar too. The switch "Everywhere | Phone" says which values you see; it starts with Phone on a phone. A changed value is marked, says what the other one is, and one press puts it back.
+- Every setting that differs from its default has a button that puts it back.
+- The page "File types" lists the viewers you chose with "Always use", so you can choose another one or none.
+- The image viewer has one setting "Image size" instead of one for small and one for large screens. If you changed either of them, choose the size again; the old values are not taken over. "Auto" limits the size on a phone only, no longer in a small panel on a computer.
+- A plugin's settings changed in one window or on one device now reach its open pages everywhere at once.
+- **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
 
 ## 0.10.0 - 2026-12-25
 

@@ -4,7 +4,7 @@ use fdash_domain::{DomainError, UserIdentity};
 
 use super::UseCaseDeps;
 use crate::ports::{AccessAction, AccessResource};
-use crate::{Revisioned, UserSettings};
+use crate::{Revisioned, SettingsDocument};
 
 impl UseCaseDeps {
     /// Asks the access policy for `action` on the caller's own settings and data.
@@ -19,7 +19,7 @@ impl UseCaseDeps {
 }
 
 use_case! {
-    /// The caller's personal settings with their revision; defaults at revision 0 when never stored.
+    /// The caller's personal settings with their revision: only what they chose, nothing at revision 0.
     GetSettings
 }
 
@@ -27,7 +27,7 @@ impl GetSettings {
     pub async fn execute(
         &self,
         identity: &UserIdentity,
-    ) -> Result<Revisioned<UserSettings>, DomainError> {
+    ) -> Result<Revisioned<SettingsDocument>, DomainError> {
         let deps = &self.deps;
         deps.check_own(identity, AccessAction::Read).await?;
         deps.settings.get(&identity.id).await

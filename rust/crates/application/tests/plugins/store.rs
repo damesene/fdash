@@ -2,21 +2,27 @@
 
 use std::sync::Arc;
 
+use fdash_application::SettingsDocument;
 use fdash_application::plugins::{
     MAX_PLUGIN_KEY_UNITS, MAX_PLUGIN_STORE_BYTES, MAX_PLUGIN_VALUE_BYTES, PluginStore,
     PluginStoreAccess, PluginStoreCaller, PluginStoreRequest, StoreScope,
 };
-use fdash_application::ports::{
-    PluginKvScope, PluginKvStore as _, PluginSettingsChange, PluginSettingsRepository,
+use fdash_application::ports::{PluginKvScope, PluginKvStore as _, PluginSettingsRepository};
+use fdash_application::testing::{
+    FakePluginAdmin, InMemoryPluginKvStore, InMemoryPluginSettingsRepository, run, test_manifest,
+    test_plugin,
 };
-use fdash_application::testing::{InMemoryPluginKvStore, InMemoryPluginSettingsRepository, run};
-use fdash_domain::{DomainError, DomainErrorCode, PluginId, UserId, UserIdentity};
-use fdash_json::Json;
+use fdash_domain::{
+    DeviceKind, DomainError, DomainErrorCode, FormFieldKind, FormSchema, PluginId, TextField,
+    UserId, UserIdentity,
+};
+use fdash_json::{Json, JsonObject};
 
 struct Setup {
     store: PluginStore,
     kv: Arc<InMemoryPluginKvStore>,
     settings: Arc<InMemoryPluginSettingsRepository>,
+    plugins: Arc<FakePluginAdmin>,
 }
 
 impl Setup {
@@ -24,10 +30,15 @@ impl Setup {
         let settings = Arc::new(InMemoryPluginSettingsRepository::default());
         let kv = Arc::new(InMemoryPluginKvStore::default());
         let store = PluginStore::new(kv.clone(), settings.clone());
+        let plugins = Arc::new(FakePluginAdmin::default());
+        let checksum = test_plugin(test_manifest("checksum"));
+        plugins.plugins.lock().unwrap().push(checksum);
+        store.connect(plugins.clone());
         Self {
             store,
             kv,
             settings,
+            plugins,
         }
     }
 
@@ -42,7 +53,11 @@ impl Setup {
 
 fn caller(plugin_id: &str, user_id: UserId) -> PluginStoreCaller {
     let plugin_id = PluginId::parse(plugin_id).unwrap();
-    PluginStoreCaller { plugin_id, user_id }
+    PluginStoreCaller {
+        plugin_id,
+        user_id,
+        device: None,
+    }
 }
 
 fn owner() -> PluginStoreCaller {
@@ -152,9 +167,61 @@ fn gives_plugin_code_its_settings() {
         answer.unwrap().unwrap().to_text()
     };
     assert_eq!(settings(), "{}");
-    let set = [("algorithm", Json::from("sha256"))].into_iter().collect();
-    let remove = Vec::new();
-    let change = PluginSettingsChange { set, remove };
-    run(setup.settings.update("checksum", change, 0)).unwrap();
+    let stored = SettingsDocument {
+        values: [("algorithm", Json::from("sha256"))].into_iter().collect(),
+        ..SettingsDocument::default()
+    };
+    run(setup.settings.save("checksum", stored, 0)).unwrap();
     assert_eq!(settings(), r#"{"algorithm":"sha256"}"#);
+}
+
+impl Setup {
+    /// Stores a text and a number for Everywhere, and others of both for the phone.
+    fn save_sets(&self) {
+        let phone: JsonObject = [("algorithm", "md5".into()), ("limit", 2.into())]
+            .into_iter()
+            .collect();
+        let stored = SettingsDocument {
+            values: [("algorithm", "sha256".into()), ("limit", 1.into())]
+                .into_iter()
+                .collect(),
+            sets: [(DeviceKind::Phone.as_str(), phone)].into_iter().collect(),
+        };
+        run(self.settings.save("checksum", stored, 0)).unwrap();
+    }
+
+    fn settings_on(&self, device: Option<DeviceKind>) -> String {
+        let caller = PluginStoreCaller { device, ..owner() };
+        let answer = self.ask(&caller, PluginStoreRequest::SettingsGet);
+        answer.unwrap().unwrap().to_text()
+    }
+}
+
+#[test]
+fn gives_plugin_code_the_settings_of_the_device_it_is_called_from() {
+    let setup = Setup::new();
+    setup.save_sets();
+    let everywhere = setup.settings_on(None);
+    assert_eq!(everywhere, r#"{"algorithm":"sha256","limit":1}"#);
+    let phone = setup.settings_on(Some(DeviceKind::Phone));
+    assert_eq!(phone, r#"{"algorithm":"md5","limit":2}"#);
+}
+
+#[test]
+fn gives_a_phone_the_secret_of_everywhere_whatever_it_had_before_the_field_became_one() {
+    let setup = Setup::new();
+    setup.save_sets();
+    let secret = TextField {
+        secret: true,
+        ..TextField::default()
+    };
+    let schema = FormSchema {
+        properties: [("algorithm", FormFieldKind::Text(secret).into())]
+            .into_iter()
+            .collect(),
+        ..FormSchema::default()
+    };
+    setup.plugins.plugins.lock().unwrap()[0].settings = Some(schema);
+    let phone = setup.settings_on(Some(DeviceKind::Phone));
+    assert_eq!(phone, r#"{"algorithm":"sha256","limit":2}"#);
 }

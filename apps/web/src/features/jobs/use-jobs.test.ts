@@ -54,6 +54,22 @@ describe("live job state", () => {
     expect(stale(jobsQueryKey)).toBe(true);
   });
 
+  it("reloads a plugin's settings only when a newer revision is announced", () => {
+    const { queryClient, stale } = setup();
+    const key = ["plugins", "text-viewer", "settings"];
+    queryClient.setQueryData(key, { revision: 3 });
+    const announce = (pluginId: string, revision: number) =>
+      applySignal(queryClient, {
+        type: "event",
+        message: { seq: 1, type: "plugin.settings.changed", version: 1, payload: { pluginId, revision } },
+      });
+    announce("text-viewer", 3);
+    announce("image-viewer", 9);
+    expect(stale(key)).toBe(false);
+    announce("text-viewer", 4);
+    expect(stale(key)).toBe(true);
+  });
+
   it("keeps the restart state from its event and reloads it with the plugins and after a resync", () => {
     const { queryClient, stale } = setup();
     const state = { status: "idle", pendingChanges: true, runningJobs: 0, startId: "s1" } as const;

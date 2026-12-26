@@ -25,15 +25,15 @@ export class PluginRepositoriesPage {
   }
 
   async showTab(name: "Installed" | "Available"): Promise<void> {
-    const tab = this.plugins.dialog.getByRole("tab", { name, exact: true });
+    const tab = this.plugins.dialog.getByRole("tab", { name: new RegExp(`^${name}\\b`) });
     await tab.click();
     await expect(tab).toHaveAttribute("aria-selected", "true");
   }
 
-  /** "Check for updates", until the repositories answered. */
+  /** "Look now", or "Try again" after a failed look, until the repositories answered. */
   async check(): Promise<void> {
     const answered = this.#page.waitForResponse((response) => response.url().endsWith("/refresh"));
-    await this.plugins.dialog.getByRole("button", { name: "Check for updates", exact: true }).click();
+    await this.plugins.dialog.getByRole("button", { name: /^(Look now|Try again)$/ }).click();
     await answered;
   }
 
@@ -45,9 +45,16 @@ export class PluginRepositoriesPage {
     await expect(this.plugins.dialog).toContainText(text);
   }
 
+  /** The category "Plugins" says how many updates there are, beside its name and to a screen reader. */
+  async expectUpdates(count: number): Promise<void> {
+    await expect(
+      this.plugins.dialog.getByRole("navigation").getByRole("button", { name: /^Plugins/ }),
+    ).toHaveAccessibleDescription(new RegExp(`${count} updates?$`));
+  }
+
   /** The plugin is the first in the list. */
   async expectFirst(plugin: string): Promise<void> {
-    const entries = this.plugins.dialog.getByRole("listitem");
+    const entries = this.plugins.dialog.getByRole("tabpanel").getByRole("listitem");
     await expect.poll(async () => (await entries.allTextContents())[0]).toContain(plugin);
   }
 
@@ -65,7 +72,10 @@ export class PluginRepositoriesPage {
   }
 
   async openVersions(plugin: string): Promise<void> {
-    await this.plugins.plugin(plugin).getByRole("button", { name: "Versions", exact: true }).click();
+    await this.plugins
+      .plugin(plugin)
+      .getByRole("button", { name: `${plugin}, versions`, exact: true })
+      .click();
     await expect(this.#versions(plugin)).toBeVisible();
   }
 

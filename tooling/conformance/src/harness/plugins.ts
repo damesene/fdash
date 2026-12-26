@@ -31,6 +31,8 @@ interface AddedPlugin {
   readonly commands?: readonly string[];
   readonly fs?: "none" | "read";
   readonly network?: readonly string[];
+  /** The fields of its settings, as a form's schema has them. */
+  readonly settings?: Readonly<Record<string, object>>;
   /** Capabilities beyond the first ones. */
   readonly uses?: readonly string[];
   /** Described screens, by their names. */
@@ -49,7 +51,15 @@ export async function addPlugin(
   plugins: string,
   id: string,
   runtime: (typeof PLUGIN_RUNTIMES)[number],
-  { commands = TWIN_COMMANDS, fs = "read", network = [], uses = [], screens = [], ...made }: AddedPlugin = {},
+  {
+    commands = TWIN_COMMANDS,
+    fs = "read",
+    network = [],
+    uses = [],
+    screens = [],
+    settings,
+    ...made
+  }: AddedPlugin = {},
 ): Promise<void> {
   const folder = join(plugins, id);
   await mkdir(folder, { recursive: true });
@@ -67,11 +77,11 @@ export async function addPlugin(
     capabilities: { requires: [], uses: makes ? [...uses, "operation.streams"] : uses },
     permissions: { fs, network },
     contributes: {
-      commands: commands.map(command),
-      operations,
+      ...{ commands: commands.map(command), operations },
       ...(screens.length === 0
         ? {}
         : { screens: screens.map((name) => ({ id: `${id}.${name}`, title: name })) }),
+      ...(settings === undefined ? {} : { settings: { type: "object", properties: settings } }),
     },
   };
   await writeFile(join(folder, "manifest.json"), JSON.stringify(manifest));

@@ -8,7 +8,7 @@ use fdash_json::Json;
 use futures_util::FutureExt as _;
 
 use super::ScreenLink;
-use crate::plugins::PluginHosts;
+use crate::plugins::{PluginCaller, PluginHosts};
 use crate::ports::{Clock, EventPublisher, RunScreen, TaskSpawner};
 use crate::{CoreEvent, ScreenChange};
 
@@ -73,15 +73,16 @@ impl PluginScreens {
         Self(Arc::new(Shared { deps, sessions }))
     }
 
-    /// Starts the call of the screen; it goes on after this returned. `ALREADY_EXISTS` for a session in use.
-    pub fn open(&self, caller: &UserIdentity, new: NewScreen) -> Result<(), DomainError> {
+    /// Starts the call of the screen; it goes on after this returned. `ALREADY_EXISTS` for a session in use. The settings
+    /// it reads are those for the kind of device it was opened on, as long as it is open.
+    pub fn open(&self, caller: &PluginCaller, new: NewScreen) -> Result<(), DomainError> {
         let NewScreen {
             session,
             plugin_id,
             screen_id,
             opening,
         } = new;
-        let link = Arc::new(self.link(caller, &session));
+        let link = Arc::new(self.link(&caller.identity, &session));
         {
             let mut sessions = self.0.sessions();
             if sessions.contains_key(&session) {
@@ -93,7 +94,7 @@ impl PluginScreens {
                 return Err(DomainError::new(DomainErrorCode::Conflict, message));
             }
             let opened = Session {
-                owner: caller.id.clone(),
+                owner: caller.identity.id.clone(),
                 screen: (plugin_id.clone(), screen_id.clone()),
                 link: Arc::clone(&link),
                 last_heard: self.0.deps.clock.elapsed(),
@@ -116,7 +117,7 @@ impl PluginScreens {
             shared
                 .sessions()
                 .retain(|_, open| !Arc::ptr_eq(&open.link, &link));
-            shared.tell(&caller.id, &session, ScreenChange::Ended(error));
+            shared.tell(&caller.identity.id, &session, ScreenChange::Ended(error));
         };
         self.0.deps.tasks.spawn(run.boxed());
         Ok(())

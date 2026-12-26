@@ -142,14 +142,14 @@ export type RowLeadingFor = (index: number) => RowLeading | undefined;
 
 /**
  * What a module's row decorator gets: a file list's rows, which of them are in view, the module's
- * device settings, and where to report its decorations.
+ * settings, and where to report its decorations.
  */
 export interface RowDecoratorProps {
   /** The list's rows in their order (the row decorated is found by its index). */
   readonly rows: readonly Row[];
   /** The blocks of `COLUMN_BLOCK_ROWS` rows in view: what to ask the core about, block by block. */
   readonly blocks: readonly number[];
-  /** The module's device setting `key` (declared by its web-core half), on this device. */
+  /** The value of the module's setting `key` (declared by its web-core half) on this device. */
   readonly setting: (key: string) => boolean;
   /**
    * Hands the list the module's decorations, again whenever they change; `undefined`: none. The
@@ -163,13 +163,28 @@ export interface PluginsPageProps {
   /** The installed plugins, and those that wait for the restart. */
   readonly plugins: readonly PluginDto[];
   readonly formats: Formatters;
+}
+
+/** What a module knows about the plugins; it says so for as long as the settings are open. */
+export interface PluginOffers {
+  /**
+   * When the module learned it. The plugins with an update are listed first in an order taken once for each `asOf`, so
+   * the list does not move while the user works in it.
+   */
+  readonly asOf: string;
+  /** The ids of the plugins that can be updated. */
+  readonly updates: readonly string[];
+  /** How many things the module's tabs have, by the tab's id. */
+  readonly tabCounts: Readonly<Record<string, number>>;
+  /** Where plugins were installed from, by the plugin's id. */
+  readonly sources: Readonly<Record<string, string>>;
+}
+
+export interface PluginsWatchProps extends PluginsPageProps {
   /** Takes a package the core has checked and staged: the page asks to confirm it, as after an upload. */
   readonly onStaged: (staged: StagedPluginDto) => void;
-  /**
-   * Lists these plugins before all others. Taken once for each `asOf` (when the module learned it), so the list does not
-   * move while the user works in it. The same function for as long as the page shows.
-   */
-  readonly onFirst: (asOf: string, pluginIds: readonly string[]) => void;
+  /** The same function for as long as the settings are open. */
+  readonly onOffers: (offers: PluginOffers) => void;
 }
 
 /** A tab a module adds to the plugins page, beside "Installed". */
@@ -182,6 +197,16 @@ export interface PluginsTab {
 /** What a module's part of an installed plugin's entry gets. */
 export interface InstalledPluginProps extends PluginsPageProps {
   readonly plugin: PluginDto;
+}
+
+/** What a module adds to an installed plugin; each part draws nothing when there is nothing to say. */
+export interface InstalledPluginParts {
+  /** The one thing to do with it now (an update): a button in its row and on its page. */
+  readonly action?: ReactNode;
+  /** What went wrong or needs to be known, under its row and on its page. */
+  readonly note?: ReactNode;
+  /** More about it, on its page only. */
+  readonly details?: ReactNode;
 }
 
 /** A module running in the shell. */
@@ -226,10 +251,14 @@ export interface ModuleInstance {
   readonly fileTypesSection?: () => ReactNode;
   /** A tab of the plugins page; without any the page shows the installed plugins alone. */
   readonly pluginsTab?: (props: PluginsPageProps) => PluginsTab;
-  /** What the module shows above the installed plugins. */
+  /** One line under the title of the plugins page. */
+  readonly pluginsSubtitle?: (props: PluginsPageProps) => ReactNode;
+  /** What the module shows above the plugins on every tab (`null`: nothing). */
   readonly pluginsHeading?: (props: PluginsPageProps) => ReactNode;
-  /** What the module adds to the entry of an installed plugin (`null`: nothing). */
-  readonly installedPlugin?: (props: InstalledPluginProps) => ReactNode;
+  /** Is there while the settings are open, whatever page they show, and draws nothing. */
+  readonly pluginsWatch?: (props: PluginsWatchProps) => ReactNode;
+  /** What the module adds to an installed plugin. */
+  readonly installedPlugin?: (props: InstalledPluginProps) => InstalledPluginParts;
   /**
    * Runs once the shell is up and the host's services are bound (each time the shell mounts; a
    * module that must act once per page load keeps its own flag).

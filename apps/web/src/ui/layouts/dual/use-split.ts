@@ -1,7 +1,7 @@
 import { PANEL_MIN_WIDTH_PX, type SplitterKey } from "@fdash-app/ui-kit";
 import {
   clampSplit,
-  type DeviceSettings,
+  type DeviceState,
   SPLIT_DEFAULT,
   splitAfterKey,
   splitBounds,
@@ -15,16 +15,12 @@ import { useState } from "react";
  * clamped to the window's width, followed live while dragging and kept when the drag ends, a key
  * moves it, or a double click resets it. The maths is web-core's (`split.ts`).
  */
-export function useSplit(
-  settings: DeviceSettings,
-  save: (settings: DeviceSettings) => void,
-  width: () => number,
-) {
+export function useSplit(state: DeviceState, save: (state: DeviceState) => void, width: () => number) {
   const [dragged, setDragged] = useState<number | null>(null);
   const available = width();
-  const ratio = clampSplit(dragged ?? settings.split, available, PANEL_MIN_WIDTH_PX);
+  const ratio = clampSplit(dragged ?? state.split, available, PANEL_MIN_WIDTH_PX);
   const { min, max } = splitBounds(available, PANEL_MIN_WIDTH_PX);
-  const keep = (split: number) => save({ ...settings, split });
+  const keep = (split: number) => save({ ...state, split });
   return {
     ratio,
     min,

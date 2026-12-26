@@ -64,12 +64,16 @@ async fn serve_store(
         .acts_for()
         .and_then(|id| shared.state().callers.get(&id).cloned());
     let request = store_request(call).ok_or_else(|| unsupported(method))?;
-    let user_id = caller.ok_or_else(|| {
+    let caller = caller.ok_or_else(|| {
         let message = "The call this request acts for is not running";
         runtime_error(ErrorCode::InvalidInput, message)
     })?;
     let plugin_id = PluginId::parse(&shared.plugin_id).map_err(|error| to_runtime_error(&error))?;
-    let caller = PluginStoreCaller { plugin_id, user_id };
+    let caller = PluginStoreCaller {
+        plugin_id,
+        user_id: caller.identity.id,
+        device: caller.device,
+    };
     let answer = store.handle(&caller, request).await;
     let answer = answer.map_err(|error| to_runtime_error(&error))?;
     Ok(answer.unwrap_or(Json::Null))

@@ -5,16 +5,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use fdash_domain::{
-    DomainError, DomainErrorCode, Plugin, PluginSource, PluginStatus, UserIdentity,
-};
+use fdash_domain::{DomainError, DomainErrorCode, Plugin, PluginSource, PluginStatus};
 
 use super::Recording;
 use super::recording::lock;
 use super::tasks::others_first;
 use crate::plugins::{
-    PluginAdmin, PluginHosts, PluginLease, PluginManifestInfo, PluginOperationDeclaration,
-    PluginPages, PluginSourceKnown, PluginView, VfsProviderDeclaration,
+    PluginAdmin, PluginCaller, PluginHosts, PluginLease, PluginManifestInfo,
+    PluginOperationDeclaration, PluginPages, PluginSourceKnown, PluginView, VfsProviderDeclaration,
 };
 use crate::ports::{PluginGuestAnswer, PluginGuestCall, PluginRegistry};
 
@@ -129,7 +127,7 @@ impl PluginAdmin for FakePluginAdmin {
 }
 
 type Behaviour = Arc<
-    dyn Fn(&str, PluginGuestCall, &UserIdentity) -> Result<PluginGuestAnswer, DomainError>
+    dyn Fn(&str, PluginGuestCall, &PluginCaller) -> Result<PluginGuestAnswer, DomainError>
         + Send
         + Sync,
 >;
@@ -152,7 +150,7 @@ impl FakePluginHosts {
         behaviour: impl Fn(
             &str,
             PluginGuestCall,
-            &UserIdentity,
+            &PluginCaller,
         ) -> Result<PluginGuestAnswer, DomainError>
         + Send
         + Sync
@@ -176,7 +174,7 @@ impl PluginHosts for FakePluginHosts {
         &self,
         plugin_id: &str,
         call: PluginGuestCall,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
     ) -> Result<PluginGuestAnswer, DomainError> {
         let running = self.running.fetch_add(1, Ordering::SeqCst) + 1;
         self.most_at_once.fetch_max(running, Ordering::SeqCst);

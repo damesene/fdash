@@ -18,7 +18,7 @@ import { placeholderImage } from "./placeholder-image.ts";
 const NO_PLUGINS: readonly PluginDto[] = [];
 
 /**
- * The thumbnails of a list's rows (ADR-0034): with the device setting on, the rendition state and
+ * The thumbnails of a list's rows (ADR-0034): with the setting on, the rendition state and
  * placeholder of rows a rendition plugin may cover, asked in blocks of rows as the list scrolls
  * (`blocks`, like plugin columns) and cached by the query cache per file revision; the listing never
  * waits for them. Off, it asks nothing. A row with a rendition shows its placeholder, then the

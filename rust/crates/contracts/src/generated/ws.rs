@@ -92,13 +92,14 @@ pub enum WsServerMessage {
     JobQuestion(WsServerMessageJobQuestion),
     PluginsChanged(WsServerMessagePluginsChanged),
     SettingsChanged(WsServerMessageSettingsChanged),
+    PluginSettingsChanged(WsServerMessagePluginSettingsChanged),
     UserDataChanged(WsServerMessageUserDataChanged),
     SystemRestart(WsServerMessageSystemRestart),
     ScreenChanged(WsServerMessageScreenChanged),
     MountsClosed(WsServerMessageMountsClosed),
 }
 
-wire_tagged!(WsServerMessage = WS_SERVER_MESSAGE_SCHEMA, "type", [], [Welcome: [Literal::Text("welcome")], Resync: [Literal::Text("resync")], JobUpdated: [Literal::Text("job.updated")], JobRemoved: [Literal::Text("job.removed")], JobProgress: [Literal::Text("job.progress")], JobQuestion: [Literal::Text("job.question")], PluginsChanged: [Literal::Text("plugins.changed")], SettingsChanged: [Literal::Text("settings.changed")], UserDataChanged: [Literal::Text("userData.changed")], SystemRestart: [Literal::Text("system.restart")], ScreenChanged: [Literal::Text("screen.changed")], MountsClosed: [Literal::Text("mounts.closed")]]);
+wire_tagged!(WsServerMessage = WS_SERVER_MESSAGE_SCHEMA, "type", [], [Welcome: [Literal::Text("welcome")], Resync: [Literal::Text("resync")], JobUpdated: [Literal::Text("job.updated")], JobRemoved: [Literal::Text("job.removed")], JobProgress: [Literal::Text("job.progress")], JobQuestion: [Literal::Text("job.question")], PluginsChanged: [Literal::Text("plugins.changed")], SettingsChanged: [Literal::Text("settings.changed")], PluginSettingsChanged: [Literal::Text("plugin.settings.changed")], UserDataChanged: [Literal::Text("userData.changed")], SystemRestart: [Literal::Text("system.restart")], ScreenChanged: [Literal::Text("screen.changed")], MountsClosed: [Literal::Text("mounts.closed")]]);
 
 pub static WS_SERVER_MESSAGE_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("welcome")], schema: &WS_SERVER_MESSAGE_WELCOME_SCHEMA },
@@ -109,6 +110,7 @@ pub static WS_SERVER_MESSAGE_SCHEMA: Schema = Schema::Tagged { tag: "type", opti
     TaggedOption { values: &[Literal::Text("job.question")], schema: &WS_SERVER_MESSAGE_JOB_QUESTION_SCHEMA },
     TaggedOption { values: &[Literal::Text("plugins.changed")], schema: &WS_SERVER_MESSAGE_PLUGINS_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("settings.changed")], schema: &WS_SERVER_MESSAGE_SETTINGS_CHANGED_SCHEMA },
+    TaggedOption { values: &[Literal::Text("plugin.settings.changed")], schema: &WS_SERVER_MESSAGE_PLUGIN_SETTINGS_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("userData.changed")], schema: &WS_SERVER_MESSAGE_USER_DATA_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("system.restart")], schema: &WS_SERVER_MESSAGE_SYSTEM_RESTART_SCHEMA },
     TaggedOption { values: &[Literal::Text("screen.changed")], schema: &WS_SERVER_MESSAGE_SCREEN_CHANGED_SCHEMA },
@@ -363,6 +365,40 @@ wire_object!(WsServerMessageSettingsChangedPayload = WS_SERVER_MESSAGE_SETTINGS_
 });
 
 pub static WS_SERVER_MESSAGE_SETTINGS_CHANGED_PAYLOAD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "revision", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WsServerMessagePluginSettingsChanged {
+    pub seq: u64,
+    pub payload: WsServerMessagePluginSettingsChangedPayload,
+}
+
+wire_object!(WsServerMessagePluginSettingsChanged = WS_SERVER_MESSAGE_PLUGIN_SETTINGS_CHANGED_SCHEMA, ["type" = Literal::Text("plugin.settings.changed"), "version" = Literal::Number(1.0)], {
+    required seq "seq",
+    required payload "payload",
+});
+
+pub static WS_SERVER_MESSAGE_PLUGIN_SETTINGS_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "seq", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("plugin.settings.changed")]) },
+    Field { name: "version", required: true, schema: &Schema::Values(&[Literal::Number(1.0)]) },
+    Field { name: "payload", required: true, schema: &WS_SERVER_MESSAGE_PLUGIN_SETTINGS_CHANGED_PAYLOAD_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WsServerMessagePluginSettingsChangedPayload {
+    pub plugin_id: WireText,
+    pub revision: u64,
+}
+
+wire_object!(WsServerMessagePluginSettingsChangedPayload = WS_SERVER_MESSAGE_PLUGIN_SETTINGS_CHANGED_PAYLOAD_SCHEMA, [], {
+    required plugin_id "pluginId",
+    required revision "revision",
+});
+
+pub static WS_SERVER_MESSAGE_PLUGIN_SETTINGS_CHANGED_PAYLOAD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "pluginId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "revision", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
 ] };
 

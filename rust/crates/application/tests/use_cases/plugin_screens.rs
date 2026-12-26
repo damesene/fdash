@@ -1,10 +1,11 @@
 //! Described screens of plugins (ADR-0050): who may open one, and what goes to and fro.
 
+use fdash_application::plugins::{ManifestScreen, PluginCaller};
 use fdash_application::ports::{PluginGuestAnswer, PluginGuestCall};
 use fdash_application::screens::{MAX_SCREEN_UPDATE_BYTES, NewScreen};
-use fdash_application::testing::{discovered, test_manifest};
-use fdash_application::{CoreEvent, ScreenChange, plugins::ManifestScreen};
-use fdash_domain::{DomainError, DomainErrorCode, PluginSource, UserIdentity};
+use fdash_application::testing::{Recording, discovered, test_manifest};
+use fdash_application::{CoreEvent, ScreenChange};
+use fdash_domain::{DeviceKind, DomainError, DomainErrorCode, PluginSource, UserIdentity};
 use fdash_json::Json;
 
 use super::plugin_core::{PluginCore, code, guest, plugin_error};
@@ -25,12 +26,12 @@ fn setup() -> PluginCore {
 
 impl PluginCore {
     fn open(&self, session: &str, screen_id: &str) -> Result<(), DomainError> {
-        self.open_as(&self.owner, session, screen_id)
+        self.open_as(&(&self.owner).into(), session, screen_id)
     }
 
     fn open_as(
         &self,
-        user: &UserIdentity,
+        caller: &PluginCaller,
         session: &str,
         screen_id: &str,
     ) -> Result<(), DomainError> {
@@ -40,7 +41,8 @@ impl PluginCore {
             screen_id: screen_id.to_owned(),
             opening: 7.into(),
         };
-        let opened = self.run(self.use_cases.open_plugin_screen.execute(user, screen));
+        let open = &self.use_cases.open_plugin_screen;
+        let opened = self.run(open.execute(caller, screen));
         self.core.tasks.settle();
         opened
     }
@@ -116,6 +118,23 @@ fn opens_a_declared_screen_once() {
     assert_eq!(code(&missing), Some(DomainErrorCode::NotFound));
     test.disable("shelf");
     assert!(test.open("two", SCREEN.1).is_err());
+}
+
+#[test]
+fn acts_for_the_device_it_was_opened_on() {
+    let test = setup();
+    let asked = Recording::default();
+    let callers = asked.clone();
+    test.answer_with(move |_, caller| {
+        callers.push(caller.device);
+        Ok(PluginGuestAnswer::RunScreen(()))
+    });
+    for (session, device) in [("one", Some(DeviceKind::Phone)), ("two", None)] {
+        let mut caller = PluginCaller::from(&test.owner);
+        caller.device = device;
+        assert_eq!(test.open_as(&caller, session, SCREEN.1), Ok(()));
+    }
+    assert_eq!(asked.all(), [Some(DeviceKind::Phone), None]);
 }
 
 #[test]

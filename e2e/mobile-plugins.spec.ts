@@ -100,17 +100,15 @@ test("a plugin's settings: a secret is write-only and the plugin reads them", as
   await app.settings.openPlugins();
   await plugins.openSettings(DEMO);
   await plugins.expectSetting(DEMO, "Greeting", "Hello");
-  await plugins.expectSetting(DEMO, "API key", "", "Not set");
+  await plugins.expectKey(DEMO, "API key", false);
   await plugins.fillSetting(DEMO, "Greeting", "Ahoy");
-  await plugins.fillSetting(DEMO, "API key", "k-123");
+  await plugins.storeKey(DEMO, "API key", "k-123");
   await plugins.saveSettings(DEMO);
   await plugins.openSettings(DEMO);
   await plugins.expectSetting(DEMO, "Greeting", "Ahoy");
-  // The key is never sent back: the field stays empty and only says that one is stored.
-  await plugins.expectSetting(DEMO, "API key", "", "Set.");
-  await plugins.cancelSettings(DEMO);
-  await plugins.close();
-  await app.settings.cancel();
+  // The key is never sent back: the page only says that one is stored.
+  await plugins.expectKey(DEMO, "API key", true);
+  await app.settings.close();
   await app.single.longPressRow("a.txt");
   await app.single.action(MORE);
   await app.menus.choose(MORE, "Greet");

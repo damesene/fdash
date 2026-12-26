@@ -3,10 +3,9 @@ import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
 import { isWalked, walkButtons } from "./button-walk.ts";
 import { connectFrame, themeTokens } from "./frame-channel.ts";
-import { localScreenSplits } from "./local-screen-splits.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
-import { rememberTheme } from "./start-theme.ts";
+import { showTheme } from "./start-theme.ts";
 import { onWindowSignal } from "./window-signals.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
@@ -51,8 +50,6 @@ export const browserPlatform: Platform = {
 
   sharedFiles: new CacheStorageSharedFiles(),
 
-  screenSplits: localScreenSplits(),
-
   vibrate(durationMs) {
     // Not every browser has it (desktop Safari, Firefox on desktop): then there is no feedback.
     if (typeof navigator.vibrate === "function") navigator.vibrate(durationMs);
@@ -67,6 +64,22 @@ export const browserPlatform: Platform = {
     const handle = (event: MediaQueryListEvent) => listener(event.matches);
     query.addEventListener("change", handle);
     return () => query.removeEventListener("change", handle);
+  },
+
+  deviceScreen() {
+    const { width, height } = window.screen;
+    return { touch: window.matchMedia(COARSE_POINTER).matches, width, height };
+  },
+
+  onDeviceScreenChange(listener) {
+    const query = window.matchMedia(COARSE_POINTER);
+    query.addEventListener("change", listener);
+    // No event tells of another screen; the window gets another size with it.
+    window.addEventListener("resize", listener);
+    return () => {
+      query.removeEventListener("change", listener);
+      window.removeEventListener("resize", listener);
+    };
   },
 
   walkButtons: (panel, leave) => walkButtons(document, panel, leave),
@@ -88,7 +101,7 @@ export const browserPlatform: Platform = {
   // The browser draws its own window buttons (also over a PWA's window controls overlay).
   followTheme: () => undefined,
 
-  rememberTheme: (theme) => rememberTheme(theme),
+  showTheme: (theme) => showTheme(theme),
 
   async copyText(text) {
     try {

@@ -1,4 +1,5 @@
-import { type Platform, showFileFrom, type TabState, viewedName } from "@fdash-app/web-core";
+import { type Platform, showFileFrom, type TabState, viewedName, withScreenSplit } from "@fdash-app/web-core";
+import { useMemo } from "react";
 import type { StartPageTask } from "../plugins/use-page-tasks.ts";
 import type { useShell } from "../shell/use-shell.ts";
 import type { ScreensView } from "./screens-context.ts";
@@ -10,12 +11,21 @@ export interface ShellScreensDeps {
   /** The tabs on screen (web-core `tabsOnScreen`). */
   readonly shown: readonly TabState[];
   readonly startTask: StartPageTask;
-  readonly platform: Pick<Platform, "newId" | "screenSplits">;
+  readonly platform: Pick<Platform, "newId">;
 }
 
 /** The described screens of the tabs, with the shell as what is around them. */
 export function useShellScreens({ shellState, shown, startTask, platform }: ShellScreensDeps): ScreensView {
-  const { store, workspace, shell, data } = shellState;
+  const { store, workspace, shell, data, settings } = shellState;
+  const { state, saveState } = shellState.shape;
+  const splits = useMemo(
+    () => ({
+      shares: state.screenSplits,
+      onMoved: (screen: string, share: number | undefined) =>
+        saveState(withScreenSplit(state, screen, share)),
+    }),
+    [state, saveState],
+  );
   return useScreens({
     store,
     workspace,
@@ -24,7 +34,8 @@ export function useShellScreens({ shellState, shown, startTask, platform }: Shel
     jobs: data.knownJobs,
     preview: shell.plugins.preview,
     platform,
-    mouse: shellState.shape.deviceSettings.mouseSelection,
+    mouse: settings.mouseSelection,
+    splits,
     shell: screenShell({ shellState, startTask }),
   });
 }
@@ -37,7 +48,7 @@ function screenShell({
   return {
     locale: i18n.language,
     startTask,
-    openPluginSettings: dialogs.openPlugins,
+    openPluginSettings: dialogs.openPluginSettings,
     showFile: (tabId, path) => showFileFrom(shell.context(), tabId, path),
     viewFile: (tabId, path) => {
       // A viewer opens beside the active tab.

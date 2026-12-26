@@ -319,7 +319,7 @@ test("the settings dialog is modal: keys stay inside, Escape closes it and focus
   await openMedia(app);
   await app.left.expectFocused();
   await app.openSettings();
-  // Four controls follow the first one (Save stays disabled until something changes); a modal
+  // Four controls follow the first one (the categories are one stop); a modal
   // dialog may hand focus to the browser after the last, never to the page behind it.
   for (let index = 0; index < 4; index += 1) {
     await app.press("Tab");

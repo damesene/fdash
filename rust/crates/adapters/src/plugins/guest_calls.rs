@@ -2,11 +2,12 @@
 
 use std::time::Duration;
 
+use fdash_application::plugins::PluginCaller;
 use fdash_application::ports::{PluginGuestAnswer, PluginGuestCall};
 use fdash_contracts::plugin_runtime::{
     Activation, ColumnsComputeParams, CommandsInvokeParams, LifecycleActivateParams,
 };
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::DomainError;
 
 use super::mapping::{from_runtime_action, to_runtime_column_entry, to_runtime_command_request};
 use super::plugin_process::PluginProcess;
@@ -16,9 +17,10 @@ impl PluginProcess {
     pub(super) async fn answer(
         &self,
         call: PluginGuestCall,
-        caller: &UserIdentity,
+        caller: &PluginCaller,
         limit: Duration,
     ) -> Result<PluginGuestAnswer, DomainError> {
+        let identity = &caller.identity;
         Ok(match call {
             PluginGuestCall::Activate(activate) => {
                 let event = activate.event.into();
@@ -47,24 +49,24 @@ impl PluginProcess {
                 PluginGuestAnswer::ComputeColumn(values)
             }
             PluginGuestCall::OpenMount(open) => {
-                self.open_mount(open, caller, limit).await?;
+                self.open_mount(open, identity, limit).await?;
                 PluginGuestAnswer::OpenMount(())
             }
             PluginGuestCall::StatMount(stat) => {
-                PluginGuestAnswer::StatMount(self.stat_mount(&stat, caller, limit).await?)
+                PluginGuestAnswer::StatMount(self.stat_mount(&stat, identity, limit).await?)
             }
             PluginGuestCall::ListMount(list) => {
-                PluginGuestAnswer::ListMount(self.list_mount(list, caller, limit).await?)
+                PluginGuestAnswer::ListMount(self.list_mount(list, identity, limit).await?)
             }
             PluginGuestCall::ReadMount(read) => {
-                PluginGuestAnswer::ReadMount(self.read_mount(read, caller, limit).await?)
+                PluginGuestAnswer::ReadMount(self.read_mount(read, identity, limit).await?)
             }
             PluginGuestCall::CloseMount(close) => {
-                self.close_mount(&close, caller, limit).await;
+                self.close_mount(&close, identity, limit).await;
                 PluginGuestAnswer::CloseMount(())
             }
             PluginGuestCall::Render(render) => {
-                PluginGuestAnswer::Render(self.render(render, caller, limit).await?)
+                PluginGuestAnswer::Render(self.render(render, identity, limit).await?)
             }
             PluginGuestCall::RunScreen(screen) => {
                 self.run_screen(screen, caller, limit).await?;

@@ -41,6 +41,7 @@ export {
   type MouseSelection,
   type MouseSettings,
   menuScopeFor,
+  mouseSettings,
   type PointerIntent,
   type PointerState,
   type PointerStep,

@@ -1,4 +1,4 @@
-import { API_PREFIX, encodeQuery, routes, type VfsPathDto } from "@fdash-app/contracts";
+import { API_PREFIX, encodeQuery, routes, type SettingsSet, type VfsPathDto } from "@fdash-app/contracts";
 import type { CallOptions, CoreClient, CoreSignal, ServerVersions } from "@fdash-app/web-core";
 import { type FetchFunction, HttpRouteTransport } from "./http-route-transport.ts";
 import { randomUuid } from "./random-uuid.ts";
@@ -21,6 +21,8 @@ export interface HttpCoreClientOptions {
   /** How JSON routes reach the core; HTTP at `baseUrl` with `fetch` by default (the desktop app: IPC). */
   readonly transport?: RouteTransport;
   readonly events?: EventStream;
+  /** The set of settings that holds on this device now, sent with every HTTP call (ADR-0053); none is Everywhere. */
+  readonly device?: () => SettingsSet | undefined;
   /** A fresh idempotency key (ADR-0017); {@link randomUuid} by default. */
   readonly newKey?: () => string;
   /**
@@ -48,7 +50,11 @@ export function createHttpCoreClient(options: HttpCoreClientOptions = {}): CoreC
   const caller = new RouteCaller({
     transport:
       options.transport ??
-      new HttpRouteTransport({ baseUrl, fetch: options.fetch ?? ((input, init) => fetch(input, init)) }),
+      new HttpRouteTransport({
+        baseUrl,
+        fetch: options.fetch ?? ((input, init) => fetch(input, init)),
+        device: options.device,
+      }),
     newKey: options.newKey ?? (() => randomUuid()),
     onVersions,
   });

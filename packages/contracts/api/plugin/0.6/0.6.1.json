@@ -106,9 +106,11 @@
       "capability frame.tasks": "offered",
       "capability frame.kv": "offered",
       "capability screens": "offered",
+      "capability frame.settings.set": "offered",
       "page call viewer.showing": "needs the capability frame.viewer.showing",
       "page call rendition.url": "needs the capability frame.renditions",
       "page call settings.get": "needs the capability frame.settings",
+      "page call settings.set": "needs the capability frame.settings.set",
       "page call state.save": "needs the capability frame.state",
       "page call task.start": "needs the capability frame.tasks",
       "page call task.cancel": "needs the capability frame.tasks",
@@ -581,6 +583,16 @@
         "properties": {},
         "additionalProperties": false
       },
+      "page call settings.set": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "$ref": "#/types/FormValues"
+          }
+        },
+        "required": ["values"],
+        "additionalProperties": false
+      },
       "page call state.save": {
         "type": "object",
         "properties": {
@@ -997,6 +1009,13 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shown": {
+            "type": "boolean"
           }
         },
         "required": ["type", "protocolVersion", "token", "pluginId", "slot", "theme", "locale", "appKeys"]
@@ -1033,6 +1052,13 @@
           },
           "settings": {
             "$ref": "#/types/FormValues"
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shown": {
+            "type": "boolean"
           }
         },
         "required": ["type", "locale", "appKeys"]
@@ -1173,6 +1199,9 @@
         "$ref": "#/types/FrameRendition"
       },
       "answer to the page call settings.get": {
+        "$ref": "#/types/FormValues"
+      },
+      "answer to the page call settings.set": {
         "$ref": "#/types/FormValues"
       },
       "answer to the page call state.save": {
@@ -3070,6 +3099,7 @@
                   "viewer.showing",
                   "rendition.url",
                   "settings.get",
+                  "settings.set",
                   "state.save",
                   "task.start",
                   "task.cancel",
