@@ -10,13 +10,18 @@ import type { TextView } from "./text-view.ts";
 export interface TextWindowOptions {
   /** How much text is kept over and under what is seen, in pixels. */
   readonly margin?: number;
-  /** With more bytes loaded only one screen is kept on each side. */
+  /** With more bytes loaded only one screen is kept on each side: laying out long lines takes long. */
+  readonly mostAhead?: number;
+  /** More bytes than this are not loaded, selected text included. */
   readonly mostBytes?: number;
+  /** Called after each block that is read ahead, so that the page can answer the user in between. */
+  readonly pause?: () => Promise<void>;
 }
 
 const MARGIN = 8000;
 /** More than this is not added at the end but gone to. */
 const MOST_ADDED = 256 * 1024;
+const MOST_AHEAD = 1024 * 1024;
 const MOST_BYTES = 4 * 1024 * 1024;
 
 /** Where to go: `byte` is shown at `fraction` of the height of the view, 0 at its top and 1 at its bottom. */
@@ -29,7 +34,9 @@ export class TextWindow {
   readonly #file: TextFile;
   readonly #view: TextView;
   readonly #margin: number;
+  readonly #mostAhead: number;
   readonly #mostBytes: number;
+  readonly #pause: () => Promise<void>;
   /** Ends the reads for a place that is not wanted any more. */
   #reading = new AbortController();
   #filling: Promise<void> | undefined;
@@ -50,6 +57,8 @@ export class TextWindow {
     this.#view = view;
     this.#margin = options.margin ?? MARGIN;
     this.#mostBytes = options.mostBytes ?? MOST_BYTES;
+    this.#mostAhead = Math.min(options.mostAhead ?? MOST_AHEAD, this.#mostBytes);
+    this.#pause = options.pause ?? (() => Promise.resolve());
   }
 
   /** Whether all of the file is loaded. */
@@ -171,7 +180,7 @@ export class TextWindow {
 
   async #fill(signal: AbortSignal): Promise<void> {
     try {
-      while (!signal.aborted && (await this.#step(signal)));
+      while (!signal.aborted && (await this.#step(signal))) await this.#pause();
     } catch (error) {
       if (!signal.aborted) this.#fail(error);
     }
@@ -210,7 +219,7 @@ export class TextWindow {
   #wantedMargin(): number {
     if (this.#file.isSmall) return Number.POSITIVE_INFINITY;
     // Room for one more block, or it would come and go for ever.
-    return this.#loadedBytes() + BLOCK_BYTES <= this.#mostBytes
+    return this.#loadedBytes() + BLOCK_BYTES <= this.#mostAhead
       ? this.#margin
       : Math.min(this.#margin, this.#view.height);
   }
@@ -230,8 +239,9 @@ export class TextWindow {
     const [first, last] = [blocks[0], blocks.at(-1)];
     if (first === undefined || last === undefined || first === last) return false;
     const { above, below } = this.#view.margins();
-    const isOver = this.#loadedBytes() > this.#mostBytes;
-    const margin = isOver ? Math.min(this.#margin, this.#view.height) : this.#margin;
+    const loaded = this.#loadedBytes();
+    const isOver = loaded > this.#mostBytes;
+    const margin = loaded > this.#mostAhead ? Math.min(this.#margin, this.#view.height) : this.#margin;
     const far = [
       ...(below - this.#view.heightOf(last) > margin ? [last] : []),
       ...(!this.isTouched && above - this.#view.heightOf(first) > margin ? [first] : []),

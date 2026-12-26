@@ -80,14 +80,14 @@ describe("TextFile", () => {
     expect(text.start).toBe(3);
   });
 
-  it("cuts a very long line in pieces of 16 KiB between characters", async () => {
-    const content = `a${"é".repeat(20_000)}`;
+  it("cuts a very long line in pieces of 2 KiB between characters", async () => {
+    const content = `a${"é".repeat(2_500)}`;
     const text = await opened(TestFile.of(content));
     const lines = (await allFrom(text, 0)).flatMap((block) => block.lines);
     expect(lines.map(({ from, startsLine }) => [from, startsLine])).toEqual([
       [0, true],
-      [16_383, false],
-      [32_767, false],
+      [2_047, false],
+      [4_095, false],
     ]);
     expect(lines.map((line) => line.text).join("")).toBe(content);
   });

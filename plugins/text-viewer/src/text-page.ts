@@ -62,7 +62,9 @@ export class TextPage {
     this.bytes = new FileBytes(httpRanges(access));
     this.file = new TextFile(this.bytes);
     this.view = new DomTextView(elements, () => this.file.encoding);
-    this.window = new TextWindow(this.file, this.view);
+    this.window = new TextWindow(this.file, this.view, {
+      pause: () => new Promise((resolve) => setTimeout(resolve)),
+    });
     this.#first = { byte: savedByte(this.#page.state), fraction: 0 };
     this.#bars = new TextBars(elements, {
       onDrag: (position) => void this.window.dragTo(targetOf(position, this.file)),

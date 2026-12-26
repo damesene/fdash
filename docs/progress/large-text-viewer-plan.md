@@ -51,13 +51,13 @@ block starts behind a line break.
 - _A jump to byte b_ reads the 256 KiB around it, looks back up to 64 KiB for a line break and starts there. In UTF-8 a
   character boundary is found by skipping at most three bytes `10xxxxxx`; in UTF-16 at an even byte that is not the
   second half of a pair; in Windows-1252 every byte is one.
-- _A long line_ is cut into pieces of 16 KiB, at a character boundary, whatever the options are, so switching them cuts nothing anew. It shows a break
+- _A long line_ is cut into pieces of 2 KiB (16 KiB at first, see section 12), at a character boundary, whatever the options are, so switching them cuts nothing anew. It shows a break
   there that is not in the file; the piece that goes on has a mark instead of a number. Copying does not add the break.
 - _Unknown heights_ do not matter: nothing is computed from them. Only what is in the window has a height, and the
   browser knows it.
 
-**Moving.** With less than 8,000 px of text left on one side a block is added there, and those further than that from the view are dropped on the other. The window has at most
-4 MiB; only very long lines without wrap come near it, and one screen on each side goes before the 8,000 px. The
+**Moving.** With less than 8,000 px of text left on one side a block is added there, and those further than that from the view are dropped on the other. From 1 MiB on
+one screen on each side is enough; only very long lines without wrap come near it. Selected text may stay up to 4 MiB. The
 place stays because the block in view is measured before and after and `scrollTop` corrected, with `overflow-anchor: none`: one
 way for all browsers. While a finger or its momentum scrolls, blocks above are only touched when less than a screen is left, since setting `scrollTop` may end the momentum on iOS **(unverified)**.
 
@@ -163,7 +163,7 @@ core, and its manifest asks for the version of the API that has the call, so the
 
 **Word wrap** is on by default, as today. Off, a line is one row and the text scrolls sideways.
 
-- Blocks and pieces stay the same; the lines only get another style. A line over 16 KiB is several rows of that length.
+- Blocks and pieces stay the same; the lines only get another style. A line over 2 KiB is several rows of that length.
 - _Sideways_ the browser scrolls natively; the lower bar maps pixels, as only loaded text has a width. That width is the widest line met so far
   and never shrinks while the file is open, or the text would jump when a wide line is let go.
 - _The place_ at the top is a byte, so switching keeps the line at the top, in small files too. Switched back without scrolling it is the same row
@@ -277,6 +277,9 @@ on the machine. Files: a log of 501 MiB with 3,540,000 lines, one JSON line of 1
 | Private memory of the viewer's process, opened                          | 81 MB                                                                                                                      |
 | The same after 10, 20 and 30 drags over the whole bar                   | 409, 446 and 452 MB; after a garbage collection 103, 108 and 99 MB, of which 16 MB are the parts of the file it keeps      |
 
+- **Very long lines without word wrap** (measured after the review): a line of 29 MiB with Japanese and emoji, the thumb dragged over 60 % of the bar in 20 moves. With pieces of 16 KiB and 4 MiB
+  read ahead the page was busy for 30 s, once 1.4 s without a break; with 2 KiB, 1 MiB and a pause after each block 4.9 s, at most 132 ms. The same line in ASCII: 860 ms of long tasks before, none now.
+  The rest is shaping, and drawing: the browser draws whole rows for each tile. Pieces of 1 KiB would take a third less and break many more lines.
 - **The search** was timed again after `memchr` took the place of `regex`, by a `MutationObserver` in the page. The first numbers here (0.8 s for 3 million matches) came from
   Playwright, which looks only every 500 ms in the end. Timed the same way `regex` took 554, 966, 589 and 125 ms in the log, 781 and 319 ms in Czech, 617 and 161 ms in Greek.
 - **The size of `fdash-server.exe`:** 31,637,504 bytes before this work (c9314ad2), 33,052,160 with `regex`, 32,557,056 with `regex` without any of its fast ways, 31,972,864 with `memchr`.

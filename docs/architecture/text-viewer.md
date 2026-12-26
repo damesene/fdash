@@ -10,9 +10,9 @@ measured for it: [plan](../progress/large-text-viewer-plan.md).
   Each answer has the size and the time of the file: it grew, or it is another one (`FileReplaced`).
 - **Encoding** (`text-encoding.ts`): a mark (UTF-8, UTF-16), else all of a small file decides, else the first part of a large one with bytes over 127. It also
   maps bytes to characters and back, broken bytes included.
-- **Blocks** (`text-file.ts`, `text-lines.ts`): at most 64 KiB and 1,000 lines, cut from any byte on, forwards or backwards. A line over 16 KiB is
-  shown in pieces, a break that is not in the file.
-- **What is loaded** (`text-window.ts`): 8,000 px of text on both sides of what is seen, at most 4 MiB. A jump reads all that will be seen first, then
+- **Blocks** (`text-file.ts`, `text-lines.ts`): at most 64 KiB and 1,000 lines, cut from any byte on, forwards or backwards. A line over 2 KiB is
+  shown in pieces, a break that is not in the file: without word wrap the browser lays out and draws whole rows, slowly for Chinese, Japanese and emoji.
+- **What is loaded** (`text-window.ts`): 8,000 px of text on both sides of what is seen, but only one screen from 1 MiB on, block by block with a pause for the user's input. A jump reads all that will be seen first, then
   replaces the text in one step, so no empty page is painted in between. While the bar is dragged one jump follows another and what was passed is left out.
   A place behind the end known so far (a match in what was added) asks for the size first, and no jump loads more than the limit.
   It knows the page only through `TextView`, so its tests need no layout.

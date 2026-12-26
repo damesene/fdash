@@ -15,8 +15,11 @@ export interface ShownLine {
   readonly text: string;
 }
 
-/** The most bytes of a line shown as one; a longer one is cut into pieces, whatever the options are. */
-export const PIECE_BYTES = 16 * 1024;
+/**
+ * The most bytes of a line shown as one; a longer one is cut into pieces, whatever the options are. Without word wrap the browser
+ * lays out and draws all of a row, however little of it is seen, which takes long for scripts with many characters.
+ */
+export const PIECE_BYTES = 2 * 1024;
 
 /** A place where a line of the file begins or, inside of a long one, a piece of it. */
 export interface Edge {

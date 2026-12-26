@@ -143,6 +143,30 @@ describe("TextWindow", () => {
     }
   });
 
+  it("loads little of very long lines, as laying them out takes long", async () => {
+    const { view, window } = await shown(TestFile.of("x".repeat(12 * 1024 * 1024)));
+    const loaded = () => (view.blocks.at(-1)?.to ?? 0) - (view.blocks[0]?.from ?? 0);
+    const jump = window.goTo({ byte: 4 * 1024 * 1024, fraction: 0.5 });
+    const replaced = vi.spyOn(view, "replace");
+    await jump;
+    const [seen = []] = replaced.mock.calls[0] ?? [];
+    expect(seen.reduce((sum, { from, to }) => sum + to - from, 0)).toBeLessThanOrEqual(192 * 1024);
+    await window.fill();
+    expect(loaded()).toBeLessThanOrEqual(1024 * 1024);
+  });
+
+  it("goes to the next place before all is read ahead", async () => {
+    const pauses: (() => void)[] = [];
+    const pause = () => new Promise<void>((resolve) => pauses.push(resolve));
+    const { view, window } = await shown(TestFile.numbered(1_000_000), { pause });
+    await window.goTo({ byte: 100_000 * LINE_BYTES, fraction: 0 });
+    await vi.waitFor(() => expect(pauses).toHaveLength(1));
+    const append = vi.spyOn(view, "append");
+    await window.goTo({ byte: 500_000 * LINE_BYTES, fraction: 0 });
+    expect(view.seen[0]).toBe(numberedLine(500_001));
+    expect(append).not.toHaveBeenCalled();
+  });
+
   it("goes only to the newest place while the bar is dragged", async () => {
     const { view, window } = await shown(TestFile.numbered(1_000_000));
     await Promise.all(
