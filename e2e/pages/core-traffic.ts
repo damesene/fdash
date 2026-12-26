@@ -78,6 +78,44 @@ export class CoreTraffic {
   }
 
   /**
+   * Lets a test cut the connection with the core, that of the browser's other windows too (call before {@link open}): `lose` ends
+   * the live event connections and fails every request until `restore`.
+   */
+  async interceptEverything(): Promise<{ readonly lose: () => Promise<void>; readonly restore: () => void }> {
+    const context = this.#page.context();
+    const open = new Set<WebSocketRoute>();
+    let isLost = false;
+    await context.route("**/api/v1/**", (route) => (isLost ? route.abort() : route.fallback()));
+    await context.routeWebSocket(/\/api\/v1\/events$/, (socket) => {
+      if (isLost) {
+        void socket.close({ code: 1011, reason: "dropped by test" });
+        return;
+      }
+      open.add(socket);
+      const server = socket.connectToServer();
+      socket.onMessage((message) => server.send(message));
+      server.onMessage((message) => socket.send(message));
+      socket.onClose(() => {
+        open.delete(socket);
+        void server.close();
+      });
+      server.onClose(() => {
+        open.delete(socket);
+        void socket.close({ code: 1011, reason: "closed by the core" });
+      });
+    });
+    return {
+      lose: async () => {
+        isLost = true;
+        for (const socket of [...open]) await socket.close({ code: 1011, reason: "dropped by test" });
+      },
+      restore: () => {
+        isLost = false;
+      },
+    };
+  }
+
+  /**
    * Holds the page's requests to the core API path `path` (for example `/plans/transfer`): they
    * get no answer, like a stuck proxy or a hung mount, until `release`.
    */

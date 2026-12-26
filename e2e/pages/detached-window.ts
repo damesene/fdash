@@ -56,6 +56,18 @@ export class DetachedWindow {
     await this.expectClosed();
   }
 
+  /** The browser asks once before it closes the window, and the user stays. */
+  async staysWhenAsked(closing: () => Promise<void>): Promise<void> {
+    // Answered at once: until then the window that closes it waits too.
+    const asked = this.page.waitForEvent("dialog").then(async (dialog) => {
+      await dialog.dismiss();
+      return dialog.type();
+    });
+    await closing();
+    expect(await asked).toBe("beforeunload");
+    expect(this.page.isClosed()).toBe(false);
+  }
+
   /** Escape closes the window, often before the press is over: Playwright then reports a page that is gone. */
   async closeWithEscape(fileName: string): Promise<void> {
     await this.viewers.pressInHeader(fileName, "Escape").catch((error: unknown) => {

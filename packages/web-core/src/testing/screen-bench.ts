@@ -1,7 +1,8 @@
 import type { ErrorBody, ScreenMessage, ScreenUpdate, WsServerMessage } from "@fdash-app/contracts";
 import type { ClientResult, CoreSignal } from "../ports/core-client.ts";
 import type { ScreenNews } from "../screens/notices.ts";
-import { ScreenClient, type ScreenClientDeps } from "../screens/screen-client.ts";
+import { ScreenClient } from "../screens/screen-client.ts";
+import type { ScreenClientDeps } from "../screens/screen-client-deps.ts";
 import type { ScreenHost } from "../screens/screen-host.ts";
 
 export const OK = { ok: true as const, value: undefined };

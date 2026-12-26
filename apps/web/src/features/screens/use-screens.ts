@@ -70,11 +70,13 @@ export function useScreens(deps: ScreensDeps): ScreensView {
     lastLocale.current = locale;
   }, [open, locale]);
   useEffect(() => {
+    const tabs = allTabs(workspace);
     open.keep(
-      allTabs(workspace).flatMap((tab) => {
+      tabs.flatMap((tab) => {
         const screen = screenOf(pageData(tab)?.pageId ?? "");
         return screen === undefined ? [] : [{ tabId: tab.id, screen, isShown: shown.includes(tab) }];
       }),
+      tabs.map(({ id }) => id),
     );
   });
   useEffect(() => () => open.closeAll(), [open]);

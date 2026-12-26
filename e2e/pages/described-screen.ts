@@ -54,9 +54,9 @@ export class DescribedScreen {
   }
 
   /** Opens it from the menu of the file that `writeScreensFile` made. */
-  async openFromList(app: FdashApp): Promise<void> {
+  async openFromList(app: FdashApp, file = "sample.screens"): Promise<void> {
     await app.left.goTo("/work/screens");
-    await app.left.click("sample.screens");
+    await app.left.click(file);
     await app.left.list.press("Shift+F10");
     await app.menus.choosePluginCommand("File actions", `Open ${this.#name}`);
     await expect(this.root).toBeVisible();

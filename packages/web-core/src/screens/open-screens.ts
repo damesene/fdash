@@ -1,6 +1,7 @@
 import type { CarriedScreen, JobDto, ScreenMessage } from "@fdash-app/contracts";
 import { frameJobs } from "../plugins/frame-jobs.ts";
 import type { ScreenOption } from "../plugins/viewers.ts";
+import type { Left } from "./carried.ts";
 import type { HandedOver } from "./leaving.ts";
 import type { ScreenClient } from "./screen-client.ts";
 
@@ -44,22 +45,31 @@ export class OpenScreens {
 
   readonly clientOf = (tabId: string): ScreenClient | undefined => this.#clients.get(tabId)?.client;
 
-  /** All tabs with a screen; those of other ones end, also when the version of their plugin changed. */
-  keep(tabs: readonly ScreenTab[]): void {
+  /**
+   * All tabs with a screen; those of other ones end. When the version of their plugin changed, the new one goes on with what was
+   * typed. `openTabs`: every tab there is; one without its screen any more has lost its plugin.
+   */
+  keep(tabs: readonly ScreenTab[], openTabs: readonly string[] = []): void {
     const kept = new Map(this.#clients);
+    const left = new Map<string, Left | undefined>();
     for (const [tabId, { screen, client }] of this.#clients) {
       const now = tabs.find((tab) => tab.tabId === tabId)?.screen;
       if (now?.id === screen.id && now.pluginVersion === screen.pluginVersion) continue;
-      client.close();
-      this.#closing = [...this.#closing, client].filter(({ isFinished }) => !isFinished);
       kept.delete(tabId);
+      if (now?.id === screen.id) {
+        left.set(tabId, client.endForNext());
+        continue;
+      }
+      client.close(openTabs.includes(tabId));
+      this.#closing = [...this.#closing, client].filter(({ isFinished }) => !isFinished);
     }
     for (const tab of tabs) {
-      if (!tab.isShown || kept.has(tab.tabId)) continue;
+      const isWaitedFor = tab.isShown || left.get(tab.tabId) !== undefined;
+      if (!isWaitedFor || kept.has(tab.tabId)) continue;
       const client = this.#open(tab);
       kept.set(tab.tabId, { screen: tab.screen, client });
       client.jobsChanged(frameJobs(this.#jobs, tab.screen.pluginId));
-      client.start(this.#received.get(tab.tabId));
+      client.start(this.#received.get(tab.tabId), left.get(tab.tabId));
       this.#received.delete(tab.tabId);
     }
     const isSame =

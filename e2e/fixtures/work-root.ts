@@ -159,10 +159,10 @@ export function workNames(folder: string): string[] {
   return readdirSync(join(WORK_ROOT, folder)).sort();
 }
 
-/** `work/screens` with a file whose menu offers the sample screens. */
-export function writeScreensFile(): void {
+/** `work/screens` with a file whose menu offers the sample screens; `name`: another one, for those of a copy. */
+export function writeScreensFile(name = "sample.screens"): void {
   mkdirSync(join(WORK_ROOT, "screens"), { recursive: true });
-  writeFileSync(join(WORK_ROOT, "screens", "sample.screens"), "");
+  writeFileSync(join(WORK_ROOT, "screens", name), "");
 }
 
 /** How many lines `writeHugeText` writes, and how many bytes each has. */

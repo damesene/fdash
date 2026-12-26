@@ -1075,7 +1075,8 @@ Nobody refuses a letter because the network or the plugin is slow.
 4. **Until the answer the user interface keeps a copy.** Answered means that the handler has run up to its first `await`, and that the drawing after
    that came with the answer. A handler of a row that changes the details only later is a mistake of the author, and the log of the plugin says so. The answer settles it: the value of the plugin counts, or the text stays with the reason
    (`refused`). When the session ends without an answer (a crash, a restart, a computer that slept), the text goes back into the same field of the
-   next session, once; if that field is not there, it is told.
+   next session, once, also in another version of the plugin; if that field is not there, it is told. When the plugin is switched off, all that it had
+   not stored is told, also what it refused.
 5. **Lost is only what has no place any more**: the plugin took the record or the field away, the row that the user went to is gone, or the core did not take the
    message. Then fdash says so with the text (`view.notices`, or a message of fdash when the tab is closed), and it stays there until it is put away.
 6. **Another window gets it whole.** A tab moves to another window only when the plugin has answered everything, so no text is on its way. Those that the plugin

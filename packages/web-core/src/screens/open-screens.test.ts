@@ -20,8 +20,12 @@ function opened() {
       },
       isAhead: tabId === "slow",
       sendLast: () => say("last"),
-      start: () => say("start"),
-      close: () => say("close"),
+      start: (_carried: unknown, left: unknown) => say(left === undefined ? "start" : "go on"),
+      close: (isGone: boolean) => say(isGone ? "gone" : "close"),
+      endForNext: () => {
+        say("end");
+        return tabId === "typed" ? {} : undefined;
+      },
       jobsChanged: () => undefined,
       planChanged: (planId: string, state: string) => say(`${planId} ${state}`),
     } as unknown as ScreenClient;
@@ -60,7 +64,23 @@ describe("the open screens", () => {
     open.keep([tab("a", screenOf("x"))]);
     take();
     open.keep([tab("a", screenOf("x", "2"))]);
-    expect(take()).toEqual(["a close", "a start"]);
+    expect(take()).toEqual(["a end", "a start"]);
+  });
+
+  it("go on with what was typed in the version before, also behind another tab", () => {
+    const { open, take } = opened();
+    open.keep([tab("typed", screenOf("x")), tab("a", screenOf("x"))]);
+    take();
+    open.keep([tab("typed", screenOf("x", "2"), false), tab("a", screenOf("x", "2"), false)]);
+    expect(take()).toEqual(["typed end", "a end", "typed go on"]);
+  });
+
+  it("are gone when their tab stays without them, as when the plugin was switched off", () => {
+    const { open, take } = opened();
+    open.keep([tab("a", screenOf("x")), tab("b", screenOf("x"))], ["a", "b"]);
+    take();
+    open.keep([], ["a"]);
+    expect(take()).toEqual(["a gone", "b close"]);
   });
 
   it("tell who listens only when a screen came or went", () => {

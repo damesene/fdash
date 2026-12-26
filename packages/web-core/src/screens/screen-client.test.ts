@@ -116,6 +116,34 @@ describe("ScreenClient", () => {
     expect(bench.client.isAhead).toBe(false);
   });
 
+  it("hands what was typed on to the screen of another version of the plugin", async () => {
+    const before = await started();
+    before.client.session?.change("0", "Ada");
+    const left = before.client.endForNext();
+    expect([before.closed, before.told]).toEqual([["s1"], []]);
+    const next = new Bench();
+    next.client.start(undefined, left);
+    await next.settle();
+    next.draw("s1");
+    await next.settle();
+    expect(next.said).toMatchObject([{ type: "change", id: "0", value: "Ada" }]);
+  });
+
+  it("tells also what was refused when its plugin went, not when the user closed the tab", async () => {
+    for (const isGone of [true, false]) {
+      const bench = await started();
+      bench.client.session?.change("0", "bad");
+      await bench.settle();
+      const field = {
+        ...{ type: "textField" as const, id: "0", label: "Name", value: "" },
+        ...{ error: "Not this one.", refused: true as const },
+      };
+      bench.tell("s1", { update: { version: 2, answers: 1, elements: [field] } });
+      bench.client.close(isGone);
+      expect(bench.told.map((news) => news.kind === "notStored" && news.text)).toEqual(isGone ? ["bad"] : []);
+    }
+  });
+
   it("tells what was typed when its field is not there again, until it comes", async () => {
     const bench = await started();
     bench.client.session?.change("0", "Ada");
